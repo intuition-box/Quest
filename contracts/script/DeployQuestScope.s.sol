@@ -8,8 +8,11 @@ import {IMultiVault} from "../src/interfaces/IMultiVault.sol";
 
 /// @notice Deploys `QuestScope`. Every key and parameter comes from the environment
 ///         (`contracts/.env.example`); a missing variable stops the script before anything is
-///         broadcast. The five term ids must already exist on the vault: none is invented here.
+///         broadcast. The `best of` atom must already exist on the vault: no id is invented here.
 contract DeployQuestScope is Script {
+    /// @notice Seconds from a quest's start to its delegation window (ADR 0043: 5 days).
+    uint64 public constant DELEGATION_DELAY = 5 days;
+
     /// @notice The RPC's chain is not `EXPECTED_CHAIN_ID`.
     error WrongChain(uint256 expected, uint256 actual);
     /// @notice `MULTIVAULT_ADDRESS` holds no code on this chain.
@@ -25,30 +28,21 @@ contract DeployQuestScope is Script {
         uint256 expectedChainId = vm.envUint("EXPECTED_CHAIN_ID");
         IMultiVault vault = IMultiVault(vm.envAddress("MULTIVAULT_ADDRESS"));
         bytes32 bestOf = vm.envBytes32("BEST_OF_TERM_ID");
-        bytes32 phasePredicate = vm.envBytes32("PHASE_PREDICATE_TERM_ID");
-        bytes32 directVotes = vm.envBytes32("PHASE_DIRECT_VOTES_TERM_ID");
-        bytes32 delegates = vm.envBytes32("PHASE_DELEGATES_TERM_ID");
-        bytes32 deliberation = vm.envBytes32("PHASE_DELIBERATION_TERM_ID");
+        // The quest admin wallet (ADR 0049); the constructor refuses the zero address.
+        address admin = vm.envAddress("QUEST_ADMIN_ADDRESS");
 
         if (block.chainid != expectedChainId) revert WrongChain(expectedChainId, block.chainid);
         if (address(vault).code.length == 0) revert NoCodeAt(address(vault));
-        _requireTerm(vault, "BEST_OF_TERM_ID", bestOf);
-        _requireTerm(vault, "PHASE_PREDICATE_TERM_ID", phasePredicate);
-        _requireTerm(vault, "PHASE_DIRECT_VOTES_TERM_ID", directVotes);
-        _requireTerm(vault, "PHASE_DELEGATES_TERM_ID", delegates);
-        _requireTerm(vault, "PHASE_DELIBERATION_TERM_ID", deliberation);
+        // `isAtom` also refuses triple ids and unknown ids.
+        if (!vault.isAtom(bestOf)) revert NotAnAtom("BEST_OF_TERM_ID", bestOf);
 
         vm.startBroadcast(deployerKey);
-        scope = new QuestScope(vault, bestOf, phasePredicate, directVotes, delegates, deliberation);
+        scope = new QuestScope(vault, bestOf, DELEGATION_DELAY, admin);
         vm.stopBroadcast();
 
         console2.log("chain id", block.chainid);
         console2.log("QuestScope", address(scope));
         console2.log("MultiVault", address(vault));
-    }
-
-    /// @dev The five ids are atoms (ADR 0008); `isAtom` also refuses triple ids.
-    function _requireTerm(IMultiVault vault, string memory name, bytes32 termId) private view {
-        if (!vault.isAtom(termId)) revert NotAnAtom(name, termId);
+        console2.log("admin", admin);
     }
 }
