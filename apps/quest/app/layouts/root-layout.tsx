@@ -1,0 +1,87 @@
+import React from 'react'
+
+import {
+  IconName,
+  SidebarLayout,
+  SidebarLayoutContent,
+  SidebarLayoutNav,
+  SidebarLayoutNavBody,
+  SidebarLayoutNavHeader,
+  SidebarLayoutNavHeaderButton,
+  SidebarLayoutProvider,
+  SidebarNavItem,
+} from '@0xintuition/buildproof_ui'
+
+import { useIsAdmin } from '@lib/hooks/useIsAdmin'
+import { Link } from '@remix-run/react'
+
+import { Logomark, ProductBadge, Wordmark } from '../components/brand'
+import { AuthButton } from '../components/auth-button'
+
+interface RootLayoutProps {
+  children: React.ReactNode
+}
+
+const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
+  const { isAdmin } = useIsAdmin()
+
+  return (
+    <SidebarLayoutProvider>
+      <SidebarLayout>
+        <SidebarLayoutNav>
+          <SidebarLayoutNavHeader>
+            <SidebarLayoutNavHeaderButton
+              aria-label="Intuition.box Quest"
+              imgLogo={<Logomark size={26} className="shrink-0 text-white" />}
+              textLogo={<Wordmark className="text-lg" />}
+              productLogo={<ProductBadge />}
+            />
+            {/* mobile: wallet button in the top bar, next to the menu toggle */}
+            <div className="ml-auto mr-1 shrink-0 min-[1100px]:hidden">
+              <AuthButton compact />
+            </div>
+          </SidebarLayoutNavHeader>
+          <SidebarLayoutNavBody>
+            <Link to="/app">
+              <SidebarNavItem iconName={IconName.layoutGrid} label="Quests" />
+            </Link>
+            <Link to="/app/proposals">
+              <SidebarNavItem iconName={IconName.megaphone} label="Proposals" />
+            </Link>
+            <Link to="/app/activity">
+              <SidebarNavItem iconName={IconName.lightningBolt} label="Activity" />
+            </Link>
+            <Link to="/app/vote-list">
+              <SidebarNavItem iconName={IconName.squareChecklist} label="All claims" />
+            </Link>
+            {/* wallet actions: only once connected */}
+            <Link to="/app/propose">
+              <SidebarNavItem iconName={IconName.circlePlus} label="Propose a quest" />
+            </Link>
+            {isAdmin && (
+              <Link to="/app/schedule">
+                <SidebarNavItem iconName={IconName.calendar} label="Schedule a quest" />
+              </Link>
+            )}
+          </SidebarLayoutNavBody>
+        </SidebarLayoutNav>
+        <SidebarLayoutContent>
+          <div className="flex w-full min-w-0 flex-col">
+            {/* desktop: wallet button in its own row, so it never covers
+                page content (the shared layout goes mobile < 1100px) */}
+            <div className="hidden justify-end px-4 pt-4 min-[1100px]:flex">
+              <AuthButton />
+            </div>
+            {/* one centered container for every page; min-w-0 lets pages
+                shrink to the screen instead of being clipped */}
+            <div className="mx-auto w-full min-w-0 max-w-[1200px] px-4">
+              {children}
+            </div>
+          </div>
+        </SidebarLayoutContent>
+      </SidebarLayout>
+    </SidebarLayoutProvider>
+  )
+}
+
+export default RootLayout

@@ -1,54 +1,87 @@
-# Welcome to the Intuition TypeScript Monorepo
+# Intuition.box Quest
 
-Intuition is the **trust protocol** bringing human trust to trustless systems. We are an ecosystem of technologies composing a universal and permissionless knowledge graph.
+One quest every week, $250 for three winners. Members take it on, and the community
+decides who wins, on the Intuition graph.
 
-We're using a monorepo to organize the development of our ecosystem. Our monorepo will eventually be open to community contributors, but right now we're focusing on scaffolding, architecture, and establishing patterns.
+Live: https://quest.dao.intuition.box · Explainer: https://explainer.dao.intuition.box
 
-## Monorepo Structure
+Forked from [BuildProof](https://github.com/intuition-box/BuildProof) (hackathon
+voting on Intuition) and reworked for the Intuition.box Quest.
 
-Our monorepo uses [pnpm](https://pnpm.io/) and [Nx](https://nx.dev/) and is organized into `apps` and `packages`. Our `apps` folder contains our core applications. We'll be expanding our monorepo to include additional apps and our starter templates. Our `packages` folder contains our utilities and libraries that will eventually be published and available to the community and larger ecosystem.
+## How it works
 
-Each app and package has it's own README with instructions for getting up and running.
+The rule: one quest every week, $250 for three winners. The first two quests come from
+the team (1. give actionable feedback, 2. implement one of those feedbacks in a PR).
+From the third on, the community proposes the quests.
 
-### Apps
+Everything is a claim on [Intuition](https://intuition.systems), with one predicate,
+`best of`:
 
-- [Portal](./apps/portal/) is the first core application in our new monorepo. The Portal README contains additional information and details about how to get started.
-- [Data Populator](./apps/data-populator/) is an app for bulk creation of atom data. The Data Populator README contains additional information.
-- [Template](./apps/template) is an opionionated template for our core app development stack.
+| Claim | Who | Meaning |
+|---|---|---|
+| `(quest, best of, Intuition.box Quest)` | anyone | a quest proposal, voted on like an entry |
+| `(entry, best of, quest)` | anyone, while the quest is live | an entry; staking FOR / AGAINST is the vote |
+| `(quest, starts_on / ends_on, YYYY-MM-DD)` | quest admins | schedules the quest |
+| `(quest, total cash prize, amount)` | quest admins | the reward |
+| `(account, is member of, intuition.box)` + a FOR stake from a quest admin | quest admins | membership: who counts for the winner split |
 
-### Packages
+- Quests and entries are URL atoms (schema.org Things with a `url`): the quest's URL is
+  its brief, the entry's URL is the deliverable.
+- **Winner split:** only members' votes count, and each member's stakes on a quest's entries
+  weigh 100% in total, whatever the amounts (AGAINST subtracts). The top 3 entries share
+  the reward in proportion to these scores. The vote page has a perspective dropdown
+  (Global, Intuition.box members, My current vote) that re-sorts the list, swaps its
+  figures and pre-fills the sliders with that perspective's votes: a starting point the
+  visitor adjusts and submits as their own vote.
+  Code: `apps/quest/app/lib/quest/standings.ts`.
+- Schedule and reward claims count only when a wallet in `VITE_QUEST_ADMINS` made them.
+  A quest without one is a proposal.
+- Pages: `/app/propose` (anyone), `/app/proposals` (vote on proposals),
+  `/app/quest/:id` (brief, entry form while live, votes), `/app/schedule` (admins).
 
-- [1ui Component Library](./packages/1ui/) is the first package in our new monorepo. This is our core component library that also includes a Storybook instance. The 1ui README contains additional information.
-- [api](./packages/api/) is the REST API interaction layer of Intuition.
-- [graphql](./packages/graphql/) is the SDK for the GraphQL interaction layer of Intuition containing hooks, queries, and other utilities.
-- [protocol](./packages/protocol/) is the onchain interactions (ABIs, bytecode) SDK.
-- [sdk](./packages/sdk/) contains high level logic that combines both on-chain and off-chain interactions. Coming Soon!
+Test data: `cd apps/quest && bun --env-file=.env scripts/seed-testnet.ts` seeds testnet
+from ten OWS wallets (see the script header).
 
-## Getting Started
+The labels live in `apps/quest/app/consts/general.ts`, the reads and writes in
+`apps/quest/app/lib/quest/ontology.ts`.
 
-### Prerequisites
+## Repository
 
-We recommended using [Node.js](https://nodejs.org/) >= 18.0, preferably v20+.
+A small bun workspace:
 
-We also recommend using [NPM](https://www.npmjs.com/) >= 9.8.
+| Path | What |
+|---|---|
+| `apps/quest` | The app: Remix + Vite, wagmi / RainbowKit, Tailwind |
+| `packages/buildproof_ui`, `packages/1ui` | Shared UI components and the Tailwind theme preset |
+| `packages/graphql`, `packages/api` | Intuition GraphQL documents and API types |
 
-You can optionally install Nx globally by following their [installation instructions](https://nx.dev/getting-started/installation).
+The intuition.box brand (colours, Google Sans Flex, logomark) is applied in
+`apps/quest/brand.tailwind.ts`, `apps/quest/app/styles/globals.css` and
+`apps/quest/app/components/brand.tsx`. Logos and icons are in `apps/quest/public`.
 
-You can also optionally install pnpnm globally by following their [installation instructions](https://pnpm.io/installation).
+## Run locally
 
-Each package will have more detailed instructions, but you should clone the entire monorepo and work from the root:
+```sh
+bun install
+cp .env.example apps/quest/.env   # then fill it in (NODE_ENV=development, DEPLOY_ENV=development for testnet)
+bun dev                           # http://localhost:8080
+```
 
-- Clone the monorepo from the root: `git@github.com:0xIntuition/intuition-ts.git`
-- Follow individual instructions for each app and package
+`bun run build` builds the app, `bun run typecheck` runs TypeScript.
 
-### Environment variables
+## Deploy (Coolify)
 
-Please read [Nx's env variable definition guide](https://nx.dev/recipes/tips-n-tricks/define-environment-variables) to see how we organize our env variables. Each app/package will have the following files that reflects the three configurations we have.
+- Build pack: **Dockerfile**, base directory `/`, Dockerfile location `/Dockerfile`.
+- Port: **8080**.
+- Domain: `https://quest.dao.intuition.box`.
+- Environment variables: see [`.env.example`](./.env.example).
+  - `VITE_*` are read at build time: mark them as **Build Variable**. They end up in the
+    browser bundle, so never put a secret in them.
+  - `VITE_QUEST_ADMINS` lists the wallets that schedule quests. Without it, every quest
+    stays a proposal.
+  - `INTUITION_PIN_API_KEY` is a runtime variable; without it, nothing can be published
+    (proposals, entries, schedules all pin their atoms first).
 
-- .env.local
-- .env.test
-- .env.production
+## License
 
-## Contributing
-
-Please read the [contributing guide](./CONTRIBUTING.md).
+MIT, see [LICENSE](./LICENSE).

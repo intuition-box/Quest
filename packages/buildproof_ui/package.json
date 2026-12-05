@@ -6,8 +6,6 @@
   "types": "src/index.d.ts",
   "scripts": {
     "dev": "tsup --watch",
-    "lint:fix": "pnpm lint --fix",
-    "publish-package": "pnpm publish --tag next --no-git-checks",
     "typecheck": "tsc --noEmit -p ./tsconfig.json"
   },
   "keywords": [],
@@ -53,18 +51,6 @@
     "tailwindcss-animate": "^1.0.7"
   },
   "devDependencies": {
-    "@storybook/addon-essentials": "^8.0.9",
-    "@storybook/addon-interactions": "^8.0.9",
-    "@storybook/addon-links": "^8.0.9",
-    "@storybook/addon-onboarding": "^8.0.9",
-    "@storybook/blocks": "^8.0.9",
-    "@storybook/builder-vite": "^8.0.9",
-    "@storybook/core-server": "^8.4.7",
-    "@storybook/manager-api": "^8.0.9",
-    "@storybook/react": "^8.4.7",
-    "@storybook/react-vite": "^8.4.7",
-    "@storybook/test": "^8.0.9",
-    "@storybook/theming": "^8.0.9",
     "@tanstack/react-query": "^5.32.0",
     "@testing-library/jest-dom": "^6.2.0",
     "@testing-library/react": "^15.0.7",
@@ -74,7 +60,6 @@
     "graphql-request": "^7.1.0",
     "jsdom": "~22.1.0",
     "postcss": "^8.4.38",
-    "storybook": "^8.0.9",
     "tailwindcss": "^3.4.3",
     "tsup": "^6.2.2",
     "typescript": "^5.1.6",

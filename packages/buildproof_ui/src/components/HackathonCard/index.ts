@@ -1,1 +1,0 @@
-export { HackathonCard } from './HackathonCard'; 

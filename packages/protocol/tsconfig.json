@@ -1,9 +1,0 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "include": ["src/**/*.ts"],
-  "exclude": [],
-  "compilerOptions": {
-    "rootDir": "src",
-    "outDir": "../../dist/packages/protocol"
-  }
-}
