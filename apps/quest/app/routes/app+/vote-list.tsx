@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { BEST_OF, QUEST_COLLECTION } from '@consts/general'
 import { QUEST_TRIPLES_ORDER_BY } from '@lib/hooks/useQuestTriples'
 import {
   GET_TRIPLES_WITH_POSITIONS,
@@ -18,6 +19,26 @@ import { SearchBar } from '@components/vote/SearchBar'
 
 /** Safety cap: V2 has far too many triples to list unfiltered. */
 const MAX_TRIPLES = 100
+
+/**
+ * Only quest claims: proposals (quest, best of, Intuition.box Quest) and
+ * entries (entry, best of, <a quest>). Other apps' claims on the same graph
+ * (e.g. BuildProof hackathons) are left out.
+ */
+const QUEST_SCOPE = {
+  predicate: { label: { _eq: BEST_OF } },
+  _or: [
+    { object: { label: { _eq: QUEST_COLLECTION } } },
+    {
+      object: {
+        as_subject_triples: {
+          predicate: { label: { _eq: BEST_OF } },
+          object: { label: { _eq: QUEST_COLLECTION } },
+        },
+      },
+    },
+  ],
+}
 
 export async function loader({ request }: LoaderFunctionArgs) {
   // Public: the wallet (if connected) only adds the visitor's own positions.
@@ -52,15 +73,11 @@ const VotePage = () => {
     ['vote-list-triples', searchConditions],
     GET_TRIPLES_WITH_POSITIONS,
     {
-      where: { _and: searchConditions },
+      where: { _and: [QUEST_SCOPE, ...searchConditions] },
       address: positionsAddress(userAddress),
       curveId,
       limit: MAX_TRIPLES,
-      // Ordering by position counts / market cap over ALL V2 triples takes
-      // 15-60s (indexer timeouts): without a filter, show the newest instead.
-      orderBy: searchConditions.length
-        ? QUEST_TRIPLES_ORDER_BY
-        : [{ created_at: 'desc' }],
+      orderBy: QUEST_TRIPLES_ORDER_BY,
     },
   )
 
@@ -69,7 +86,6 @@ const VotePage = () => {
     predicate: string | null
     object: string | null
   }) => {
-    console.log('Search values:', search) // Pour le debug
     const conditions = []
 
     if (search.subject) {
@@ -94,7 +110,6 @@ const VotePage = () => {
       })
     }
 
-    console.log('Search conditions:', JSON.stringify(conditions, null, 2)) // Pour le debug
     setSearchConditions(conditions)
     setCurrentSearch(search)
   }
