@@ -299,3 +299,13 @@ Findings:
 - **L-2 (Low) `src/QuestScope.sol` `_validateCurves`.** A delegated `depositBatch` whose `curveIds` is shorter than `termIds` reverts with a raw `Panic(0x32)`. That breaks the custom-errors rule, and no test covers it, so it is an untested revert path. The vault would also refuse such a batch, so this is not a security hole. Fix: compare lengths and revert with a custom error (e.g. `CurveCountMismatch(curves, terms)`), and add a test for it.
 
 Verdict: FAIL on M-1 (a spec/code mismatch), which needs a spec edit, not a code fix. L-1 and L-2 should be fixed. The Solidity logic itself is sound.
+
+## After the ADR 0061 review (2026-12-05)
+
+- **L-2 fixed.** A delegated batch with fewer curve ids than term ids reverts
+  `CurveCountMismatch(curves, termIds)` (`test_RevertWhen_DelegateBatchHasFewerCurvesThanTerms`).
+  `forge test`: 121 passed (83 unit). Coverage of `src/QuestScope.sol`: 100% lines (87/87),
+  statements (119/119), branches (28/28), functions (13/13).
+- **M-1 and L-1 not fixed here.** The spec edit (ch. 5.5, G6) and the ADR 0061 amends line
+  are outside this task's allowed edits (no spec change, no edit of an accepted ADR); they are
+  reported to the orchestrator for the user's decision.
