@@ -40,7 +40,12 @@ export const FRAMEWORK: {
   hybridDeleGatorImpl: Address
   simpleFactory: Address
   entryPoint: Address
-  enforcers: { allowedTargets: Address; allowedMethods: Address; nativeTokenTransferAmount: Address }
+  enforcers: {
+    allowedTargets: Address
+    allowedMethods: Address
+    nativeTokenTransferAmount: Address
+    valueLte: Address
+  }
 } = {
   delegationManager: canonical.DelegationManager,
   hybridDeleGatorImpl: canonical.implementations.HybridDeleGatorImpl,
@@ -50,5 +55,6 @@ export const FRAMEWORK: {
     allowedTargets: canonical.caveatEnforcers.AllowedTargetsEnforcer,
     allowedMethods: canonical.caveatEnforcers.AllowedMethodsEnforcer,
     nativeTokenTransferAmount: canonical.caveatEnforcers.NativeTokenTransferAmountEnforcer,
+    valueLte: canonical.caveatEnforcers.ValueLteEnforcer,
   },
 }

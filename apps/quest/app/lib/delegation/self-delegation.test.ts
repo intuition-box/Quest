@@ -13,6 +13,7 @@ import { privateKeyToAccount } from 'viem/accounts'
 import { describe, expect, it } from 'vitest'
 
 import { FRAMEWORK } from './framework'
+import { decodeQuestScopeTerms, questScopeCaveat, type QuestScopeConfig } from './quest-scope'
 import {
   VOTE_SELECTORS,
   buildSelfDelegation,
@@ -118,5 +119,74 @@ describe('signSelfDelegation', () => {
       chainId: CHAIN,
       verifyingContract: FRAMEWORK.delegationManager,
     })
+  })
+})
+
+describe('the self-delegation once QuestScope is deployed (spec ch. 5.2, ADR 0046)', () => {
+  // Placeholders: QuestScope is not deployed anywhere yet; never real ids.
+  const CONFIG: QuestScopeConfig = {
+    chainId: CHAIN,
+    multivault: MULTIVAULT,
+    questScope: '0x5555555555555555555555555555555555555555',
+    collectionId: `0x${'c0'.repeat(32)}`,
+  }
+  const scoped = () =>
+    buildSelfDelegation({
+      chainId: CHAIN,
+      votingAccount: VA,
+      wallet: OWNER.address,
+      multivault: MULTIVAULT,
+      questScope: CONFIG,
+    })
+  const unscoped = () =>
+    buildSelfDelegation({ chainId: CHAIN, votingAccount: VA, wallet: OWNER.address, multivault: MULTIVAULT })
+
+  it('carries AllowedTargets, AllowedMethods with the four vote methods, then QuestScope naming its own wallet', () => {
+    const d = scoped()
+    expect(d.caveats.map((c) => c.enforcer)).toEqual([
+      FRAMEWORK.enforcers.allowedTargets,
+      FRAMEWORK.enforcers.allowedMethods,
+      CONFIG.questScope,
+    ])
+    expect(split(d.caveats[1].terms, 4)).toEqual(VOTE_SELECTORS)
+    expect(decodeQuestScopeTerms(d.caveats[2].terms)).toEqual({
+      wallet: OWNER.address,
+      collectionId: CONFIG.collectionId,
+    })
+  })
+
+  it('has no ValueLte cap: the 1 TRUST cap binds delegates only (spec ch. 5.3)', () => {
+    expect(scoped().caveats.map((c) => c.enforcer)).not.toContain(FRAMEWORK.enforcers.valueLte)
+  })
+
+  it('refuses a QuestScope config of another chain or vault', () => {
+    const build = (questScope: QuestScopeConfig) =>
+      buildSelfDelegation({ chainId: CHAIN, votingAccount: VA, wallet: OWNER.address, multivault: MULTIVAULT, questScope })
+    expect(() => build({ ...CONFIG, chainId: 1155 })).toThrow(/chain/)
+    expect(() => build({ ...CONFIG, multivault: '0xF76d6976DeBFbB012ebc53e925BC4AEFCaA7C6c6' })).toThrow(/vault/)
+  })
+
+  const fits = (d: ReturnType<typeof scoped>, questScope?: QuestScopeConfig) =>
+    selfDelegationFits(d, { votingAccount: VA, multivault: MULTIVAULT, questScope })
+
+  it('treats a stored self-delegation without QuestScope as stale once the chain has it', () => {
+    expect(fits(unscoped(), CONFIG)).toBe(false)
+    expect(fits(scoped(), CONFIG)).toBe(true)
+  })
+
+  it('treats one signed for another QuestScope or collection as stale', () => {
+    expect(fits(scoped(), { ...CONFIG, questScope: '0x7777777777777777777777777777777777777777' })).toBe(false)
+    expect(fits(scoped(), { ...CONFIG, collectionId: `0x${'c1'.repeat(32)}` })).toBe(false)
+  })
+
+  it('treats one whose QuestScope names another wallet, or with an extra caveat, as stale', () => {
+    const d = scoped()
+    const otherOwner = { ...d, caveats: [d.caveats[0], d.caveats[1], questScopeCaveat(CONFIG, { wallet: VA })] }
+    expect(fits(otherOwner, CONFIG)).toBe(false)
+    expect(fits({ ...d, caveats: [...d.caveats, d.caveats[0]] }, CONFIG)).toBe(false)
+  })
+
+  it('keeps step 1 behaviour while the chain has no QuestScope', () => {
+    expect(fits(unscoped())).toBe(true)
   })
 })

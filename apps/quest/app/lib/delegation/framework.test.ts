@@ -29,6 +29,12 @@ describe('framework', () => {
     expect(FRAMEWORK.enforcers.nativeTokenTransferAmount).toMatch(/^0x[0-9a-fA-F]{40}$/)
   })
 
+  // ValueLte caps a delegated cast (ADR 0046); same code hash on 13579 and 1155, read with
+  // `cast code 0x92Bf…6A8F | cast keccak` = 0x825495ce…ad19 on 2026-12-05 (ADR 0034)
+  it('names the canonical ValueLteEnforcer that caps a delegated cast', () => {
+    expect(FRAMEWORK.enforcers.valueLte).toBe('0x92Bf12322527cAA612fd31a0e810472BBB106A8F')
+  })
+
   it.each([13579, 1155])('serves the v1.3.0 environment on Intuition chain %i', (chainId) => {
     const env = votingEnvironment(chainId)
     expect(env.DelegationManager).toBe(CANONICAL.delegationManager)
