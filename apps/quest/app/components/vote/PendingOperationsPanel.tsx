@@ -54,7 +54,7 @@ const StatusIcon = ({ status }: { status: OpStatus }) => {
   }
   const glyph: Record<string, [string, string]> = {
     queued: ['○', 'text-white/40'],
-    done: ['✓', 'text-emerald-400'],
+    done: ['✓', 'text-ib-brand'],
     failed: ['✕', 'text-red-400'],
     skipped: ['–', 'text-white/40'],
   }
@@ -108,14 +108,14 @@ export function PendingOperationsPanel({
       aria-live="polite"
       aria-label="Vote update progress"
       onClick={(e) => e.stopPropagation()}
-      className="w-full max-w-xl rounded-xl border border-white/10 bg-[#141414] p-5 shadow-2xl"
+      className="w-full max-w-xl rounded-xl border border-white/10 bg-ib-card p-5 shadow-2xl"
     >
       <div className="flex items-center justify-between mb-3">
         <div className="font-medium text-white">{headline}</div>
         {run.status !== 'running' && (
           <button
             onClick={onClose}
-            className="text-sm text-gray-400 hover:text-gray-200"
+            className="text-sm text-white/50 hover:text-gray-200"
           >
             Close
           </button>
@@ -139,7 +139,7 @@ export function PendingOperationsPanel({
               </span>
               <span
                 className={`ml-auto text-xs ${
-                  step.status === 'failed' ? 'text-red-400' : 'text-gray-400'
+                  step.status === 'failed' ? 'text-red-400' : 'text-white/50'
                 }`}
               >
                 {STATUS_TEXT[step.status]}
@@ -160,7 +160,7 @@ export function PendingOperationsPanel({
                 href={`${BLOCK_EXPLORER_URL}/tx/${step.hash}`}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-2 ml-6 inline-block text-xs text-gray-400 underline hover:text-gray-200"
+                className="mt-2 ml-6 inline-block text-xs text-white/50 underline hover:text-gray-200"
               >
                 tx {step.hash.slice(0, 10)}…{step.hash.slice(-6)} ↗
               </a>

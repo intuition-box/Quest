@@ -1,6 +1,4 @@
-import { OpenAPI } from '@0xintuition/api'
-
-import { combineHeaders, getAuthHeaders } from '@lib/utils/misc'
+import { combineHeaders } from '@lib/utils/misc'
 import { getRedirectToUrl } from '@lib/utils/redirect'
 import { WALLET_COOKIE } from '@lib/utils/wallet-cookie'
 import { redirect } from '@remix-run/node'
@@ -111,16 +109,3 @@ export async function redirectToLogin({
   return redirect(redirectUrl)
 }
 
-export async function setupAPI(_request: Request) {
-  const apiUrl =
-    typeof window !== 'undefined' ? window.ENV?.API_URL : process.env.API_URL
-
-  OpenAPI.BASE = apiUrl
-  // No auth token anymore (Privy removed); the API is called anonymously.
-  OpenAPI.HEADERS = getAuthHeaders('') as Record<string, string>
-}
-
-export function updateClientAPIHeaders(accessToken: string | null) {
-  const headers = getAuthHeaders(accessToken !== null ? accessToken : '')
-  OpenAPI.HEADERS = headers as Record<string, string>
-}

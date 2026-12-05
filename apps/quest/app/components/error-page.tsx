@@ -1,67 +1,12 @@
 import { Button, Text } from '@0xintuition/buildproof_ui'
 
-import derpFace1 from '@assets/derp-face-1.png'
-import derpFace2 from '@assets/derp-face-2.png'
-import derpFace3 from '@assets/derp-face-3.png'
-import derpFace4 from '@assets/derp-face-4.png'
-import derpFace5 from '@assets/derp-face-5.png'
-import derpFace6 from '@assets/derp-face-6.png'
-import derpFace7 from '@assets/derp-face-7.png'
-import derpFace8 from '@assets/derp-face-8.png'
-import derpFace9 from '@assets/derp-face-9.png'
-import derpFace10 from '@assets/derp-face-10.png'
-import derpFace11 from '@assets/derp-face-11.png'
-import derpFace12 from '@assets/derp-face-12.jpg'
+import { Logomark } from '@components/brand'
 import logger from '@lib/utils/logger'
 import { cn } from '@lib/utils/misc'
 import { Link, useRouteError } from '@remix-run/react'
-import { PATHS } from 'app/consts'
+import { DISCORD_URL, PATHS } from 'app/consts'
 
 import NavigationButton from './navigation-link'
-
-const getDerpFace = () => {
-  const numberOfDerpFaces = 12
-  const randomNumber = Math.floor(Math.random() * numberOfDerpFaces) + 1
-  let imgSrc = derpFace1
-  switch (randomNumber) {
-    case 2:
-      imgSrc = derpFace2
-      break
-    case 3:
-      imgSrc = derpFace3
-      break
-    case 4:
-      imgSrc = derpFace4
-      break
-    case 5:
-      imgSrc = derpFace5
-      break
-    case 6:
-      imgSrc = derpFace6
-      break
-    case 7:
-      imgSrc = derpFace7
-      break
-    case 8:
-      imgSrc = derpFace8
-      break
-    case 9:
-      imgSrc = derpFace9
-      break
-    case 10:
-      imgSrc = derpFace10
-      break
-    case 11:
-      imgSrc = derpFace11
-      break
-    case 12:
-      imgSrc = derpFace12
-      break
-  }
-  return (
-    <img src={imgSrc} alt="error" className="w-56 h-full rounded-lg mb-4" />
-  )
-}
 
 const StatusCode = ({ statusCode }: { statusCode: number }) => {
   return (
@@ -88,7 +33,7 @@ const ErrorPageTitle = ({
   title?: string
 }) => {
   if (!title) {
-    return getDerpFace()
+    return <Logomark size={56} className="mb-4 text-white/80" />
   }
   return (
     <>
@@ -124,7 +69,7 @@ export const ErrorPage = ({
 
   const descriptionArray = description
     ? description.split('\n')
-    : ['Oh no!  Something went wrong with our flux capacitor']
+    : ['Something went wrong on our side. Refresh the page, or come back in a moment.']
   return (
     <div className="flex h-[100vh] w-full items-center p-6 justify-center gap-12 max-lg:flex-col-reverse max-lg:gap-2 max-md:gap-0">
       <div
@@ -164,12 +109,9 @@ export const ErrorPage = ({
               Refresh
             </Button>
           )}
-          <Link
-            to="https://discord.com/channels/909531430881746974/1151564740255043604"
-            target="_blank"
-          >
+          <Link to={DISCORD_URL} target="_blank" rel="noreferrer">
             <Button variant="ghost" size="lg" className="rounded-full">
-              Contact Support
+              Ask on Discord
             </Button>
           </Link>
         </div>

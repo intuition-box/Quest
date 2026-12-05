@@ -28,11 +28,19 @@ export const GET_VAULT_DETAILS_RESOURCE_ROUTE = '/resources/get-vault-details'
 
 // SPECIAL ATOMS — resolved by label at runtime (never hard-code V2 term ids)
 export const TAG_PREDICATE_LABEL = 'has tag'
-/** Tag that marks an atom as a BuildProof hackathon. */
-export const BUILDPROOF_HACKATHON_TAG = 'BuildProof test'
 /**
- * Predicate of a hackathon submission claim: (Submission, "best entry", Hackathon).
- * The vote page lists every triple with this predicate whose object is the hackathon;
+ * Tag that marks an atom as an Intuition.box quest: (quest, "has tag", QUEST_TAG).
+ * BuildProof hackathons used "BuildProof test"; quests get their own tag so this
+ * app lists only quests.
+ */
+export const QUEST_TAG = 'Intuition.box Quest'
+/**
+ * Predicate of a quest submission claim: (Submission, "best entry", Quest).
+ * The vote page lists every triple with this predicate whose object is the quest;
  * staking FOR / AGAINST a triple is voting for / against that submission.
  */
 export const SUBMISSION_PREDICATE_LABEL = 'best entry'
+
+/** Community links (same as intuition.box/src/lib/shared.ts). */
+export const DISCORD_URL = 'https://discord.gg/0xintuition'
+export const INTUITION_BOX_URL = 'https://intuition.box'

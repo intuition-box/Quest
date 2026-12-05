@@ -37,8 +37,8 @@ const wallets = walletConnectProjectId
 const connectors = connectorsForWallets(
   [{ groupName: 'Wallets', wallets }],
   {
-    appName: 'BuildProof',
-    projectId: walletConnectProjectId || 'buildproof-local',
+    appName: 'Intuition.box Quest',
+    projectId: walletConnectProjectId || 'intuition-box-quest-local',
   },
 )
 

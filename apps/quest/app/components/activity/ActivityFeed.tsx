@@ -46,18 +46,18 @@ function ago(at: Date, now: number) {
 
 const KIND_STYLE: Record<string, { dot: string; icon: string }> = {
   submitted: { dot: 'bg-white/10 text-white', icon: '＋' },
-  'voted-for': { dot: 'bg-blue-500/15 text-blue-300', icon: '↑' },
-  'voted-against': { dot: 'bg-amber-500/15 text-amber-300', icon: '↓' },
+  'voted-for': { dot: 'bg-ib-brand/15 text-ib-brand', icon: '↑' },
+  'voted-against': { dot: 'bg-ib-orange/15 text-ib-orange', icon: '↓' },
   withdrew: { dot: 'bg-white/5 text-white/60', icon: '−' },
-  'flipped-for': { dot: 'bg-blue-500/15 text-blue-300', icon: '⇅' },
-  'flipped-against': { dot: 'bg-amber-500/15 text-amber-300', icon: '⇅' },
+  'flipped-for': { dot: 'bg-ib-brand/15 text-ib-brand', icon: '⇅' },
+  'flipped-against': { dot: 'bg-ib-orange/15 text-ib-orange', icon: '⇅' },
 }
 
 function StatusBadge({ status }: { status: FeedStatus }) {
   const map: Record<FeedStatus, [string, string]> = {
     connecting: ['Connecting…', 'bg-white/40'],
-    live: ['Live', 'bg-emerald-400 motion-safe:animate-pulse'],
-    polling: ['Updating every 10s', 'bg-sky-400'],
+    live: ['Live', 'bg-ib-brand motion-safe:animate-pulse'],
+    polling: ['Updating every 10s', 'bg-ib-teal'],
     error: ['Offline', 'bg-red-400'],
   }
   const [label, dot] = map[status]
@@ -72,12 +72,12 @@ function StatusBadge({ status }: { status: FeedStatus }) {
 function ActivityRow({
   event,
   now,
-  showHackathon,
+  showQuest,
   fresh,
 }: {
   event: ActivityEvent
   now: number
-  showHackathon: boolean
+  showQuest: boolean
   fresh: boolean
 }) {
   const styleKey =
@@ -88,7 +88,7 @@ function ActivityRow({
   const sideLabel = (side?: 'for' | 'against') => (
     <span
       className={
-        side === 'against' ? 'font-medium text-amber-300' : 'font-medium text-blue-300'
+        side === 'against' ? 'font-medium text-ib-orange' : 'font-medium text-ib-brand'
       }
     >
       {side === 'against' ? 'AGAINST' : 'FOR'}
@@ -102,7 +102,7 @@ function ActivityRow({
   return (
     <li
       className={`flex items-start gap-3 rounded-lg px-3 py-3 transition-colors duration-1000 ${
-        fresh ? 'bg-blue-500/10' : ''
+        fresh ? 'bg-ib-brand/10' : ''
       }`}
     >
       <span
@@ -139,15 +139,15 @@ function ActivityRow({
               withdrew their {sideText} vote on {submission}
             </>
           )}
-          {showHackathon && (
+          {showQuest && (
             <>
               {' '}
               in{' '}
               <Link
-                to={`/app/hackathon/${event.hackathon.id}/overview`}
+                to={`/app/quest/${event.quest.id}/overview`}
                 className="text-white/90 underline decoration-white/20 underline-offset-2 hover:decoration-white/60"
               >
-                {event.hackathon.label}
+                {event.quest.label}
               </Link>
             </>
           )}
@@ -176,22 +176,22 @@ function ActivityRow({
 
 /**
  * Live activity feed (submissions, votes, withdrawals).
- * - `hackathonId`: only that hackathon; omit for every BuildProof hackathon
+ * - `questId`: only that quest; omit for every quest
  * - `compact`: short recap (no header, fewer rows) for cards
  */
 export function ActivityFeed({
-  hackathonId,
+  questId,
   limit = 50,
   compact = false,
   title = 'Activity',
 }: {
-  hackathonId?: string
+  questId?: string
   limit?: number
   compact?: boolean
   title?: string
 }) {
   const { events, loading, status, freshIds } = useActivityFeed({
-    hackathonId,
+    questId,
     limit,
   })
   const now = useNow()
@@ -223,9 +223,9 @@ export function ActivityFeed({
         <p className="rounded-lg border border-dashed border-white/10 px-4 py-8 text-center text-sm text-white/55">
           {status === 'error'
             ? 'Activity is unavailable right now. Check your connection and refresh the page.'
-            : hackathonId
-              ? 'No activity yet. Submissions and votes on this hackathon will appear here as they happen.'
-              : 'No activity yet. Submissions and votes on any hackathon will appear here as they happen.'}
+            : questId
+              ? 'No activity yet. Submissions and votes on this quest will appear here as they happen.'
+              : 'No activity yet. Submissions and votes on any quest will appear here as they happen.'}
         </p>
       ) : (
         <ol className="-mx-3 divide-y divide-white/5" aria-live="polite">
@@ -234,7 +234,7 @@ export function ActivityFeed({
               key={e.id}
               event={e}
               now={now}
-              showHackathon={!hackathonId}
+              showQuest={!questId}
               fresh={freshIds.has(e.id)}
             />
           ))}

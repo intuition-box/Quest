@@ -21,7 +21,7 @@
     },
     "outDir": "./build"
   },
-  "include": ["**/*.ts", "**/*.tsx", "tailwind.config.ts"],
+  "include": ["**/*.ts", "**/*.tsx"],
   "exclude": ["node_modules", "build"],
   "references": [
     {

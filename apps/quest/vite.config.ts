@@ -7,16 +7,15 @@ import { defineConfig } from 'vite'
 import envOnly from 'vite-env-only'
 import tsconfigPaths from 'vite-tsconfig-paths'
 
-// TODO: Update this once we figure our the TS issue that vite is throwing
-
 import { themePreset } from '../../packages/1ui/src/styles'
+import { brand } from './brand.tailwind'
 
 installGlobals()
 
 export default defineConfig({
   css: {
     postcss: {
-      plugins: [tailwindcss(themePreset), autoprefixer],
+      plugins: [tailwindcss(brand(themePreset)), autoprefixer],
     },
   },
   plugins: [
@@ -55,5 +54,4 @@ export default defineConfig({
       'mini-svg-data-uri',
     ],
   },
-  assetsInclude: ['**/*.csv'],
 })

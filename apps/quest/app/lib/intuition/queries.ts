@@ -1,7 +1,7 @@
 import { getAddress } from 'viem'
 
 /**
- * Intuition V2 GraphQL documents used by BuildProof, with hand-written result types.
+ * Intuition V2 GraphQL documents used by this app, with hand-written result types.
  *
  * V1 → V2 cheatsheet:
  *  - `id` / `vault_id` (numeric)  → `term_id` (bytes32 hex string)
@@ -106,7 +106,7 @@ export type TripleWithPositions = {
 
 /**
  * Triples matching `$where`, each with its subject's own outgoing triples
- * (used to read hackathon metadata: starts_on, ends_on, prizes…).
+ * (used to read quest metadata: starts_on, ends_on, prizes…).
  */
 export const GET_TRIPLES_DETAILED = /* GraphQL */ `
   query GetTriplesDetailed(
@@ -348,7 +348,7 @@ export const sharesOf = (positions: PositionLite[] | null | undefined) =>
   (positions ?? []).reduce((acc, p) => acc + BigInt(p.shares), 0n)
 
 /** All documents, for schema validation scripts. */
-/** Number of triples with a given predicate pointing at an object (e.g. a hackathon's submissions). */
+/** Number of triples with a given predicate pointing at an object (e.g. a quest's submissions). */
 export const COUNT_TRIPLES_TO_OBJECT = /* GraphQL */ `
   query CountTriplesToObject($objectId: String!, $predicateLabel: String!) {
     triples_aggregate(

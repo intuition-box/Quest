@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { HACKATHON_TRIPLES_ORDER_BY } from '@lib/hooks/useHackathonTriples'
+import { QUEST_TRIPLES_ORDER_BY } from '@lib/hooks/useQuestTriples'
 import {
   GET_TRIPLES_WITH_POSITIONS,
   positionsAddress,
@@ -59,7 +59,7 @@ const VotePage = () => {
       // Ordering by position counts / market cap over ALL V2 triples takes
       // 15-60s (indexer timeouts): without a filter, show the newest instead.
       orderBy: searchConditions.length
-        ? HACKATHON_TRIPLES_ORDER_BY
+        ? QUEST_TRIPLES_ORDER_BY
         : [{ created_at: 'desc' }],
     },
   )
@@ -101,14 +101,14 @@ const VotePage = () => {
 
   // Loading state
   if (isLoading) {
-    return <div className="p-4">Loading triples data...</div>
+    return <div className="p-4">Loading entries…</div>
   }
 
   // Error state
   if (error) {
     return (
-      <div className="p-4 text-red-500">
-        Error loading triples: {(error as Error).message}
+      <div className="p-4 text-ib-red">
+        Entries couldn’t be loaded: {(error as Error).message}
       </div>
     )
   }
@@ -127,7 +127,7 @@ const VotePage = () => {
           userAddress={userAddress}
         />
       ) : (
-        <div className="p-4 text-gray-400">No claims found.</div>
+        <div className="p-4 text-white/50">No claims found.</div>
       )}
     </div>
   )

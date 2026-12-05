@@ -74,7 +74,7 @@ export const StakeDistribution = ({
   const { authenticated, login } = useAuth()
   const { data: protocolConfig } = useProtocolConfig()
 
-  // Total amount (in TRUST) the user wants to have staked on this hackathon.
+  // Total amount (in TRUST) the user wants to have staked on this quest.
   // Starts at the value of their existing positions.
   const [ethAmount, setEthAmount] = useState(() => {
     const total = totalUserStake(triplesData?.triples ?? [])

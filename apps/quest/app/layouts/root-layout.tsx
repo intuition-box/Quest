@@ -15,7 +15,7 @@ import {
 import { useAuth } from '@lib/hooks/useAuth'
 import { Link } from '@remix-run/react'
 
-import buildproofLogo from '../assets/svg/buildproof-logo.svg'
+import { Logomark, ProductBadge, Wordmark } from '../components/brand'
 import { AuthButton } from '../components/auth-button'
 
 interface RootLayoutProps {
@@ -31,9 +31,10 @@ const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
         <SidebarLayoutNav>
           <SidebarLayoutNavHeader>
             <SidebarLayoutNavHeaderButton
-              imgLogo={<img src={buildproofLogo} alt="BuildProof Logo" />}
-              textLogo={<span>BuildProof</span>}
-              productLogo={<span>Dapp</span>}
+              aria-label="Intuition.box Quest"
+              imgLogo={<Logomark size={26} className="shrink-0 text-white" />}
+              textLogo={<Wordmark className="text-lg" />}
+              productLogo={<ProductBadge />}
             />
             {/* mobile: wallet button in the top bar, next to the menu toggle */}
             <div className="ml-auto mr-1 shrink-0 min-[1100px]:hidden">
@@ -42,36 +43,21 @@ const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
           </SidebarLayoutNavHeader>
           <SidebarLayoutNavBody>
             <Link to="/app">
-              <SidebarNavItem iconName={IconName.layoutGrid} label="Home" />
+              <SidebarNavItem iconName={IconName.layoutGrid} label="Quests" />
             </Link>
             <Link to="/app/activity">
               <SidebarNavItem iconName={IconName.lightningBolt} label="Activity" />
             </Link>
             <Link to="/app/vote-list">
-              <SidebarNavItem iconName={IconName.medal} label="Vote List" />
+              <SidebarNavItem iconName={IconName.squareChecklist} label="All claims" />
             </Link>
             {/* wallet actions: only once connected */}
             {authenticated && (
               <>
-                <Link to="/app/submit-project">
+                <Link to="/app/new-quest">
                   <SidebarNavItem
-                    iconName={IconName.medal}
-                    label="Submit Project"
-                  />
-                </Link>
-                <Link to="/app/submit-hackathon">
-                  <SidebarNavItem
-                    iconName={IconName.medal}
-                    label="Submit Hackathon"
-                  />
-                </Link>
-                <Link to="/app/verify">
-                  <SidebarNavItem iconName={IconName.medal} label="Verify" />
-                </Link>
-                <Link to="/app/profile">
-                  <SidebarNavItem
-                    iconName={IconName.personCircle}
-                    label="Profile"
+                    iconName={IconName.circlePlus}
+                    label="New quest"
                   />
                 </Link>
               </>

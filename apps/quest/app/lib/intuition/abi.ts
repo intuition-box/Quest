@@ -1,7 +1,7 @@
 import { parseAbi } from 'viem'
 
 /**
- * Intuition V2 MultiVault ABI (subset used by BuildProof).
+ * Intuition V2 MultiVault ABI (subset used by this app).
  * Fragments verified against the V2 contracts (intuition skill).
  * All term / atom / triple IDs are bytes32.
  */

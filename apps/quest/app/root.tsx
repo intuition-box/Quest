@@ -1,7 +1,12 @@
 import Providers from '@client/providers'
 import { ClientHintCheck, getHints } from '@lib/utils/client-hints'
 import { useNonce } from '@lib/utils/nonce-provider'
-import { json, LoaderFunctionArgs, type MetaFunction } from '@remix-run/node'
+import {
+  json,
+  LoaderFunctionArgs,
+  type LinksFunction,
+  type MetaFunction,
+} from '@remix-run/node'
 import {
   isRouteErrorResponse,
   Links,
@@ -32,40 +37,48 @@ import RootLayout from './layouts/root-layout'
 
 // GraphQL: Intuition V2 indexer, see @lib/intuition (endpoint chosen by deploy env).
 
+const SITE_URL = 'https://quest.dao.intuition.box'
+const TITLE = 'Intuition.box Quest'
+const DESCRIPTION =
+  'One quest every week. Members take it on, and the community picks the winners and splits the reward, on the Intuition graph.'
+const OG_IMAGE = `${SITE_URL}/og.png`
+
 export const meta: MetaFunction<typeof loader> = ({ data }) => {
   return [
-    { title: data ? 'Intuition Template' : 'Error | Intuition Template' },
-    {
-      name: 'description',
-      content: `Intuition is an ecosystem of technologies composing a universal and permissionless knowledge graph, capable of handling both objective facts and subjective opinions - delivering superior data for intelligences across the spectrum, from human to artificial.`,
-    },
-    {
-      property: 'og:image',
-      content:
-        'https://res.cloudinary.com/dfpwy9nyv/image/upload/f_auto,q_auto/v1/Portal%20Assets/Site%20Metadata/site-og-image',
-    },
-    { property: 'og:site_name', content: 'Intuition Template' },
+    { title: data ? TITLE : `Error | ${TITLE}` },
+    { name: 'description', content: DESCRIPTION },
+    { name: 'theme-color', content: '#09090b' },
+    { property: 'og:type', content: 'website' },
+    { property: 'og:url', content: SITE_URL },
+    { property: 'og:site_name', content: 'Intuition.box' },
+    { property: 'og:title', content: TITLE },
+    { property: 'og:description', content: DESCRIPTION },
+    { property: 'og:image', content: OG_IMAGE },
+    { property: 'og:image:width', content: '1200' },
+    { property: 'og:image:height', content: '630' },
     { property: 'og:locale', content: 'en_US' },
-    {
-      name: 'twitter:image',
-      content:
-        'https://res.cloudinary.com/dfpwy9nyv/image/upload/f_auto,q_auto/v1/Portal%20Assets/Site%20Metadata/site-og-image',
-    },
-    {
-      name: 'twitter:card',
-      content: 'summary_large_image',
-    },
-    {
-      name: 'twitter:title',
-      content: 'Intuition Explorer',
-    },
-    {
-      name: 'twitter:description',
-      content: 'Bringing trust to trustless systems.',
-    },
-    { name: 'twitter:site', content: '@0xIntuition' },
+    { name: 'twitter:card', content: 'summary_large_image' },
+    { name: 'twitter:title', content: TITLE },
+    { name: 'twitter:description', content: DESCRIPTION },
+    { name: 'twitter:image', content: OG_IMAGE },
   ]
 }
+
+export const links: LinksFunction = () => [
+  { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
+  { rel: 'icon', href: '/brand/icon-dark.svg', type: 'image/svg+xml' },
+  { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+  { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
+  {
+    rel: 'preconnect',
+    href: 'https://fonts.gstatic.com',
+    crossOrigin: 'anonymous',
+  },
+  {
+    rel: 'stylesheet',
+    href: 'https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&display=swap',
+  },
+]
 
 export async function loader({ request }: LoaderFunctionArgs) {
   return json({

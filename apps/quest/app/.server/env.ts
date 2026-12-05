@@ -9,12 +9,13 @@ export const featureFlagsSchema = z.object({
 const schema = z.object({
   NODE_ENV: z.enum(['production', 'development'] as const), // remix only has development (local) and production (deployed)
   DEPLOY_ENV: z.enum(['production', 'staging', 'development'] as const), // based on the environment context
-  API_URL: z.string(),
+  /** legacy Intuition V1 REST API: not used, kept optional for old deploy configs */
+  API_URL: z.string().optional(),
   WALLETCONNECT_PROJECT_ID: z.string(),
   /** optional: Ethereum mainnet RPC for ENS + ETH price feed (server only) */
   ALCHEMY_MAINNET_RPC_URL: z.string().optional(),
   ORIGIN_URL: z.string(),
-  GTM_TRACKING_ID: z.string(),
+  GTM_TRACKING_ID: z.string().optional(),
   featureFlagsSchema,
 })
 

@@ -9,7 +9,7 @@ import {
 } from './queries'
 
 /**
- * Canonical atom for a label (predicates like "has tag", tags like "BuildProof test").
+ * Canonical atom for a label (predicates like "has tag", tags like "Intuition.box Quest").
  *
  * Intuition skill rule: never hard-code predicate ids. Among atoms with the exact
  * label, prefer any non-TextObject (structured / IPFS-pinned) atom, most used first;

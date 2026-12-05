@@ -1,4 +1,4 @@
-import type { Prize } from '@components/submit-hackathon/prize-distribution'
+import type { Prize } from '@components/new-quest/prize-distribution'
 
 // Un triple simple
 interface Triple {
@@ -41,18 +41,18 @@ interface NestedTriple {
       }
 }
 
-// Les triples pour un hackathon
-export const hackathonTriples = (
-  hackathonTitle: string,
+// Les triples pour un quest
+export const questTriples = (
+  questTitle: string,
   totalCashPrize: number,
   prizes: Prize[],
   startDate: string,
   endDate: string,
 ): (Triple | NestedTriple)[] => [
-  // Triple principal : hackathon -> prix total
+  // Triple principal : quest -> prix total
   {
     subject: {
-      label: hackathonTitle,
+      label: questTitle,
       id: '',
     },
     predicate: {
@@ -84,7 +84,7 @@ export const hackathonTriples = (
   // Triple pour la date de début (utilise le triple principal comme sujet)
   {
     subject: {
-      subject: hackathonTitle,
+      subject: questTitle,
       predicate: 'Total Cash Prize',
       object: totalCashPrize,
       id: '',
@@ -102,7 +102,7 @@ export const hackathonTriples = (
   // Triple pour la date de fin (utilise le triple principal comme sujet)
   {
     subject: {
-      subject: hackathonTitle,
+      subject: questTitle,
       predicate: 'Total Cash Prize',
       object: totalCashPrize,
       id: '',
@@ -122,7 +122,7 @@ export const hackathonTriples = (
     (prize) =>
       ({
         subject: {
-          subject: hackathonTitle,
+          subject: questTitle,
           predicate: 'Total Cash Prize',
           object: totalCashPrize,
           id: '',

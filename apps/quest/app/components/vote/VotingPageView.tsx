@@ -213,10 +213,10 @@ export const VotingPageView = ({
                   }
                   positionDirection={item.positionDirection}
                   onStakeForClick={() =>
-                    console.log('Vote FOR project', item.subject)
+                    console.log('Vote FOR entry', item.subject)
                   }
                   onStakeAgainstClick={() =>
-                    console.log('Vote AGAINST project', item.subject)
+                    console.log('Vote AGAINST entry', item.subject)
                   }
                 >
                   <div className="flex w-full min-w-0 flex-col gap-4">
@@ -284,7 +284,7 @@ export const VotingPageView = ({
                 size="lg"
                 disabled={!canSubmit || isSubmitting}
                 onClick={handleSubmit}
-                className="w-full max-w-sm rounded-full bg-[#1A1A1A] px-6 text-gray-400 sm:w-auto sm:min-w-64"
+                className="w-full max-w-sm rounded-full bg-[#1A1A1A] px-6 text-white/50 sm:w-auto sm:min-w-64"
               >
                 {isSubmitting
                   ? 'Updating…'
@@ -295,7 +295,7 @@ export const VotingPageView = ({
               </Button>
             </div>
 
-            <div className="flex items-center justify-center text-sm text-gray-400 sm:justify-between">
+            <div className="flex items-center justify-center text-sm text-white/50 sm:justify-between">
               <div className="hidden sm:block">{data.length} claims found</div>
               <div className="flex items-center">
                 <span className="mr-4 hidden sm:inline">Rows per page</span>

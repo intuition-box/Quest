@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import {
-  BUILDPROOF_HACKATHON_TAG,
+  QUEST_TAG,
   SUBMISSION_PREDICATE_LABEL,
   TAG_PREDICATE_LABEL,
 } from '@consts/general'
@@ -32,7 +32,7 @@ export interface ActivityEvent {
   txHash: string
   account: { id: string; label: string; image: string | null }
   submission: { id: string; label: string; image: string | null }
-  hackathon: { id: string; label: string }
+  quest: { id: string; label: string }
   /** assets moved, in wei (initial stake for a submission) */
   amount: bigint
 }
@@ -41,11 +41,11 @@ export type FeedStatus = 'connecting' | 'live' | 'polling' | 'error'
 
 const POLL_MS = 10_000
 
-/** Claim filter: one hackathon's submissions, or every BuildProof hackathon's. */
-const submissionFilter = (hackathonId?: string) =>
-  hackathonId
+/** Claim filter: one quest's submissions, or every quest's. */
+const submissionFilter = (questId?: string) =>
+  questId
     ? {
-        object_id: { _eq: hackathonId },
+        object_id: { _eq: questId },
         predicate: { label: { _eq: SUBMISSION_PREDICATE_LABEL } },
       }
     : {
@@ -53,7 +53,7 @@ const submissionFilter = (hackathonId?: string) =>
         object: {
           as_subject_triples: {
             predicate: { label: { _eq: TAG_PREDICATE_LABEL } },
-            object: { label: { _eq: BUILDPROOF_HACKATHON_TAG } },
+            object: { label: { _eq: QUEST_TAG } },
           },
         },
       }
@@ -100,7 +100,7 @@ function merge(
         label: triple.subject.label,
         image: triple.subject.image,
       },
-      hackathon: { id: triple.object.term_id, label: triple.object.label },
+      quest: { id: triple.object.term_id, label: triple.object.label },
       amount: BigInt(s.delta),
     })
   }
@@ -114,7 +114,7 @@ function merge(
       txHash: t.transaction_hash,
       account: accountOf(t.creator),
       submission: { id: t.subject.term_id, label: t.subject.label, image: t.subject.image },
-      hackathon: { id: t.object.term_id, label: t.object.label },
+      quest: { id: t.object.term_id, label: t.object.label },
       amount: initialStake.get(`${t.transaction_hash}:${t.term_id}`) ?? 0n,
     })
   }
@@ -150,7 +150,7 @@ function groupFlips(events: ActivityEvent[]): ActivityEvent[] {
         e.kind === 'withdrew' &&
         e.account.id.toLowerCase() === vote.account.id.toLowerCase() &&
         e.submission.id === vote.submission.id &&
-        e.hackathon.id === vote.hackathon.id &&
+        e.quest.id === vote.quest.id &&
         e.side !== vote.side &&
         vote.at.getTime() - e.at.getTime() >= 0 &&
         vote.at.getTime() - e.at.getTime() <= FLIP_WINDOW_MS,
@@ -172,17 +172,17 @@ function groupFlips(events: ActivityEvent[]): ActivityEvent[] {
 }
 
 /**
- * Live activity for one hackathon (`hackathonId`) or all BuildProof
- * hackathons: submissions, votes and withdrawals, newest first.
+ * Live activity for one quest (`questId`) or all
+ * quests: submissions, votes and withdrawals, newest first.
  * Uses GraphQL subscriptions over websocket (Hasura live queries re-send the
  * result on every change); falls back to polling if the socket fails.
  * `freshIds` = events that arrived after the first load (for highlighting).
  */
 export function useActivityFeed({
-  hackathonId,
+  questId,
   limit = 50,
 }: {
-  hackathonId?: string
+  questId?: string
   limit?: number
 }) {
   const [signals, setSignals] = useState<ActivitySignal[] | null>(null)
@@ -190,7 +190,7 @@ export function useActivityFeed({
   const [status, setStatus] = useState<FeedStatus>('connecting')
   const [error, setError] = useState<unknown>(null)
 
-  const claim = useMemo(() => submissionFilter(hackathonId), [hackathonId])
+  const claim = useMemo(() => submissionFilter(questId), [questId])
 
   useEffect(() => {
     if (typeof window === 'undefined') return

@@ -5,7 +5,8 @@ import { Text } from '@0xintuition/buildproof_ui'
 import { useAuth } from '@lib/hooks/useAuth'
 import { ConnectButton } from '@rainbow-me/rainbowkit'
 import { Link, useNavigate, useSearchParams } from '@remix-run/react'
-import { PATHS } from 'app/consts'
+import { Logomark } from '@components/brand'
+import { DISCORD_URL, PATHS } from 'app/consts'
 
 function safeRedirect(target: string | null) {
   // Only allow same-origin relative paths.
@@ -33,25 +34,27 @@ export default function Login() {
       <div className="flex flex-col justify-between h-screen w-full p-8">
         {/* spacer: keeps the sign-in block vertically centred */}
         <div aria-hidden />
-        <div className="flex flex-col items-center">
+        <div className="flex flex-col items-center text-center">
+          <Logomark size={40} className="mb-6 text-white" />
           <Text variant="heading4" weight="semibold" className="mb-4">
-            Sign in to BuildProof
+            Sign in to Intuition.box Quest
           </Text>
           <Text variant="body" className="text-secondary-foreground/60 mb-10">
-            Connect your wallet to get started
+            Connect your wallet to submit entries and vote.
           </Text>
           <ConnectButton showBalance={false} />
         </div>
         <div className="flex items-center justify-center max-sm:flex-col max-sm:gap-2 max-sm:items-center max-sm:text-center gap-1">
           <Text variant="body" className="text-secondary-foreground/60">
-            Have a question or need help resolving an issue?
+            Have a question or need help?
           </Text>
           <Link
-            to="https://discord.com/channels/909531430881746974/1151564740255043604"
+            to={DISCORD_URL}
             target="_blank"
+            rel="noreferrer"
             className="text-base text-foreground/70 hover:text-foreground/90"
           >
-            Contact Support
+            Ask on Discord
           </Link>
         </div>
       </div>

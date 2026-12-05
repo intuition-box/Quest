@@ -14,7 +14,7 @@ export function AdminRoute({ children }: AdminRouteProps) {
   if (isLoading) {
     return (
       <div className="p-6">
-        <Text>Vérification des permissions...</Text>
+        <Text>Checking your permissions…</Text>
       </div>
     )
   }
@@ -22,8 +22,8 @@ export function AdminRoute({ children }: AdminRouteProps) {
   if (error) {
     return (
       <div className="p-6">
-        <Text className="text-red-500">
-          Erreur lors de la vérification des permissions: {error.message}
+        <Text className="text-ib-red">
+          Your permissions couldn’t be checked: {error.message}
         </Text>
       </div>
     )

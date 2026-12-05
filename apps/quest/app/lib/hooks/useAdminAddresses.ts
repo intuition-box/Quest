@@ -12,7 +12,7 @@ interface UserData {
   domains: Domain[]
 }
 
-/** BuildProof user/role API. Configurable; defaults to the historical host. */
+/** User/role API (admins per domain). Configurable; defaults to the historical host. */
 export const ADMIN_API_URL: string =
   (import.meta.env?.VITE_ADMIN_API_URL as string | undefined) ||
   'http://217.154.8.211/api/users'

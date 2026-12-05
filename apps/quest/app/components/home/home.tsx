@@ -1,241 +1,193 @@
-import React, { ChangeEvent, useState } from 'react'
+import { ChangeEvent, useState } from 'react'
 
-import {
-  HackathonCard,
-  Input,
-  ListGrid,
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-  Tags,
-  TagsContent,
-  TagWithValue,
-  Text,
-} from '@0xintuition/buildproof_ui'
+import { Input } from '@0xintuition/buildproof_ui'
 
-import { useAdminAddresses } from '../../lib/hooks/useAdminAddresses'
-import { Hackathon, useHackathons } from '../../lib/hooks/useHackathons'
+import { Logomark } from '@components/brand'
+import { QuestCard } from '@components/quest/QuestCard'
+import { useAdminAddresses } from '@lib/hooks/useAdminAddresses'
+import { useQuests, type Quest } from '@lib/hooks/useQuests'
+import { Link } from '@remix-run/react'
 
-type HackathonStatus = 'past' | 'upcoming' | 'ongoing'
-const DEFAULT_PAGE_SIZE = 16
+type Filter = 'all' | Quest['status']
+
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'ongoing', label: 'Live' },
+  { value: 'upcoming', label: 'Upcoming' },
+  { value: 'past', label: 'Ended' },
+]
+
+const HOW = [
+  {
+    title: 'One quest a week',
+    body: 'A new quest goes live every week, open to the whole Intuition.box community.',
+  },
+  {
+    title: 'Take it on',
+    body: 'Submit your entry before the quest ends. Every entry becomes a claim on the Intuition graph.',
+  },
+  {
+    title: 'The community decides',
+    body: 'Members vote on the entries. The community vote decides the three winners.',
+  },
+]
 
 export function Home() {
-  const [currentPage, setCurrentPage] = useState(1)
-  const [statusFilter, setStatusFilter] = useState<'all' | HackathonStatus>(
-    'all',
-  )
-  const [searchQuery, setSearchQuery] = useState('')
+  const [filter, setFilter] = useState<Filter>('all')
+  const [search, setSearch] = useState('')
 
   const { adminAddresses, isLoading: isLoadingAdmins } = useAdminAddresses()
   const {
-    hackathons,
-    isLoading: isLoadingHackathons,
+    quests,
+    isLoading: isLoadingQuests,
     error,
-  } = useHackathons(adminAddresses, { enabled: !isLoadingAdmins })
+  } = useQuests(adminAddresses, { enabled: !isLoadingAdmins })
 
-  const filteredHackathons = hackathons.filter((hackathon) => {
-    const matchesStatus =
-      statusFilter === 'all' || hackathon.status === statusFilter
-    const matchesSearch =
-      hackathon.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      hackathon.description.toLowerCase().includes(searchQuery.toLowerCase())
-
-    return matchesStatus && matchesSearch
-  })
-
-  const totalPages = Math.ceil(filteredHackathons.length / DEFAULT_PAGE_SIZE)
-  const paginatedHackathons = filteredHackathons.slice(
-    (currentPage - 1) * DEFAULT_PAGE_SIZE,
-    currentPage * DEFAULT_PAGE_SIZE,
+  const q = search.toLowerCase()
+  const visible = quests.filter(
+    (quest) =>
+      (filter === 'all' || quest.status === filter) &&
+      (quest.title.toLowerCase().includes(q) ||
+        quest.description.toLowerCase().includes(q)),
   )
-
-  const tagCounts = filteredHackathons
-    .flatMap((h) => h.tags)
-    .reduce(
-      (acc, tag) => {
-        acc[tag] = (acc[tag] || 0) + 1
-        return acc
-      },
-      {} as Record<string, number>,
-    )
-
-  const handleStatusChange = (value: string) => {
-    setStatusFilter(value as 'all' | HackathonStatus)
-  }
-
-  const handleSearchChange = (e: ChangeEvent<HTMLInputElement>) => {
-    setSearchQuery(e.target.value)
-  }
-
-  const handleLikeToggle = (index: number) => {
-    console.log(`Toggled like for hackathon at index ${index}`)
-  }
-
-  if (isLoadingAdmins || isLoadingHackathons) {
-    return (
-      <div className="p-6 w-full">
-        <Text variant="h1" className="font-bold">
-          Available Hackathons
-        </Text>
-        <div className="mt-4">
-          <Text>Loading hackathons...</Text>
-        </div>
-      </div>
-    )
-  }
-
-  if (error) {
-    console.error('Error loading hackathons:', error)
-    return (
-      <div className="p-6 w-full">
-        <Text variant="h1" className="font-bold">
-          Available Hackathons
-        </Text>
-        <div className="mt-4 text-red-500">
-          <Text>Could not load hackathons. Please try again later.</Text>
-        </div>
-      </div>
-    )
-  }
-
-  if (hackathons.length === 0) {
-    return (
-      <div className="p-6 w-full">
-        <Text variant="h1" className="font-bold">
-          Available Hackathons
-        </Text>
-        <div className="mt-8 flex flex-col items-center gap-2 text-center">
-          <Text variant="headline">No hackathons yet</Text>
-          <Text className="text-secondary">
-            Hackathons published on BuildProof will appear here.
-          </Text>
-        </div>
-      </div>
-    )
-  }
+  const loading = isLoadingAdmins || isLoadingQuests
 
   return (
-    <div className="p-6 w-full">
-      <div className="flex flex-col gap-6">
-        <Text variant="h1" className="font-bold">
-          Available Hackathons
-        </Text>
+    <div className="w-full pb-16">
+      <Hero />
 
-        <div className="flex gap-4 flex-wrap">
-          <div className="w-[200px]">
-            <Select onValueChange={handleStatusChange}>
-              <SelectTrigger>
-                <SelectValue placeholder="Filter by status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectLabel>Status</SelectLabel>
-                  <SelectItem value="all">All</SelectItem>
-                  <SelectItem value="upcoming">Upcoming</SelectItem>
-                  <SelectItem value="ongoing">Ongoing</SelectItem>
-                  <SelectItem value="past">Past</SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="w-[300px]">
-            <Input
-              type="text"
-              placeholder="Search hackathons..."
-              value={searchQuery}
-              onChange={handleSearchChange}
-            />
+      <section className="mt-12" aria-labelledby="quests-title">
+        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <h2
+            id="quests-title"
+            className="text-2xl font-semibold tracking-tight text-white"
+          >
+            Quests
+          </h2>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div
+              className="flex rounded-full border border-white/10 bg-ib-card p-1"
+              role="radiogroup"
+              aria-label="Filter quests by status"
+            >
+              {FILTERS.map((f) => (
+                <button
+                  key={f.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={filter === f.value}
+                  onClick={() => setFilter(f.value)}
+                  className={`rounded-full px-3.5 py-1.5 text-sm transition-colors ${
+                    filter === f.value
+                      ? 'bg-white/10 text-white'
+                      : 'text-white/55 hover:text-white'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <div className="sm:w-64">
+              <Input
+                type="search"
+                placeholder="Search quests…"
+                value={search}
+                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                  setSearch(e.target.value)
+                }
+                aria-label="Search quests"
+              />
+            </div>
           </div>
         </div>
 
-        {Object.keys(tagCounts).length > 0 && (
-          <div className="w-full">
-            <Tags>
-              <TagsContent numberOfTags={Object.keys(tagCounts).length}>
-                {Object.entries(tagCounts).map(([tag, count]) => (
-                  <TagWithValue key={tag} label={tag} value={count} />
-                ))}
-              </TagsContent>
-            </Tags>
-          </div>
-        )}
-
-        {filteredHackathons.length === 0 && (
-          <Text className="text-secondary">
-            No hackathons match your filters.
-          </Text>
-        )}
-
-        <ListGrid>
-          {paginatedHackathons.map((hackathon, index) => (
-            <a
-              key={hackathon.id}
-              href={`/app/hackathon/${hackathon.id}/overview`}
-              className="block transition-transform hover:scale-105"
-              onClick={(e) => {
-                if (
-                  e.target instanceof HTMLElement &&
-                  e.target.closest('.like-button')
-                ) {
-                  e.preventDefault()
-                }
-              }}
-            >
-              <HackathonCard
-                {...hackathon}
-                onLikeToggle={() => handleLikeToggle(index)}
-              />
-            </a>
-          ))}
-        </ListGrid>
-
-        {totalPages > 1 && (
-          <Pagination>
-            <PaginationContent>
-              <PaginationItem>
-                <PaginationPrevious
-                  href="#"
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  disabled={currentPage === 1}
+        <div className="mt-6">
+          {loading ? (
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="h-80 animate-pulse rounded-2xl border border-white/10 bg-ib-card"
                 />
-              </PaginationItem>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map(
-                (page) => (
-                  <PaginationItem key={page}>
-                    <PaginationLink
-                      href="#"
-                      onClick={() => setCurrentPage(page)}
-                      isActive={currentPage === page}
-                    >
-                      {page}
-                    </PaginationLink>
-                  </PaginationItem>
-                ),
-              )}
-              <PaginationItem>
-                <PaginationNext
-                  href="#"
-                  onClick={() =>
-                    setCurrentPage((p) => Math.min(totalPages, p + 1))
-                  }
-                  disabled={currentPage === totalPages}
-                />
-              </PaginationItem>
-            </PaginationContent>
-          </Pagination>
-        )}
+              ))}
+            </div>
+          ) : error ? (
+            <Empty
+              title="Quests couldn’t be loaded"
+              body="Check your connection and refresh the page."
+            />
+          ) : quests.length === 0 ? (
+            <Empty
+              title="The first quest is coming"
+              body="Quests start in December. The first one will appear here as soon as it goes live."
+            />
+          ) : visible.length === 0 ? (
+            <Empty
+              title="No quest matches"
+              body="Try another filter or search term."
+            />
+          ) : (
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {visible.map((quest) => (
+                <Link
+                  key={quest.id}
+                  to={`/app/quest/${quest.id}/overview`}
+                  className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60"
+                >
+                  <QuestCard quest={quest} />
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function Hero() {
+  return (
+    <header className="relative isolate">
+      <div
+        aria-hidden
+        className="bg-hero-glow-mint pointer-events-none absolute inset-x-0 -top-24 -z-10 h-[900px] [mask-image:linear-gradient(to_bottom,black_55%,transparent)]"
+      />
+      <div className="mx-auto max-w-3xl pt-10 text-center md:pt-16">
+        <Logomark size={44} className="mx-auto text-white" />
+        <h1 className="ib-title mt-6 pb-2 text-5xl font-bold leading-tight tracking-tight md:text-6xl">
+          Intuition.box Quest
+        </h1>
+        <p className="mx-auto mt-3 max-w-xl text-lg leading-relaxed text-ib-text">
+          One quest every week, $250 for three winners. Take it on, and let the
+          community decide who wins.
+        </p>
       </div>
+
+      <ol className="mx-auto mt-10 grid max-w-4xl gap-4 md:grid-cols-3">
+        {HOW.map((step, i) => (
+          <li
+            key={step.title}
+            className="rounded-2xl border border-white/10 bg-ib-card/80 p-5 backdrop-blur"
+          >
+            <span className="grid h-7 w-7 place-items-center rounded-full bg-ib-brand/10 text-sm font-semibold text-ib-brand">
+              {i + 1}
+            </span>
+            <h3 className="mt-3 font-semibold text-white">{step.title}</h3>
+            <p className="mt-1 text-sm leading-relaxed text-ib-text">
+              {step.body}
+            </p>
+          </li>
+        ))}
+      </ol>
+    </header>
+  )
+}
+
+function Empty({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-white/10 px-6 py-14 text-center">
+      <p className="text-lg font-semibold text-white">{title}</p>
+      <p className="mt-1 text-sm text-ib-text">{body}</p>
     </div>
   )
 }

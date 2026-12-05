@@ -4,17 +4,10 @@ export const PATHS = {
   APP: '/app',
   // General
   LOGIN: '/login',
-  // Hackathon
-  SUBMIT_HACKATHON: '/app/submit-hackathon',
-  SUBMIT_HACKATHON_REFACTOR: '/app/submit-hackathon-refactor',
-  // Profile
-  PROFILE: '/app/profile',
+  // Quest
+  NEW_QUEST: '/app/new-quest',
   // Vote
   VOTE: '/app/vote',
-  // Project
-  SUBMIT_PROJECT: '/app/submit-project',
-  // Verify
-  VERIFY: '/app/verify',
-  // Hackathon
-  HACKATHON: '/app/hackathon',
+  // Quest
+  QUEST: '/app/quest',
 }

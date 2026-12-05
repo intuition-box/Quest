@@ -18,7 +18,7 @@ import { multivaultV2Abi } from './abi'
 import { INTUITION } from './network'
 
 /**
- * Intuition V2 MultiVault access for BuildProof.
+ * Intuition V2 MultiVault access for this app.
  *
  * Rules (intuition skill):
  *  - creation is batch-only; each assets[i] ≥ atom/triple cost; msg.value = Σ assets

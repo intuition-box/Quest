@@ -27,7 +27,7 @@ export const CurrencyToggle = ({
       <div className="flex min-w-0 items-center gap-2 rounded-lg border border-white/20 p-4">
         <span className="text-sm text-white">
           Your total stake
-          <br className="hidden sm:block" /> for this hackathon
+          <br className="hidden sm:block" /> for this quest
         </span>
         <div className="ml-auto w-[110px] min-w-0 shrink sm:w-[120px]">
           <Input
@@ -56,7 +56,7 @@ export const CurrencyToggle = ({
           </div>
           <div className="w-full bg-white/10 h-2 rounded-sm overflow-hidden flex-shrink-0">
             <div
-              className="h-full bg-blue-500 transition-all duration-300"
+              className="h-full bg-ib-brand transition-all duration-300"
               style={{ width: `${totalAbsoluteValue}%` }}
             />
           </div>

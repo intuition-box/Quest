@@ -1,54 +1,59 @@
-# Welcome to the Intuition TypeScript Monorepo
+# Intuition.box Quest
 
-Intuition is the **trust protocol** bringing human trust to trustless systems. We are an ecosystem of technologies composing a universal and permissionless knowledge graph.
+One quest every week, $250 for three winners. Members take it on, and the community
+decides who wins, on the Intuition graph.
 
-We're using a monorepo to organize the development of our ecosystem. Our monorepo will eventually be open to community contributors, but right now we're focusing on scaffolding, architecture, and establishing patterns.
+Live: https://quest.dao.intuition.box · Explainer: https://explainer.dao.intuition.box
 
-## Monorepo Structure
+Forked from [BuildProof](https://github.com/intuition-box/BuildProof) (hackathon
+voting on Intuition) and reworked for the Intuition.box Quest.
 
-Our monorepo uses [pnpm](https://pnpm.io/) and [Nx](https://nx.dev/) and is organized into `apps` and `packages`. Our `apps` folder contains our core applications. We'll be expanding our monorepo to include additional apps and our starter templates. Our `packages` folder contains our utilities and libraries that will eventually be published and available to the community and larger ecosystem.
+## How it works
 
-Each app and package has it's own README with instructions for getting up and running.
+Everything is a claim on [Intuition](https://intuition.systems):
 
-### Apps
+- **A quest** is an atom tagged `(quest, "has tag", "Intuition.box Quest")`, with
+  `starts_on`, `ends_on`, `total cash prize` and one claim per winning place
+  (`First Place`, `Second Place`, `Third Place`).
+- **An entry** is the claim `(entry, "best entry", quest)`.
+- **Voting** is staking FOR or AGAINST an entry's claim.
 
-- [Portal](./apps/portal/) is the first core application in our new monorepo. The Portal README contains additional information and details about how to get started.
-- [Data Populator](./apps/data-populator/) is an app for bulk creation of atom data. The Data Populator README contains additional information.
-- [Template](./apps/template) is an opionionated template for our core app development stack.
+The tag and predicate labels live in `apps/quest/app/consts/general.ts`.
 
-### Packages
+## Repository
 
-- [1ui Component Library](./packages/1ui/) is the first package in our new monorepo. This is our core component library that also includes a Storybook instance. The 1ui README contains additional information.
-- [api](./packages/api/) is the REST API interaction layer of Intuition.
-- [graphql](./packages/graphql/) is the SDK for the GraphQL interaction layer of Intuition containing hooks, queries, and other utilities.
-- [protocol](./packages/protocol/) is the onchain interactions (ABIs, bytecode) SDK.
-- [sdk](./packages/sdk/) contains high level logic that combines both on-chain and off-chain interactions. Coming Soon!
+A small bun workspace:
 
-## Getting Started
+| Path | What |
+|---|---|
+| `apps/quest` | The app: Remix + Vite, wagmi / RainbowKit, Tailwind |
+| `packages/buildproof_ui`, `packages/1ui` | Shared UI components and the Tailwind theme preset |
+| `packages/graphql`, `packages/api` | Intuition GraphQL documents and API types |
 
-### Prerequisites
+The intuition.box brand (colours, Google Sans Flex, logomark) is applied in
+`apps/quest/brand.tailwind.ts`, `apps/quest/app/styles/globals.css` and
+`apps/quest/app/components/brand.tsx`. Logos and icons are in `apps/quest/public`.
 
-We recommended using [Node.js](https://nodejs.org/) >= 18.0, preferably v20+.
+## Run locally
 
-We also recommend using [NPM](https://www.npmjs.com/) >= 9.8.
+```sh
+bun install
+cp .env.example apps/quest/.env   # then fill it in (NODE_ENV=development, DEPLOY_ENV=development for testnet)
+bun dev                           # http://localhost:8080
+```
 
-You can optionally install Nx globally by following their [installation instructions](https://nx.dev/getting-started/installation).
+`bun run build` builds the app, `bun run typecheck` runs TypeScript.
 
-You can also optionally install pnpnm globally by following their [installation instructions](https://pnpm.io/installation).
+## Deploy (Coolify)
 
-Each package will have more detailed instructions, but you should clone the entire monorepo and work from the root:
+- Build pack: **Dockerfile**, base directory `/`, Dockerfile location `/Dockerfile`.
+- Port: **8080**.
+- Domain: `https://quest.dao.intuition.box`.
+- Environment variables: see [`.env.example`](./.env.example).
+  - `VITE_*` are read at build time: mark them as **Build Variable**. They end up in the
+    browser bundle, so never put a secret in them.
+  - `INTUITION_PIN_API_KEY` is a runtime variable; without it, publishing a quest fails.
 
-- Clone the monorepo from the root: `git@github.com:0xIntuition/intuition-ts.git`
-- Follow individual instructions for each app and package
+## License
 
-### Environment variables
-
-Please read [Nx's env variable definition guide](https://nx.dev/recipes/tips-n-tricks/define-environment-variables) to see how we organize our env variables. Each app/package will have the following files that reflects the three configurations we have.
-
-- .env.local
-- .env.test
-- .env.production
-
-## Contributing
-
-Please read the [contributing guide](./CONTRIBUTING.md).
+MIT, see [LICENSE](./LICENSE).
