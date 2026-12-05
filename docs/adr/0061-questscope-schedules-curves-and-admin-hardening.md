@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-12-05
+**Amends:** 0060 (constructor, renounceOwnership); extends 0043, 0049 (setSchedule refusals)
 **Triggered by:** user answers to the open questions Q1-Q4 of Task A (contract-reviewer pass on
 `feat/quest-scope-mvp`)
 
