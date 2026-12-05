@@ -33,9 +33,22 @@ import { sortItems } from './sortItems'
 import type { VoteItem } from './types'
 import { VotingPageView } from './VotingPageView'
 
+/** Per-claim figures shown instead of the global ones (e.g. members only). */
+export type RowStats = {
+  tvlFor: bigint
+  tvlAgainst: bigint
+  numFor: number
+  numAgainst: number
+}
+
 interface VotingPageProps {
   triplesData: GetTriplesWithPositionsData | undefined
   userAddress: string | undefined
+  /**
+   * Ranking perspective: claim ids in display order, and optionally the figures
+   * to show per claim. Without it, rows follow the user's sliders, then TVL.
+   */
+  ranking?: { order: string[]; stats?: Map<string, RowStats> }
 }
 
 /** User's position on a triple, valued in assets (wei) via the share price. */
@@ -63,6 +76,7 @@ const totalUserStake = (triples: TripleWithPositions[]) =>
 export const StakeDistribution = ({
   triplesData,
   userAddress,
+  ranking,
 }: VotingPageProps) => {
   const [selectedTab, setSelectedTab] = useState('voting')
   const [currentPage, setCurrentPage] = useState(1)
@@ -121,8 +135,13 @@ export const StakeDistribution = ({
       const { forShares, againstShares, forWei, againstWei } =
         userPositionOf(triple)
 
-      const tvlFor = BigInt(forVault?.total_assets ?? '0')
-      const tvlAgainst = BigInt(againstVault?.total_assets ?? '0')
+      const override = ranking?.stats?.get(triple.term_id)
+      const tvlFor = override?.tvlFor ?? BigInt(forVault?.total_assets ?? '0')
+      const tvlAgainst =
+        override?.tvlAgainst ?? BigInt(againstVault?.total_assets ?? '0')
+      const numFor = override?.numFor ?? forVault?.position_count ?? 0
+      const numAgainst =
+        override?.numAgainst ?? againstVault?.position_count ?? 0
 
       let positionDirection
       let userPosition: string | undefined
@@ -140,8 +159,8 @@ export const StakeDistribution = ({
       return {
         id: triple.term_id as Hex,
         counterTermId: triple.counter_term_id as Hex,
-        numPositionsFor: forVault?.position_count ?? 0,
-        numPositionsAgainst: againstVault?.position_count ?? 0,
+        numPositionsFor: numFor,
+        numPositionsAgainst: numAgainst,
         totalTVL: (tvlFor + tvlAgainst).toString(),
         tvlFor: tvlFor.toString(),
         tvlAgainst: tvlAgainst.toString(),
@@ -149,9 +168,7 @@ export const StakeDistribution = ({
         subject: triple.subject?.label ?? '',
         predicate: triple.predicate?.label ?? '',
         object: triple.object?.label ?? '',
-        votesCount:
-          (forVault?.position_count ?? 0) +
-          (againstVault?.position_count ?? 0),
+        votesCount: numFor + numAgainst,
         userShares,
         userPosition,
         positionDirection,
@@ -159,7 +176,7 @@ export const StakeDistribution = ({
         againstSharePrice: againstVault?.current_share_price ?? '0',
       }
     })
-  }, [triplesData, currency])
+  }, [triplesData, currency, ranking?.stats])
 
   const itemsById = useMemo(
     () => new Map(data.map((item) => [item.id as string, item])),
@@ -183,10 +200,20 @@ export const StakeDistribution = ({
     return () => subscription.unsubscribe()
   }, [])
 
+  const rankingKey = ranking?.order.join(',')
   useEffect(() => {
+    if (ranking?.order.length) {
+      const index = new Map(ranking.order.map((id, i) => [id, i]))
+      const sorted = [...data].sort(
+        (a, b) => (index.get(a.id) ?? Infinity) - (index.get(b.id) ?? Infinity),
+      )
+      setSortedItemIds(sorted.map((item) => item.id))
+      return
+    }
     const sorted = sortItems(data, debouncedSliderValues)
     setSortedItemIds(sorted.map((item) => item.id))
-  }, [debouncedSliderValues, data])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSliderValues, data, rankingKey])
 
   const sortedItems = useMemo(() => {
     return sortedItemIds

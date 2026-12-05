@@ -94,14 +94,20 @@ export type Standing = {
   /** share of the reward, 0–1 (top 3 only) */
   split: number
   rank: number
+  /** members' stakes on this entry, in wei, and how many members per side */
+  memberFor: bigint
+  memberAgainst: bigint
+  membersFor: number
+  membersAgainst: number
 }
 
-/** TRUST value of a position (shares × share price), as a float. */
-const value = (shares: string, price: Price) => {
+/** Value of a position (shares × share price), in wei. */
+const wei = (shares: string, price: Price) => {
   const p = price?.vaults[0]?.current_share_price
-  if (!p) return 0
-  return Number((BigInt(shares) * BigInt(p)) / 10n ** 18n) / 1e18
+  return p ? (BigInt(shares) * BigInt(p)) / 10n ** 18n : 0n
 }
+/** Same, in TRUST as a float. */
+const value = (shares: string, price: Price) => Number(wei(shares, price)) / 1e18
 
 export function useQuestMembers() {
   const admins = QUEST_ADMINS.filter((a) => isAddress(a)).map((a) => getAddress(a))
@@ -163,6 +169,10 @@ export function useQuestStandings(questId: string | undefined) {
         label: t.subject?.label ?? 'Untitled entry',
         score: Math.max(0, pro - con),
         voters: new Set([...t.positions, ...t.counter_positions].map((p) => p.account_id)).size,
+        memberFor: t.positions.reduce((s, p) => s + wei(p.shares, t.term), 0n),
+        memberAgainst: t.counter_positions.reduce((s, p) => s + wei(p.shares, t.counter_term), 0n),
+        membersFor: t.positions.length,
+        membersAgainst: t.counter_positions.length,
       }
     })
     .sort((a, b) => b.score - a.score)

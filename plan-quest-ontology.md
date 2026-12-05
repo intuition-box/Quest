@@ -66,6 +66,6 @@ Every quest and every entry is a URL atom: a pinned schema.org Thing with `name`
   the quest normalised to 100%. Floored at 0.
 - Top 3 entries share the reward pro rata to their score. Fixed place amounts are no longer
   written when scheduling.
-- Vote page: ranking with a perspective switcher (Global: everyone's net TRUST / Intuition.box
-  members). Details page: live split from the member perspective.
+- Vote page: a perspective dropdown above the existing list re-sorts it and swaps each row's
+  TVL and FOR / AGAINST counts (Global: everyone's net TRUST / Intuition.box members). Details page: live split from the member perspective.
 - Testnet seed: wallets 1–8 are members, 9–10 are not (their votes don't count).
