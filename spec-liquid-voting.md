@@ -53,7 +53,7 @@ Facts this design rests on. Quest at `f0990daf`; chain state read between 2026-1
 | Atlas keeps its members in its own database, not on chain | Atlas Prisma `Membership` model |
 | The app writes the MultiVault from the user's wallet: `receiver` is the connected account | `apps/quest/app/lib/intuition/multivault.ts` |
 | The testnet build uses MultiVault `0x2Ece…AB91`; mainnet uses `0x6E35…Fe7e` | `apps/quest/app/lib/intuition/network.ts` |
-| Testnet MultiVault `0xF76d…C6c6` and mainnet `0x6E35…Fe7e` run Intuition Core v1.1.0, with `approve(address,uint8)`, `depositBatch`, `multicall` | `cast` probes 2026-12-04 and 2026-12-05 |
+| Testnet MultiVault `0x2Ece…AB91` (the one `testnet.intuition.sh` indexes) and mainnet `0x6E35…Fe7e` support `approve(address,uint8)` and `depositBatch`; a third-party deposit and redemption with `receiver` = the approving wallet work on testnet | `cast` probes and anvil fork, 2026-12-04 and 2026-12-05 (ADR 0028) |
 | v1.1.0 approvals: a receiver calls `approve(sender, type)` with `DEPOSIT`, `REDEMPTION`, `BOTH`… | `IMultiVault.sol` in `0xIntuition/intuition-contracts-v2` |
 | Delegation Framework v1.3.0 is deployed at its canonical addresses on testnet and mainnet | `cast code` on both chains |
 | `DeleGatorCore.execute` is `onlyEntryPoint`; `redeemDelegations` is callable by any delegate, an EOA included, and executes on the root delegator through `executeFromExecutor` | `DelegationManager.sol`, `DeleGatorCore.sol` (v1.3.0) |
@@ -295,7 +295,7 @@ indexer query by block; to be checked]**
 
 ## 6. Rollout
 
-Development on testnet MultiVault `0xF76d…C6c6`; production on mainnet `0x6E35…Fe7e`.
+Development on testnet MultiVault `0x2Ece…AB91`, the indexed one (ADR 0028); production on mainnet `0x6E35…Fe7e`.
 Everything is delivered before 2026-12-10.
 
 | Step | Delivers | Check |

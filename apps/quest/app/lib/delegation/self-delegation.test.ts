@@ -30,8 +30,8 @@ describe('selfDelegationFits', () => {
     expect(selfDelegationFits(d(), { votingAccount: VA2, multivault: MULTIVAULT })).toBe(true)
   })
 
-  it('rejects one signed for another vault, such as the pre-v1.1.0 testnet one', () => {
-    expect(selfDelegationFits(d(), { votingAccount: VA2, multivault: '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91' })).toBe(false)
+  it('rejects one signed for another vault, such as the unindexed testnet one', () => {
+    expect(selfDelegationFits(d(), { votingAccount: VA2, multivault: '0xF76d6976DeBFbB012ebc53e925BC4AEFCaA7C6c6' })).toBe(false)
   })
 
   it('rejects one from another voting account', () => {
@@ -39,7 +39,7 @@ describe('selfDelegationFits', () => {
   })
 })
 
-const MULTIVAULT: Address = '0xF76d6976DeBFbB012ebc53e925BC4AEFCaA7C6c6'
+const MULTIVAULT: Address = '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91'
 const VA: Address = '0x3333333333333333333333333333333333333333'
 // Throwaway key, used only to sign typed data offline in this test.
 const OWNER = privateKeyToAccount('0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d')

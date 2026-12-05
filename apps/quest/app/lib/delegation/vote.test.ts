@@ -20,7 +20,7 @@ import { FRAMEWORK } from './framework'
 import { buildSelfDelegation, type SignedDelegation } from './self-delegation'
 import { buildVoteCall, checkVoteFunds, preflightCall, resolveVoteLines } from './vote'
 
-const MULTIVAULT: Address = '0xF76d6976DeBFbB012ebc53e925BC4AEFCaA7C6c6'
+const MULTIVAULT: Address = '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91'
 const VA: Address = '0x3333333333333333333333333333333333333333'
 const WALLET: Address = '0x1111111111111111111111111111111111111111'
 const T1: Hex = `0x${'a1'.repeat(32)}`

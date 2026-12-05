@@ -8,7 +8,7 @@ import { clearSelfDelegation, loadSelfDelegation, saveSelfDelegation, type KeyVa
 const WALLET: Address = '0x1111111111111111111111111111111111111111'
 const OTHER_OWNER: Address = '0x2222222222222222222222222222222222222222'
 const VA: Address = '0x3333333333333333333333333333333333333333'
-const MULTIVAULT: Address = '0xF76d6976DeBFbB012ebc53e925BC4AEFCaA7C6c6'
+const MULTIVAULT: Address = '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91'
 
 const sign = (salt: `0x${string}`): SignedDelegation => ({
   ...buildSelfDelegation({ chainId: 13579, votingAccount: VA, wallet: WALLET, multivault: MULTIVAULT }),
