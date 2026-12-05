@@ -4,6 +4,8 @@ import { Suspense, useState } from 'react'
 import { Skeleton } from '@0xintuition/buildproof_ui'
 
 import { SimpleQuestInfo } from '@components/quest/SimpleQuestInfo'
+import { Countdown } from '@components/quest/Countdown'
+import { ProposalSupport } from '@components/quest/ProposalSupport'
 import { SubmitEntry } from '@components/quest/SubmitEntry'
 import { questSchedule, useQuestAtom } from '@lib/hooks/useQuests'
 import { StakeDistribution } from '@components/vote/StakeDistribution'
@@ -11,7 +13,7 @@ import { useQuestTriples } from '@lib/hooks/useQuestTriples'
 import { Link, useOutletContext, useParams } from '@remix-run/react'
 
 const STATUS_LINE = {
-  proposed: 'Proposal: not scheduled yet. Vote for it on the proposals page.',
+  proposed: 'Proposal: not scheduled yet. Support it below.',
   upcoming: 'Scheduled: entries open when the quest starts.',
   ongoing: 'Live: entries are open.',
   past: 'Ended: entries are closed.',
@@ -28,7 +30,9 @@ export default function Overview() {
   const [isExpanded, setIsExpanded] = useState(false)
 
   const { atom, ipfs } = useQuestAtom(id)
-  const { status } = questSchedule(atom?.as_subject_triples)
+  // re-evaluated when the countdown ends, so the page flips to "live"
+  const [, setTick] = useState(0)
+  const { status, start } = questSchedule(atom?.as_subject_triples)
   const { triplesData, loading, error } = useQuestTriples({
     questId: id || '',
     userAddress,
@@ -109,13 +113,40 @@ export default function Overview() {
         </Suspense>
       </section>
 
+      {status === 'upcoming' && start && (
+        <section className="relative isolate overflow-hidden rounded-2xl border border-ib-brand/25 bg-ib-card p-4 shadow sm:p-6">
+          <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 -z-10 h-72 w-72 rounded-full bg-ib-brand/15 blur-3xl" />
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <h2 className="text-xl font-semibold text-white">Entries open in</h2>
+            <p className="text-sm text-white/55">
+              {start.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
+              {', '}
+              {start.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+            </p>
+          </div>
+          <div className="mt-5">
+            <Countdown target={start} onDone={() => setTick((t) => t + 1)} />
+          </div>
+          <p className="mt-4 text-sm text-ib-text">
+            Read the brief now and get ready: you can submit your entry as soon as the quest starts.
+          </p>
+        </section>
+      )}
+
+      {status === 'proposed' && (
+        <section className="rounded-2xl border border-ib-brand/25 bg-ib-card p-4 shadow sm:p-6">
+          <ProposalSupport questId={id} userAddress={userAddress} />
+        </section>
+      )}
+
       {status === 'ongoing' && atom && (
         <section className="rounded-2xl border border-ib-brand/25 bg-ib-card p-4 shadow sm:p-6">
           <SubmitEntry questId={id} questName={atom.label || ipfs?.name || 'this quest'} />
         </section>
       )}
 
-      {/* Vote Preview */}
+      {/* Vote Preview (a proposal has no entries yet) */}
+      {status !== 'proposed' && (
       <section className="rounded-2xl border border-white/10 bg-ib-card p-4 text-white shadow sm:p-6">
         <Suspense
           fallback={
@@ -173,6 +204,7 @@ export default function Overview() {
           </div>
         </Suspense>
       </section>
+      )}
 
       {/* Activity Log Preview */}
       <section className="rounded-2xl border border-white/10 bg-ib-card shadow text-white">
