@@ -1,9 +1,5 @@
-import {
-  BEST_OF,
-  MEMBER_ORGS,
-  MEMBER_PREDICATES,
-  QUEST_ADMINS,
-} from '@consts/general'
+import { BEST_OF, QUEST_ADMINS } from '@consts/general'
+import { MEMBERSHIP_WHERE } from '@lib/quest/members'
 import { useCurveId, useIntuitionQuery } from '@lib/intuition'
 import { getAddress, isAddress } from 'viem'
 
@@ -117,11 +113,7 @@ export function useQuestMembers() {
     ['quest-members'],
     MEMBERS,
     {
-      where: {
-        predicate: { label: { _in: MEMBER_PREDICATES } },
-        object: { label: { _in: MEMBER_ORGS } },
-        subject: { type: { _eq: 'Account' } },
-      },
+      where: MEMBERSHIP_WHERE,
       admins,
     },
     { enabled: admins.length > 0 },

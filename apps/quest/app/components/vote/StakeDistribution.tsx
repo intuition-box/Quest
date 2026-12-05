@@ -60,6 +60,8 @@ interface VotingPageProps {
      */
     preset?: Record<string, number>
   }
+  /** shared-claim line above the list (default: quest entries) */
+  claimHint?: { noun: string; stakes: string }
 }
 
 /** User's position on a triple, valued in assets (wei) via the share price. */
@@ -88,6 +90,7 @@ export const StakeDistribution = ({
   triplesData,
   userAddress,
   ranking,
+  claimHint,
 }: VotingPageProps) => {
   const [selectedTab, setSelectedTab] = useState('voting')
   const [currentPage, setCurrentPage] = useState(1)
@@ -601,6 +604,7 @@ export const StakeDistribution = ({
       resetAllSliders={() => resetAllSlidersWithValidation(setSliderValues)}
       sortedItems={paginatedItems}
       onMoveItem={moveItem}
+      claimHint={claimHint}
       sliderValues={sliderValues}
       resetSingleSlider={handleResetSlider}
       handleSliderChange={(id, value) => {

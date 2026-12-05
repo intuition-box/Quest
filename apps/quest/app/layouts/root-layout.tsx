@@ -51,6 +51,9 @@ const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
             <Link to="/app/activity">
               <SidebarNavItem iconName={IconName.lightningBolt} label="Activity" />
             </Link>
+            <Link to="/app/members">
+              <SidebarNavItem iconName={IconName.people} label="Members" />
+            </Link>
             <Link to="/app/vote-list">
               <SidebarNavItem iconName={IconName.squareChecklist} label="All claims" />
             </Link>

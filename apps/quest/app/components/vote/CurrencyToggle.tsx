@@ -26,8 +26,8 @@ export const CurrencyToggle = ({
     <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2 md:gap-8">
       <div className="flex min-w-0 items-center gap-2 rounded-lg border border-white/20 p-4">
         <span className="text-sm text-white">
-          Your total stake
-          <br className="hidden sm:block" /> for this quest
+          Your total stake,
+          <br className="hidden sm:block" /> split across this list
         </span>
         <div className="ml-auto w-[110px] min-w-0 shrink sm:w-[120px]">
           <Input
