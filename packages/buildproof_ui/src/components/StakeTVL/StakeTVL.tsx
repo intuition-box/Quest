@@ -55,10 +55,14 @@ const StakeTVL = React.forwardRef<HTMLDivElement, StakeTVLProps>(
         ref={ref}
         className={cn(
           'h-9 justify-start items-center gap-1 inline-flex',
+          isClaim && 'cursor-help',
           className,
         )}
+        aria-label={isClaim ? `TVL ${formattedTVL} ${currency}` : undefined}
         {...props}
       >
+        {/* claims show only the ring: the figures are in the hover card */}
+        {!isClaim && (
         <div className="justify-start items-center gap-1 flex">
           <div className="flex-col justify-start items-end inline-flex">
             <Text variant={TextVariant.caption} className="text-primary/70">
@@ -70,6 +74,7 @@ const StakeTVL = React.forwardRef<HTMLDivElement, StakeTVLProps>(
             </div>
           </div>
         </div>
+        )}
         {isClaim && (
           <div className="p-0.5">
             <PieChart

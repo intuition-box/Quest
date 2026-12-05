@@ -73,6 +73,7 @@ const ClaimRow = ({
         {actions}
         <div className="flex items-center gap-3 max-sm:w-full">
           <StakeTVL
+            className="ml-3"
             totalTVL={+totalTVL}
             tvlFor={+tvlFor}
             tvlAgainst={+tvlAgainst}
