@@ -85,12 +85,17 @@ export type TripleDetailed = {
   object: AtomLite | null
 }
 
+/** schema.org Thing fields the indexer resolves from an atom's IPFS data */
+export type AtomThing = {
+  value?: { thing?: { description?: string | null; url?: string | null } | null } | null
+}
+
 export type TripleWithPositions = {
   term_id: string
   counter_term_id: string
   created_at: string
   creator_id: string
-  subject: AtomLite | null
+  subject: (AtomLite & AtomThing) | null
   predicate: AtomLite | null
   object: AtomLite | null
   /** vaults of the FOR side, filtered to the requested curve */
@@ -188,6 +193,12 @@ export const GET_TRIPLES_WITH_POSITIONS = /* GraphQL */ `
       creator_id
       subject {
         ${ATOM_FIELDS}
+        value {
+          thing {
+            description
+            url
+          }
+        }
       }
       predicate {
         ${ATOM_FIELDS}

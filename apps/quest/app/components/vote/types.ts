@@ -22,6 +22,9 @@ export interface VoteItem {
   tvlAgainst: string
   currency: SupportedCurrency
   subject: string
+  /** the subject atom's description and link (schema.org Thing), if any */
+  subjectDescription?: string
+  subjectUrl?: string
   predicate: string
   object: string
   votesCount: number
