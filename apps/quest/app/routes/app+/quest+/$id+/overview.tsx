@@ -4,9 +4,18 @@ import { Suspense, useState } from 'react'
 import { Skeleton } from '@0xintuition/buildproof_ui'
 
 import { SimpleQuestInfo } from '@components/quest/SimpleQuestInfo'
+import { SubmitEntry } from '@components/quest/SubmitEntry'
+import { questSchedule, useQuestAtom } from '@lib/hooks/useQuests'
 import { StakeDistribution } from '@components/vote/StakeDistribution'
 import { useQuestTriples } from '@lib/hooks/useQuestTriples'
 import { Link, useOutletContext, useParams } from '@remix-run/react'
+
+const STATUS_LINE = {
+  proposed: 'Proposal: not scheduled yet. Vote for it on the proposals page.',
+  upcoming: 'Scheduled: entries open when the quest starts.',
+  ongoing: 'Live: entries are open.',
+  past: 'Ended: entries are closed.',
+} as const
 
 type QuestContext = {
   userAddress: string
@@ -18,6 +27,8 @@ export default function Overview() {
   const { userAddress } = useOutletContext<QuestContext>()
   const [isExpanded, setIsExpanded] = useState(false)
 
+  const { atom, ipfs } = useQuestAtom(id)
+  const { status } = questSchedule(atom?.as_subject_triples)
   const { triplesData, loading, error } = useQuestTriples({
     questId: id || '',
     userAddress,
@@ -74,14 +85,35 @@ export default function Overview() {
               isExpanded={isExpanded}
               onToggle={() => setIsExpanded(!isExpanded)}
             />
-            <div className="flex justify-end">
-              <Link to="details" className="text-ib-brand hover:text-ib-brand/80">
-                Full details →
-              </Link>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-white/55">
+                {STATUS_LINE[status]}
+              </p>
+              <div className="flex items-center gap-5">
+                {ipfs?.url && (
+                  <a
+                    href={ipfs.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-white/80 hover:text-white"
+                  >
+                    Read the brief ↗
+                  </a>
+                )}
+                <Link to="../details" relative="path" className="text-ib-brand hover:text-ib-brand/80">
+                  Full details →
+                </Link>
+              </div>
             </div>
           </div>
         </Suspense>
       </section>
+
+      {status === 'ongoing' && atom && (
+        <section className="rounded-2xl border border-ib-brand/25 bg-ib-card p-4 shadow sm:p-6">
+          <SubmitEntry questId={id} questName={atom.label || ipfs?.name || 'this quest'} />
+        </section>
+      )}
 
       {/* Vote Preview */}
       <section className="rounded-2xl border border-white/10 bg-ib-card p-4 text-white shadow sm:p-6">
@@ -183,24 +215,6 @@ export default function Overview() {
         </div>
       </section>
 
-      {/* Graph Preview */}
-      <section className="rounded-2xl border border-white/10 bg-ib-card shadow text-white">
-        <div className="p-4 sm:p-6">
-          <Suspense
-            fallback={
-              <div className="space-y-6">
-                <Skeleton className="h-10 w-48 mb-8" />
-                <Skeleton className="h-[500px] w-full rounded-lg bg-white/5" />
-              </div>
-            }
-          >
-            <h2 className="text-xl font-bold mb-4">Graph Visualization</h2>
-            <div className="text-white/50 text-center py-8">
-              Graph visualization coming soon...
-            </div>
-          </Suspense>
-        </div>
-      </section>
     </div>
   )
 }

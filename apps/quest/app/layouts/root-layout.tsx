@@ -12,7 +12,7 @@ import {
   SidebarNavItem,
 } from '@0xintuition/buildproof_ui'
 
-import { useAuth } from '@lib/hooks/useAuth'
+import { useIsAdmin } from '@lib/hooks/useIsAdmin'
 import { Link } from '@remix-run/react'
 
 import { Logomark, ProductBadge, Wordmark } from '../components/brand'
@@ -23,7 +23,7 @@ interface RootLayoutProps {
 }
 
 const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
-  const { authenticated, ready } = useAuth()
+  const { isAdmin } = useIsAdmin()
 
   return (
     <SidebarLayoutProvider>
@@ -45,6 +45,9 @@ const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
             <Link to="/app">
               <SidebarNavItem iconName={IconName.layoutGrid} label="Quests" />
             </Link>
+            <Link to="/app/proposals">
+              <SidebarNavItem iconName={IconName.megaphone} label="Proposals" />
+            </Link>
             <Link to="/app/activity">
               <SidebarNavItem iconName={IconName.lightningBolt} label="Activity" />
             </Link>
@@ -52,15 +55,13 @@ const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
               <SidebarNavItem iconName={IconName.squareChecklist} label="All claims" />
             </Link>
             {/* wallet actions: only once connected */}
-            {authenticated && (
-              <>
-                <Link to="/app/new-quest">
-                  <SidebarNavItem
-                    iconName={IconName.circlePlus}
-                    label="New quest"
-                  />
-                </Link>
-              </>
+            <Link to="/app/propose">
+              <SidebarNavItem iconName={IconName.circlePlus} label="Propose a quest" />
+            </Link>
+            {isAdmin && (
+              <Link to="/app/schedule">
+                <SidebarNavItem iconName={IconName.calendar} label="Schedule a quest" />
+              </Link>
             )}
           </SidebarLayoutNavBody>
         </SidebarLayoutNav>

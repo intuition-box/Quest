@@ -7,7 +7,7 @@ export function useIsAdmin() {
   const { adminAddresses, isLoading, error } = useAdminAddresses()
 
   const isAdmin =
-    !isLoading && !error && address
+    address
       ? adminAddresses.includes(address.toLowerCase())
       : false
 

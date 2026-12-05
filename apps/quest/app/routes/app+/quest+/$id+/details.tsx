@@ -2,10 +2,8 @@ import { useState } from 'react'
 
 import { Skeleton } from '@0xintuition/buildproof_ui'
 
-import {
-  BLOCK_EXPLORER_URL,
-  SUBMISSION_PREDICATE_LABEL,
-} from '@consts/general'
+import { BEST_OF, BLOCK_EXPLORER_URL, META } from '@consts/general'
+import { adminMetaValue } from '@lib/quest/ontology'
 import {
   COUNT_TRIPLES_TO_OBJECT,
   useIntuitionQuery,
@@ -14,7 +12,7 @@ import {
 } from '@lib/intuition'
 import {
   ipfsToGatewayUrl,
-  metaValue,
+  questSchedule,
   useQuestAtom,
 } from '@lib/hooks/useQuests'
 import { Link, useParams } from '@remix-run/react'
@@ -27,12 +25,6 @@ export async function loader() {
 // ------------------------------------------------------------------ helpers
 
 const DAY = 24 * 60 * 60 * 1000
-
-const parseDate = (value?: string) => {
-  if (!value) return null
-  const d = new Date(value)
-  return Number.isNaN(d.getTime()) ? null : d
-}
 
 const formatDate = (d: Date) =>
   d.toLocaleDateString(undefined, {
@@ -67,7 +59,7 @@ type Phase = 'upcoming' | 'live' | 'ended' | 'unknown'
 
 function schedule(start: Date | null, end: Date | null, now: Date) {
   if (!start || !end || end <= start) {
-    return { phase: 'unknown' as Phase, progress: 0, caption: 'Dates not set' }
+    return { phase: 'unknown' as Phase, progress: 0, caption: 'Not scheduled yet' }
   }
   if (now < start) {
     return {
@@ -96,7 +88,7 @@ const PHASE_CHIP: Record<Phase, { label: string; cls: string }> = {
   upcoming: { label: 'Upcoming', cls: 'border-ib-teal/40 bg-ib-teal/10 text-ib-teal' },
   live: { label: 'Live', cls: 'border-ib-brand/40 bg-ib-brand/10 text-ib-brand' },
   ended: { label: 'Ended', cls: 'border-white/15 bg-white/5 text-white/60' },
-  unknown: { label: 'No dates', cls: 'border-white/15 bg-white/5 text-white/60' },
+  unknown: { label: 'Proposal', cls: 'border-ib-lilac/40 bg-ib-lilac/10 text-ib-lilac' },
 }
 
 const PLACES = [
@@ -145,7 +137,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
   >(
     ['submission-count'],
     COUNT_TRIPLES_TO_OBJECT,
-    { objectId: questId, predicateLabel: SUBMISSION_PREDICATE_LABEL },
+    { objectId: questId, predicateLabel: BEST_OF },
     { enabled: !!questId },
   )
 
@@ -174,19 +166,15 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
   const name = atom.label || ipfs?.name || 'Untitled quest'
   const description = ipfs?.description
   const image = ipfsToGatewayUrl(atom.image) || ipfsToGatewayUrl(ipfs?.image)
-  const tags = (meta ?? [])
-    .filter((t) => t.predicate?.label === 'has tag' && t.object?.label)
-    .map((t) => t.object!.label as string)
-
-  const start = parseDate(metaValue(meta, 'starts_on'))
-  const end = parseDate(metaValue(meta, 'ends_on'))
+  const briefUrl = ipfs?.url
+  const { start = null, end = null } = questSchedule(meta)
   const now = new Date()
   const sched = schedule(start, end, now)
 
-  const total = parseAmount(metaValue(meta, 'total cash prize'))
+  const total = parseAmount(adminMetaValue(meta, META.reward))
   const places = PLACES.map((p) => ({
     ...p,
-    value: parseAmount(metaValue(meta, p.predicate)),
+    value: parseAmount(adminMetaValue(meta, p.predicate)),
   })).filter((p) => p.value)
   const unit = total?.unit || places[0]?.value?.unit || ''
   const splitBase =
@@ -217,19 +205,23 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
               )}
               {chip.label}
             </span>
-            {tags.map((tag) => (
-              <span
-                key={tag}
-                className="rounded-full border border-white/10 bg-black/40 px-2.5 py-0.5 text-xs text-white/70"
-              >
-                {tag}
-              </span>
-            ))}
           </div>
           <div className="mt-3 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <h1 className="text-3xl font-semibold tracking-tight md:text-5xl">
               {name}
             </h1>
+            <div className="flex shrink-0 flex-wrap gap-2">
+            {briefUrl && (
+              <a
+                href={briefUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60"
+              >
+                Read the brief
+                <span aria-hidden>↗</span>
+              </a>
+            )}
             <Link
               to="../vote"
               relative="path"
@@ -238,6 +230,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
               Vote on entries
               <span aria-hidden>→</span>
             </Link>
+            </div>
           </div>
           <p className="mt-4 max-w-[65ch] text-[15px] leading-relaxed text-white/70">
             {description ||

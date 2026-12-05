@@ -33,10 +33,10 @@ COPY apps/quest apps/quest
 # Anything here is public: never pass a secret as a VITE_ variable.
 ARG VITE_DEPLOY_ENV
 ARG VITE_IPFS_GATEWAY
-ARG VITE_ADMIN_API_URL
+ARG VITE_QUEST_ADMINS
 ENV VITE_DEPLOY_ENV=${VITE_DEPLOY_ENV} \
     VITE_IPFS_GATEWAY=${VITE_IPFS_GATEWAY} \
-    VITE_ADMIN_API_URL=${VITE_ADMIN_API_URL} \
+    VITE_QUEST_ADMINS=${VITE_QUEST_ADMINS} \
     NODE_ENV=production
 
 WORKDIR /app/apps/quest

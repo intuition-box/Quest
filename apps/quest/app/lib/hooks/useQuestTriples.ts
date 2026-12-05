@@ -9,7 +9,7 @@ import {
   type GetTriplesWithPositionsData,
   type GetTriplesWithPositionsVars,
 } from '@lib/intuition'
-import { SUBMISSION_PREDICATE_LABEL } from 'app/consts'
+import { BEST_OF } from 'app/consts'
 
 interface UseQuestTriplesProps {
   /** quest atom term_id (bytes32 hex) */
@@ -28,10 +28,12 @@ export const QUEST_TRIPLES_ORDER_BY = [
 const MAX_TRIPLES = 250 // the V2 indexer returns at most 250 rows
 
 /**
- * The quest's submissions: every `(submission, "best entry", quest)`
+ * The quest's submissions: every `(entry, "best of", quest)`
  * triple — same predicate, object = the quest atom — with FOR / AGAINST
  * vault state and the user's positions on both sides.
  * The quest atom itself is also returned (`quest`, label = its name).
+ * With the "Intuition.box Quest" atom as `questId`, the triples are the quest
+ * proposals: `(quest, "best of", "Intuition.box Quest")`.
  */
 export function useQuestTriples({
   questId,
@@ -55,7 +57,7 @@ export function useQuestTriples({
     {
       where: {
         object_id: { _eq: questId },
-        predicate: { label: { _eq: SUBMISSION_PREDICATE_LABEL } },
+        predicate: { label: { _eq: BEST_OF } },
       },
       address: positionsAddress(userAddress),
       curveId,

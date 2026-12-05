@@ -1,6 +1,12 @@
 import { useMemo } from 'react'
 
-import { QUEST_TAG, TAG_PREDICATE_LABEL } from '@consts/general'
+import {
+  BEST_OF,
+  META,
+  QUEST_COLLECTION,
+  QUEST_DURATION_DAYS,
+} from '@consts/general'
+import { adminMetaValue } from '@lib/quest/ontology'
 import {
   GET_ATOM,
   GET_TRIPLES_DETAILED,
@@ -10,12 +16,11 @@ import {
   type GetAtomVars,
   type GetTriplesDetailedData,
   type GetTriplesDetailedVars,
-  type SubjectTriple,
 } from '@lib/intuition'
 import { useQueries, useQuery } from '@tanstack/react-query'
-import { getAddress, isAddress } from 'viem'
 
-type QuestStatus = 'past' | 'upcoming' | 'ongoing'
+/** `proposed`: no admin has scheduled it yet. */
+export type QuestStatus = 'proposed' | 'upcoming' | 'ongoing' | 'past'
 
 export interface Quest {
   /** quest atom bytes32 term_id (route param `$id`) */
@@ -28,8 +33,10 @@ export interface Quest {
   imgSrc: string
   startDate: string
   endDate: string
-  winners?: string[]
+  /** the brief: the quest atom's `url` */
+  briefUrl?: string
   status: QuestStatus
+  createdAt: string
 }
 
 /** Schema.org Thing JSON pinned to IPFS for a quest atom. */
@@ -37,6 +44,7 @@ export type QuestIpfsData = {
   name?: string
   description?: string
   image?: string
+  url?: string
 }
 
 /** Shown when a quest atom has no image: the intuition.box mark. */
@@ -54,14 +62,6 @@ export const ipfsToGatewayUrl = (url?: string | null): string | undefined => {
 
 export const isTermId = (id?: string | null): id is string =>
   !!id && /^0x[0-9a-fA-F]{64}$/.test(id)
-
-/** Object label of the quest's outgoing triple with the given predicate label. */
-export const metaValue = (
-  triples: SubjectTriple[] | null | undefined,
-  predicateLabel: string,
-): string | undefined =>
-  triples?.find((t) => t.predicate?.label === predicateLabel)?.object?.label ??
-  undefined
 
 async function fetchIpfsJson(
   data: string | null | undefined,
@@ -81,45 +81,37 @@ const ipfsQueryOptions = (data: string | null | undefined) => ({
 })
 
 /**
- * Quests listed in this app: triples `(quest, "has tag", QUEST_TAG)`.
- *
- * `adminAddresses`: when non-empty, only tag triples created by these accounts are
- * listed (checksummed for V2 `creator_id`). When empty (admin API down / no admins),
- * NO creator filter is applied — see the fallback below.
+ * Status from the admin schedule. Dates are whole days: a quest starting on the
+ * 8th with the default length ends on the 14th, and closes at the end of that day.
  */
-export function useQuests(
-  adminAddresses: string[] = [],
-  options: { enabled?: boolean } = {},
+export function questSchedule(
+  meta: Parameters<typeof adminMetaValue>[0],
+  now = new Date(),
 ) {
+  const start = adminMetaValue(meta, META.startsOn)
+  const startDate = start ? new Date(start) : null
+  if (!startDate || Number.isNaN(startDate.getTime())) {
+    return { status: 'proposed' as QuestStatus, start: undefined, end: undefined }
+  }
+  const endLabel = adminMetaValue(meta, META.endsOn)
+  let endDate = endLabel ? new Date(endLabel) : null
+  if (!endDate || Number.isNaN(endDate.getTime())) {
+    endDate = new Date(startDate.getTime() + (QUEST_DURATION_DAYS - 1) * 86_400_000)
+  }
+  // an end date is inclusive: the quest closes at the end of that day
+  const endOfDay = new Date(endDate.getTime() + 86_400_000)
+  const status: QuestStatus =
+    now < startDate ? 'upcoming' : now < endOfDay ? 'ongoing' : 'past'
+  return { status, start: startDate, end: endDate }
+}
+
+/**
+ * Every quest: triples `(quest, "best of", "Intuition.box Quest")`, from anyone.
+ * Schedule and reward come from admin-created triples only (see ontology.ts).
+ */
+export function useQuests(options: { enabled?: boolean } = {}) {
   const curveId = useCurveId()
   const enabled = options.enabled ?? true
-
-  const creators = useMemo(
-    () =>
-      adminAddresses
-        .filter((a) => isAddress(a, { strict: false }))
-        .map((a) => getAddress(a)),
-    [adminAddresses],
-  )
-
-  const where = useMemo(() => {
-    const and: Array<Record<string, unknown>> = [
-      { predicate: { label: { _eq: TAG_PREDICATE_LABEL } } },
-      { object: { label: { _eq: QUEST_TAG } } },
-    ]
-    if (creators.length > 0) {
-      and.push({ creator_id: { _in: creators } })
-    } else if (enabled) {
-      // FALLBACK: the admin list is unavailable (API down) or empty. Rather than
-      // filtering on `creator_id _in []` (which matches nothing), show every
-      // quest carrying the quest tag, whoever tagged it.
-      console.warn(
-        '[useQuests] no admin addresses — listing all quests tagged',
-        `"${QUEST_TAG}" without a creator filter`,
-      )
-    }
-    return { _and: and }
-  }, [creators, enabled])
 
   const {
     data: triplesData,
@@ -129,15 +121,18 @@ export function useQuests(
     ['quests'],
     GET_TRIPLES_DETAILED,
     {
-      where,
-      limit: 100,
+      where: {
+        predicate: { label: { _eq: BEST_OF } },
+        object: { label: { _eq: QUEST_COLLECTION } },
+      },
+      limit: 200,
       orderBy: [{ created_at: 'desc' }],
       curveId,
     },
     { enabled },
   )
 
-  // One quest atom can be tagged several times (by different admins): dedupe.
+  // Several "best of" atoms could exist: one quest per subject.
   const triples = useMemo(() => {
     const seen = new Set<string>()
     return (triplesData?.triples ?? []).filter((t) => {
@@ -147,39 +142,33 @@ export function useQuests(
     })
   }, [triplesData])
 
-  // Description is not indexed: fetch each quest's IPFS JSON (non-blocking).
+  // Description and brief URL are not indexed: fetch each quest's IPFS JSON.
   const ipfsResults = useQueries({
     queries: triples.map((t) => ipfsQueryOptions(t.subject?.data)),
   })
 
-  const now = new Date()
   const quests: Quest[] = triples.map((triple, i) => {
     const subject = triple.subject!
     const ipfs = ipfsResults[i]?.data ?? null
     const meta = subject.as_subject_triples
-    const start = metaValue(meta, 'starts_on')
-    const end = metaValue(meta, 'ends_on')
-    const startDate = start ? new Date(start) : now
-    const endDate = end ? new Date(end) : now
-
-    let status: QuestStatus = 'upcoming'
-    if (now > endDate) status = 'past'
-    else if (now >= startDate && now <= endDate) status = 'ongoing'
+    const schedule = questSchedule(meta)
 
     return {
       id: subject.term_id,
-      title: subject.label || ipfs?.name || 'Unnamed Quest',
-      description: ipfs?.description || 'No description available',
-      tags: [triple.object?.label || ''].filter(Boolean),
+      title: subject.label || ipfs?.name || 'Unnamed quest',
+      description: ipfs?.description || '',
+      tags: [],
       // object label is already "<amount> <ticker>"
-      reward: metaValue(meta, 'total cash prize') || 'TBA',
+      reward: adminMetaValue(meta, META.reward) || '',
       imgSrc:
         ipfsToGatewayUrl(subject.image) ||
         ipfsToGatewayUrl(ipfs?.image) ||
         DEFAULT_IMAGE,
-      startDate: start || 'TBA',
-      endDate: end || 'TBA',
-      status,
+      startDate: schedule.start?.toISOString() ?? '',
+      endDate: schedule.end?.toISOString() ?? '',
+      briefUrl: ipfs?.url || undefined,
+      status: schedule.status,
+      createdAt: triple.created_at,
     }
   })
 

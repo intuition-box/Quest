@@ -9,22 +9,12 @@ interface AdminRouteProps {
 }
 
 export function AdminRoute({ children }: AdminRouteProps) {
-  const { isAdmin, isLoading, error } = useIsAdmin()
+  const { isAdmin, isLoading } = useIsAdmin()
 
   if (isLoading) {
     return (
       <div className="p-6">
         <Text>Checking your permissions…</Text>
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="p-6">
-        <Text className="text-ib-red">
-          Your permissions couldn’t be checked: {error.message}
-        </Text>
       </div>
     )
   }

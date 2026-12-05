@@ -38,9 +38,7 @@ re-branded with the intuition.box identity, and the monorepo trimmed to what the
 
 ## Open points
 
-- **Admin list**: who may publish a quest comes from the BuildProof user/role API
-  (`VITE_ADMIN_API_URL`, default `http://217.154.8.211/api/users`). Quest needs its own
-  admin source (env list or an Intuition claim) before December.
+- ~~Admin list~~: done in `plan-quest-ontology.md` (`VITE_QUEST_ADMINS`).
 - **Voting model**: still stake-based. Liquid democracy (one member, one vote, delegation,
   see the explainer's step 1) is not built yet.
 - Internal package name `@0xintuition/buildproof_ui` kept (not visitor-facing).

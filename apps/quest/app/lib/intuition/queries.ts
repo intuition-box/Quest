@@ -65,6 +65,7 @@ export type PositionLite = {
 
 export type SubjectTriple = {
   term_id: string
+  creator_id: string
   predicate: AtomLite | null
   object: AtomLite | null
 }
@@ -135,6 +136,7 @@ export const GET_TRIPLES_DETAILED = /* GraphQL */ `
         }
         as_subject_triples {
           term_id
+          creator_id
           predicate {
             ${ATOM_FIELDS}
           }
@@ -251,6 +253,7 @@ export const GET_ATOM = /* GraphQL */ `
       }
       as_subject_triples {
         term_id
+        creator_id
         predicate {
           ${ATOM_FIELDS}
         }

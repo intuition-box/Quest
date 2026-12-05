@@ -1,10 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import {
-  QUEST_TAG,
-  SUBMISSION_PREDICATE_LABEL,
-  TAG_PREDICATE_LABEL,
-} from '@consts/general'
+import { BEST_OF, QUEST_COLLECTION } from '@consts/general'
 import {
   gqlRequest,
   gqlSubscribe,
@@ -41,21 +37,29 @@ export type FeedStatus = 'connecting' | 'live' | 'polling' | 'error'
 
 const POLL_MS = 10_000
 
-/** Claim filter: one quest's submissions, or every quest's. */
+/**
+ * Claim filter: one quest's entries; or, app-wide, every entry to any quest
+ * plus the quest proposals themselves.
+ */
 const submissionFilter = (questId?: string) =>
   questId
     ? {
         object_id: { _eq: questId },
-        predicate: { label: { _eq: SUBMISSION_PREDICATE_LABEL } },
+        predicate: { label: { _eq: BEST_OF } },
       }
     : {
-        predicate: { label: { _eq: SUBMISSION_PREDICATE_LABEL } },
-        object: {
-          as_subject_triples: {
-            predicate: { label: { _eq: TAG_PREDICATE_LABEL } },
-            object: { label: { _eq: QUEST_TAG } },
+        predicate: { label: { _eq: BEST_OF } },
+        _or: [
+          { object: { label: { _eq: QUEST_COLLECTION } } },
+          {
+            object: {
+              as_subject_triples: {
+                predicate: { label: { _eq: BEST_OF } },
+                object: { label: { _eq: QUEST_COLLECTION } },
+              },
+            },
           },
-        },
+        ],
       }
 
 const asQuery = (doc: string) => doc.replace(/^\s*subscription/, 'query')

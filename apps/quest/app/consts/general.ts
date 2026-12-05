@@ -26,20 +26,44 @@ export const BLOCK_EXPLORER_URL = INTUITION.explorerUrl
 export const IPFS_GATEWAY_URL = 'https://ipfs.io/ipfs'
 export const GET_VAULT_DETAILS_RESOURCE_ROUTE = '/resources/get-vault-details'
 
-// SPECIAL ATOMS — resolved by label at runtime (never hard-code V2 term ids)
-export const TAG_PREDICATE_LABEL = 'has tag'
+// QUEST ONTOLOGY — atoms resolved by label at runtime (never hard-code V2 term ids)
 /**
- * Tag that marks an atom as an Intuition.box quest: (quest, "has tag", QUEST_TAG).
- * BuildProof hackathons used "BuildProof test"; quests get their own tag so this
- * app lists only quests.
+ * The one predicate of the ontology:
+ *  - (entry, "best of", quest)                  an entry to a quest
+ *  - (quest, "best of", "Intuition.box Quest")  a quest (proposal)
+ * Staking FOR / AGAINST a "best of" triple is voting for / against it.
  */
-export const QUEST_TAG = 'Intuition.box Quest'
+export const BEST_OF = 'best of'
+/** Object of every quest claim. */
+export const QUEST_COLLECTION = 'Intuition.box Quest'
+
+/** Schedule and reward predicates; only admin-created triples count. */
+export const META = {
+  startsOn: 'starts_on',
+  endsOn: 'ends_on',
+  reward: 'total cash prize',
+} as const
+
+/** One quest every week. */
+export const QUEST_DURATION_DAYS = 7
+/** $250 split between three winners. */
+export const DEFAULT_REWARD = { amount: 250, ticker: 'USDC' }
+export const PRIZE_PLACES = [
+  { predicate: 'First Place', share: 0.5 },
+  { predicate: 'Second Place', share: 0.3 },
+  { predicate: 'Third Place', share: 0.2 },
+] as const
+
 /**
- * Predicate of a quest submission claim: (Submission, "best entry", Quest).
- * The vote page lists every triple with this predicate whose object is the quest;
- * staking FOR / AGAINST a triple is voting for / against that submission.
+ * Wallets allowed to schedule quests and set rewards (comma-separated
+ * addresses in VITE_QUEST_ADMINS, read at build time).
  */
-export const SUBMISSION_PREDICATE_LABEL = 'best entry'
+export const QUEST_ADMINS: string[] = (
+  (import.meta.env?.VITE_QUEST_ADMINS as string | undefined) ?? ''
+)
+  .split(',')
+  .map((a) => a.trim().toLowerCase())
+  .filter((a) => /^0x[0-9a-f]{40}$/.test(a))
 
 /** Community links (same as intuition.box/src/lib/shared.ts). */
 export const DISCORD_URL = 'https://discord.gg/0xintuition'

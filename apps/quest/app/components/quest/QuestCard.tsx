@@ -10,6 +10,10 @@ const STATUS: Record<Quest['status'], { label: string; cls: string }> = {
     cls: 'border-ib-teal/40 bg-ib-teal/10 text-ib-teal',
   },
   past: { label: 'Ended', cls: 'border-white/15 bg-white/5 text-white/60' },
+  proposed: {
+    label: 'Proposal',
+    cls: 'border-ib-lilac/40 bg-ib-lilac/10 text-ib-lilac',
+  },
 }
 
 const formatDate = (value: string) => {
@@ -56,10 +60,14 @@ export function QuestCard({ quest }: { quest: Quest }) {
           {quest.description}
         </p>
         <div className="mt-auto flex items-center justify-between gap-3 pt-4 text-sm">
-          <span className="font-medium text-ib-brand">{quest.reward}</span>
-          <span className="font-mono text-xs tabular-nums text-white/50">
-            {formatDate(quest.startDate)} → {formatDate(quest.endDate)}
+          <span className="font-medium text-ib-brand">
+            {quest.reward || (quest.status === 'proposed' ? 'Open for votes' : '')}
           </span>
+          {quest.startDate && (
+            <span className="font-mono text-xs tabular-nums text-white/50">
+              {formatDate(quest.startDate)} → {formatDate(quest.endDate)}
+            </span>
+          )}
         </div>
       </div>
     </div>

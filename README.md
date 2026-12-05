@@ -10,15 +10,29 @@ voting on Intuition) and reworked for the Intuition.box Quest.
 
 ## How it works
 
-Everything is a claim on [Intuition](https://intuition.systems):
+The rule: one quest every week, $250 for three winners. The first two quests come from
+the team (1. give actionable feedback, 2. implement one of those feedbacks in a PR).
+From the third on, the community proposes the quests.
 
-- **A quest** is an atom tagged `(quest, "has tag", "Intuition.box Quest")`, with
-  `starts_on`, `ends_on`, `total cash prize` and one claim per winning place
-  (`First Place`, `Second Place`, `Third Place`).
-- **An entry** is the claim `(entry, "best entry", quest)`.
-- **Voting** is staking FOR or AGAINST an entry's claim.
+Everything is a claim on [Intuition](https://intuition.systems), with one predicate,
+`best of`:
 
-The tag and predicate labels live in `apps/quest/app/consts/general.ts`.
+| Claim | Who | Meaning |
+|---|---|---|
+| `(quest, best of, Intuition.box Quest)` | anyone | a quest proposal, voted on like an entry |
+| `(entry, best of, quest)` | anyone, while the quest is live | an entry; staking FOR / AGAINST is the vote |
+| `(quest, starts_on / ends_on, YYYY-MM-DD)` | quest admins | schedules the quest |
+| `(quest, total cash prize / First Place / Second Place / Third Place, amount)` | quest admins | the reward |
+
+- Quests and entries are URL atoms (schema.org Things with a `url`): the quest's URL is
+  its brief, the entry's URL is the deliverable.
+- Schedule and reward claims count only when a wallet in `VITE_QUEST_ADMINS` made them.
+  A quest without one is a proposal.
+- Pages: `/app/propose` (anyone), `/app/proposals` (vote on proposals),
+  `/app/quest/:id` (brief, entry form while live, votes), `/app/schedule` (admins).
+
+The labels live in `apps/quest/app/consts/general.ts`, the reads and writes in
+`apps/quest/app/lib/quest/ontology.ts`.
 
 ## Repository
 
@@ -52,7 +66,10 @@ bun dev                           # http://localhost:8080
 - Environment variables: see [`.env.example`](./.env.example).
   - `VITE_*` are read at build time: mark them as **Build Variable**. They end up in the
     browser bundle, so never put a secret in them.
-  - `INTUITION_PIN_API_KEY` is a runtime variable; without it, publishing a quest fails.
+  - `VITE_QUEST_ADMINS` lists the wallets that schedule quests. Without it, every quest
+    stays a proposal.
+  - `INTUITION_PIN_API_KEY` is a runtime variable; without it, nothing can be published
+    (proposals, entries, schedules all pin their atoms first).
 
 ## License
 

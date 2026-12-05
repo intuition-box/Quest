@@ -4,7 +4,6 @@ import { Input } from '@0xintuition/buildproof_ui'
 
 import { Logomark } from '@components/brand'
 import { QuestCard } from '@components/quest/QuestCard'
-import { useAdminAddresses } from '@lib/hooks/useAdminAddresses'
 import { useQuests, type Quest } from '@lib/hooks/useQuests'
 import { Link } from '@remix-run/react'
 
@@ -15,20 +14,21 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'ongoing', label: 'Live' },
   { value: 'upcoming', label: 'Upcoming' },
   { value: 'past', label: 'Ended' },
+  { value: 'proposed', label: 'Proposals' },
 ]
 
 const HOW = [
   {
     title: 'One quest a week',
-    body: 'A new quest goes live every week, open to the whole Intuition.box community.',
+    body: 'A new quest goes live every week, with $250 for three winners. Anyone in the Intuition.box community can take it on.',
   },
   {
-    title: 'Take it on',
-    body: 'Submit your entry before the quest ends. Every entry becomes a claim on the Intuition graph.',
+    title: 'Submit and vote',
+    body: 'Link your work before the week ends. Every entry is a claim on the Intuition graph, and members vote on the entries to pick the winners.',
   },
   {
-    title: 'The community decides',
-    body: 'Members vote on the entries. The community vote decides the three winners.',
+    title: 'Propose the next one',
+    body: 'The first two quests come from the team. From the third on, the community proposes the quests and votes on what runs next.',
   },
 ]
 
@@ -36,21 +36,21 @@ export function Home() {
   const [filter, setFilter] = useState<Filter>('all')
   const [search, setSearch] = useState('')
 
-  const { adminAddresses, isLoading: isLoadingAdmins } = useAdminAddresses()
   const {
     quests,
     isLoading: isLoadingQuests,
     error,
-  } = useQuests(adminAddresses, { enabled: !isLoadingAdmins })
+  } = useQuests()
 
   const q = search.toLowerCase()
+  // Proposals live on their own page; the grid shows them only when asked.
   const visible = quests.filter(
     (quest) =>
-      (filter === 'all' || quest.status === filter) &&
+      (filter === 'all' ? quest.status !== 'proposed' : quest.status === filter) &&
       (quest.title.toLowerCase().includes(q) ||
         quest.description.toLowerCase().includes(q)),
   )
-  const loading = isLoadingAdmins || isLoadingQuests
+  const loading = isLoadingQuests
 
   return (
     <div className="w-full pb-16">
@@ -119,7 +119,13 @@ export function Home() {
           ) : quests.length === 0 ? (
             <Empty
               title="The first quest is coming"
-              body="Quests start in December. The first one will appear here as soon as it goes live."
+              body="The first quest goes live in December. It will appear here as soon as it is scheduled."
+            />
+          ) : filter === 'all' && visible.length === 0 && !search ? (
+            <Empty
+              title="No quest scheduled yet"
+              body="Proposals are open: vote for the one you want to see next."
+              action={{ to: '/app/proposals', label: 'See the proposals' }}
             />
           ) : visible.length === 0 ? (
             <Empty
@@ -161,6 +167,20 @@ function Hero() {
           One quest every week, $250 for three winners. Take it on, and let the
           community decide who wins.
         </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <a
+            href="#quests-title"
+            className="rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85"
+          >
+            See the quests
+          </a>
+          <Link
+            to="/app/propose"
+            className="rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/5"
+          >
+            Propose a quest
+          </Link>
+        </div>
       </div>
 
       <ol className="mx-auto mt-10 grid max-w-4xl gap-4 md:grid-cols-3">
@@ -183,11 +203,27 @@ function Hero() {
   )
 }
 
-function Empty({ title, body }: { title: string; body: string }) {
+function Empty({
+  title,
+  body,
+  action,
+}: {
+  title: string
+  body: string
+  action?: { to: string; label: string }
+}) {
   return (
     <div className="rounded-2xl border border-dashed border-white/10 px-6 py-14 text-center">
       <p className="text-lg font-semibold text-white">{title}</p>
       <p className="mt-1 text-sm text-ib-text">{body}</p>
+      {action && (
+        <Link
+          to={action.to}
+          className="mt-4 inline-flex rounded-full border border-white/15 px-4 py-2 text-sm text-white hover:bg-white/5"
+        >
+          {action.label}
+        </Link>
+      )}
     </div>
   )
 }

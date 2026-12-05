@@ -4,8 +4,10 @@ export const PATHS = {
   APP: '/app',
   // General
   LOGIN: '/login',
-  // Quest
-  NEW_QUEST: '/app/new-quest',
+  // Quest proposals and scheduling
+  PROPOSE: '/app/propose',
+  PROPOSALS: '/app/proposals',
+  SCHEDULE: '/app/schedule',
   // Vote
   VOTE: '/app/vote',
   // Quest
