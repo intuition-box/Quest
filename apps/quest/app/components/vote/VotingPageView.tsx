@@ -198,8 +198,20 @@ export const VotingPageView = ({
 
           {/* Liste des Claims */}
           <div className="space-y-4">
-            {sortedItems.map((item) => (
+            {sortedItems.map((item) => {
+              const hasPosition = !!item.userPosition
+              const hasSlider = (sliderValues[item.id] || 0) !== 0
+              return (
               <div key={item.id} className="relative">
+                {/* Redeem now / clear: pinned to the card's top-right corner */}
+                <div className="absolute right-3 top-2.5 z-10">
+                  <ClaimActions
+                    hasPosition={hasPosition}
+                    hasSlider={hasSlider}
+                    onRedeem={() => openRedeem(item)}
+                    onClear={() => resetSingleSlider(item.id)}
+                  />
+                </div>
                 <ClaimRow
                   numPositionsFor={item.numPositionsFor}
                   numPositionsAgainst={item.numPositionsAgainst}
@@ -229,12 +241,7 @@ export const VotingPageView = ({
                         }}
                         object={{ variant: 'non-user', label: item.object }}
                       />
-                      <ClaimActions
-                        hasPosition={!!item.userPosition}
-                        hasSlider={(sliderValues[item.id] || 0) !== 0}
-                        onRedeem={() => openRedeem(item)}
-                        onClear={() => resetSingleSlider(item.id)}
-                      />
+
                     </div>
                     <div className="flex items-center gap-4">
                       <div className="flex-1">
@@ -269,7 +276,8 @@ export const VotingPageView = ({
                   </div>
                 </ClaimRow>
               </div>
-            ))}
+              )
+            })}
           </div>
         </div>
 
@@ -381,7 +389,7 @@ function ClaimActions({
   if (!hasPosition && !hasSlider) return null
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="flex shrink-0 items-center gap-1.5 sm:ml-3">
+      <div className="flex shrink-0 items-center gap-1.5">
         {hasPosition && (
           <Tooltip>
             <TooltipTrigger asChild>
