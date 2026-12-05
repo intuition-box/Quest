@@ -15,7 +15,7 @@ A quest on the Intuition.box Quest list that no quest admin has scheduled yet.
 _Avoid_: draft, candidate quest
 
 **Scheduled quest**:
-A quest a quest admin has given start and end dates, as triples and in `QuestScope`; its dates open and close its session.
+A quest a quest admin has given start and end dates, as triples, and in `QuestScope` by the on-chain admin; its dates open and close its session.
 _Avoid_: active quest, live quest
 
 **Quest admin**:

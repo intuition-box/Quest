@@ -235,7 +235,7 @@ execution is the owner's when the redeemer is `wallet`, delegated otherwise. Per
 caveat checks:
 
 1. The call is a single MultiVault `deposit`, `depositBatch`, `redeem` or `redeemBatch` whose
-   `receiver` is `wallet`. (`AllowedMethods` already keeps delegates to deposits.)
+   `receiver` is `wallet`. Delegates are further limited to deposits by rule 4.
 2. `calculateTripleId(entry, bestOf, quest) == termId`, or its counter-triple (AGAINST).
 3. The quest is in the collection: `(quest, best of, collection)` exists.
 4. Delegated only: the call is a deposit (`redeem` and `redeemBatch` revert, ADR 0048), and the
@@ -249,7 +249,8 @@ There is no verifier: any entry of a scheduled quest is votable (ADR 0044). The 
 per `(DelegationManager, quest, wallet)`, so only the framework can write it, as the standard
 stateful enforcers do. The schedule is written only by the contract's admin, the quest admin
 wallet, transferable with `Ownable2Step`; `setSchedule` emits `ScheduleSet` and reverts when the
-quest would have no delegation window or has already started (ADR 0049). Revocation stays native (`disableDelegation`): before a delegate cast a voice,
+quest would have no delegation window, or when it overwrites a schedule whose start has passed
+(ADR 0049). Revocation stays native (`disableDelegation`): before a delegate cast a voice,
 revoking frees it; after, the positions stay on the owner's wallet and the owner edits them as
 any other vote. Deposits made directly on the MultiVault, outside the system, do not set the
 flag (ADR 0029).
