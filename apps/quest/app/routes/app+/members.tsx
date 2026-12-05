@@ -7,6 +7,13 @@ import {
   TxError,
   useTxAction,
 } from '@components/quest/forms'
+import {
+  AccountPicker,
+  accountName,
+  addressGradient,
+  shortAddress,
+  type AccountStatus,
+} from '@components/quest/AccountPicker'
 import { StakeDistribution } from '@components/vote/StakeDistribution'
 import { CURRENCY_SYMBOL, MEMBER_ORGS, MEMBER_PREDICATES, QUEST_ADMINS } from '@consts/general'
 import { useProtocolConfig } from '@lib/intuition/multivault'
@@ -24,13 +31,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return json({ userAddress: user?.wallet?.address ?? undefined })
 }
 
-const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`
-
-/** Deterministic two-colour gradient from an address. */
-const avatar = (a: string) => {
-  const h = parseInt(a.slice(2, 8), 16) % 360
-  return `linear-gradient(135deg, hsl(${h} 70% 60%), hsl(${(h + 60) % 360} 70% 40%))`
-}
+const short = shortAddress
+const avatar = addressGradient
 
 /**
  * Intuition.box members: who is approved (an approver backs the claim with a
@@ -48,9 +50,7 @@ export default function Members() {
     if (data && isAddress(data)) names.set(getAddress(data), t.subject?.label ?? data)
   }
   const nameOf = (a: string) => {
-    const n = names.get(a)
-    // the indexer labels plain accounts "0x868f...Daf0": not a name
-    return n && !isAddress(n) && !/^0x[0-9a-f]+\.{2,}/i.test(n) ? n : null
+    return accountName(names.get(a))
   }
 
   return (
@@ -159,7 +159,9 @@ export default function Members() {
       </section>
 
       <section className="mt-12">
-        <Nominate />
+        <Nominate
+          statusOf={(a) => (members.includes(a as `0x${string}`) ? 'member' : names.has(a) ? 'nominated' : undefined)}
+        />
       </section>
     </div>
   )
@@ -175,7 +177,7 @@ const toWei = (v: string) => {
 }
 const fmt = (wei: bigint) => `${Number(formatEther(wei)).toLocaleString(undefined, { maximumFractionDigits: 6 })} ${CURRENCY_SYMBOL}`
 
-function Nominate() {
+function Nominate({ statusOf }: { statusOf: (address: string) => AccountStatus }) {
   const nominate = useNominate()
   const queryClient = useQueryClient()
   const { data: config } = useProtocolConfig()
@@ -221,19 +223,20 @@ function Nominate() {
           If they’re already nominated, your stake is added to the claim.
         </p>
       </div>
-      <Field id="nominee" label="Wallet address" hint={addressError || 'The address they use on Intuition.'}>
-        <input
+      <Field
+        id="nominee"
+        label="Who"
+        hint={addressError || 'Click to see people active in quests, or search any Intuition account.'}
+      >
+        <AccountPicker
           id="nominee"
-          className={`${inputCls} font-mono`}
-          placeholder="0x…"
           value={address}
-          onChange={(e) => {
-            setAddress(e.target.value)
+          onChange={(v) => {
+            setAddress(v)
             setDone(null)
           }}
-          aria-invalid={!!addressError}
-          autoComplete="off"
-          spellCheck={false}
+          statusOf={statusOf}
+          invalid={!!addressError}
         />
       </Field>
       <Field
