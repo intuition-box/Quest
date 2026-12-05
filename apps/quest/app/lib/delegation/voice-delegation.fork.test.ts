@@ -50,11 +50,13 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { multivaultV2Abi } from '../intuition/abi'
 import { INTUITION_NETWORKS, intuitionTestnet } from '../intuition/network'
 import { verifyVoiceChain } from './chain-verification'
+import { planDelegateVote, type CarriedVoice } from './delegate-vote'
 import { FRAMEWORK } from './framework'
 import {
   buildSetScheduleCall,
   readCastFlags,
   readQuestSchedule,
+  readQuestTermIds,
   readScheduleAdmin,
   sessionWindow,
   voiceCastability,
@@ -128,6 +130,7 @@ describe.skipIf(!RPC)('voice delegations, the session and revocation on a 13579 
   let quest: Hex
   let entry1: Hex
   let entry2: Hex
+  let bestOfId: Hex
   let triple1: Hex
   let triple2: Hex
   let start: bigint
@@ -280,7 +283,7 @@ describe.skipIf(!RPC)('voice delegations, the session and revocation on a 13579 
       value: atomCost * BigInt(datas.length),
     })
     const [bestOf, collection, q, e1, e2] = await Promise.all(datas.map((d) => read<Hex>('calculateAtomId', [d])))
-    ;[quest, entry1, entry2] = [q, e1, e2]
+    ;[quest, entry1, entry2, bestOfId] = [q, e1, e2, bestOf]
     const triples: Array<[Hex, Hex, Hex]> = [
       [quest, bestOf, collection],
       [entry1, bestOf, quest],
@@ -327,6 +330,12 @@ describe.skipIf(!RPC)('voice delegations, the session and revocation on a 13579 
     const rewrite = buildSetScheduleCall({ questScope: config.questScope, questId: quest, start, end })
     expect(await preflightCall(client, stranger.address, rewrite)).toEqual({ ok: false, reason: expect.stringMatching(/^OwnableUnauthorizedAccount/), message: expect.any(String) })
     expect(await preflightCall(client, admin.address, rewrite)).toEqual({ ok: true })
+
+    // ADR 0039: participation matches quests by the term ids QuestScope holds
+    expect(await readQuestTermIds(client, { questScope: config.questScope })).toEqual({
+      bestOfId: bestOfId.toLowerCase(),
+      collectionId: config.collectionId.toLowerCase(),
+    })
   })
 
   it('own-voices window: the owner votes through its self-delegation, a delegate is refused, the schedule is locked', async () => {
@@ -457,6 +466,69 @@ describe.skipIf(!RPC)('voice delegations, the session and revocation on a 13579 
     expect(await preflightCall(client, g.address, atCap)).toEqual({ ok: true })
     const redeem = rawCall([fToG], { functionName: 'redeem', args: [f.address, triple1, curveId, 1n, 0n], value: 0n })
     expect(await preflightCall(client, g.address, redeem)).toEqual({ ok: false, reason: expect.stringMatching(/^AllowedMethodsEnforcer/), message: expect.any(String) })
+  })
+
+  it('ADR 0061: a delegated deposit on another curve than the default is refused, the cause in words', async () => {
+    const [f, g] = [await onboard(await party()), await party()]
+    const fToG = await voice(f, g)
+    const otherCurve = rawCall([fToG], { functionName: 'deposit', args: [f.address, triple1, curveId + 1n, 0n], value: VOTE })
+    expect(await preflightCall(client, g.address, otherCurve)).toEqual({
+      ok: false,
+      reason: expect.stringMatching(/^CurveNotDefault/),
+      message: `Delegated votes deposit on the vault’s default curve (${curveId}), not on curve ${curveId + 1n}.`,
+    })
+  })
+
+  it('ADR 0052: a delegate casts every castable voice it carries, its split scaled to 1 TRUST, on the default curve', async () => {
+    const [a, b, d, e, c] = await Promise.all([party(), party(), party(), party(), party()])
+    for (const p of [a, b, d, e, c]) await onboard(p)
+    const aToC = await voice(a, c)
+    const dToB = await voice(d, b)
+    const bRelaysD = await relay(b, c, dToB)
+    const eToC = await voice(e, c)
+    // E votes its own voice first: its flag is set, C can no longer cast it
+    await send(e, votes(stake([e.self], e.address, triple1)))
+
+    const schedule = await readQuestSchedule(client, { questScope: config.questScope, questId: quest })
+    const flags = await castFlags(a.address, d.address, e.address)
+    const at = await now()
+    const carried: CarriedVoice[] = [
+      { chain: [aToC], wallet: a.address },
+      { chain: [bRelaysD, dToB], wallet: d.address },
+      { chain: [eToC], wallet: e.address },
+    ].map((v) => ({ ...v, castability: voiceCastability({ schedule, cast: flags[v.wallet], now: at }) }))
+
+    const plan = await planDelegateVote(client, {
+      multivault: MV,
+      wallet: c.address,
+      selfDelegation: c.self,
+      slippageBps: 100n,
+      redeems: [],
+      deposits: [
+        { termId: triple1, assets: parseEther('1') },
+        { termId: triple2, assets: parseEther('0.5') },
+      ],
+      carried,
+      questScope: { enforcer: config.questScope, questId: quest, entryOf },
+    })
+    expect(plan.curveId).toBe(curveId)
+    expect(plan.notCast).toEqual([{ wallet: e.address, reason: 'already-cast' }])
+    expect(plan.casts.map((cast) => [cast.wallet, cast.scaled, cast.deposits.map((l) => l.assets)])).toEqual([
+      [a.address, true, [666_666_666_666_666_666n, 333_333_333_333_333_333n]],
+      [d.address, true, [666_666_666_666_666_666n, 333_333_333_333_333_333n]],
+    ])
+
+    expect(await preflightCall(client, c.address, plan.call)).toEqual({ ok: true })
+    const before = await Promise.all([a, d, c].map((p) => client.getBalance({ address: p.va })))
+    await send(c, plan.call)
+    expect(await client.getBalance({ address: a.va })).toBe(before[0] - 999_999_999_999_999_999n)
+    expect(await client.getBalance({ address: d.va })).toBe(before[1] - 999_999_999_999_999_999n)
+    expect(await client.getBalance({ address: c.va })).toBe(before[2] - parseEther('1.5'))
+    for (const p of [a, d, c]) {
+      expect(await shares(p.address, triple1)).toBeGreaterThan(0n)
+      expect(await shares(p.address, triple2)).toBeGreaterThan(0n)
+    }
+    expect(await castFlags(a.address, d.address, c.address)).toEqual({ [a.address]: true, [d.address]: true, [c.address]: true })
   })
 
   it('G5: an owner revokes an unvoted voice by its own user operation; the delegate’s chain dies, the owner votes', async () => {
