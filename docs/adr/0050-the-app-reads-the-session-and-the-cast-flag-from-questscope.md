@@ -17,9 +17,17 @@ them to build its services.
 ## Decision
 
 - **One ABI module.** `lib/delegation/quest-scope-abi.ts` holds every `QuestScope` signature
-  the app uses (`setSchedule`, `DELEGATION_DELAY`, `owner`, the schedule and cast-flag views,
-  `ScheduleSet`, `VoiceCast`, the errors). It is marked provisional until the contract merges;
-  swapping names is a one-file change. `vote.ts` decodes `QuestScope` errors from it.
+  the app uses (the five-argument constructor, `setSchedule`, `DELEGATION_DELAY`, `BEST_OF_ID`,
+  `COLLECTION_ID`, `owner`, the schedule and cast-flag views, `ScheduleSet`, `VoiceCast`) and
+  every error the contract and its `Ownable2Step` revert with, copied from the contract as
+  merged from `feat/quest-scope-mvp` (59d2a474, ADR 0061). Any later change is a one-file change.
+- **Every revert reads as a cause.** `revert-messages.ts` decodes a revert (`decodeRevert`, the
+  error with its arguments, for logs and tests) and maps it to the sentence the user reads
+  (`revertMessage`), as `wallet-errors.ts` does for wallet failures: every `QuestScope` error,
+  the enforcer reasons a delegated vote meets, and the framework and vault errors with a cause
+  the user can act on. Dates are written in UTC (`Delegated votes open on Dec 9, 2026, 14:00
+  UTC.`). A failed preflight carries both: `{ ok: false, reason, message }`, the reason itself
+  as the message when nothing better is known.
 - **Reads, as values.** `readQuestSchedule` returns `unscheduled` (no schedule stored) or
   `scheduled` with `start`, `end` and `delegationOpensAt = start + DELEGATION_DELAY`, the delay
   read from the contract, never from configuration. `sessionWindow(schedule, now)` maps `now`
@@ -53,8 +61,8 @@ them to build its services.
 - The admin's on-chain scheduling fails before the popup with the cause in words.
 
 **Negative:**
-- Until the contract's ABI is confirmed, a name mismatch would make every read revert; the fork
-  test against the merged contract is the check.
+- A later change of the contract's names makes every read revert; the fork test deploys the
+  compiled contract with this ABI and is the check.
 - One read per carried voice and quest for the cast flags.
 
 **Neutral (worth knowing):**
@@ -64,6 +72,6 @@ them to build its services.
 ## References
 
 - Spec: `spec-liquid-voting.md` ch. 5.4, 5.5, 5.7
-- Code: `apps/quest/app/lib/delegation/quest-scope-abi.ts`, `quest-schedule.ts`,
+- Code: `apps/quest/app/lib/delegation/quest-scope-abi.ts`, `revert-messages.ts`, `quest-schedule.ts`,
   `lib/hooks/useQuestSession.ts`, `lib/hooks/useSetSchedule.ts`
-- Related ADR: 0033, 0042, 0043, 0048, 0049
+- Related ADR: 0033, 0042, 0043, 0048, 0049, 0061

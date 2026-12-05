@@ -162,7 +162,7 @@ export function useVotingAccount() {
     async (call: WalletCall, onSubmitted?: (hash: Hex) => void): Promise<{ hash: Hex; receipt: TransactionReceipt }> => {
       const { wallet: from, client: c, walletClient: w } = await ready()
       const check = await preflightCall(c, from, call)
-      if (!check.ok) throw new Error(`Transaction would revert: ${check.reason}`)
+      if (!check.ok) throw new Error(check.message)
       const hash = await w
         .sendTransaction({
           account: w.account,

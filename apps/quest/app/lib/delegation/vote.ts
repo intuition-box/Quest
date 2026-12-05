@@ -5,7 +5,6 @@ import {
 } from '@metamask/smart-accounts-kit/utils'
 import {
   BaseError,
-  decodeErrorResult,
   encodeFunctionData,
   getAddress,
   isAddressEqual,
@@ -20,7 +19,7 @@ import {
 import { multivaultV2Abi } from '../intuition/abi'
 import { FRAMEWORK } from './framework'
 import { decodeQuestScopeTerms, encodeQuestScopeArgs } from './quest-scope'
-import { questScopeErrorsAbi } from './quest-scope-abi'
+import { decodeRevert, revertMessage } from './revert-messages'
 import { DELEGATED_CAST_CAP } from './voice-delegation'
 import type { WalletCall } from './voting-account'
 
@@ -284,30 +283,6 @@ export function buildVotesCall(plan: VotesPlan): WalletCall & { data: Hex } {
   }
 }
 
-/**
- * Revert reasons a vote or a revocation can meet: enforcers revert with
- * `Error(string)`, the DelegationManager and the voting account with custom
- * errors (v1.3.0), `QuestScope` with its own (`quest-scope-abi.ts`), the
- * MultiVault with `MultiVault_SenderNotApproved` when the approval is missing
- * (selector 0xd76f6ff8, seen on the fork).
- */
-const revertAbi = [...questScopeErrorsAbi, ...parseAbi([
-  'error MultiVault_SenderNotApproved()',
-  'error Error(string reason)',
-  'error CannotUseADisabledDelegation()',
-  'error AlreadyDisabled()',
-  'error InvalidAuthority()',
-  'error InvalidDelegate()',
-  'error InvalidDelegator()',
-  'error InvalidEOASignature()',
-  'error InvalidERC1271Signature()',
-  'error EmptySignature()',
-  'error BatchDataLengthMismatch()',
-  'error NotDelegationManager()',
-  'error UnsupportedCallType(bytes1 callType)',
-  'error UnsupportedExecType(bytes1 execType)',
-])]
-
 /** First revert payload in a viem error chain. */
 function revertData(error: unknown): Hex | null {
   let current: unknown = error
@@ -319,26 +294,31 @@ function revertData(error: unknown): Hex | null {
   return null
 }
 
-/** A readable reason for a revert payload: the decoded error, else its selector. */
-export function decodeRevert(data: Hex): string {
-  try {
-    const decoded = decodeErrorResult({ abi: revertAbi, data })
-    if (decoded.errorName === 'Error') return String(decoded.args?.[0] ?? '')
-    return decoded.args?.length ? `${decoded.errorName}(${decoded.args.join(', ')})` : decoded.errorName
-  } catch {
-    return `Reverted with ${data.slice(0, 10)}`
-  }
+/**
+ * A refusal: `reason` is the decoded revert, for logs and tests; `message`
+ * the cause the user reads (`revert-messages.ts`), the reason itself when it
+ * speaks for itself.
+ */
+export type Preflight = { ok: true } | { ok: false; reason: string; message: string }
+
+/** The refusal a revert payload stands for. */
+export function refusal(data: Hex): Preflight & { ok: false } {
+  const reason = decodeRevert(data)
+  return { ok: false, reason, message: revertMessage(data) ?? reason }
 }
 
-/** A readable reason for a failed call: the decoded revert, else viem's message. */
-function revertReason(error: unknown): string {
+/** The refusal of a failed call: its decoded revert, else viem's message. */
+function failedCall(error: unknown): Preflight & { ok: false } {
   const data = revertData(error)
-  if (data) return decodeRevert(data)
-  if (error instanceof BaseError) return error.shortMessage
-  return error instanceof Error ? error.message.split('\n')[0] : String(error)
+  if (data) return refusal(data)
+  const reason =
+    error instanceof BaseError
+      ? error.shortMessage
+      : error instanceof Error
+        ? error.message.split('\n')[0]
+        : String(error)
+  return { ok: false, reason, message: reason }
 }
-
-export type Preflight = { ok: true } | { ok: false; reason: string }
 
 /**
  * Simulates the vote with `eth_call` from the wallet: signature checks and
@@ -354,7 +334,7 @@ export async function preflightCall(
     await client.call({ account: wallet, to: call.to, data: call.data, value: call.value })
     return { ok: true }
   } catch (error) {
-    return { ok: false, reason: revertReason(error) }
+    return failedCall(error)
   }
 }
 

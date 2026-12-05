@@ -86,7 +86,7 @@ export function useSetSchedule() {
       const call = buildSetScheduleCall({ questScope, questId, start: bounds.start, end: bounds.end })
       await requireAccount().catch(named)
       const preflight = await preflightCall(client, wallet, call)
-      if (!preflight.ok) throw new Error(`Transaction would revert: ${preflight.reason}`)
+      if (!preflight.ok) throw new Error(preflight.message)
       const walletClient = await getWalletClient(config, { chainId: CHAIN_ID, account: wallet }).catch(named)
       const hash = await walletClient
         .sendTransaction({ account: walletClient.account, chain: INTUITION.chain, ...call })

@@ -23,7 +23,7 @@ import {
 } from 'viem/account-abstraction'
 
 import { FRAMEWORK, votingEnvironment } from './framework'
-import { decodeRevert, preflightCall, type Preflight } from './vote'
+import { preflightCall, refusal, type Preflight } from './vote'
 import type { WalletCall } from './voting-account'
 
 /**
@@ -223,6 +223,8 @@ export function revocationUserOpHash(chainId: number, userOperation: UserOperati
   })
 }
 
+const failure = (reason: string): Preflight => ({ ok: false, reason, message: reason })
+
 /**
  * Whether the revocation landed, from the `handleOps` receipt. The outer
  * transaction succeeds even when the account's call reverts: the EntryPoint
@@ -244,7 +246,7 @@ export function revocationOutcome(logs: readonly Log[], userOpHash: Hex): Prefli
       revert = event.args.revertReason
     }
   }
-  if (success === null) return { ok: false, reason: 'No UserOperationEvent for this revocation' }
+  if (success === null) return failure('No UserOperationEvent for this revocation')
   if (success) return { ok: true }
-  return { ok: false, reason: revert ? decodeRevert(revert) : 'The voting account’s call reverted' }
+  return revert ? refusal(revert) : failure('The voting account’s call reverted')
 }

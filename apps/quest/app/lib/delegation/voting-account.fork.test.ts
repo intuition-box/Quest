@@ -263,6 +263,10 @@ describe.skipIf(!RPC)('voting account on a 13579 fork', { timeout: 600_000 }, ()
     const state = await readVotingAccountState(client, { wallet: owner.address, votingAccount: account.address, multivault: MV })
     expect(state.approved).toBe(false)
     const result = await preflightCall(client, owner.address, vote([], [{ termId: forTerm, assets: parseEther('0.05'), minShares: 0n }]))
-    expect(result).toEqual({ ok: false, reason: 'MultiVault_SenderNotApproved' })
+    expect(result).toEqual({
+      ok: false,
+      reason: 'MultiVault_SenderNotApproved',
+      message: 'Your voting account is not approved on the MultiVault yet: approve it, then retry.',
+    })
   })
 })

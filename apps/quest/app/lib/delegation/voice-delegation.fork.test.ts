@@ -301,7 +301,7 @@ describe.skipIf(!RPC)('voice delegations, the session and revocation on a 13579 
     const hash = await admin.wallet.deployContract({
       abi: questScopeAbi,
       bytecode: questScopeBytecode(),
-      args: [MV, bestOf, DELAY, admin.address],
+      args: [MV, bestOf, collection, DELAY, admin.address],
       gas: 10_000_000n,
     })
     const deployed = (await client.waitForTransactionReceipt({ hash })).contractAddress
@@ -322,10 +322,10 @@ describe.skipIf(!RPC)('voice delegations, the session and revocation on a 13579 
 
     // ADR 0043: no delegation window is refused; ADR 0049: only the owner writes
     const noWindow = buildSetScheduleCall({ questScope: config.questScope, questId: quest, start, end: start + DELAY })
-    expect(await preflightCall(client, admin.address, noWindow)).toEqual({ ok: false, reason: expect.stringMatching(/^EmptyDelegationWindow/) })
+    expect(await preflightCall(client, admin.address, noWindow)).toEqual({ ok: false, reason: expect.stringMatching(/^EmptyDelegationWindow/), message: expect.any(String) })
     const stranger = await party()
     const rewrite = buildSetScheduleCall({ questScope: config.questScope, questId: quest, start, end })
-    expect(await preflightCall(client, stranger.address, rewrite)).toEqual({ ok: false, reason: expect.stringMatching(/^OwnableUnauthorizedAccount/) })
+    expect(await preflightCall(client, stranger.address, rewrite)).toEqual({ ok: false, reason: expect.stringMatching(/^OwnableUnauthorizedAccount/), message: expect.any(String) })
     expect(await preflightCall(client, admin.address, rewrite)).toEqual({ ok: true })
   })
 
@@ -364,12 +364,12 @@ describe.skipIf(!RPC)('voice delegations, the session and revocation on a 13579 
     // A delegate before start + DELEGATION_DELAY (spec ch. 5.4).
     const fresh = await onboard(await party())
     const early = await voice(fresh, d)
-    expect(await preflightCall(client, d.address, votes(stake([early], fresh.address, triple1)))).toEqual({ ok: false, reason: expect.stringMatching(/^OutsideDelegationWindow/) })
+    expect(await preflightCall(client, d.address, votes(stake([early], fresh.address, triple1)))).toEqual({ ok: false, reason: expect.stringMatching(/^OutsideDelegationWindow/), message: expect.any(String) })
 
     // ADR 0049: the quest has started, its schedule is fixed.
     const rewrite = buildSetScheduleCall({ questScope: config.questScope, questId: quest, start, end: end + DAY })
     const locked = await preflightCall(client, admin.address, rewrite)
-    expect(locked).toEqual({ ok: false, reason: expect.stringMatching(/^ScheduleLocked/) })
+    expect(locked).toEqual({ ok: false, reason: expect.stringMatching(/^ScheduleLocked/), message: expect.any(String) })
   })
 
   it('G2: in the delegation window, C votes its own voice, B’s and A’s (relayed by B) in one redeemDelegations', async () => {
@@ -429,8 +429,8 @@ describe.skipIf(!RPC)('voice delegations, the session and revocation on a 13579 
     await send(b, votes(stake([aToB], a.address, triple1)))
     expect(await castFlags(a.address)).toEqual({ [a.address]: true })
 
-    expect(await preflightCall(client, b.address, votes(stake([aToB], a.address, triple2)))).toEqual({ ok: false, reason: expect.stringMatching(/^VoiceAlreadyCast/) })
-    expect(await preflightCall(client, e.address, votes(stake([aToE], a.address, triple2)))).toEqual({ ok: false, reason: expect.stringMatching(/^VoiceAlreadyCast/) })
+    expect(await preflightCall(client, b.address, votes(stake([aToB], a.address, triple2)))).toEqual({ ok: false, reason: expect.stringMatching(/^VoiceAlreadyCast/), message: expect.any(String) })
+    expect(await preflightCall(client, e.address, votes(stake([aToE], a.address, triple2)))).toEqual({ ok: false, reason: expect.stringMatching(/^VoiceAlreadyCast/), message: expect.any(String) })
 
     // The owner withdraws what B cast and stakes elsewhere, through its self-delegation (ADR 0013).
     const held = await shares(a.address, triple1)
@@ -452,11 +452,11 @@ describe.skipIf(!RPC)('voice delegations, the session and revocation on a 13579 
     const [f, g] = [await onboard(await party()), await party()]
     const fToG = await voice(f, g)
     const tooMuch = rawCall([fToG], { functionName: 'deposit', args: [f.address, triple1, curveId, 0n], value: parseEther('1') + 1n })
-    expect(await preflightCall(client, g.address, tooMuch)).toEqual({ ok: false, reason: expect.stringMatching(/^ValueLteEnforcer/) })
+    expect(await preflightCall(client, g.address, tooMuch)).toEqual({ ok: false, reason: expect.stringMatching(/^ValueLteEnforcer/), message: expect.any(String) })
     const atCap = rawCall([fToG], { functionName: 'deposit', args: [f.address, triple1, curveId, 0n], value: parseEther('1') })
     expect(await preflightCall(client, g.address, atCap)).toEqual({ ok: true })
     const redeem = rawCall([fToG], { functionName: 'redeem', args: [f.address, triple1, curveId, 1n, 0n], value: 0n })
-    expect(await preflightCall(client, g.address, redeem)).toEqual({ ok: false, reason: expect.stringMatching(/^AllowedMethodsEnforcer/) })
+    expect(await preflightCall(client, g.address, redeem)).toEqual({ ok: false, reason: expect.stringMatching(/^AllowedMethodsEnforcer/), message: expect.any(String) })
   })
 
   it('G5: an owner revokes an unvoted voice by its own user operation; the delegate’s chain dies, the owner votes', async () => {
@@ -473,6 +473,7 @@ describe.skipIf(!RPC)('voice delegations, the session and revocation on a 13579 
     expect(await preflightCall(client, e.address, votes(stake([dToE], d.address, triple1)))).toEqual({
       ok: false,
       reason: 'CannotUseADisabledDelegation',
+      message: 'This delegation was revoked.',
     })
     expect(await verifyVoiceChain(client, [dToE], { redeemer: e.address, questScope: config })).toMatchObject({
       ok: false,
@@ -498,6 +499,7 @@ describe.skipIf(!RPC)('voice delegations, the session and revocation on a 13579 
     expect(await preflightCall(client, l.address, votes(stake([kRelaysJ, jToK], j.address, triple1)))).toEqual({
       ok: false,
       reason: 'CannotUseADisabledDelegation',
+      message: 'This delegation was revoked.',
     })
     await send(k, votes(stake([jToK], j.address, triple1)))
     expect(await shares(j.address, triple1)).toBeGreaterThan(0n)
@@ -511,6 +513,7 @@ describe.skipIf(!RPC)('voice delegations, the session and revocation on a 13579 
     expect(await preflightCall(client, i.address, votes(stake([hToI], h.address, triple2)))).toEqual({
       ok: false,
       reason: 'CannotUseADisabledDelegation',
+      message: 'This delegation was revoked.',
     })
     const held = await shares(h.address, triple1)
     expect(held).toBeGreaterThan(0n)
@@ -531,7 +534,7 @@ describe.skipIf(!RPC)('voice delegations, the session and revocation on a 13579 
     await warpTo(end + 1n)
     const schedule = await readQuestSchedule(client, { questScope: config.questScope, questId: quest })
     expect(sessionWindow(schedule, await now())).toBe('ended')
-    expect(await preflightCall(client, n.address, votes(stake([mToN], m.address, triple2)))).toEqual({ ok: false, reason: expect.stringMatching(/^OutsideDelegationWindow/) })
+    expect(await preflightCall(client, n.address, votes(stake([mToN], m.address, triple2)))).toEqual({ ok: false, reason: expect.stringMatching(/^OutsideDelegationWindow/), message: expect.any(String) })
     const held = await shares(m.address, triple1)
     await send(m, buildVotesCall({
       multivault: MV,

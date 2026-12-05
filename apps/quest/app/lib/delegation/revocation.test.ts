@@ -264,6 +264,7 @@ describe('preflightRevocation', () => {
     expect(await preflightRevocation(client, { delegator: vaA, delegations: [aToB] })).toEqual({
       ok: false,
       reason: 'AlreadyDisabled',
+      message: 'This delegation is already revoked.',
     })
   })
 })
@@ -305,11 +306,19 @@ describe('revocationOutcome', () => {
       'UserOperationRevertReason',
       encodeAbiParameters([{ type: 'uint256' }, { type: 'bytes' }], [0n, reason]),
     )
-    expect(revocationOutcome([revert, opEvent(false)], userOpHash)).toEqual({ ok: false, reason: 'AlreadyDisabled' })
+    expect(revocationOutcome([revert, opEvent(false)], userOpHash)).toEqual({
+      ok: false,
+      reason: 'AlreadyDisabled',
+      message: 'This delegation is already revoked.',
+    })
   })
 
   it('is not ok when the receipt holds no event for this operation', () => {
-    expect(revocationOutcome([], userOpHash)).toEqual({ ok: false, reason: 'No UserOperationEvent for this revocation' })
+    expect(revocationOutcome([], userOpHash)).toEqual({
+      ok: false,
+      reason: 'No UserOperationEvent for this revocation',
+      message: 'No UserOperationEvent for this revocation',
+    })
   })
 
   it('hashes the operation as EntryPoint v0.7 does', () => {

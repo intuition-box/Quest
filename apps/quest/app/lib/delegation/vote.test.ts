@@ -215,7 +215,11 @@ describe('preflightCall', () => {
   it('surfaces the enforcer revert reason', async () => {
     const reason = 'AllowedMethodsEnforcer:method-not-allowed'
     const data = encodeErrorResult({ abi: parseAbi(['error Error(string)']), errorName: 'Error', args: [reason] })
-    expect(await preflightCall(revertingClient(data), WALLET, call)).toEqual({ ok: false, reason })
+    expect(await preflightCall(revertingClient(data), WALLET, call)).toEqual({
+      ok: false,
+      reason,
+      message: 'A delegate only deposits: withdrawing is left to the voice’s owner.',
+    })
   })
 
   it('names a framework custom error', async () => {
@@ -226,6 +230,7 @@ describe('preflightCall', () => {
     expect(await preflightCall(revertingClient(data), WALLET, call)).toEqual({
       ok: false,
       reason: 'CannotUseADisabledDelegation',
+      message: 'This delegation was revoked.',
     })
   })
 
@@ -239,6 +244,16 @@ describe('preflightCall', () => {
     expect(await preflightCall(revertingClient(data), WALLET, call)).toEqual({
       ok: false,
       reason: `VoiceAlreadyCast(${quest}, ${WALLET})`,
+      message: `The voice of ${WALLET} was already cast on this quest.`,
+    })
+  })
+
+  it('keeps the reason as the message when the revert speaks for itself', async () => {
+    const data = encodeErrorResult({ abi: parseAbi(['error Error(string)']), errorName: 'Error', args: ['out of gas'] })
+    expect(await preflightCall(revertingClient(data), WALLET, call)).toEqual({
+      ok: false,
+      reason: 'out of gas',
+      message: 'out of gas',
     })
   })
 })
