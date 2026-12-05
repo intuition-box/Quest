@@ -85,8 +85,8 @@ Goals, each with the check that shows it is met:
 - **G5. Timed.** A delegated cast passes only from `start + 5 days` to `end` of a quest the admin
   scheduled in `QuestScope`. Check: Foundry tests at both edges.
 - **G6. Bounded.** A delegate can only deposit, only on entries of a scheduled quest of the
-  collection, only to the owner's credit, at most 1 TRUST per cast. Check: one Foundry test per
-  bound.
+  collection, only on the vault's default curve (read live), only to the owner's credit, at most
+  1 TRUST per cast. Check: one Foundry test per bound.
 - **G7. Readable.** Anyone can list, per quest, each voice and who cast it, and the two
   snapshots. Check: the resolution script prints them.
 - **G8. Onboarded.** A new wallet goes from first login to a ready voting account (funded,
@@ -242,9 +242,9 @@ caveat checks:
    `receiver` is `wallet`. Delegates are further limited to deposits by rule 4.
 2. `calculateTripleId(entry, bestOf, quest) == termId`, or its counter-triple (AGAINST).
 3. The quest is in the collection: `(quest, best of, collection)` exists.
-4. Delegated only: the call is a deposit (`redeem` and `redeemBatch` revert, ADR 0048), and the
-   quest has a schedule and `start + DELEGATION_DELAY <= now <= end`
-   (ADR 0043).
+4. Delegated only: the call is a deposit (`redeem` and `redeemBatch` revert, ADR 0048), every
+   curve id of the deposit is the vault's default curve, read live (ADR 0061), and the quest has
+   a schedule and `start + DELEGATION_DELAY <= now <= end` (ADR 0043).
 5. Delegated only: the voice's cast flag for the quest is not set (ADR 0042).
 6. A deposit, owner's or delegated, sets the cast flag, emitting `VoiceCast` the first time.
    Redemptions never clear it.
@@ -252,9 +252,11 @@ caveat checks:
 There is no verifier: any entry of a scheduled quest is votable (ADR 0044). The flag is stored
 per `(DelegationManager, quest, wallet)`, so only the framework can write it, as the standard
 stateful enforcers do. The schedule is written only by the contract's admin, the quest admin
-wallet, transferable with `Ownable2Step`; `setSchedule` emits `ScheduleSet` and reverts when the
-quest would have no delegation window, or when it overwrites a schedule whose start has passed
-(ADR 0049). Revocation stays native (`disableDelegation`): before a delegate cast a voice,
+wallet, transferable with `Ownable2Step` and never renounceable; `setSchedule` emits
+`ScheduleSet` and reverts when the quest would have no delegation window, when it overwrites a
+schedule whose start has passed (ADR 0049), when the quest id is zero, or when the quest is not
+in the collection, `(quest, best of, collection)` read live, with the collection fixed at
+deployment (ADR 0061). Revocation stays native (`disableDelegation`): before a delegate cast a voice,
 revoking frees it; after, the positions stay on the owner's wallet and the owner edits them as
 any other vote. Deposits made directly on the MultiVault, outside the system, do not set the
 flag (ADR 0029).
