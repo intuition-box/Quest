@@ -206,6 +206,10 @@ delegate may cast it again on that quest; the owner may still change or withdraw
 | Voice delegation (voting account to the delegate's wallet) | `AllowedTargets`, `AllowedMethods` (`deposit`, `depositBatch`), `ValueLte` (1 TRUST per cast), `QuestScope` |
 | Relay (wallet to wallet) | `AllowedTargets`, `AllowedMethods` (`deposit`, `depositBatch`), `ValueLte` (1 TRUST per cast) |
 
+The 1 TRUST cap binds delegates only; the owner votes any amount through the self-delegation.
+It is enough for a delegate: a voice weighs by the percentages of its split, not its volume
+(`standings.ts` normalises each account to 1).
+
 Every caveat of every link runs on a redemption, so the root link's `QuestScope` checks every
 cast of the voice, whichever relay carries it. Cycles (A to B to C to A) are not blocked on
 chain. The app warns before signing a delegation that would close one.
