@@ -1,6 +1,6 @@
-# plan — Quest ontology: "best of", community proposals, weekly schedule
+# Quest ontology: "best of", community proposals, weekly schedule
 
-Follows `plan-quest-rework.md`. Branch `rework/quest` (PR intuition-box/Quest#1).
+Follows `quest-rework.md`. Branch `rework/quest` (PR intuition-box/Quest#1).
 
 ## Rules (from the subDAO discussion)
 
