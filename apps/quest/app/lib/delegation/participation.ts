@@ -1,0 +1,129 @@
+import { getAddress, isAddress, type Address } from 'viem'
+import { z } from 'zod'
+
+import type { GraphqlRequest } from './publication'
+
+/**
+ * Participation (CONTEXT.md): the number of distinct quests an account holds
+ * a vote on, FOR or AGAINST an entry `(entry, best of, quest)` of a quest in
+ * the collection (spec ch. 5.1 step 5, ADR 0039). It ranks the fallback
+ * delegate suggestions of the `AccountPicker` (ADR 0031).
+ */
+
+/** The labels the app's quest scope matches on (`BEST_OF`, `QUEST_COLLECTION` in `consts/general`). */
+export type QuestLabels = { bestOf: string; collection: string }
+
+export type Participant = { account: Address; label: string | null; quests: number }
+
+/** Positions read at most, newest first; older ones are not counted past it. */
+const POSITION_LIMIT = 1000
+
+const QUEST_POSITIONS = /* GraphQL */ `
+  query QuestParticipation($where: positions_bool_exp!, $limit: Int!) {
+    positions(where: $where, order_by: [{ created_at: desc }], limit: $limit) {
+      account_id
+      account {
+        label
+      }
+      term {
+        triple {
+          object_id
+        }
+      }
+    }
+  }
+`
+
+const positionsSchema = z.object({
+  positions: z.array(
+    z.object({
+      account_id: z.string().refine((v) => isAddress(v, { strict: false }), 'not an address'),
+      account: z.object({ label: z.string().nullable() }).nullable(),
+      term: z.object({ triple: z.object({ object_id: z.string() }).nullable() }).nullable(),
+    }),
+  ),
+})
+
+/** Held positions on the entries of a quest in the collection, FOR (triple) and AGAINST (counter-triple) alike. */
+const entryPositions = ({ bestOf, collection }: QuestLabels) => ({
+  shares: { _gt: '0' },
+  term: {
+    triple: {
+      predicate: { label: { _eq: bestOf } },
+      object: {
+        as_subject_triples: {
+          predicate: { label: { _eq: bestOf } },
+          object: { label: { _eq: collection } },
+        },
+      },
+    },
+  },
+})
+
+async function readParticipation(gql: GraphqlRequest, where: Record<string, unknown>): Promise<Participant[]> {
+  const { positions } = positionsSchema.parse(await gql(QUEST_POSITIONS, { where, limit: POSITION_LIMIT }))
+  const byAccount = new Map<Address, { label: string | null; quests: Set<string> }>()
+  for (const p of positions) {
+    const quest = p.term?.triple?.object_id
+    if (!quest) continue
+    const account = getAddress(p.account_id)
+    const entry = byAccount.get(account) ?? { label: p.account?.label ?? null, quests: new Set<string>() }
+    entry.quests.add(quest.toLowerCase())
+    byAccount.set(account, entry)
+  }
+  return [...byAccount.entries()]
+    .map(([account, { label, quests }]) => ({ account, label, quests: quests.size }))
+    .sort((a, b) => b.quests - a.quests || a.account.toLowerCase().localeCompare(b.account.toLowerCase()))
+}
+
+/** Every account that voted on a quest, most quests first, ties by address; `exclude` is the owner asking. */
+export async function participationSuggestions(
+  gql: GraphqlRequest,
+  labels: QuestLabels,
+  { exclude }: { exclude?: Address } = {},
+): Promise<Participant[]> {
+  const ranked = await readParticipation(gql, entryPositions(labels))
+  return exclude ? ranked.filter((p) => p.account !== getAddress(exclude)) : ranked
+}
+
+/** The number of distinct quests `wallet` voted on. */
+export async function participationOf(gql: GraphqlRequest, labels: QuestLabels, wallet: Address): Promise<number> {
+  const [own] = await readParticipation(gql, { ...entryPositions(labels), account_id: { _eq: getAddress(wallet) } })
+  return own?.quests ?? 0
+}
+
+export type DelegateSuggestion = Participant & { member: boolean }
+
+const byParticipation = (a: Participant, b: Participant) =>
+  b.quests - a.quests || a.account.toLowerCase().localeCompare(b.account.toLowerCase())
+
+/**
+ * The delegates the app suggests (spec ch. 5.1 step 5, ADR 0047): every
+ * approved member first (`useQuestMembers`), then the other accounts that
+ * voted, each group by participation; the owner asking is left out. Search
+ * still accepts any address, outside this list.
+ */
+export function delegateSuggestions({
+  members,
+  participants,
+  exclude,
+}: {
+  members: readonly Address[]
+  participants: readonly Participant[]
+  exclude?: Address
+}): DelegateSuggestion[] {
+  const excluded = exclude ? getAddress(exclude) : null
+  const known = new Map(participants.map((p) => [getAddress(p.account), p]))
+  const memberSet = new Set(members.map((m) => getAddress(m)))
+  const fromMembers = [...memberSet]
+    .map((account) => ({ ...(known.get(account) ?? { label: null, quests: 0 }), account }))
+    .sort(byParticipation)
+  const others = [...known.entries()]
+    .filter(([account]) => !memberSet.has(account))
+    .map(([account, p]) => ({ ...p, account }))
+    .sort(byParticipation)
+  return [
+    ...fromMembers.map((p) => ({ ...p, member: true })),
+    ...others.map((p) => ({ ...p, member: false })),
+  ].filter((s) => s.account !== excluded)
+}
