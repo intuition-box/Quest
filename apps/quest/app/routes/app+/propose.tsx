@@ -1,3 +1,5 @@
+import { refreshAfterTx } from '@lib/intuition/indexer'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 
 import {
@@ -20,7 +22,8 @@ import { Link, useNavigate } from '@remix-run/react'
  */
 export default function ProposeQuest() {
   const navigate = useNavigate()
-  const { proposeQuest } = useQuestWrites()
+  const { proposeQuest, lastHash } = useQuestWrites()
+  const queryClient = useQueryClient()
   const { state, run, authenticated } = useTxAction()
 
   const [name, setName] = useState('')
@@ -44,6 +47,8 @@ export default function ProposeQuest() {
         url: url.trim(),
         image: image.trim() || undefined,
       })
+      // open the quest once the graph has it (the button stays busy meanwhile)
+      await refreshAfterTx(queryClient, [lastHash()])
       navigate(`/app/quest/${id}/details`)
     })
   }

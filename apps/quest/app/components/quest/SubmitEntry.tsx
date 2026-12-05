@@ -1,3 +1,4 @@
+import { refreshAfterTx } from '@lib/intuition/indexer'
 import { useState, type FormEvent } from 'react'
 
 import {
@@ -19,7 +20,7 @@ import type { Hex } from 'viem'
  */
 export function SubmitEntry({ questId, questName }: { questId: string; questName: string }) {
   const queryClient = useQueryClient()
-  const { submitEntry } = useQuestWrites()
+  const { submitEntry, lastHash } = useQuestWrites()
   const { state, run, authenticated, reset } = useTxAction()
 
   const [name, setName] = useState('')
@@ -41,8 +42,8 @@ export function SubmitEntry({ questId, questName }: { questId: string; questName
       setName('')
       setUrl('')
       setDescription('')
-      // the indexer needs a moment: refresh the lists shortly after
-      setTimeout(() => queryClient.invalidateQueries(), 4000)
+      // refresh the lists once the indexer has the new entry
+      void refreshAfterTx(queryClient, [lastHash()])
     })
   }
 
@@ -51,7 +52,8 @@ export function SubmitEntry({ questId, questName }: { questId: string; questName
       <div className="rounded-xl border border-ib-brand/30 bg-ib-brand/10 p-4 text-sm text-white">
         <p className="font-medium text-ib-brand">Your entry is in.</p>
         <p className="mt-1 text-white/70">
-          It appears in the list below within a few seconds. Members can now vote on it.
+          It appears in the list below as soon as the graph has indexed it, usually within
+          seconds. Members can now vote on it.
         </p>
         <button
           type="button"

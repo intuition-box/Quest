@@ -16,6 +16,7 @@ import {
 } from '@components/quest/AccountPicker'
 import { StakeDistribution } from '@components/vote/StakeDistribution'
 import { CURRENCY_SYMBOL, MEMBER_ORGS, MEMBER_PREDICATES, QUEST_ADMINS } from '@consts/general'
+import { refreshAfterTx } from '@lib/intuition/indexer'
 import { useProtocolConfig } from '@lib/intuition/multivault'
 import { INTUITION } from '@lib/intuition/network'
 import { useMembershipClaims, useNominate } from '@lib/quest/members'
@@ -185,6 +186,7 @@ function Nominate({ statusOf }: { statusOf: (address: string) => AccountStatus }
   const [address, setAddress] = useState('')
   const [amount, setAmount] = useState('0.01')
   const [done, setDone] = useState<{ address: string; created: boolean; stake: bigint } | null>(null)
+  const [syncing, setSyncing] = useState(false)
 
   const trimmed = address.trim()
   const addressError =
@@ -206,7 +208,12 @@ function Nominate({ statusOf }: { statusOf: (address: string) => AccountStatus }
       const res = await nominate(trimmed, stake!)
       setDone({ address: getAddress(trimmed), created: res.created, stake: stake! })
       setAddress('')
-      await queryClient.invalidateQueries({ queryKey: ['intuition'] })
+      setSyncing(true)
+      try {
+        await refreshAfterTx(queryClient, [res.hash])
+      } finally {
+        setSyncing(false)
+      }
     })
   }
 
@@ -268,7 +275,12 @@ function Nominate({ statusOf }: { statusOf: (address: string) => AccountStatus }
       {done && (
         <p className="text-sm text-ib-brand">
           {done.created ? 'Nominated' : 'Staked on the nomination of'} {short(done.address)} with{' '}
-          {fmt(done.stake)} FOR. It shows in the list above once the indexer picks it up.
+          {fmt(done.stake)} FOR.{' '}
+          {syncing ? (
+            <span className="text-white/60">Updating the list…</span>
+          ) : (
+            'The list above is up to date.'
+          )}
         </p>
       )}
       <SubmitButton

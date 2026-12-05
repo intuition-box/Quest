@@ -34,6 +34,7 @@ export function useMembershipClaims(userAddress?: string) {
       limit: 500,
       orderBy: QUEST_TRIPLES_ORDER_BY,
     },
+    { live: true },
   )
 }
 
@@ -63,7 +64,8 @@ export function useNominate() {
         labelUri(MEMBER_ORGS[0]),
       ])
       const uris = [account, pred.uri, org.uri].filter(Boolean) as string[]
-      const { ids } = await ensureAtoms(uris)
+      const atoms = await ensureAtoms(uris)
+      const ids = atoms.ids
       let i = 0
       const accountId = ids[i++]
       const predId = pred.id ?? ids[i++]
@@ -73,8 +75,9 @@ export function useNominate() {
         { stake },
       )
       const tripleId = res.ids[0]
-      if (!res.created.includes(tripleId) && stake > 0n) await deposit(tripleId, stake)
-      return { tripleId, created: res.created.includes(tripleId) }
+      let hash: Hex | undefined = res.hash ?? atoms.hash
+      if (!res.created.includes(tripleId) && stake > 0n) hash = (await deposit(tripleId, stake)).hash
+      return { tripleId, created: res.created.includes(tripleId), hash }
     },
     [ensureAtoms, ensureTriples, deposit],
   )

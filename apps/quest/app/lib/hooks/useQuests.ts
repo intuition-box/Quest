@@ -133,7 +133,7 @@ export function useQuests(options: { enabled?: boolean } = {}) {
       orderBy: [{ created_at: 'desc' }],
       curveId,
     },
-    { enabled },
+    { enabled, live: true },
   )
 
   // Several "best of" atoms could exist: one quest per subject.

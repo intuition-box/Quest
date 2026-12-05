@@ -13,6 +13,7 @@ import {
 
 import { CURRENCY_SYMBOL } from '@consts/general'
 import { useMultivault } from '@lib/intuition'
+import { refreshAfterTx } from '@lib/intuition/indexer'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Hex } from 'viem'
 
@@ -72,10 +73,10 @@ export function RedeemStakeModal({
           ? 'max'
           : (shares * BigInt(Math.floor(percentage * 1_000_000))) / 1_000_000n
 
-      await redeem(termId, sharesToRedeem)
+      const { hash } = await redeem(termId, sharesToRedeem)
       toast.success('Stake redeemed')
-      await queryClient.invalidateQueries({ queryKey: ['intuition'] })
       onClose()
+      await refreshAfterTx(queryClient, [hash])
     } catch (error) {
       console.error('Error redeeming stake:', error)
       toast.error(

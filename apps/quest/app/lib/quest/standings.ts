@@ -116,7 +116,7 @@ export function useQuestMembers() {
       where: MEMBERSHIP_WHERE,
       admins,
     },
-    { enabled: admins.length > 0 },
+    { enabled: admins.length > 0, live: true },
   )
   const members = [
     ...new Set(
@@ -136,7 +136,7 @@ export function useQuestStandings(questId: string | undefined) {
     ['quest-standings'],
     STANDINGS,
     { questId: questId ?? '', members, curveId },
-    { enabled: !!questId && !loadingMembers },
+    { enabled: !!questId && !loadingMembers, live: true },
   )
 
   const triples = q.data?.triples ?? []
