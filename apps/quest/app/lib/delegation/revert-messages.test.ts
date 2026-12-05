@@ -92,6 +92,10 @@ describe('revertMessage: every revert a vote, a schedule or a revocation meets h
     expect(revertMessage(framework('error MultiVault_SenderNotApproved()', 'MultiVault_SenderNotApproved'))).toBe(
       'Your voting account is not approved on the MultiVault yet: approve it, then retry.',
     )
+    // selector 0x40a0e8d2, met on the fork when a floor was read at the wrong state
+    expect(revertMessage(framework('error MultiVault_SlippageExceeded()', 'MultiVault_SlippageExceeded'))).toBe(
+      'Prices moved since the vote was prepared: review the amounts and retry.',
+    )
   })
 
   it('returns null when the revert speaks for itself or is unknown', () => {

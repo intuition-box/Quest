@@ -8,12 +8,14 @@ import { questScopeErrorsAbi } from './quest-scope-abi'
  * enforcers revert with `Error(string)`, the DelegationManager and the voting
  * account with custom errors (v1.3.0), `QuestScope` with its own
  * (`quest-scope-abi.ts`), the MultiVault with `MultiVault_SenderNotApproved`
- * when the approval is missing (selector 0xd76f6ff8, seen on the fork).
+ * when the approval is missing (selector 0xd76f6ff8) and
+ * `MultiVault_SlippageExceeded` when a floor is missed (0x40a0e8d2), both seen on the fork.
  */
 const revertAbi = [
   ...questScopeErrorsAbi,
   ...parseAbi([
     'error MultiVault_SenderNotApproved()',
+    'error MultiVault_SlippageExceeded()',
     'error Error(string reason)',
     'error CannotUseADisabledDelegation()',
     'error AlreadyDisabled()',
@@ -120,6 +122,7 @@ const CUSTOM: Record<string, (args: readonly unknown[]) => string> = {
   EmptySignature: () => 'A delegation in this chain is not signed.',
   MultiVault_SenderNotApproved: () =>
     'Your voting account is not approved on the MultiVault yet: approve it, then retry.',
+  MultiVault_SlippageExceeded: () => 'Prices moved since the vote was prepared: review the amounts and retry.',
 }
 
 /** The user-facing cause of a revert, or null when its reason speaks for itself or is unknown. */
