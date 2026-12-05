@@ -12,11 +12,12 @@ import {
 import { json, LoaderFunctionArgs } from '@remix-run/node'
 import { useLoaderData } from '@remix-run/react'
 import { getUser } from '@server/auth'
+import { QUEST_SCOPE } from '@lib/quest/scope'
 
 import { StakeDistribution } from '../../components/vote/StakeDistribution'
-import { SearchBar } from '@components/vote/SearchBar'
+import { SearchBar, type ClaimSearch } from '@components/vote/SearchBar'
 
-/** Safety cap: V2 has far too many triples to list unfiltered. */
+/** Safety cap on how many claims are listed. */
 const MAX_TRIPLES = 100
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -28,11 +29,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 const VotePage = () => {
   const { userAddress } = useLoaderData<typeof loader>()
   const [searchConditions, setSearchConditions] = useState<any[]>([])
-  const [currentSearch, setCurrentSearch] = useState<{
-    subject: string | null
-    predicate: string | null
-    object: string | null
-  }>({
+  const [currentSearch, setCurrentSearch] = useState<ClaimSearch>({
     subject: null,
     predicate: null,
     object: null,
@@ -52,49 +49,21 @@ const VotePage = () => {
     ['vote-list-triples', searchConditions],
     GET_TRIPLES_WITH_POSITIONS,
     {
-      where: { _and: searchConditions },
+      where: { _and: [QUEST_SCOPE, ...searchConditions] },
       address: positionsAddress(userAddress),
       curveId,
       limit: MAX_TRIPLES,
-      // Ordering by position counts / market cap over ALL V2 triples takes
-      // 15-60s (indexer timeouts): without a filter, show the newest instead.
-      orderBy: searchConditions.length
-        ? QUEST_TRIPLES_ORDER_BY
-        : [{ created_at: 'desc' }],
+      orderBy: QUEST_TRIPLES_ORDER_BY,
     },
+    // keep showing the previous results while a new filter loads
+    { placeholderData: (prev) => prev },
   )
 
-  const handleSearch = (search: {
-    subject: string | null
-    predicate: string | null
-    object: string | null
-  }) => {
-    console.log('Search values:', search) // Pour le debug
-    const conditions = []
-
-    if (search.subject) {
-      conditions.push({
-        _and: [{ subject: { label: { _eq: search.subject } } }],
-      })
-    }
-    if (search.predicate) {
-      conditions.push({
-        _and: [
-          { predicate: { label: { _eq: search.predicate } } },
-          { predicate: { label: { _neq: search.predicate + 's' } } },
-        ],
-      })
-    }
-    if (search.object) {
-      conditions.push({
-        _and: [
-          { object: { label: { _eq: search.object } } },
-          { object: { label: { _neq: search.object + 's' } } },
-        ],
-      })
-    }
-
-    console.log('Search conditions:', JSON.stringify(conditions, null, 2)) // Pour le debug
+  // Options come from the dropdowns, so labels match exactly.
+  const handleSearch = (search: ClaimSearch) => {
+    const conditions = (['subject', 'predicate', 'object'] as const)
+      .filter((k) => search[k])
+      .map((k) => ({ [k]: { label: { _eq: search[k] } } }))
     setSearchConditions(conditions)
     setCurrentSearch(search)
   }
