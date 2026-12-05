@@ -29,7 +29,7 @@ We propose:
    wallet. The wallet then votes by sending `redeemDelegations` itself: one wallet popup per
    quest, no bundler, no extra key.
 3. **Liquid delegation as in Mission 10.** Voting account to voting account, one delegation per
-   voice, chains A to B to C, revocable, capped at 1 TRUST. Every user names a fallback
+   voice, chains A to B to C, revocable, capped at 1 TRUST net per quest. Every user names a fallback
    delegate at first login.
 4. **One new caveat, `QuestScope`.** It restricts a delegation to validated entries of active
    quests, credited to the voice's owner, in the right phase. It also holds the per-quest lock
@@ -53,8 +53,8 @@ Facts this design rests on. Quest at `f0990daf`; chain state read between 2026-1
 | Atlas keeps its members in its own database, not on chain | Atlas Prisma `Membership` model |
 | The app writes the MultiVault from the user's wallet: `receiver` is the connected account | `apps/quest/app/lib/intuition/multivault.ts` |
 | The testnet build uses MultiVault `0x2Ece…AB91`; mainnet uses `0x6E35…Fe7e` | `apps/quest/app/lib/intuition/network.ts` |
-| Testnet MultiVault `0xF76d…C6c6` and mainnet `0x6E35…Fe7e` run Intuition Core v1.1.0, with `approve(address,uint8)`, `depositBatch`, `multicall` | `cast` probes 2026-12-04 and 2026-12-05 |
-| v1.1.0 approvals: a receiver calls `approve(sender, type)` with `DEPOSIT`, `REDEMPTION`, `BOTH`… | `IMultiVault.sol` in `0xIntuition/intuition-contracts-v2` |
+| Testnet MultiVault `0x2Ece…AB91` (the one `testnet.intuition.sh` indexes) and mainnet `0x6E35…Fe7e` support `approve(address,uint8)` and `depositBatch`; a third-party deposit and redemption with `receiver` = the approving wallet work on testnet | `cast` probes and anvil fork, 2026-12-04 and 2026-12-05 (ADR 0028) |
+| MultiVault approvals: a receiver calls `approve(sender, type)` with `DEPOSIT`, `REDEMPTION`, `BOTH`… | `IMultiVault.sol` in `0xIntuition/intuition-contracts-v2` |
 | Delegation Framework v1.3.0 is deployed at its canonical addresses on testnet and mainnet | `cast code` on both chains |
 | `DeleGatorCore.execute` is `onlyEntryPoint`; `redeemDelegations` is callable by any delegate, an EOA included, and executes on the root delegator through `executeFromExecutor` | `DelegationManager.sol`, `DeleGatorCore.sol` (v1.3.0) |
 | `redeemDelegations` takes arrays of chains: several voices move in one transaction | `IDelegationManager.sol` (v1.3.0) |
@@ -75,11 +75,13 @@ Goals, each with the check that shows it is met:
 - **G3. A voice counts once.** Check: after A, B and C all try to vote A's voice, only the first
   succeeds; the community signal counts A once.
 - **G4. Only the first voter edits a voice.** Check: Foundry test; the second redeemer reverts,
-  the first can still change the split until the end of phase 2.
+  the first can still change the split until the end of phase 2; a delegate holder withdraws
+  only what delegations deposited on that voice (ADR 0025).
 - **G5. Revocation.** A voice nobody has voted yet is freed by revoking; a voted voice stays
-  frozen until the quest ends. Check: Foundry tests for both cases.
+  frozen until the end of phase 2 (ADR 0023). Check: Foundry tests for both cases.
 - **G6. Bounded.** A delegate can only move TRUST to validated entries of an active quest, only
-  to the owner's credit, at most 1 TRUST. Check: one Foundry test per bound.
+  to the owner's credit, at most 1 TRUST net per quest, and never redeem more than delegations
+  deposited on the voice. Check: one Foundry test per bound.
 - **G7. Readable.** Anyone can list, per quest, each voice and who cast it. Check: the resolution
   script prints it.
 - **G8. Onboarded.** A new wallet goes from first login to a ready voting account (funded,
@@ -114,7 +116,8 @@ A first login runs a short tutorial:
 1. The app derives the wallet's `HybridDeleGator` (Smart Accounts Kit, as Mission 10 does in
    `src/lib/chain/smart-accounts.ts`), owned by the wallet.
 2. The wallet funds it with at least 1 TRUST. The app warns whenever the balance drops below
-   1 TRUST.
+   1 TRUST and asks for a top-up: a redemption pays the wallet, not the voting account, so
+   editing a split drains it (ADR 0020).
 3. The wallet sends `MultiVault.approve(votingAccount, BOTH)`, so the voting account can deposit
    and redeem with `receiver = wallet`.
 4. The wallet signs the self-delegation (ch. 5.2).
@@ -138,15 +141,18 @@ Any EOA wallet works: no EIP-7702 upgrade, no wrapped TRUST.
 >   address no claim names.
 > - *EIP-7702 on the wallet:* the TRUST could stay in the EOA, but not every wallet supports it.
 >
-> **Fallback:** without delegation, wallets vote directly as today.
+> **Fallback:** none. Voting on a quest requires a ready voting account; the app sends a
+> wallet without one to the setup first (ADR 0014).
 
 ### 5.2 Voting
 
-The self-delegation goes from the voting account to its own wallet, with the same caveats as
-any voice delegation (ch. 5.3). To vote, the wallet calls `redeemDelegations` with one chain per
-voice it carries; each chain ends with the wallet's self-delegation. Its own voice is the chain
-`[self-delegation]`; A's voice reaching C is `[C self-delegation, B → C relay, A → B]`. Each chain
-executes on its root voting account and deposits to its root wallet.
+The self-delegation goes from the voting account to its own wallet, with the caveats of any
+voice delegation (ch. 5.3) except the spending cap: the wallet votes with its own TRUST, and
+the framework's cap counts over the delegation's whole life (ADR 0021). To vote, the wallet calls `redeemDelegations` with one chain per
+voice it carries. Its own voice is the chain `[self-delegation]`. A carried voice needs no
+signature from the carrier: voice delegations name the recipient's wallet as delegate, so the
+wallet redeems them directly (ADR 0030). A's voice reaching C is `[B → C relay, A → B]`. Each
+chain executes on its root voting account and deposits to its root wallet.
 
 > **Why & What: a self-delegation, not a second signer**
 >
@@ -169,16 +175,22 @@ executes on its root voting account and deposits to its root wallet.
 
 ### 5.3 Voice delegation
 
-As in Mission 10: from voting account to voting account, one delegation per voice. When B
-delegates to C, B signs one delegation for its own voice and one relay per voice it carries.
-Revoking `A → B` drops A's voice from C's chains and leaves B's.
+One delegation per voice, as in Mission 10, from the owner's voting account to the delegate's
+**wallet** (ADR 0030). Receiving a voice needs no signature. When B delegates to C, B signs one
+delegation for its own voice (B's voting account to C's wallet) and, with its wallet, one relay
+per voice it carries (B's wallet to C's wallet, the parent's hash as `authority`). Revoking
+`A → B` drops A's voice from C's chains and leaves B's. Delegations are managed on a Delegation
+page; the fallback delegate is the fifth onboarding step; the vote page tells an owner, discreetly,
+that their voice is delegated and, once cast, by whom and how (ADR 0031). A signed voice delegation or relay is
+pinned to IPFS and published on the graph as `(delegation, <delegates to>, delegate)`, where the
+delegate finds it by GraphQL and verifies it before use (ADR 0032).
 
 | Caveat | Terms | Effect |
 | --- | --- | --- |
 | `AllowedTargetsEnforcer` | MultiVault | only the vault can be called |
-| `AllowedMethodsEnforcer` | `deposit`, `depositBatch`, `redeem`, `redeemBatch` | only vote moves |
-| `NativeTokenTransferAmountEnforcer` | 1 TRUST | total TRUST the delegate may spend |
-| `QuestScope` (ch. 5.5) | the owner's wallet, the collection, the verifier | which claims, to whose credit, when, and by whom first |
+| `AllowedMethodsEnforcer` | `deposit`, `depositBatch`, `redeem`, `redeemBatch` | only vote moves; a delegate's withdrawals are bounded by `QuestScope` (ADR 0025) |
+| `NativeTokenTransferAmountEnforcer` | none | not used: the spending cap is a net budget per quest kept by `QuestScope` (ADR 0026) |
+| `QuestScope` (ch. 5.5) | the owner's wallet, the collection, the verifier, the net budget per quest (1 TRUST on voice delegations, none on self-delegations) | which claims, to whose credit, when, by whom first, and how much |
 
 Cycles (A to B to C to A) are not blocked on chain. The app warns before signing a delegation
 that would close one.
@@ -213,12 +225,21 @@ quest atom ids behind each `termId`. Per deposit or redemption, the caveat check
    verifier holds shares on; none means the quest takes no vote, more than one is refused.
 6. The lock: if no account holds this voice on this quest, the redeemer takes it; otherwise the
    redeemer must be the holder.
+7. A redemption by anyone but the owner's wallet passes only up to the shares that delegated
+   deposits added on that voice, quest and term; the owner's own positions are never reachable
+   by a delegate (ADR 0025). An owner's redemption lowers that count to the shares left on the
+   wallet (ADR 0027). A direct sale then restake on the vault, outside `QuestScope`, is outside
+   its sight; the app shows the owner where a delegate placed their voice (ADR 0029).
+8. The net budget: per voice and quest, what delegates deposited minus what their redemptions
+   returned to the owner's wallet stays within the budget in the terms (ADR 0026).
 
 The lock is stored per `(DelegationManager, quest, wallet)`, so only the framework can write it,
-as the standard stateful enforcers do. It is never released during the quest. Revocation stays
+as the standard stateful enforcers do. It is never released during the voting phases (1 and
+2). Deliberation (phase 3) starts from a fresh lock: each jury member moves their own voice,
+whoever cast it in phase 2 (ADR 0023). Revocation stays
 native (`disableDelegation`): before anyone voted a voice, revoking frees it; after, the
 holder's chain is dead and the lock blocks everyone else, so the voice is frozen until the
-quest ends.
+end of phase 2.
 
 > **Why & What: the lock in the caveat, not in a Governor**
 >
@@ -279,12 +300,12 @@ indexer query by block; to be checked]**
 
 ## 6. Rollout
 
-Development on testnet MultiVault `0xF76d…C6c6`; production on mainnet `0x6E35…Fe7e`.
+Development on testnet MultiVault `0x2Ece…AB91`, the indexed one (ADR 0028); production on mainnet `0x6E35…Fe7e`.
 Everything is delivered before 2026-12-10.
 
 | Step | Delivers | Check |
 | --- | --- | --- |
-| 1 | App on the v1.1.0 testnet vault; voting account, approval, self-delegation | a vote through the voting account shows in `standings.ts` under the wallet (G1) |
+| 1 | App on the indexed testnet vault; voting account, approval, self-delegation | a vote through the voting account shows in `standings.ts` under the wallet (G1) |
 | 2 | `QuestScope` with tests, deployed on testnet | G3 to G6 in Foundry; fork test on testnet |
 | 3 | Voice delegations, relays, fallback delegate, revocation | G2, G5 on testnet |
 | 4 | Phases and verifier actions | a seeded quest runs through phases 1 to 3 on testnet |
@@ -300,6 +321,7 @@ Everything is delivered before 2026-12-10.
 | Q3 | Default phase and deliberation durations; may an owner vote in phase 2? | Jérémy |
 | Q4 | Names of the phase predicate and of the three phase atoms (ch. 5.4, ADR 0008)? | Jérémy |
 | Q5 | Phase 3: who may vote, and does `QuestScope` enforce it (it holds no jury list) or only the script count jury voices? | Jérémy |
+| Q6 | Name of the predicate that publishes a signed delegation, `(delegation, <delegates to>, delegate)` (ADR 0032)? | Jérémy |
 
 ## 8. Benefits and costs
 
@@ -314,7 +336,7 @@ Costs:
 
 - Onboarding takes several transactions: approval, funding, signatures.
 - One popup per quest per change of split.
-- A delegate can spend up to 1 TRUST of the delegator's balance, and a delegate who votes first
+- A delegate can keep up to 1 TRUST net per quest of the delegator's balance deposited, and a delegate who votes first
   keeps the voice for the quest, even against the owner's wish.
 - "Who cast this voice" lives in events, not in positions.
 - `QuestScope` holds state and needs an audit-style review before mainnet.
