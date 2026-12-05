@@ -11,7 +11,8 @@ const schema = z.object({
   DEPLOY_ENV: z.enum(['production', 'staging', 'development'] as const), // based on the environment context
   /** legacy Intuition V1 REST API: not used, kept optional for old deploy configs */
   API_URL: z.string().optional(),
-  WALLETCONNECT_PROJECT_ID: z.string(),
+  /** optional: without it, only browser-extension wallets are offered (no mobile / QR) */
+  WALLETCONNECT_PROJECT_ID: z.string().optional(),
   /** optional: Ethereum mainnet RPC for ENS + ETH price feed (server only) */
   ALCHEMY_MAINNET_RPC_URL: z.string().optional(),
   ORIGIN_URL: z.string(),
