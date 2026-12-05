@@ -49,11 +49,17 @@ delegate is `_redeemer == terms.wallet`, where `_redeemer` is the DelegationMana
 ### Who can set a voice's flag (griefing)
 
 The flag is set by any deposit through a chain whose root carries `QuestScope` with the voice's
-`wallet`. Such a root is signed by that wallet's voting account: either the self-delegation (only
-the wallet redeems it, or a sub-delegate the wallet signed) or a voice delegation to a delegate
-the owner chose. Nobody else can produce a chain whose root names the voice. A delegate who
-casts sets the flag, which is the intended rule (ADR 0042); the owner is never refused by it and
-can withdraw what the delegate cast (fork test `test_Fork_G4_OwnerWithdrawsWhatADelegateCast`).
+`wallet`. `QuestScope` does not bind `terms.wallet` to the delegator: any voting account can sign
+a delegation whose terms name someone else's wallet. What stops a third party from setting a
+victim's flag is the vault: a deposit whose receiver has not approved the depositing voting
+account reverts `MultiVault_SenderNotApproved()`, and since the caveat allows only the default
+(reverting) exec type, that revert rolls the flag back. Pinned on 13579 by the fork test
+`test_Fork_RevertWhen_StrangerVotingAccountNamesAnotherWallet`; the same vault behaviour must be
+checked on 1155 before the mainnet deployment. A wallet approves only its own voting account
+(spec ch. 5.1), so the roots that can set its flag are its self-delegation (redeemed by the
+wallet, or a sub-delegate it signed) and its voice delegations. A delegate who casts sets the
+flag, which is the intended rule (ADR 0042); the owner is never refused by it and can withdraw
+what the delegate cast (fork test `test_Fork_G4_OwnerWithdrawsWhatADelegateCast`).
 
 ### Integer arithmetic
 
@@ -108,8 +114,8 @@ fact can name a past start (open question in the task report).
 
 ### DoS via unbounded loops
 
-One loop, over the term ids, bounded by `MAX_TERMS_PER_CALL = 32`. No view returns a dynamic
-array.
+One loop, over the term ids, bounded by `MAX_TERMS_PER_CALL = 32`. The only function returning a
+dynamic array is `getArgsInfo` (pure), which returns the decoded input: its size is the caller's.
 
 ### Upgradeability
 
@@ -144,12 +150,14 @@ delegation 508,118; relay cast A to B to C 642,811; three voices in one transact
 
 | Suite | Count | What |
 | --- | --- | --- |
-| `test/QuestScope.t.sol` | 68 (58 unit, 10 fuzz at 512 runs) | every revert path with its encoded error; window edges; schedule lock; flag keys; admin transfer |
+| `test/QuestScope.t.sol` | 72 (60 unit, 12 fuzz at 512 runs) | every revert path with its encoded error; window edges; schedule lock; flag keys; admin transfer |
 | `test/QuestScope.invariant.t.sol` | 5 invariants (128 runs x 32 calls) + 1 reachability test | flag never clears; a delegate never redeems; no delegated cast over a flag or outside the window; no schedule rewrite after start |
-| `test/fork/QuestScope.fork.t.sol` | 24 | the real DelegationManager, HybridDeleGator voting accounts, AllowedTargets, AllowedMethods, ValueLte on 13579: G1-G6 end to end |
+| `test/fork/QuestScope.fork.t.sol` | 25 | the real DelegationManager, HybridDeleGator voting accounts, AllowedTargets, AllowedMethods, ValueLte on 13579: G1-G6 end to end; a stranger's voting account naming another wallet is refused by the vault |
+| `test/script/DeployQuestScope.t.sol` | 4 | the deploy script's chain, code and atom guards, and the deployed parameters, on the 13579 fork |
 
 Coverage (`forge coverage --report lcov`, all suites): `src/QuestScope.sol` 100% lines (72/72),
-statements (101/101), branches (23/23), functions (11/11).
+statements (101/101), branches (23/23), functions (11/11). `script/DeployQuestScope.s.sol`: every
+branch of `deploy` (3/3); `run()`, which only reads the environment, is not run by tests.
 
 Enforcer addresses: Delegation Framework v1.3.0 `documents/Deployments.md` (AllowedTargets
 `0x7F20…4EeB`, AllowedMethods `0x2c21…42B5`, ValueLte `0x92Bf…6A8F`), code present at the fork
@@ -170,3 +178,66 @@ block (`cast code --block 9537405`, 2026-12-05). ValueLte reverts with
 3. **Deposits outside the system.** A direct vault deposit by the owner sets no flag (ADR 0029).
 4. **Curve id.** The caveat does not constrain the curve id of a deposit; the receiver is still
    the owner and the term an entry of the quest.
+
+---
+
+# Security review — QuestScope (MVP caveat), contract-reviewer pass
+
+**Reviewed:** 2026-12-05
+**Commit:** `bf1bd12a` (change `b33e75b5..bf1bd12a`)
+**Reviewer:** contract-reviewer agent
+
+## Threat model
+
+- **Reentrancy:** clean. The only external calls are `view` calls (STATICCALL) to the immutable vault; the one write (flag) follows them. The DelegationManager v1.3.0 runs beforeHook, execute and afterHook per chain, and the flag is written in `beforeHook`, so a second chain on the same voice in the same `redeemDelegations` sees it.
+- **Access control:** `setSchedule` is `onlyOwner` (Ownable2Step), tested. `beforeHook` is open but writes only under `msg.sender`. Owner or delegate is decided by `_redeemer == terms.wallet`, and `_redeemer` is the manager's `msg.sender` (DelegationManager.sol l. 246). **Correction to "Who can set a voice's flag" above:** any account's voting account can sign a delegation whose `QuestScope` terms name someone else's wallet; `QuestScope` does not bind `terms.wallet` to `_delegator`. What stops a third party from setting a victim's flag is the vault: `deposit` to another receiver without approval reverts `MultiVault_SenderNotApproved()` (0xd76f6ff8; `eth_call` on 13579 vault `0x2Ece…AB91`, block 9,537,405, 2026-12-05), and the mode check (default exec type) makes that revert roll back the flag. No test pins this (finding M-1). `renounceOwnership` is inherited (question Q2).
+- **Integer arithmetic:** clean. No `unchecked`; window bounds are computed in `uint256` from `uint64` values; no division.
+- **Input validation:** terms have an exact length; args are length-matched and every id is recomputed; mode, target, selector, receiver and count are checked. Malformed `_args` revert in `abi.decode` with no test and no fuzzing (L-1). `setSchedule` accepts a start already past (Q1).
+- **Front-running / MEV:** order decides only which delegate casts first (ADR 0042, accepted). The owner can front-run a delegate, which is intended. `_args` are never trusted. Anyone can add a quest to the collection or an entry to a quest, but delegated casts also need an admin schedule.
+- **Signature replay:** N/A in the caveat. Terms are inside the EIP-712 delegation hash; salts are per delegation (fork fixtures use distinct salts).
+- **Oracles:** the vault (immutable) and the admin key. A compromised admin can open a delegation window at once on any unstarted or unscheduled quest, including one with a past start (Q1). The loss per delegated voice is bounded by ValueLte (1 TRUST per cast), the deposit-only rule and the receiver check: the funds land as positions on the owner's wallet.
+- **DoS:** one loop, bounded by `MAX_TERMS_PER_CALL = 32` (worst `beforeHook` 150,923 gas on the mock).
+- **Upgradeability:** none, clean.
+- **Events:** `ScheduleSet` on every schedule write; `VoiceCast` on every flag write (false to true only); ownership changes emit OZ events. No silent write.
+
+## Test coverage
+
+`forge test`: 98 passed, 0 failed (68 unit incl. 10 fuzz at 512 runs, 5 invariants at 128x32 + 1 reachability test, 24 fork on 13579 @ 9,537,405); compiler: no warnings.
+`forge coverage --report summary --report lcov`: `src/QuestScope.sol` 100% lines (72/72), statements (101/101), branches (23/23), functions (11/11). `script/DeployQuestScope.s.sol` 0% (L-2).
+Every QuestScope custom error has a selector-encoded revert test. Goals: G3 (unit, invariant, fork), G4 (owner any time, delegate never redeems incl. out-of-app sub-delegation, revocation frees an unused voice: fork), G5 (both edges, unit and fork, plus fuzz), G6 (deposit only, entry, collection, schedule, 1 TRUST cap via ValueLte in the fork). The receiver bound is pinned only with the owner as redeemer (L-3).
+
+## Gas
+
+`forge test --gas-report` (all suites): deployment 1,253,340 gas / 6,113 bytes; `beforeHook` min 27,354, median 41,690, max 150,923; `castFlag` 2,856; `acceptOwnership` 28,310.
+
+## Findings
+
+- **M-1 (Medium) `SECURITY_REVIEW.md` "Who can set a voice's flag"; `src/QuestScope.sol:214-229`.** The griefing argument says nobody else can produce a chain whose root names the voice. That is false: any delegator can name any `wallet` in the terms. The guard is the vault's receiver approval, an external invariant that is neither stated nor tested. If a vault (another version, mainnet 1155 unverified here) accepted unapproved deposits to a receiver, an attacker could gift dust from its own voting account to each victim on each scheduled quest during the window and set every victim's flag, so that no delegate could ever cast those voices (G3 turned into a DoS on delegation). Recommendation: correct the paragraph. Add a fork test: attacker voting account, delegation with terms `(walletA, COLLECTION)`, deposit to `walletA` in the window, which reverts `MultiVault_SenderNotApproved` and leaves `castFlag(walletA)` false. Check the same on 1155 before the mainnet deployment. Alternatively, accept this in writing.
+- **L-1 (Low) `src/QuestScope.sol:245-247`.** `_args` is redeemer-supplied untrusted bytes, but no test feeds malformed args and none fuzzes them (solidity.md: fuzz unbounded inputs; every revert path tested). Add a test with truncated or garbage args (`vm.expectRevert()`) and a fuzz on `_args`.
+- **L-2 (Low) `script/DeployQuestScope.s.sol:63-66`.** 0% coverage: the `WrongChain`, `NoCodeAt` and `NotAnAtom` guards are untested. The script writes no per-chain JSON manifest (security.md, deployment posture). Add a script test on the fork, or record that both belong to the deployment task.
+- **L-3 (Low) `test/QuestScope.t.sol:370-389`.** G6 says one Foundry test per bound for a delegate. The receiver bound is exercised only with `redeemer == wallet`. Add a delegated variant (in the window, receiver = delegate, expect `InvalidReceiver`).
+- **I-1 (Info) `test/mocks/MockMultiVault.sol:13-23`.** Three public functions have no NatSpec (solidity.md).
+- **I-2 (Info) `script/DeployQuestScope.s.sol:43-50`.** The constant is declared before the custom errors (solidity.md layout).
+- **I-3 (Info) `SECURITY_REVIEW.md` "DoS" above.** "No view returns a dynamic array": `getArgsInfo` (pure) returns `bytes32[]`, bounded by its input.
+
+## Verdict
+
+FAIL. No critical or high finding; M-1 must be fixed (doc correction plus fork test) or accepted in writing, and L-1 to L-3 should be fixed.
+
+## After the contract-reviewer pass (2026-12-05)
+
+- **M-1 fixed.** "Who can set a voice's flag" is corrected: the guard against a stranger naming
+  another wallet is the vault's receiver approval, not the signature. Fork test
+  `test_Fork_RevertWhen_StrangerVotingAccountNamesAnotherWallet` pins it on 13579
+  (`MultiVault_SenderNotApproved()`, `0xd76f6ff8`, flag left unset). Still to do before the
+  mainnet deployment: the same check on 1155 (deployment task).
+- **L-1 fixed.** `test_RevertWhen_ArgsAreMalformed`, `testFuzz_RevertWhen_ArgsAreGarbage`,
+  `testFuzz_RevertWhen_ArgsNameAnotherQuestOrEntry`.
+- **L-2 fixed in part.** The script's checks moved into `deploy(...)`, called by `run()` with the
+  environment; `test/script/DeployQuestScope.t.sol` covers `WrongChain`, `NoCodeAt`, `NotAnAtom`
+  and the deployed parameters. The per-chain manifest and the Blockscout verification belong to
+  the deployment task (the app-side manifest is Task B's): not written here.
+- **L-3 fixed.** `test_RevertWhen_DelegateNamesAnotherReceiver`.
+- **I-1, I-2, I-3 fixed.** NatSpec on the mock; script layout (errors before the constant); the
+  DoS note names `getArgsInfo`.
+- **Q1-Q5** are reported to the user as open questions; no code change.

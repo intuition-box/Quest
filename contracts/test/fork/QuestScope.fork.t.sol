@@ -532,6 +532,21 @@ contract QuestScopeForkTest is Test {
         _redeem(walletB, chain, entry1, exec);
     }
 
+    /// A stranger's voting account signs QuestScope terms naming A's wallet: the vault refuses the
+    /// deposit (A approved only its own voting account), so A's flag stays unset. QuestScope does
+    /// not bind `terms.wallet` to the delegator; the vault's receiver approval does (review M-1).
+    function test_Fork_RevertWhen_StrangerVotingAccountNamesAnotherWallet() public {
+        _toWindow();
+        Delegation memory forged = _sign(pkC, _delegation(vaC, walletC, ROOT_AUTHORITY, _voiceCaveats(walletA), 7));
+        Delegation[] memory chain = _chain1(forged);
+        bytes memory exec = _depositExec(walletA, triple1, VOTE);
+        // MultiVault_SenderNotApproved(): selector from `cast sig`, revert seen with `eth_call` on
+        // 0x2Ece at block 9,537,405.
+        vm.expectRevert(bytes4(keccak256("MultiVault_SenderNotApproved()")));
+        _redeem(walletC, chain, entry1, exec);
+        assertFalse(_flag(walletA));
+    }
+
     ////////////////////////////// Relay A → B → C (G2, ADR 0046) //////////////////////////////
 
     function test_Fork_Relay_CarrierCastsInTheWindow() public {

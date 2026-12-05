@@ -414,6 +414,30 @@ contract QuestScopeTest is Test {
         _hook(_args2(quest, entryA, entryB), _deposit(wallet, tripleA), wallet);
     }
 
+    function test_RevertWhen_DelegateNamesAnotherReceiver() public {
+        _toWindow();
+        vm.expectRevert(abi.encodeWithSelector(QuestScope.InvalidReceiver.selector, delegate, wallet));
+        _hook(_args(quest, entryA), _deposit(delegate, tripleA), delegate);
+    }
+
+    function test_RevertWhen_ArgsAreMalformed() public {
+        vm.expectRevert();
+        _hook(hex"1234", _deposit(wallet, tripleA), wallet);
+    }
+
+    /// Untrusted args: anything but the encoding of the real quest and entry is refused.
+    function testFuzz_RevertWhen_ArgsAreGarbage(bytes memory args) public {
+        vm.assume(keccak256(args) != keccak256(_args(quest, entryA)));
+        vm.expectRevert();
+        _hook(args, _deposit(wallet, tripleA), wallet);
+    }
+
+    function testFuzz_RevertWhen_ArgsNameAnotherQuestOrEntry(bytes32 questId, bytes32 entry) public {
+        vm.assume(questId != quest || entry != entryA);
+        vm.expectRevert();
+        _hook(_args(questId, entry), _deposit(wallet, tripleA), wallet);
+    }
+
     ////////////////////////////// Checks 2 and 3: entry and quest //////////////////////////////
 
     function test_RevertWhen_TermIsNotTheEntryTriple() public {

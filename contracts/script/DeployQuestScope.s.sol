@@ -10,9 +10,6 @@ import {IMultiVault} from "../src/interfaces/IMultiVault.sol";
 ///         (`contracts/.env.example`); a missing variable stops the script before anything is
 ///         broadcast. The `best of` atom must already exist on the vault: no id is invented here.
 contract DeployQuestScope is Script {
-    /// @notice Seconds from a quest's start to its delegation window (ADR 0043: 5 days).
-    uint64 public constant DELEGATION_DELAY = 5 days;
-
     /// @notice The RPC's chain is not `EXPECTED_CHAIN_ID`.
     error WrongChain(uint256 expected, uint256 actual);
     /// @notice `MULTIVAULT_ADDRESS` holds no code on this chain.
@@ -20,17 +17,34 @@ contract DeployQuestScope is Script {
     /// @notice A deployment term id is not a created atom on the vault.
     error NotAnAtom(string name, bytes32 termId);
 
-    /// @notice Reads the environment, checks it against the chain, deploys `QuestScope`.
+    /// @notice Seconds from a quest's start to its delegation window (ADR 0043: 5 days).
+    uint64 public constant DELEGATION_DELAY = 5 days;
+
+    /// @notice Reads the environment and deploys `QuestScope` with it.
     /// @return scope The deployed caveat.
     function run() external returns (QuestScope scope) {
         // vm.env* reverts when a variable is unset: the loud failure security.md asks for.
-        uint256 deployerKey = vm.envUint("DEPLOYER_PRIVATE_KEY");
-        uint256 expectedChainId = vm.envUint("EXPECTED_CHAIN_ID");
-        IMultiVault vault = IMultiVault(vm.envAddress("MULTIVAULT_ADDRESS"));
-        bytes32 bestOf = vm.envBytes32("BEST_OF_TERM_ID");
-        // The quest admin wallet (ADR 0049); the constructor refuses the zero address.
-        address admin = vm.envAddress("QUEST_ADMIN_ADDRESS");
+        scope = deploy(
+            vm.envUint("DEPLOYER_PRIVATE_KEY"),
+            vm.envUint("EXPECTED_CHAIN_ID"),
+            IMultiVault(vm.envAddress("MULTIVAULT_ADDRESS")),
+            vm.envBytes32("BEST_OF_TERM_ID"),
+            // The quest admin wallet (ADR 0049); the constructor refuses the zero address.
+            vm.envAddress("QUEST_ADMIN_ADDRESS")
+        );
+    }
 
+    /// @notice Checks the parameters against the chain, then deploys `QuestScope`.
+    /// @param deployerKey The deploying account's private key.
+    /// @param expectedChainId The chain the deployment must land on (13579 or 1155).
+    /// @param vault The MultiVault v1.1.0 of that chain.
+    /// @param bestOf The `best of` predicate atom id, read on chain or via GraphQL.
+    /// @param admin The quest admin wallet.
+    /// @return scope The deployed caveat.
+    function deploy(uint256 deployerKey, uint256 expectedChainId, IMultiVault vault, bytes32 bestOf, address admin)
+        public
+        returns (QuestScope scope)
+    {
         if (block.chainid != expectedChainId) revert WrongChain(expectedChainId, block.chainid);
         if (address(vault).code.length == 0) revert NoCodeAt(address(vault));
         // `isAtom` also refuses triple ids and unknown ids.

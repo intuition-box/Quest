@@ -10,14 +10,17 @@ pragma solidity >=0.8.23 <0.9.0;
 contract MockMultiVault {
     mapping(bytes32 => bool) private _created;
 
+    /// @notice Mock triple id: a prefixed keccak of the three ids.
     function calculateTripleId(bytes32 subjectId, bytes32 predicateId, bytes32 objectId) public pure returns (bytes32) {
         return keccak256(abi.encodePacked("MOCK_TRIPLE", subjectId, predicateId, objectId));
     }
 
+    /// @notice Mock counter-triple id: a prefixed keccak of the triple id.
     function getCounterIdFromTripleId(bytes32 tripleId) public pure returns (bytes32) {
         return keccak256(abi.encodePacked("MOCK_COUNTER", tripleId));
     }
 
+    /// @notice Whether the fixture marked the term as created.
     function isTermCreated(bytes32 termId) external view returns (bool) {
         return _created[termId];
     }
