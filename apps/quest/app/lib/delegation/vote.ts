@@ -20,6 +20,7 @@ import {
 import { multivaultV2Abi } from '../intuition/abi'
 import { FRAMEWORK } from './framework'
 import { decodeQuestScopeTerms, encodeQuestScopeArgs } from './quest-scope'
+import { questScopeErrorsAbi } from './quest-scope-abi'
 import { DELEGATED_CAST_CAP } from './voice-delegation'
 import type { WalletCall } from './voting-account'
 
@@ -286,10 +287,11 @@ export function buildVotesCall(plan: VotesPlan): WalletCall & { data: Hex } {
 /**
  * Revert reasons a vote or a revocation can meet: enforcers revert with
  * `Error(string)`, the DelegationManager and the voting account with custom
- * errors (v1.3.0), the MultiVault with `MultiVault_SenderNotApproved` when the
- * approval is missing (selector 0xd76f6ff8, seen on the fork).
+ * errors (v1.3.0), `QuestScope` with its own (`quest-scope-abi.ts`), the
+ * MultiVault with `MultiVault_SenderNotApproved` when the approval is missing
+ * (selector 0xd76f6ff8, seen on the fork).
  */
-const revertAbi = parseAbi([
+const revertAbi = [...questScopeErrorsAbi, ...parseAbi([
   'error MultiVault_SenderNotApproved()',
   'error Error(string reason)',
   'error CannotUseADisabledDelegation()',
@@ -304,7 +306,7 @@ const revertAbi = parseAbi([
   'error NotDelegationManager()',
   'error UnsupportedCallType(bytes1 callType)',
   'error UnsupportedExecType(bytes1 execType)',
-])
+])]
 
 /** First revert payload in a viem error chain. */
 function revertData(error: unknown): Hex | null {

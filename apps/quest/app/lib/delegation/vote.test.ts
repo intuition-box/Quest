@@ -19,6 +19,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { multivaultV2Abi } from '../intuition/abi'
 import { FRAMEWORK } from './framework'
 import { encodeQuestScopeArgs, type QuestScopeConfig } from './quest-scope'
+import { questScopeErrorsAbi } from './quest-scope-abi'
 import { buildSelfDelegation, type SignedDelegation } from './self-delegation'
 import { buildRelay, buildVoiceDelegation } from './voice-delegation'
 import { buildVoteCall, buildVotesCall, checkVoteFunds, preflightCall, resolveVoteLines } from './vote'
@@ -225,6 +226,19 @@ describe('preflightCall', () => {
     expect(await preflightCall(revertingClient(data), WALLET, call)).toEqual({
       ok: false,
       reason: 'CannotUseADisabledDelegation',
+    })
+  })
+
+  it('names a QuestScope error with its arguments: a voice already cast on the quest (ADR 0042)', async () => {
+    const quest: Hex = `0x${'0a'.repeat(32)}`
+    const data = encodeErrorResult({
+      abi: questScopeErrorsAbi,
+      errorName: 'VoiceAlreadyCast',
+      args: [quest, WALLET],
+    })
+    expect(await preflightCall(revertingClient(data), WALLET, call)).toEqual({
+      ok: false,
+      reason: `VoiceAlreadyCast(${quest}, ${WALLET})`,
     })
   })
 })
