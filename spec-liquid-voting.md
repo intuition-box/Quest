@@ -1,13 +1,13 @@
 # spec: liquid voting for the Intuition.box Quest
 
-**Adds liquid delegation, a community signal and a jury deliberation to the weekly quest vote, with every vote kept as positions on the voter's own wallet.**
+**Adds liquid delegation and a community prediction to the weekly quest vote, with every vote kept as positions on the voter's own wallet.**
 
 |              |                                                                                           |
 | ------------ | ----------------------------------------------------------------------------------------- |
 | **Status**   | Draft, request for comments                                                               |
 | **Owner**    | Maxime (implementation), Jérémy (ontology and product decisions)                          |
-| **Scope**    | Liquid democracy on the weekly quest vote: voting accounts, delegation, phases, resolution |
-| **Out**      | Reputation-weighted votes, jury membership rules, a UI redesign, gasless voting           |
+| **Scope**    | Liquid democracy on the weekly quest vote: voting accounts, delegation, the delegation window, resolution |
+| **Out**      | Reputation-weighted votes, several phases per quest (January), an activity score, a UI redesign, gasless voting |
 | **Related**  | [CONTEXT.md](CONTEXT.md) (glossary), `plan-quest-rework.md`, `plan-quest-ontology.md`, the Mission 10 code (`intuition-box/Liquid-Voting`) |
 | **Audience** | Jérémy and whoever builds or reviews the Quest app                                        |
 
@@ -16,28 +16,28 @@
 ## 1. Summary
 
 The Quest app already counts one voice per account: an account's stakes on a quest's entries
-weigh 1 in total, whatever the amounts (`apps/quest/app/lib/quest/standings.ts`). It lacks
-delegation, a vote that runs in phases, and a jury that decides after the community has
-spoken.
+weigh 1 in total, whatever the amounts, and only members' voices pick the winners
+(`apps/quest/app/lib/quest/standings.ts`). It lacks delegation, and a way to see what the
+community predicted before the members decided.
 
-We propose:
+We propose (call with Jérémy, 2026-12-05):
 
 1. **A voting account per wallet.** At first login the app creates a `HybridDeleGator` owned by
    the wallet. The wallet funds it with TRUST and approves it on the MultiVault, so every
    deposit it makes lands on the **wallet's** positions. Identity stays on the wallet.
 2. **Voting through one self-delegation.** The voting account signs one delegation to its own
    wallet. The wallet then votes by sending `redeemDelegations` itself: one wallet popup per
-   quest, no bundler, no extra key.
-3. **Liquid delegation as in Mission 10.** Voting account to voting account, one delegation per
-   voice, chains A to B to C, revocable, capped at 1 TRUST net per quest. Every user names a fallback
-   delegate at first login.
-4. **One new caveat, `QuestScope`.** It restricts a delegation to validated entries of active
-   quests, credited to the voice's owner, in the right phase. It also holds the per-quest lock
-   that gives each voice to the first account that uses it. This replaces the OpenZeppelin
-   Governor (Q1).
-5. **Three phases per quest**: direct votes, then delegates, then the jury deliberates. A
-   script reads the community signal at the end of phase 2 and the result at the end of
-   phase 3.
+   quest, no bundler, no extra key. The owner stays master of their vote at all times.
+3. **Liquid delegation as in Mission 10.** One delegation per voice, chains A to B to C,
+   revocable. A delegate may only **deposit**, at most 1 TRUST per cast, and casts a voice only
+   if nothing was deposited on it for that quest yet. Members are suggested first; anyone can be
+   a delegate.
+4. **One new caveat, `QuestScope`.** It restricts every delegation to entries of scheduled
+   quests, credited to the voice's owner; it opens delegations only from five days after the
+   quest's start to its end; it refuses a delegate on a voice that already voted.
+5. **One session per quest, in two windows.** First everyone votes their own voice (the
+   community's prediction), then delegations open. At the end a script snapshots the positions:
+   members' votes decide, as today.
 
 ## 2. What exists today
 
@@ -62,6 +62,10 @@ Facts this design rests on. Quest at `f0990daf`; chain state read between 2026-1
 | `DelegationManager.disabledDelegations(hash)` is public | `DelegationManager.sol:44` (v1.3.0) |
 | 15 of the standard enforcers keep state, keyed by the calling `DelegationManager` (e.g. `LimitedCallsEnforcer.callCounts`) | `delegation-framework/src/enforcers/` (v1.3.0) |
 | OpenZeppelin `GovernorCountingSimple` reverts `GovernorAlreadyCastVote` on a second vote by the same account | `GovernorCountingSimple.sol` |
+| Quest admins are the wallets in `VITE_QUEST_ADMINS` (comma-separated, build-time); they write `starts_on`, `ends_on` and reward triples, and approve members | `apps/quest/app/consts/general.ts:64`, `lib/quest/ontology.ts` |
+| A quest's dates are whole days in the visitor's timezone; `starts_on` and `ends_on` objects are pinned IPFS atoms, unreadable by a contract | `apps/quest/app/lib/hooks/useQuests.ts` (`questSchedule`), `lib/quest/ontology.ts` |
+| `AccountPicker` already suggests accounts and marks members and nominees | `apps/quest/app/components/quest/AccountPicker.tsx` |
+| `ValueLteEnforcer` bounds the native value of one execution; `TimestampEnforcer` bounds a delegation in time | `delegation-framework/src/enforcers/` (v1.3.0) |
 | Mission 10 signs one delegation per voice; a relay carries its parent's hash as `authority`, so revoking a voice leaves the others standing | Liquid-Voting `src/lib/actions/delegating.ts:73-81` |
 
 ## 3. Goals and non-goals
@@ -72,40 +76,45 @@ Goals, each with the check that shows it is met:
   Check: one `redeemDelegations` moves every FOR and AGAINST stake of the split.
 - **G2. Chains.** A to B to C: C votes with C's, B's and A's voices in one transaction. Check:
   testnet run; each voice lands on its owner's wallet.
-- **G3. A voice counts once.** Check: after A, B and C all try to vote A's voice, only the first
-  succeeds; the community signal counts A once.
-- **G4. Only the first voter edits a voice.** Check: Foundry test; the second redeemer reverts,
-  the first can still change the split until the end of phase 2; a delegate holder withdraws
-  only what delegations deposited on that voice (ADR 0025).
-- **G5. Revocation.** A voice nobody has voted yet is freed by revoking; a voted voice stays
-  frozen until the end of phase 2 (ADR 0023). Check: Foundry tests for both cases.
-- **G6. Bounded.** A delegate can only move TRUST to validated entries of an active quest, only
-  to the owner's credit, at most 1 TRUST net per quest, and never redeem more than delegations
-  deposited on the voice. Check: one Foundry test per bound.
-- **G7. Readable.** Anyone can list, per quest, each voice and who cast it. Check: the resolution
-  script prints it.
+- **G3. A delegate casts a voice once.** After any deposit through the system on a voice for a
+  quest (the owner's or a delegate's), every delegated cast of that voice on that quest reverts.
+  Check: Foundry test.
+- **G4. The owner stays master.** The owner deposits and withdraws at any time, positions a
+  delegate opened included; a delegate never withdraws; revoking an unused delegation frees the
+  voice. Check: Foundry tests.
+- **G5. Timed.** A delegated cast passes only from `start + 5 days` to `end` of a quest the admin
+  scheduled in `QuestScope`. Check: Foundry tests at both edges.
+- **G6. Bounded.** A delegate can only deposit, only on entries of a scheduled quest of the
+  collection, only to the owner's credit, at most 1 TRUST per cast. Check: one Foundry test per
+  bound.
+- **G7. Readable.** Anyone can list, per quest, each voice and who cast it, and the two
+  snapshots. Check: the resolution script prints them.
 - **G8. Onboarded.** A new wallet goes from first login to a ready voting account (funded,
-  approved, self-delegation signed, fallback delegate named) through the tutorial alone.
-  Check: a fresh testnet wallet completes it without outside help.
-- **G9. Explained.** A user guide explains voting, delegation, phases, the lock and revocation.
-  Check: every rule of ch. 5.2-5.5 that a user meets is in it.
+  approved, self-delegation signed, a delegate offered with members first) through the tutorial
+  alone. Check: a fresh testnet wallet completes it without outside help.
+- **G9. Explained.** A user guide explains voting, delegation, the delegation window and
+  revocation. Check: every rule of ch. 5.2-5.5 that a user meets is in it.
 
 Non-goals:
 
-- Reputation-weighted votes.
-- Who belongs to the jury (on hold; a configured list stands in, ch. 5.7).
+- Reputation-weighted votes; an activity score (agreement with members); prediction-market
+  payouts. The prediction snapshot (ch. 5.6) prepares them.
+- Several phases per quest (planned for January).
+- An OpenZeppelin Governor (dropped, Q1).
 - Gasless voting (paymaster, relayer, session keys). Each wallet pays its own gas.
-- Changing the winner formula or the ontology.
+- Changing the winner formula, the member definition or the ontology.
 
 ## 4. Definitions
 
-The domain terms (quest, proposal, active quest, verifier, session, entry, member,
-participant, delegate, fallback delegate, participation, voice, voting account, deliberation,
-community signal) are defined in [CONTEXT.md](CONTEXT.md). This spec adds two:
+The domain terms (quest, proposal, scheduled quest, quest admin, session, delegation window,
+entry, member, participant, delegate, fallback delegate, participation, voice, voting account,
+community prediction, community signal) are defined in [CONTEXT.md](CONTEXT.md). This spec adds
+two:
 
 - **Self-delegation**: the delegation from a voting account to its own wallet, signed once at
   onboarding, that lets the wallet vote.
-- **Lock**: the record, per quest and per voice, of the account that used the voice first.
+- **Cast flag**: the record, per quest and per voice, that a deposit went through the system;
+  once set, no delegate may cast that voice on that quest.
 
 ## 5. Design
 
@@ -121,8 +130,9 @@ A first login runs a short tutorial:
 3. The wallet sends `MultiVault.approve(votingAccount, BOTH)`, so the voting account can deposit
    and redeem with `receiver = wallet`.
 4. The wallet signs the self-delegation (ch. 5.2).
-5. The wallet names a fallback delegate, suggested from participation (number of quests voted).
-   It covers every quest, can be replaced, never removed.
+5. The app offers to name a delegate for every quest, the fallback delegate: approved members
+   first, then other accounts by participation; any address can be searched (`AccountPicker`).
+   The step can be skipped; the delegate can be changed or revoked later (ADR 0047).
 
 Any EOA wallet works: no EIP-7702 upgrade, no wrapped TRUST.
 
@@ -146,9 +156,9 @@ Any EOA wallet works: no EIP-7702 upgrade, no wrapped TRUST.
 
 ### 5.2 Voting
 
-The self-delegation goes from the voting account to its own wallet, with the caveats of any
-voice delegation (ch. 5.3) except the spending cap: the wallet votes with its own TRUST, and
-the framework's cap counts over the delegation's whole life (ADR 0021). To vote, the wallet calls `redeemDelegations` with one chain per
+The self-delegation goes from the voting account to its own wallet, with the caveats of ch. 5.3:
+it may deposit and withdraw, with no cap and no time limit, so the owner can always change or
+withdraw their vote, including what a delegate cast (ADR 0021, 0041). To vote, the wallet calls `redeemDelegations` with one chain per
 voice it carries. Its own voice is the chain `[self-delegation]`. A carried voice needs no
 signature from the carrier: voice delegations name the recipient's wallet as delegate, so the
 wallet redeems them directly (ADR 0030). A's voice reaching C is `[B → C relay, A → B]`. Each
@@ -180,148 +190,139 @@ One delegation per voice, as in Mission 10, from the owner's voting account to t
 delegation for its own voice (B's voting account to C's wallet) and, with its wallet, one relay
 per voice it carries (B's wallet to C's wallet, the parent's hash as `authority`). Revoking
 `A → B` drops A's voice from C's chains and leaves B's. Delegations are managed on a Delegation
-page; the fallback delegate is the fifth onboarding step; the vote page tells an owner, discreetly,
-that their voice is delegated and, once cast, by whom and how (ADR 0031). A signed voice delegation or relay is
-pinned to IPFS and published on the graph as `(delegation, <delegates to>, delegate)`, where the
-delegate finds it by GraphQL and verifies it before use (ADR 0032).
+page; the fallback delegate is the fifth onboarding step; the vote page tells an owner,
+discreetly, that their voice is delegated and, once cast, by whom and how (ADR 0031). A signed
+voice delegation or relay is pinned to IPFS and published on the graph as
+`(delegation, <delegates to>, delegate)`, where the delegate finds it by GraphQL and verifies it
+before use (ADR 0032).
 
-| Caveat | Terms | Effect |
-| --- | --- | --- |
-| `AllowedTargetsEnforcer` | MultiVault | only the vault can be called |
-| `AllowedMethodsEnforcer` | `deposit`, `depositBatch`, `redeem`, `redeemBatch` | only vote moves; a delegate's withdrawals are bounded by `QuestScope` (ADR 0025) |
-| `NativeTokenTransferAmountEnforcer` | none | not used: the spending cap is a net budget per quest kept by `QuestScope` (ADR 0026) |
-| `QuestScope` (ch. 5.5) | the owner's wallet, the collection, the verifier, the net budget per quest (1 TRUST on voice delegations, none on self-delegations) | which claims, to whose credit, when, by whom first, and how much |
+A delegate may only deposit. Once a voice is cast on a quest, by its owner or a delegate, no
+delegate may cast it again on that quest; the owner may still change or withdraw it at any time
+(ADR 0041, 0042).
 
-Cycles (A to B to C to A) are not blocked on chain. The app warns before signing a delegation
-that would close one.
-
-### 5.4 Phases
-
-Each quest carries its own dates, the `starts_on` and `ends_on` triples the app already writes;
-durations vary per quest. The current phase is not read from those dates: the verifier marks
-it with a position on `(quest, <phase predicate>, <phase>)`, one pinned atom per phase, and
-moves that position at each boundary (ch. 5.6, ADR 0008).
-
-| Phase | Who may move a voice |
+| Delegation | Caveats (ADR 0046) |
 | --- | --- |
-| 1. Direct votes | only the voice's owner (redeemer = owner's wallet) |
-| 2. Delegates | the owner or any delegate in a chain to it, first come |
-| 3. Deliberation | only jury members, on their own voice, no delegation |
+| Self-delegation (voting account to own wallet) | `AllowedTargets` (MultiVault), `AllowedMethods` (`deposit`, `depositBatch`, `redeem`, `redeemBatch`), `QuestScope` |
+| Voice delegation (voting account to the delegate's wallet) | `AllowedTargets`, `AllowedMethods` (`deposit`, `depositBatch`), `ValueLte` (1 TRUST per cast), `QuestScope` |
+| Relay (wallet to wallet) | `AllowedTargets`, `AllowedMethods` (`deposit`, `depositBatch`), `ValueLte` (1 TRUST per cast) |
 
-**[DRAFT - input wanted: the default durations; whether an owner who did not vote in phase 1 may
-still vote in phase 2 (this spec assumes yes, first come); Q3]**
+Every caveat of every link runs on a redemption, so the root link's `QuestScope` checks every
+cast of the voice, whichever relay carries it. Cycles (A to B to C to A) are not blocked on
+chain. The app warns before signing a delegation that would close one.
+
+### 5.4 The session and the delegation window
+
+Each quest keeps its own dates, the `starts_on` and `ends_on` triples the quest admin already
+writes. When scheduling a quest, the admin also calls `QuestScope.setSchedule(quest, start, end)`,
+with `start` at 00:00 UTC of `starts_on` and `end` at 23:59:59 UTC of `ends_on` (ADR 0043).
+
+| Window | Who votes |
+| --- | --- |
+| `start` to `start + 5 days` | every wallet with its own voice; delegations are refused. This is the community's prediction |
+| `start + 5 days` to `end` | owners still, and delegates cast the voices they carry that were not cast yet |
+| after `end` | the script snapshots the result; owners may still withdraw |
+
+The 5-day delay is fixed in `QuestScope` at deployment (`DELEGATION_DELAY`). The owner's own
+votes are never timed by the chain. The app shows the windows from the on-chain schedule.
 
 ### 5.5 The `QuestScope` caveat
 
-Adapted from Mission 10's `GraphDomainScope`. The redeemer supplies, in `args`, the entry and
-quest atom ids behind each `termId`. Per deposit or redemption, the caveat checks:
+Adapted from Mission 10's `GraphDomainScope`. Terms: `abi.encode(wallet, collectionId)`. The
+redeemer supplies, in `args`, the quest atom id and the entry atom id behind each `termId`. An
+execution is the owner's when the redeemer is `wallet`, delegated otherwise. Per execution, the
+caveat checks:
 
-1. The call is a MultiVault deposit or redemption whose `receiver` is the wallet in the terms.
+1. The call is a single MultiVault `deposit`, `depositBatch`, `redeem` or `redeemBatch` whose
+   `receiver` is `wallet`. (`AllowedMethods` already keeps delegates to deposits.)
 2. `calculateTripleId(entry, bestOf, quest) == termId`, or its counter-triple (AGAINST).
-3. The quest is active: `(quest, best of, collection)` exists and the verifier holds a position
-   on it.
-4. The entry is validated: the verifier holds a position on `(entry, best of, quest)`.
-5. The current phase allows this redeemer (ch. 5.4). The phase is the phase triple the
-   verifier holds shares on; none means the quest takes no vote, more than one is refused.
-6. The lock: if no account holds this voice on this quest, the redeemer takes it; otherwise the
-   redeemer must be the holder.
-7. A redemption by anyone but the owner's wallet passes only up to the shares that delegated
-   deposits added on that voice, quest and term; the owner's own positions are never reachable
-   by a delegate (ADR 0025). An owner's redemption lowers that count to the shares left on the
-   wallet (ADR 0027). A direct sale then restake on the vault, outside `QuestScope`, is outside
-   its sight; the app shows the owner where a delegate placed their voice (ADR 0029).
-8. The net budget: per voice and quest, what delegates deposited minus what their redemptions
-   returned to the owner's wallet stays within the budget in the terms (ADR 0026).
+3. The quest is in the collection: `(quest, best of, collection)` exists.
+4. Delegated only: the quest has a schedule and `start + DELEGATION_DELAY <= now <= end`
+   (ADR 0043).
+5. Delegated only: the voice's cast flag for the quest is not set (ADR 0042).
+6. A deposit, owner's or delegated, sets the cast flag. Redemptions never clear it.
 
-The lock is stored per `(DelegationManager, quest, wallet)`, so only the framework can write it,
-as the standard stateful enforcers do. It is never released during the voting phases (1 and
-2). Deliberation (phase 3) starts from a fresh lock: each jury member moves their own voice,
-whoever cast it in phase 2 (ADR 0023). Revocation stays
-native (`disableDelegation`): before anyone voted a voice, revoking frees it; after, the
-holder's chain is dead and the lock blocks everyone else, so the voice is frozen until the
-end of phase 2.
+There is no verifier: any entry of a scheduled quest is votable (ADR 0044). The flag is stored
+per `(DelegationManager, quest, wallet)`, so only the framework can write it, as the standard
+stateful enforcers do. The schedule is written only by the contract's admin, the quest admin
+wallet, transferable with `Ownable2Step`; `setSchedule` reverts when the quest would have no
+delegation window. Revocation stays native (`disableDelegation`): before a delegate cast a voice,
+revoking frees it; after, the positions stay on the owner's wallet and the owner edits them as
+any other vote. Deposits made directly on the MultiVault, outside the system, do not set the
+flag (ADR 0029).
 
-> **Why & What: the lock in the caveat, not in a Governor**
+> **Why & What: a cast flag in the caveat, not a Governor or a lock**
 >
-> **What:** the caveat records who used a voice first; only that account may change it.
+> **What:** the caveat records that a voice was cast on a quest; after that, no delegate may
+> cast it.
 >
 > **Why:** a voice already counts once by construction, since every deposit lands on the
-> owner's wallet. What remains is who decides the split. A Governor cannot answer it: it refuses
-> a second vote (`GovernorAlreadyCastVote`), so nobody could edit a split, and it sees only the
-> voting account executing, never who redeemed. The caveat sees the redeemer. The cost is
-> state: one cold storage write on first use, and the order of transactions decides the
-> holder.
+> owner's wallet. What remains is that a delegate never overrides the owner and never casts
+> twice. A Governor refuses a second vote, so the owner could not edit a split; the first-user
+> lock (former ADR 0003) gave a delegate the voice against its owner. The flag costs one storage
+> write per voice and quest.
 >
 > **Alternatives considered:**
 > - *OpenZeppelin Governor:* raised in the 2026-12-04 meeting for one vote per person; it
->   blocks split edits.
-> - *Resolve in the script only:* no contract state, but a second voter's TRUST mixes into the
->   owner's positions and the script must untangle it deposit by deposit.
+>   blocks split edits. Dropped by Jérémy on 2026-12-05.
+> - *Check the wallet's positions:* the owner may hold positions bought outside the app.
 >
-> **Fallback:** the script-only rule, from `RedeemedDelegation` events.
+> **Fallback:** the script ignores a second delegated cast, from `RedeemedDelegation` events.
 
-### 5.6 The verifier
+### 5.6 Resolution
 
-An account funded by Intuition.box. It activates a quest by taking a position on
-`(quest, best of, Intuition.box Quest)`; from then on the quest's dates are official. It
-validates an entry by taking a position on `(entry, best of, quest)`; only validated entries
-are votable. It sets the current phase by holding a position on one phase triple of the quest
-and moving it at each boundary (ch. 5.4). **[DRAFT - input wanted: manual or automatic
-triggers; Q2]**
+`scripts/resolve-quest.ts`, open source, shares its logic with `standings.ts` (ADR 0045):
 
-### 5.7 Resolution and deliberation
+- **Community prediction**: every wallet's voice, at `start + 5 days`.
+- **Result**: members' voices at `end`, with the `standings.ts` formula unchanged: members as
+  `useQuestMembers` defines them, each normalised to 1, the top 3 sharing the reward pro rata.
+- **Community signal**: every wallet's voice at `end`.
+- It writes the snapshots, with their block numbers, to a JSON file, and prints each voice and
+  who cast it, from `RedeemedDelegation` events (G7).
 
-`scripts/resolve-quest.ts`, open source, shares its logic with `standings.ts`:
+Members then meet off-app and the funds are sent. There is no deliberation phase.
 
-- **Community signal**: every voice, members and participants alike, read at the block of the
-  end of phase 2.
-- **Result**: the jury's voices at the end of phase 3. The top 3 share the reward pro rata.
-- It counts only movements made through the system (`RedeemedDelegation` and MultiVault
-  events). A wallet selling its shares directly gets its TRUST back but does not change its
-  voice.
-- It prints each voice and who cast it (G7).
+**[DRAFT - input wanted: reading positions at a past block needs an archive RPC or an indexer
+query by block; otherwise the script runs at the instant itself. Q8]**
 
-The jury is a list of wallets in the app's configuration until membership is defined; the
-code reading it is replaced then. Participants may vote on their own entry.
-
-**[DRAFT - input wanted: reading positions at a past block needs an archive RPC or an
-indexer query by block; to be checked]**
-
-### 5.8 Where the code goes
+### 5.7 Where the code goes
 
 | Piece | Location | Origin |
 | --- | --- | --- |
 | `QuestScope` caveat, tests, deploy script | `contracts/` (new Foundry workspace) | adapted from Liquid-Voting `contracts/src/enforcers/` |
 | Voting account, approval, self-delegation | `apps/quest/app/lib/delegation/` | ported from Liquid-Voting `src/lib/chain/` |
 | Voice delegations, relays, revocation | same | ported from Liquid-Voting `src/lib/delegation/` |
-| Onboarding tutorial, delegate picker, cycle warning | `apps/quest/app/components/vote/` | new |
+| Onboarding tutorial, delegate picker (reuses `AccountPicker`), cycle warning, window indicator | `apps/quest/app/components/vote/` | new |
+| `setSchedule` call when the admin schedules a quest | `apps/quest/app/lib/quest/ontology.ts` (`scheduleQuest`), via a service in `lib/delegation/` | seam in existing code |
 | Resolution script | `apps/quest/scripts/resolve-quest.ts` | new, logic from `standings.ts` |
 | User guide | an app page (`/app/guide`), linked from the tutorial and the vote screen; it reuses or links to explainer.dao.intuition.box for the general mechanics | new |
 
 ## 6. Rollout
 
 Development on testnet MultiVault `0x2Ece…AB91`, the indexed one (ADR 0028); production on mainnet `0x6E35…Fe7e`.
-Everything is delivered before 2026-12-10.
+Everything is delivered before 2026-12-10; a testable version on 2026-12-09.
 
 | Step | Delivers | Check |
 | --- | --- | --- |
 | 1 | App on the indexed testnet vault; voting account, approval, self-delegation | a vote through the voting account shows in `standings.ts` under the wallet (G1) |
-| 2 | `QuestScope` with tests, deployed on testnet | G3 to G6 in Foundry; fork test on testnet |
-| 3 | Voice delegations, relays, fallback delegate, revocation | G2, G5 on testnet |
-| 4 | Phases and verifier actions | a seeded quest runs through phases 1 to 3 on testnet |
-| 5 | Resolution script | G7 on the seeded quest |
-| 6 | Onboarding tutorial (ch. 5.1) polished end to end; user guide | G8, G9 |
+| 2 | `QuestScope` reworked (scope, schedule, cast flag) with tests, deployed on testnet | G3 to G6 in Foundry; fork test on testnet |
+| 3 | Voice delegations, relays, fallback delegate with members first, revocation; `setSchedule` in the admin flow | G2, G4 on testnet |
+| 4 | Resolution script and its two snapshots | G7 on a seeded quest |
+| 5 | Onboarding tutorial (ch. 5.1) end to end, with a delegation diagram; user guide | G8, G9 |
+
+Test accounts: ten accounts derived from one seed phrase, as Jérémy's setup does.
 
 ## 7. Open questions
 
 | # | Question | Owner |
 | --- | --- | --- |
-| Q1 | Remove the OpenZeppelin Governor in favour of the caveat lock (ch. 5.5)? | Jérémy |
-| Q2 | Verifier triggers: manual or automatic, for activating quests and validating entries? | Jérémy |
-| Q3 | Default phase and deliberation durations; may an owner vote in phase 2? | Jérémy |
-| Q4 | Names of the phase predicate and of the three phase atoms (ch. 5.4, ADR 0008)? | Jérémy |
-| Q5 | Phase 3: who may vote, and does `QuestScope` enforce it (it holds no jury list) or only the script count jury voices? | Jérémy |
+| Q1 | ~~Remove the OpenZeppelin Governor?~~ Answered 2026-12-05: no Governor for the MVP | Jérémy |
+| Q2 | ~~Verifier triggers~~ Answered 2026-12-05: no verifier (ADR 0044) | user |
+| Q3 | ~~Phase durations~~ Answered 2026-12-05: delegations open 5 days after the start (ADR 0043) | user |
+| Q4 | ~~Phase atom names~~ Answered 2026-12-05: no phase atoms | user |
+| Q5 | ~~Who decides~~ Answered 2026-12-05: members' votes, as `standings.ts` counts them (ADR 0045) | Jérémy |
 | Q6 | Name of the predicate that publishes a signed delegation, `(delegation, <delegates to>, delegate)` (ADR 0032)? | Jérémy |
+| Q7 | Should members also wait for the delegation window before voting? The chain cannot enforce it (self-delegation, direct vault deposits); the app could only hide the button | Jérémy |
+| Q8 | Snapshots at a past block: is an archive RPC or indexer query by block available on 13579 and 1155? | Maxime |
 
 ## 8. Benefits and costs
 
@@ -329,19 +330,21 @@ Benefits:
 
 - Votes stay ordinary positions on the voter's wallet, readable by any Intuition tool.
 - Any EOA wallet works, with no upgrade and no extra key.
-- Chains, revocation and spending caps are audited framework code; one new contract.
+- The owner always has the last word on their vote.
+- Chains, revocation, method and value caps are audited framework code; one small new contract.
 - One delegation covers every future quest.
 
 Costs:
 
 - Onboarding takes several transactions: approval, funding, signatures.
 - One popup per quest per change of split.
-- A delegate can keep up to 1 TRUST net per quest of the delegator's balance deposited, and a delegate who votes first
-  keeps the voice for the quest, even against the owner's wish.
+- A delegate's cast is final for that quest; only the owner can fix it.
+- Scheduling a quest costs the admin one more transaction.
 - "Who cast this voice" lives in events, not in positions.
 - `QuestScope` holds state and needs an audit-style review before mainnet.
 
 ---
 
-*Chapter 2 is verified against the cited code and chain state. Chapters 5 and 6 are a
-proposal. Input is wanted on chapter 7.*
+*Chapter 2 is verified against the cited code and chain state. Chapters 5 and 6 follow the
+2026-12-05 call with Jérémy and the user's answers the same evening. Input is wanted on
+chapter 7.*
