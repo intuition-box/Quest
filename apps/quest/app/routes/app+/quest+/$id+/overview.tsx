@@ -181,7 +181,7 @@ export default function Overview() {
             </div>
           }
         >
-          <div className="overview-preview [&_.sticky]:hidden [&_select]:hidden [&_.mr-4:has(>span)]:hidden [&>div]:!min-h-0 [&>div]:h-auto [&_.relative]:!min-h-0 [&_.max-w-4xl]:!min-h-0 [&_.flex-1]:!h-auto">
+          <div className="overview-preview [&_.drag-handle]:hidden [&_.pl-8]:!pl-0 [&_.sticky]:hidden [&_select]:hidden [&_.mr-4:has(>span)]:hidden [&>div]:!min-h-0 [&>div]:h-auto [&_.relative]:!min-h-0 [&_.max-w-4xl]:!min-h-0 [&_.flex-1]:!h-auto">
             <h2 className="text-xl font-bold mb-6">Top entries</h2>
             {previewTriplesData?.triples.length ? (
               <StakeDistribution

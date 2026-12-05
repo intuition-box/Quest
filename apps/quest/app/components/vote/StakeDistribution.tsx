@@ -224,8 +224,20 @@ export const StakeDistribution = ({
     return () => subscription.unsubscribe()
   }, [])
 
+  // Order set by drag and drop; cleared when the perspective changes.
+  const [manualOrder, setManualOrder] = useState<string[] | null>(null)
+  useEffect(() => setManualOrder(null), [presetKey])
+
   const rankingKey = ranking?.order.join(',')
   useEffect(() => {
+    if (manualOrder) {
+      const known = new Set(manualOrder)
+      setSortedItemIds([
+        ...manualOrder.filter((id) => itemsById.has(id)),
+        ...data.filter((d) => !known.has(d.id)).map((d) => d.id),
+      ])
+      return
+    }
     if (ranking?.order.length) {
       const index = new Map(ranking.order.map((id, i) => [id, i]))
       const sorted = [...data].sort(
@@ -237,7 +249,7 @@ export const StakeDistribution = ({
     const sorted = sortItems(data, debouncedSliderValues)
     setSortedItemIds(sorted.map((item) => item.id))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSliderValues, data, rankingKey])
+  }, [debouncedSliderValues, data, rankingKey, manualOrder])
 
   const sortedItems = useMemo(() => {
     return sortedItemIds
@@ -249,6 +261,32 @@ export const StakeDistribution = ({
     const startIndex = (currentPage - 1) * rowsPerPage
     return sortedItems.slice(startIndex, startIndex + rowsPerPage)
   }, [sortedItems, currentPage, rowsPerPage])
+
+  /**
+   * Drag and drop: move a claim to another position (index within the page).
+   * Each position keeps its share and the claims trade places: moving #3 to
+   * the top gives it #1's share, and #1, #2 move down one slot with theirs.
+   */
+  const moveItem = (id: string, toIndexInPage: number) => {
+    const order = sortedItemIds
+    const from = order.indexOf(id)
+    const to = Math.max(
+      0,
+      Math.min(order.length - 1, (currentPage - 1) * rowsPerPage + toIndexInPage),
+    )
+    if (from < 0 || from === to) return
+    const next = [...order]
+    next.splice(from, 1)
+    next.splice(to, 0, id)
+    const shares = order.map((oid) => sliderValues[oid] ?? 0)
+    const values = Object.fromEntries(
+      next.map((nid, i) => [nid, shares[i]] as const).filter(([, v]) => v !== 0),
+    )
+    setManualOrder(next)
+    setSortedItemIds(next)
+    setSliderValues(values)
+    setDebouncedSliderValues(values)
+  }
 
   const totalPages = useMemo(
     () => Math.max(1, Math.ceil(sortedItems.length / rowsPerPage)),
@@ -560,6 +598,7 @@ export const StakeDistribution = ({
       totalAbsoluteValue={totalAbsoluteValue}
       resetAllSliders={() => resetAllSlidersWithValidation(setSliderValues)}
       sortedItems={paginatedItems}
+      onMoveItem={moveItem}
       sliderValues={sliderValues}
       resetSingleSlider={handleResetSlider}
       handleSliderChange={(id, value) => {
