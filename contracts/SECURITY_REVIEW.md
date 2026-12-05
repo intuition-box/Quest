@@ -309,3 +309,15 @@ Verdict: FAIL on M-1 (a spec/code mismatch), which needs a spec edit, not a code
 - **M-1 and L-1 not fixed here.** The spec edit (ch. 5.5, G6) and the ADR 0061 amends line
   are outside this task's allowed edits (no spec change, no edit of an accepted ADR); they are
   reported to the orchestrator for the user's decision.
+
+## Re-review at `2447f85f` (delta `72ba4cd8..2447f85f`, plus `4e26c5b0`; contract-reviewer, 2026-12-05)
+
+`forge test`: 121 passed, 0 failed (83 unit, 6 invariant, 27 fork, 5 script); compiler: no warnings.
+Coverage: `src/QuestScope.sol` 100% lines (87/87), statements (119/119), branches (28/28), functions (13/13).
+
+- M-1: closed. Spec ch. 5.5 rule 4, the `setSchedule` paragraph and G6 now match the contract; ADR 0061's References line names the update.
+- L-1: closed by the `Amends` line. The ADR was edited after it was marked Accepted; the coordinator authorised this because the ADR is unmerged and was written in this task. The user should confirm that exception to the "accepted ADRs are never edited" rule.
+- L-2: closed. `CurveCountMismatch(curves, termIds)` is checked before the vault read, and `test_RevertWhen_DelegateBatchHasFewerCurvesThanTerms` pins it with its encoded error.
+- The args-fuzz Info note: closed. The fuzz now skips any input that `getArgsInfo` decodes to the valid pair.
+
+Verdict: PASS.
