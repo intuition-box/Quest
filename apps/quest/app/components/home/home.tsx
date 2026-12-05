@@ -143,11 +143,45 @@ export function Home() {
                   <QuestCard quest={quest} />
                 </Link>
               ))}
+              {!search && <ProposeCard />}
             </div>
           )}
         </div>
       </section>
     </div>
+  )
+}
+
+/** Last card of the grid: invites anyone to propose the next quest. */
+function ProposeCard() {
+  return (
+    <Link
+      to="/app/propose"
+      className="group relative isolate flex min-h-80 flex-col justify-between overflow-hidden rounded-2xl border border-dashed border-ib-brand/35 bg-ib-brand/[0.04] p-6 transition-colors hover:border-ib-brand/70 hover:bg-ib-brand/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60 md:p-7"
+    >
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -right-24 -top-24 -z-10 h-72 w-72 rounded-full bg-ib-brand/20 blur-3xl transition-opacity group-hover:opacity-80"
+      />
+      <span className="grid h-14 w-14 place-items-center rounded-2xl bg-ib-brand text-ib-brand-dark shadow-lg shadow-ib-brand/20 transition-transform group-hover:scale-105">
+        <svg aria-hidden viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </span>
+      <div className="mt-10">
+        <h3 className="text-2xl font-semibold tracking-tight text-white md:text-[28px]">
+          Propose the next quest
+        </h3>
+        <p className="mt-3 max-w-[38ch] text-[15px] leading-relaxed text-ib-text">
+          From quest 3 on, the community decides. Link a brief, members vote, and the
+          most supported proposal runs next, with $250 for three winners.
+        </p>
+        <span className="mt-6 inline-flex items-center gap-2 rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors group-hover:bg-ib-brand/85">
+          Propose a quest
+          <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
+        </span>
+      </div>
+    </Link>
   )
 }
 
