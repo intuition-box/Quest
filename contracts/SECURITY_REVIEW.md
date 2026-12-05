@@ -275,3 +275,27 @@ Verdict: PASS.
 - Q4: delegated deposits on the default curve only, read live (`CurveNotDefault`; unit tests on
   `deposit`, `depositBatch`, a fuzz on the curve id, a live change of the default; fork tests on
   curve 2 for a delegate, refused, and the owner, accepted).
+
+## Review of `fb6fdab7..daffb347`, ADR 0061 (contract-reviewer, 2026-12-05)
+
+`forge test`: 120 passed, 0 failed (82 unit incl. 13 fuzz, 6 invariant, 27 fork, 5 script); compiler: no warnings.
+Coverage: `src/QuestScope.sol` 100% lines (86/86), statements (117/117), branches (27/27), functions (13/13); `script/DeployQuestScope.s.sol` branches 4/4.
+Gas (all suites): `beforeHook` min 27,518, median 41,177, max 153,602; `setSchedule` (mock) max 63,273; `renounceOwnership` 230.
+
+Threat model on the delta:
+- Reentrancy: clean. The new calls (`getBondingCurveConfig`; `calculateTripleId` and `isTermCreated` in `setSchedule`) are view calls to the immutable vault, made before the writes.
+- Access control: clean. `renounceOwnership` is `pure` and always reverts; the two-step transfer is unchanged.
+- Arithmetic: clean.
+- Input validation: sound, except the short curve array (L-2).
+- MEV: unchanged. Anyone can still put a quest into the collection, so a compromised admin key can still schedule any quest it creates; ADR 0061 accepts that windows may open at once.
+- Oracles: the default curve is read live, so delegated casts follow a governance change.
+- DoS: the new loop is bounded by the term count (at most 32).
+- Upgradeability: none.
+- Events: no new state, and `setSchedule` still emits.
+
+Findings:
+- **M-1 (Medium) `spec-liquid-voting.md` ch. 5.5 (and G6, ch. 3).** ADR 0061 changes what `QuestScope` checks, but the spec is not updated, and the ADR states "Spec ... (unchanged)". The changes are: a delegated-only default-curve check; `setSchedule` refusing a zero id and quests outside `COLLECTION_ID`; a constructor collection; an admin role that cannot be renounced. workflow.md requires the spec update in the same change. Ch. 5.5 lists the per-execution checks and the `setSchedule` refusals exhaustively, so it now describes a different contract from the one deployed, and the app (Task B) works from that spec. Fix: update ch. 5.5 (rule 4: default curve for delegates; the `setSchedule` refusals; renounce disabled; the collection fixed at deployment) and G6 ("on the default curve"), then correct the ADR's References line.
+- **L-1 (Low) `docs/adr/0061-*.md` header.** There is no `Supersedes`/amends line. ADR 0061 replaces parts of ADR 0060 (constructor checks and signature; "`renounceOwnership` is inherited unchanged") and extends the `setSchedule` refusals of ADR 0043/0049. Accepted ADRs are never edited, so the new ADR must name what it supersedes.
+- **L-2 (Low) `src/QuestScope.sol` `_validateCurves`.** A delegated `depositBatch` whose `curveIds` is shorter than `termIds` reverts with a raw `Panic(0x32)`. That breaks the custom-errors rule, and no test covers it, so it is an untested revert path. The vault would also refuse such a batch, so this is not a security hole. Fix: compare lengths and revert with a custom error (e.g. `CurveCountMismatch(curves, terms)`), and add a test for it.
+
+Verdict: FAIL on M-1 (a spec/code mismatch), which needs a spec edit, not a code fix. L-1 and L-2 should be fixed. The Solidity logic itself is sound.

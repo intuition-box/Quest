@@ -90,6 +90,8 @@ contract QuestScope is CaveatEnforcer, Ownable2Step {
     error CurveNotDefault(uint256 curveId, uint256 defaultCurveId);
     /// @notice The admin role cannot be renounced (ADR 0061).
     error RenounceDisabled();
+    /// @notice A delegated deposit batch carries fewer curve ids than term ids.
+    error CurveCountMismatch(uint256 curves, uint256 termIds);
 
     ////////////////////////////// Events //////////////////////////////
 
@@ -334,9 +336,10 @@ contract QuestScope is CaveatEnforcer, Ownable2Step {
 
     /// @dev Check 4c (ADR 0061): the curve id paired with each term id of a delegated deposit is
     ///      the vault's default, read live (governance-configurable). The loop runs over the term
-    ///      count, at most `MAX_TERMS_PER_CALL`; a curve array shorter than the term ids reverts
-    ///      on the index, as the vault would, and extra curve ids pair with no term.
+    ///      count, at most `MAX_TERMS_PER_CALL`; a curve array shorter than the term ids is
+    ///      refused, and extra curve ids pair with no term (the vault refuses both).
     function _validateCurves(uint256[] memory _curveIds, uint256 _termCount) private view {
+        if (_curveIds.length < _termCount) revert CurveCountMismatch(_curveIds.length, _termCount);
         (, uint256 defaultCurveId_) = MULTI_VAULT.getBondingCurveConfig();
         for (uint256 i_; i_ < _termCount; ++i_) {
             if (_curveIds[i_] != defaultCurveId_) revert CurveNotDefault(_curveIds[i_], defaultCurveId_);

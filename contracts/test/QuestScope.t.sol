@@ -799,4 +799,19 @@ contract QuestScopeTest is Test {
         _hook(_entries(2), _batchOn(7), wallet);
         assertTrue(_flag());
     }
+
+    function test_RevertWhen_DelegateBatchHasFewerCurvesThanTerms() public {
+        _toWindow();
+        bytes32[] memory termIds = new bytes32[](2);
+        termIds[0] = tripleA;
+        termIds[1] = tripleA;
+        uint256[] memory curveIds = new uint256[](1);
+        curveIds[0] = CURVE_ID;
+        bytes memory exec = _exec(
+            2 * STAKE,
+            abi.encodeCall(IMultiVault.depositBatch, (wallet, termIds, curveIds, new uint256[](2), new uint256[](2)))
+        );
+        vm.expectRevert(abi.encodeWithSelector(QuestScope.CurveCountMismatch.selector, 1, 2));
+        _hook(_entries(2), exec, delegate);
+    }
 }
