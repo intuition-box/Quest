@@ -311,8 +311,13 @@ export function useMultivault() {
    * Returns the triple id of every (s, p, o), creating the missing ones in ONE tx.
    * All three terms of each triple must already exist.
    */
+  /**
+   * Creates the missing triples in one transaction. `stake` (wei, per new
+   * triple) is paid on top of the creation fee and lands on the FOR side.
+   * Existing triples are left untouched (deposit on them separately).
+   */
   const ensureTriples = useCallback(
-    async (triples: TripleInput[]) => {
+    async (triples: TripleInput[], opts: { stake?: bigint } = {}) => {
       const ids = await Promise.all(triples.map(tripleIdOf))
       const exists = await Promise.all(ids.map(termExists))
       const missing = new Map<Hex, TripleInput>()
@@ -332,9 +337,9 @@ export function useMultivault() {
             list.map((t) => t.subjectId),
             list.map((t) => t.predicateId),
             list.map((t) => t.objectId),
-            list.map(() => tripleCost),
+            list.map(() => tripleCost + (opts.stake ?? 0n)),
           ],
-          value: tripleCost * BigInt(list.length),
+          value: (tripleCost + (opts.stake ?? 0n)) * BigInt(list.length),
         })
         await wait(hash)
       }

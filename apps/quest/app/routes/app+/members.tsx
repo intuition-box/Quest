@@ -4,12 +4,12 @@ import {
   Field,
   inputCls,
   SubmitButton,
-  TX_NOTE,
   TxError,
   useTxAction,
 } from '@components/quest/forms'
 import { StakeDistribution } from '@components/vote/StakeDistribution'
-import { MEMBER_ORGS, MEMBER_PREDICATES, QUEST_ADMINS } from '@consts/general'
+import { CURRENCY_SYMBOL, MEMBER_ORGS, MEMBER_PREDICATES, QUEST_ADMINS } from '@consts/general'
+import { useProtocolConfig } from '@lib/intuition/multivault'
 import { INTUITION } from '@lib/intuition/network'
 import { useMembershipClaims, useNominate } from '@lib/quest/members'
 import { useQuestMembers } from '@lib/quest/standings'
@@ -17,7 +17,7 @@ import { json, LoaderFunctionArgs } from '@remix-run/node'
 import { useLoaderData } from '@remix-run/react'
 import { getUser } from '@server/auth'
 import { useQueryClient } from '@tanstack/react-query'
-import { getAddress, isAddress } from 'viem'
+import { formatEther, getAddress, isAddress, parseEther } from 'viem'
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const user = await getUser(request)
@@ -165,22 +165,44 @@ export default function Members() {
   )
 }
 
+/** Parses a TRUST amount; null when invalid. */
+const toWei = (v: string) => {
+  try {
+    return v.trim() ? parseEther(v.trim()) : null
+  } catch {
+    return null
+  }
+}
+const fmt = (wei: bigint) => `${Number(formatEther(wei)).toLocaleString(undefined, { maximumFractionDigits: 6 })} ${CURRENCY_SYMBOL}`
+
 function Nominate() {
   const nominate = useNominate()
   const queryClient = useQueryClient()
+  const { data: config } = useProtocolConfig()
   const { state, run, authenticated } = useTxAction()
   const [address, setAddress] = useState('')
-  const [done, setDone] = useState<string | null>(null)
+  const [amount, setAmount] = useState('0.01')
+  const [done, setDone] = useState<{ address: string; created: boolean; stake: bigint } | null>(null)
 
   const trimmed = address.trim()
-  const error = trimmed && !isAddress(trimmed) ? 'Enter a wallet address: 0x followed by 40 characters.' : ''
+  const addressError =
+    trimmed && !isAddress(trimmed) ? 'Enter a wallet address: 0x followed by 40 characters.' : ''
+  const stake = toWei(amount)
+  const minDeposit = config?.minDeposit ?? 0n
+  const stakeError =
+    stake === null
+      ? 'Enter an amount.'
+      : stake < minDeposit
+        ? `At least ${fmt(minDeposit)}.`
+        : ''
+  const valid = isAddress(trimmed) && !stakeError && stake !== null
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
-    if (!isAddress(trimmed)) return
+    if (!valid) return
     run(async () => {
-      await nominate(trimmed)
-      setDone(getAddress(trimmed))
+      const res = await nominate(trimmed, stake!)
+      setDone({ address: getAddress(trimmed), created: res.created, stake: stake! })
       setAddress('')
       await queryClient.invalidateQueries({ queryKey: ['intuition'] })
     })
@@ -194,11 +216,12 @@ function Nominate() {
       <div>
         <h2 className="text-xl font-semibold text-white">Nominate someone</h2>
         <p className="mt-1 text-[15px] leading-relaxed text-ib-text">
-          Publishes <Code>account — {MEMBER_PREDICATES[0]} — {MEMBER_ORGS[0]}</Code> so people
-          can vote on it. It doesn’t make them a member: an approver still has to back it.
+          Publishes <Code>account — {MEMBER_PREDICATES[0]} — {MEMBER_ORGS[0]}</Code> and stakes FOR
+          on it, in one transaction. It doesn’t make them a member: an approver still has to back it.
+          If they’re already nominated, your stake is added to the claim.
         </p>
       </div>
-      <Field id="nominee" label="Wallet address" hint={error || 'The address they use on Intuition.'}>
+      <Field id="nominee" label="Wallet address" hint={addressError || 'The address they use on Intuition.'}>
         <input
           id="nominee"
           className={`${inputCls} font-mono`}
@@ -208,24 +231,49 @@ function Nominate() {
             setAddress(e.target.value)
             setDone(null)
           }}
-          aria-invalid={!!error}
+          aria-invalid={!!addressError}
           autoComplete="off"
           spellCheck={false}
         />
       </Field>
-      <p className="text-xs leading-relaxed text-white/50">{TX_NOTE}</p>
+      <Field
+        id="nominee-stake"
+        label={`Your FOR stake (${CURRENCY_SYMBOL})`}
+        hint={stakeError || 'Deposited on the FOR side of the claim. You can withdraw it later.'}
+      >
+        <input
+          id="nominee-stake"
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="any"
+          className={`${inputCls} max-w-48 tabular-nums`}
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          aria-invalid={!!stakeError}
+        />
+      </Field>
+      {config && stake !== null && !stakeError && (
+        <p className="text-sm text-white/65">
+          You pay <span className="text-white">{fmt(config.tripleCost + stake)}</span> if the claim is
+          new (creation fee {fmt(config.tripleCost)} + stake), or {fmt(stake)} if it already exists.
+          Creating their account atom first, when missing, adds {fmt(config.atomCost)} and one
+          transaction.
+        </p>
+      )}
       {state.kind === 'error' && <TxError message={state.message} />}
       {done && (
         <p className="text-sm text-ib-brand">
-          Nominated {short(done)}. The claim is in the list above once the indexer picks it up.
+          {done.created ? 'Nominated' : 'Staked on the nomination of'} {short(done.address)} with{' '}
+          {fmt(done.stake)} FOR. It shows in the list above once the indexer picks it up.
         </p>
       )}
       <SubmitButton
         busy={state.kind === 'busy'}
         authenticated={authenticated}
-        disabled={authenticated && !isAddress(trimmed)}
+        disabled={authenticated && !valid}
       >
-        Nominate
+        Nominate and stake
       </SubmitButton>
     </form>
   )

@@ -45,14 +45,18 @@ async function labelUri(label: string): Promise<{ id?: Hex; uri?: string }> {
 }
 
 /**
- * Anyone: claims (account, is member of, intuition.box). The account atom's
- * data is the checksummed address, like the indexer's Account atoms.
- * Approval is separate: a membership counts once an approver stakes FOR.
+ * Anyone: claims (account, is member of, intuition.box) and stakes FOR on it.
+ * - New claim: one createTriples transaction paying the fee + `stake`; the
+ *   excess is deposited on the FOR side.
+ * - Existing claim: a FOR deposit of `stake`.
+ * A missing account atom costs one more transaction before that.
+ * The account atom's data is the checksummed address, like the indexer's
+ * Account atoms. Approval is separate: an approver still has to stake FOR.
  */
 export function useNominate() {
-  const { ensureAtoms, ensureTriples } = useMultivault()
+  const { ensureAtoms, ensureTriples, deposit } = useMultivault()
   return useCallback(
-    async (address: string) => {
+    async (address: string, stake: bigint) => {
       const account = getAddress(address)
       const [pred, org] = await Promise.all([
         labelUri(MEMBER_PREDICATES[0]),
@@ -64,11 +68,14 @@ export function useNominate() {
       const accountId = ids[i++]
       const predId = pred.id ?? ids[i++]
       const orgId = org.id ?? ids[i++]
-      const res = await ensureTriples([
-        { subjectId: accountId, predicateId: predId, objectId: orgId },
-      ])
-      return res.ids[0]
+      const res = await ensureTriples(
+        [{ subjectId: accountId, predicateId: predId, objectId: orgId }],
+        { stake },
+      )
+      const tripleId = res.ids[0]
+      if (!res.created.includes(tripleId) && stake > 0n) await deposit(tripleId, stake)
+      return { tripleId, created: res.created.includes(tripleId) }
     },
-    [ensureAtoms, ensureTriples],
+    [ensureAtoms, ensureTriples, deposit],
   )
 }
