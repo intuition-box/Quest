@@ -15,6 +15,7 @@ import {
   questSchedule,
   useQuestAtom,
 } from '@lib/hooks/useQuests'
+import { LiveSplit } from '@components/quest/LiveSplit'
 import { Link, useParams } from '@remix-run/react'
 
 export async function loader() {
@@ -167,7 +168,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
   const description = ipfs?.description
   const image = ipfsToGatewayUrl(atom.image) || ipfsToGatewayUrl(ipfs?.image)
   const briefUrl = ipfs?.url
-  const { start = null, end = null } = questSchedule(meta)
+  const { start = null, end = null, status: schedStatus } = questSchedule(meta)
   const now = new Date()
   const sched = schedule(start, end, now)
 
@@ -321,44 +322,12 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
                 <span className="text-lg text-white/60">{unit}</span>
               </div>
 
-              {places.length > 0 && (
-                <>
-                  <div
-                    className="mt-5 flex h-3 overflow-hidden rounded-full bg-white/10"
-                    aria-hidden
-                  >
-                    {places.map((p) => (
-                      <div
-                        key={p.predicate}
-                        className={`${p.bar} border-r-2 border-ib-card last:border-r-0`}
-                        style={{
-                          width: `${((p.value?.amount ?? 0) / (splitBase || 1)) * 100}%`,
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <ul className="mt-5 divide-y divide-white/5">
-                    {places.map((p) => (
-                      <li
-                        key={p.predicate}
-                        className="flex items-center justify-between py-2.5"
-                      >
-                        <span className="flex items-center gap-3">
-                          <span className={`h-2.5 w-2.5 rounded-full ${p.bar}`} />
-                          <span className="text-white/85">{p.predicate}</span>
-                        </span>
-                        <span className="font-mono tabular-nums text-white/90">
-                          {formatAmount(p.value!.amount)}{' '}
-                          <span className="text-white/50">{p.value!.unit}</span>
-                          <span className="ml-3 inline-block w-12 text-right text-xs text-white/45">
-                            {Math.round(((p.value?.amount ?? 0) / (splitBase || 1)) * 100)}%
-                          </span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
+              <LiveSplit
+                questId={questId}
+                total={splitBase}
+                unit={unit}
+                status={schedStatus}
+              />
             </>
           ) : (
             <p className="mt-3 text-sm text-white/60">No reward announced yet.</p>

@@ -1,3 +1,4 @@
+import { QuestRanking } from '@components/quest/QuestRanking'
 import { StakeDistribution } from '@components/vote/StakeDistribution'
 import { useQuestTriples } from '@lib/hooks/useQuestTriples'
 import { json, LoaderFunctionArgs } from '@remix-run/node'
@@ -40,7 +41,8 @@ export default function VotePage() {
   }
 
   return (
-    <div className="flex flex-col gap-4 mt-2">
+    <div className="flex flex-col gap-6 mt-2">
+      <QuestRanking questId={id ?? ''} triplesData={triplesData} />
       <StakeDistribution triplesData={triplesData} userAddress={userAddress} />
     </div>
   )

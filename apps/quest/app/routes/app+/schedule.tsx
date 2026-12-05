@@ -8,11 +8,7 @@ import {
   TxError,
   useTxAction,
 } from '@components/quest/forms'
-import {
-  DEFAULT_REWARD,
-  PRIZE_PLACES,
-  QUEST_DURATION_DAYS,
-} from '@consts/general'
+import { DEFAULT_REWARD, QUEST_DURATION_DAYS } from '@consts/general'
 import { useQuests } from '@lib/hooks/useQuests'
 import { useQuestWrites } from '@lib/quest/ontology'
 import { Link, useNavigate, useSearchParams } from '@remix-run/react'
@@ -24,8 +20,9 @@ const addDays = (date: string, n: number) => iso(new Date(new Date(date).getTime
 
 /**
  * Admins: schedule a proposed quest for its week and set its reward.
- * Publishes (quest, starts_on, date), (quest, ends_on, date),
- * (quest, total cash prize, "250 USDC") and one claim per winning place.
+ * Publishes (quest, starts_on, date), (quest, ends_on, date) and
+ * (quest, total cash prize, "250 USDC"). The split between the top 3 entries
+ * comes from member votes.
  */
 export default function ScheduleQuest() {
   return (
@@ -57,9 +54,6 @@ function ScheduleForm() {
   const [end, setEnd] = useState('')
   const [total, setTotal] = useState(DEFAULT_REWARD.amount)
   const [ticker, setTicker] = useState(DEFAULT_REWARD.ticker)
-  const [amounts, setAmounts] = useState(
-    PRIZE_PLACES.map((p) => Math.round(DEFAULT_REWARD.amount * p.share)),
-  )
 
   useEffect(() => {
     if (!isLoading && !start) {
@@ -68,18 +62,17 @@ function ScheduleForm() {
     }
   }, [isLoading, nextStart, start])
 
-  const split = amounts.reduce((a, b) => a + b, 0)
   const errors = [
     !questId && 'Pick a quest.',
     (!start || !end || end < start) && 'The end date must be on or after the start date.',
-    split !== total && `The places add up to ${split} ${ticker}, not ${total} ${ticker}.`,
+    !(total > 0) && 'Set a reward.',
   ].filter(Boolean) as string[]
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (errors.length) return
     run(async () => {
-      await scheduleQuest(questId as Hex, { start, end, total, amounts, ticker })
+      await scheduleQuest(questId as Hex, { start, end, total, ticker })
       navigate(`/app/quest/${questId}/details`)
     })
   }
@@ -174,24 +167,10 @@ function ScheduleForm() {
           </Field>
         </div>
 
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium text-white">Winners</legend>
-          {PRIZE_PLACES.map((p, i) => (
-            <label key={p.predicate} className="flex items-center gap-3">
-              <span className="w-28 text-sm text-white/70">{p.predicate}</span>
-              <input
-                type="number"
-                min={0}
-                className={`${inputCls} max-w-40`}
-                value={amounts[i]}
-                onChange={(e) =>
-                  setAmounts(amounts.map((a, j) => (j === i ? Number(e.target.value) : a)))
-                }
-              />
-              <span className="text-sm text-white/50">{ticker}</span>
-            </label>
-          ))}
-        </fieldset>
+        <p className="text-sm text-white/55">
+          The top 3 entries share the reward in proportion to their member votes.
+          Each member counts once, however much they stake.
+        </p>
 
         {errors.length > 0 && questId && (
           <ul className="space-y-1 text-sm text-ib-orange">

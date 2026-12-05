@@ -13,6 +13,7 @@ import { execSync } from 'node:child_process'
 
 import {
   createPublicClient,
+  getAddress,
   recoverMessageAddress,
   encodeFunctionData,
   formatEther,
@@ -44,6 +45,9 @@ const MV = '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91' as const
 const PIN_API = 'https://pin.intuition.systems/v1/graphql'
 const PREFIX = process.env.OWS_PREFIX ?? 'trust-testing-account'
 const VOTE = parseEther('0.01')
+const GRAPHQL = 'https://testnet.intuition.sh/v1/graphql'
+/** Wallets 1–8 are intuition.box members; 9 and 10 vote without counting. */
+const MEMBERS = [1, 2, 3, 4, 5, 6, 7, 8]
 
 const abi = parseAbi([
   'function getAtomCost() view returns (uint256)',
@@ -155,6 +159,38 @@ async function atoms(wallet: string, things: Thing[]): Promise<Hex[]> {
       encodeFunctionData({ abi, functionName: 'createAtoms', args: [missing.map((i) => datas[i]), missing.map(() => cost)] }),
       cost * BigInt(missing.length),
       `create ${missing.length} atom(s): ${missing.map((i) => things[i].name).join(', ')}`,
+    )
+  }
+  return ids
+}
+
+/** Canonical atom for a label on the graph (non-TextObject, most used), if any. */
+async function existingAtom(label: string): Promise<Hex | null> {
+  const res = await fetch(GRAPHQL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      query: `query($l: String!) { atoms(where: {label: {_eq: $l}, type: {_neq: "TextObject"}}, order_by: [{as_predicate_triples_aggregate: {count: desc}}, {as_object_triples_aggregate: {count: desc}}], limit: 1) { term_id } }`,
+      variables: { l: label },
+    }),
+  })
+  const body: any = await res.json()
+  return (body?.data?.atoms?.[0]?.term_id as Hex) ?? null
+}
+
+/** Account atoms (data = checksummed address), created by `wallet` if missing. */
+async function accountAtoms(wallet: string, addresses: Hex[]): Promise<Hex[]> {
+  const datas = addresses.map((a) => stringToHex(getAddress(a)))
+  const ids: Hex[] = await Promise.all(datas.map((d) => read('calculateAtomId', [d])))
+  const exists = await Promise.all(ids.map((id) => read('isTermCreated', [id])))
+  const missing = ids.map((_, i) => i).filter((i) => !exists[i])
+  if (missing.length) {
+    const cost: bigint = await read('getAtomCost')
+    await send(
+      wallet,
+      encodeFunctionData({ abi, functionName: 'createAtoms', args: [missing.map((i) => datas[i]), missing.map(() => cost)] }),
+      cost * BigInt(missing.length),
+      `create ${missing.length} account atom(s)`,
     )
   }
   return ids
@@ -298,7 +334,16 @@ for (const e of entries) {
 console.log('\n4. Votes (all 10 wallets, 0.01 tTRUST each)')
 const curveId: bigint = (await read('getBondingCurveConfig')).defaultCurveId
 const side = async (triple: Hex, n: number) => (n > 0 ? triple : ((await read('getCounterIdFromTripleId', [triple])) as Hex))
+const sharesAbi = parseAbi(['function getShares(address,bytes32,uint256) view returns (uint256)'])
 for (const [n, v] of Object.entries(votes)) {
+  // re-runs: a wallet that already holds a stake on its first vote has voted
+  const firstTriple = entryTriples[Math.abs(v.entries[0]) - 1]
+  const firstTerm = await side(firstTriple, v.entries[0])
+  const held = await client.readContract({ address: MV, abi: sharesAbi, functionName: 'getShares', args: [addressOf[w(Number(n))], firstTerm, curveId] })
+  if (held > 0n) {
+    console.log(`  ${w(Number(n))} already voted, skipping`)
+    continue
+  }
   const terms = [
     ...(await Promise.all(v.entries.map((k) => side(entryTriples[Math.abs(k) - 1], k)))),
     ...(await Promise.all(v.proposals.map((k) => side(proposalTriples[Math.abs(k)], k)))),
@@ -315,6 +360,25 @@ for (const [n, v] of Object.entries(votes)) {
     }),
     VOTE * BigInt(terms.length),
     `${terms.length} votes`,
+  )
+}
+
+console.log('\n5. Membership: (account, is member of, intuition.box), backed by the admin')
+const org = (await existingAtom('intuition.box')) ?? (await atoms(w(1), [{ name: 'intuition.box', url: 'https://intuition.box' }]))[0]
+const [memberOf] = (await existingAtom('is member of')) ? [(await existingAtom('is member of'))!] : await atoms(w(1), [{ name: 'is member of' }])
+const accountIds = await accountAtoms(w(1), MEMBERS.map((n) => addressOf[w(n)]))
+const membership = await triples(w(1), accountIds.map((a) => [a, memberOf, org]), `membership of wallets ${MEMBERS.join(', ')}`)
+const adminShares = await Promise.all(
+  membership.map((t) => client.readContract({ address: MV, abi: parseAbi(['function getShares(address,bytes32,uint256) view returns (uint256)']), functionName: 'getShares', args: [addressOf[w(1)], t, curveId] })),
+)
+const unbacked = membership.filter((_, i) => adminShares[i] === 0n)
+if (unbacked.length) {
+  const minShares = await Promise.all(unbacked.map(async (t) => ((await read('previewDeposit', [t, curveId, VOTE]))[0] * 99n) / 100n))
+  await send(
+    w(1),
+    encodeFunctionData({ abi, functionName: 'depositBatch', args: [addressOf[w(1)], unbacked, unbacked.map(() => curveId), unbacked.map(() => VOTE), minShares] }),
+    VOTE * BigInt(unbacked.length),
+    `admin backs ${unbacked.length} membership claim(s)`,
   )
 }
 

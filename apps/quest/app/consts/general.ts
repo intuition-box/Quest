@@ -44,15 +44,18 @@ export const META = {
   reward: 'total cash prize',
 } as const
 
+/**
+ * Membership: (account, "is member of", "intuition.box"). A member counts only
+ * when a quest admin holds a FOR stake on that claim. Both wordings in use on
+ * the graph are accepted.
+ */
+export const MEMBER_PREDICATES = ['is member of', 'is a member of']
+export const MEMBER_ORGS = ['intuition.box', 'Intuition Box']
+
 /** One quest every week. */
 export const QUEST_DURATION_DAYS = 7
-/** $250 split between three winners. */
+/** $250 per quest; the top 3 entries share it by member votes (standings.ts). */
 export const DEFAULT_REWARD = { amount: 250, ticker: 'USDC' }
-export const PRIZE_PLACES = [
-  { predicate: 'First Place', share: 0.5 },
-  { predicate: 'Second Place', share: 0.3 },
-  { predicate: 'Third Place', share: 0.2 },
-] as const
 
 /**
  * Wallets allowed to schedule quests and set rewards (comma-separated

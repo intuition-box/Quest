@@ -3,7 +3,6 @@ import { useCallback } from 'react'
 import {
   BEST_OF,
   META,
-  PRIZE_PLACES,
   QUEST_ADMINS,
   QUEST_COLLECTION,
 } from '@consts/general'
@@ -20,7 +19,9 @@ import type { Hex } from 'viem'
  *   (entry, "best of", quest)                   anyone, while the quest is live
  *   (quest, "best of", "Intuition.box Quest")   anyone: a quest proposal
  *   (quest, starts_on | ends_on, <YYYY-MM-DD>)  admins: the schedule
- *   (quest, total cash prize | First Place…, <amount ticker>)  admins: the reward
+ *   (quest, total cash prize, <amount ticker>)  admins: the reward
+ *
+ * The winner split is not stored: it comes from member votes (standings.ts).
  *
  * Quests and entries are schema.org Things with a `url` (brief / deliverable).
  */
@@ -124,22 +125,19 @@ export function useQuestWrites() {
   )
 
   /**
-   * Admins: schedule + reward claims on a quest. `amounts` follow PRIZE_PLACES.
+   * Admins: schedule + reward claims on a quest.
    * Two transactions at most: the missing atoms, then the missing triples.
    */
   const scheduleQuest = useCallback(
     async (
       questId: Hex,
-      s: { start: string; end: string; total: number; amounts: number[]; ticker: string },
+      s: { start: string; end: string; total: number; ticker: string },
     ) => {
       const money = (n: number) => `${n} ${s.ticker}`
       const pairs: Array<[string, string]> = [
         [META.startsOn, s.start],
         [META.endsOn, s.end],
         [META.reward, money(s.total)],
-        ...PRIZE_PLACES.map(
-          (p, i) => [p.predicate, money(s.amounts[i] ?? 0)] as [string, string],
-        ).filter((_, i) => (s.amounts[i] ?? 0) > 0),
       ]
       const ids = await atomIds(pairs.flatMap(([p, o]) => [{ label: p }, { label: o }]))
       await ensureTriples(

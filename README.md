@@ -22,14 +22,23 @@ Everything is a claim on [Intuition](https://intuition.systems), with one predic
 | `(quest, best of, Intuition.box Quest)` | anyone | a quest proposal, voted on like an entry |
 | `(entry, best of, quest)` | anyone, while the quest is live | an entry; staking FOR / AGAINST is the vote |
 | `(quest, starts_on / ends_on, YYYY-MM-DD)` | quest admins | schedules the quest |
-| `(quest, total cash prize / First Place / Second Place / Third Place, amount)` | quest admins | the reward |
+| `(quest, total cash prize, amount)` | quest admins | the reward |
+| `(account, is member of, intuition.box)` + a FOR stake from a quest admin | quest admins | membership: who counts for the winner split |
 
 - Quests and entries are URL atoms (schema.org Things with a `url`): the quest's URL is
   its brief, the entry's URL is the deliverable.
+- **Winner split:** only members' votes count, and each member's stakes on a quest's entries
+  weigh 100% in total, whatever the amounts (AGAINST subtracts). The top 3 entries share
+  the reward in proportion to these scores. The vote page shows the ranking from two
+  perspectives: everyone (net TRUST) and Intuition.box members (`?view=members`).
+  Code: `apps/quest/app/lib/quest/standings.ts`.
 - Schedule and reward claims count only when a wallet in `VITE_QUEST_ADMINS` made them.
   A quest without one is a proposal.
 - Pages: `/app/propose` (anyone), `/app/proposals` (vote on proposals),
   `/app/quest/:id` (brief, entry form while live, votes), `/app/schedule` (admins).
+
+Test data: `cd apps/quest && bun --env-file=.env scripts/seed-testnet.ts` seeds testnet
+from ten OWS wallets (see the script header).
 
 The labels live in `apps/quest/app/consts/general.ts`, the reads and writes in
 `apps/quest/app/lib/quest/ontology.ts`.

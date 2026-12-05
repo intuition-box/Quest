@@ -56,3 +56,16 @@ Every quest and every entry is a URL atom: a pinned schema.org Thing with `name`
 - On testnet: propose a quest, schedule it, submit an entry, check the lists. This needs a
   funded wallet and `INTUITION_PIN_API_KEY`, so the user runs it.
 - Screenshots of the new pages.
+
+## Member-weighted winner split (added)
+
+- Members: `(account, is member of | is a member of, intuition.box | Intuition Box)` with a
+  FOR stake from a quest admin. Mainnet already has `twood.eth` and `antonlin.eth` in this
+  form; they count once an admin stakes on their claim.
+- Score of an entry = Σ over members of (FOR share − AGAINST share), each member's stakes on
+  the quest normalised to 100%. Floored at 0.
+- Top 3 entries share the reward pro rata to their score. Fixed place amounts are no longer
+  written when scheduling.
+- Vote page: ranking with a perspective switcher (Global: everyone's net TRUST / Intuition.box
+  members). Details page: live split from the member perspective.
+- Testnet seed: wallets 1–8 are members, 9–10 are not (their votes don't count).
