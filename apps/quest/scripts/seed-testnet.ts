@@ -11,6 +11,8 @@
 import { createRequire } from 'node:module'
 import { execSync } from 'node:child_process'
 
+import { INTUITION_NETWORKS } from '../app/lib/intuition/network'
+
 import {
   createPublicClient,
   getAddress,
@@ -38,14 +40,16 @@ const ows = require(
 }
 
 const DRY = process.argv.includes('--dry-run')
-const RPC = 'https://testnet.rpc.intuition.systems/http'
-const CHAIN_ID = 13579
+// Testnet only: chain, RPC, vault and indexer come from the app's network config.
+const NETWORK = INTUITION_NETWORKS.testnet
+const RPC = NETWORK.chain.rpcUrls.default.http[0]
+const CHAIN_ID = NETWORK.chain.id
 const CHAIN = `eip155:${CHAIN_ID}`
-const MV = '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91' as const
+const MV = NETWORK.multivault
 const PIN_API = 'https://pin.intuition.systems/v1/graphql'
 const PREFIX = process.env.OWS_PREFIX ?? 'trust-testing-account'
 const VOTE = parseEther('0.01')
-const GRAPHQL = 'https://testnet.intuition.sh/v1/graphql'
+const GRAPHQL = NETWORK.graphqlUrl
 /** Wallets 1–8 are intuition.box members; 9 and 10 vote without counting. */
 const MEMBERS = [1, 2, 3, 4, 5, 6, 7, 8]
 
@@ -175,7 +179,9 @@ async function existingAtom(label: string): Promise<Hex | null> {
     }),
   })
   const body: any = await res.json()
-  return (body?.data?.atoms?.[0]?.term_id as Hex) ?? null
+  const id = (body?.data?.atoms?.[0]?.term_id as Hex) ?? null
+  // The indexer may know an atom the configured vault has never created.
+  return id && (await read('isTermCreated', [id])) ? id : null
 }
 
 /** Account atoms (data = checksummed address), created by `wallet` if missing. */
