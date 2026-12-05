@@ -50,7 +50,7 @@ contract QuestScope is CaveatEnforcer, Ownable2Step {
 
     /// @notice The MultiVault passed to the constructor is the zero address.
     error ZeroAddress();
-    /// @notice The `best of` atom id passed to the constructor is zero.
+    /// @notice The `best of` or collection atom id passed to the constructor is zero.
     error ZeroTermId();
     /// @notice The delegation delay passed to the constructor is zero.
     error ZeroDelay();
@@ -84,6 +84,12 @@ contract QuestScope is CaveatEnforcer, Ownable2Step {
     error EmptyDelegationWindow(uint64 start, uint64 end);
     /// @notice `setSchedule` would overwrite a schedule whose start has passed (ADR 0049).
     error ScheduleLocked(bytes32 questId, uint64 start);
+    /// @notice `setSchedule` names the zero quest id (ADR 0061).
+    error ZeroQuestId();
+    /// @notice A delegated deposit names another curve than the MultiVault's default (ADR 0061).
+    error CurveNotDefault(uint256 curveId, uint256 defaultCurveId);
+    /// @notice The admin role cannot be renounced (ADR 0061).
+    error RenounceDisabled();
 
     ////////////////////////////// Events //////////////////////////////
 
@@ -114,6 +120,8 @@ contract QuestScope is CaveatEnforcer, Ownable2Step {
     IMultiVault public immutable MULTI_VAULT;
     /// @notice The `best of` predicate atom.
     bytes32 public immutable BEST_OF_ID;
+    /// @notice The quest collection atom (`Intuition.box Quest`): only its quests get a schedule.
+    bytes32 public immutable COLLECTION_ID;
     /// @notice Seconds after a quest's start before delegates may cast (ADR 0043: 5 days).
     uint64 public immutable DELEGATION_DELAY;
 
@@ -125,17 +133,26 @@ contract QuestScope is CaveatEnforcer, Ownable2Step {
 
     ////////////////////////////// Constructor //////////////////////////////
 
-    /// @notice Deploys the caveat for one MultiVault, one `best of` predicate and one delay.
+    /// @notice Deploys the caveat for one MultiVault, one `best of` predicate, one collection and
+    ///         one delay.
     /// @param _multiVault The Intuition MultiVault.
     /// @param _bestOfId The `best of` predicate atom id.
+    /// @param _collectionId The quest collection atom id; `setSchedule` accepts only its quests.
     /// @param _delegationDelay Seconds from a quest's start to its delegation window.
     /// @param _admin The quest admin wallet allowed to write schedules (ADR 0049).
-    constructor(IMultiVault _multiVault, bytes32 _bestOfId, uint64 _delegationDelay, address _admin) Ownable(_admin) {
+    constructor(
+        IMultiVault _multiVault,
+        bytes32 _bestOfId,
+        bytes32 _collectionId,
+        uint64 _delegationDelay,
+        address _admin
+    ) Ownable(_admin) {
         if (address(_multiVault) == address(0)) revert ZeroAddress();
-        if (_bestOfId == bytes32(0)) revert ZeroTermId();
+        if (_bestOfId == bytes32(0) || _collectionId == bytes32(0)) revert ZeroTermId();
         if (_delegationDelay == 0) revert ZeroDelay();
         MULTI_VAULT = _multiVault;
         BEST_OF_ID = _bestOfId;
+        COLLECTION_ID = _collectionId;
         DELEGATION_DELAY = _delegationDelay;
     }
 
@@ -143,16 +160,23 @@ contract QuestScope is CaveatEnforcer, Ownable2Step {
 
     /// @notice Writes a quest's session. Delegates may cast from `start + DELEGATION_DELAY` to
     ///         `end`, both included; the owner's own votes are never timed.
-    /// @dev Only the admin. A schedule may be rewritten while `block.timestamp` is before the
-    ///      start already stored, never after (ADR 0049).
+    /// @dev Only the admin, only for a quest of `COLLECTION_ID` (read live: `(quest, best of,
+    ///      collection)` exists). A schedule may be rewritten while `block.timestamp` is before
+    ///      the start already stored, never after (ADR 0049). A first write may name a start
+    ///      already past: the window then opens as soon as `start + DELEGATION_DELAY` is reached
+    ///      (ADR 0061).
     /// @param _questId The quest atom id.
     /// @param _start 00:00 UTC of the quest's `starts_on`, Unix seconds.
     /// @param _end 23:59:59 UTC of the quest's `ends_on`, Unix seconds.
     function setSchedule(bytes32 _questId, uint64 _start, uint64 _end) external onlyOwner {
+        if (_questId == bytes32(0)) revert ZeroQuestId();
         if (uint256(_end) <= uint256(_start) + DELEGATION_DELAY) revert EmptyDelegationWindow(_start, _end);
         Schedule storage stored_ = _schedules[_questId];
         // forge-lint: disable-next-line(block-timestamp) - day-scale windows; seconds of drift do not matter
         if (stored_.end != 0 && block.timestamp >= stored_.start) revert ScheduleLocked(_questId, stored_.start);
+        if (!MULTI_VAULT.isTermCreated(MULTI_VAULT.calculateTripleId(_questId, BEST_OF_ID, COLLECTION_ID))) {
+            revert QuestNotInCollection(_questId, COLLECTION_ID);
+        }
         stored_.start = _start;
         stored_.end = _end;
         emit ScheduleSet(_questId, _start, _end);
@@ -183,6 +207,12 @@ contract QuestScope is CaveatEnforcer, Ownable2Step {
 
     ////////////////////////////// Public functions //////////////////////////////
 
+    /// @notice Always reverts: the admin role can be transferred (two steps), never renounced,
+    ///         so new quests can always be scheduled (ADR 0061).
+    function renounceOwnership() public pure override {
+        revert RenounceDisabled();
+    }
+
     /// @notice Checks the root link of a voice's chain before its execution; sets the voice's
     ///         cast flag on a deposit.
     /// @dev Order (spec ch. 5.5): 1. single default mode, MultiVault target, vote selector,
@@ -207,12 +237,16 @@ contract QuestScope is CaveatEnforcer, Ownable2Step {
     ) public override {
         _validateMode(_mode);
         Terms memory terms_ = getTermsInfo(_terms);
-        (bool isDeposit_, bytes32[] memory termIds_) = _decodeVote(_executionCalldata, terms_.wallet);
+        (bool isDeposit_, bytes32[] memory termIds_, uint256[] memory curveIds_) =
+            _decodeVote(_executionCalldata, terms_.wallet);
         (bytes32 questId_, bytes32[] memory entryIds_) = getArgsInfo(_args);
         if (entryIds_.length != termIds_.length) revert ArgsLengthMismatch(entryIds_.length, termIds_.length);
 
         bool delegated_ = _redeemer != terms_.wallet;
-        if (delegated_ && !isDeposit_) revert DelegateCannotRedeem(_redeemer, terms_.wallet);
+        if (delegated_) {
+            if (!isDeposit_) revert DelegateCannotRedeem(_redeemer, terms_.wallet);
+            _validateCurves(curveIds_, termIds_.length);
+        }
 
         _validateEntries(termIds_, entryIds_, questId_);
         if (!MULTI_VAULT.isTermCreated(MULTI_VAULT.calculateTripleId(questId_, BEST_OF_ID, terms_.collectionId))) {
@@ -263,7 +297,7 @@ contract QuestScope is CaveatEnforcer, Ownable2Step {
     function _decodeVote(bytes calldata _executionCalldata, address _wallet)
         private
         view
-        returns (bool isDeposit_, bytes32[] memory termIds_)
+        returns (bool isDeposit_, bytes32[] memory termIds_, uint256[] memory curveIds_)
     {
         (address target_,, bytes calldata callData_) = ExecutionLib.decodeSingle(_executionCalldata);
         if (target_ != address(MULTI_VAULT)) revert InvalidTarget(target_);
@@ -274,10 +308,11 @@ contract QuestScope is CaveatEnforcer, Ownable2Step {
         if (selector_ == IMultiVault.deposit.selector || selector_ == IMultiVault.redeem.selector) {
             isDeposit_ = selector_ == IMultiVault.deposit.selector;
             termIds_ = new bytes32[](1);
-            (receiver_, termIds_[0]) = abi.decode(callData_[4:], (address, bytes32));
+            curveIds_ = new uint256[](1);
+            (receiver_, termIds_[0], curveIds_[0]) = abi.decode(callData_[4:], (address, bytes32, uint256));
         } else if (selector_ == IMultiVault.depositBatch.selector || selector_ == IMultiVault.redeemBatch.selector) {
             isDeposit_ = selector_ == IMultiVault.depositBatch.selector;
-            (receiver_, termIds_) = abi.decode(callData_[4:], (address, bytes32[]));
+            (receiver_, termIds_, curveIds_) = abi.decode(callData_[4:], (address, bytes32[], uint256[]));
         } else {
             revert InvalidMethod(selector_);
         }
@@ -294,6 +329,17 @@ contract QuestScope is CaveatEnforcer, Ownable2Step {
             if (_termIds[i_] != entryTriple_ && _termIds[i_] != MULTI_VAULT.getCounterIdFromTripleId(entryTriple_)) {
                 revert NotAQuestEntry(_termIds[i_], _entryIds[i_], _questId);
             }
+        }
+    }
+
+    /// @dev Check 4c (ADR 0061): the curve id paired with each term id of a delegated deposit is
+    ///      the vault's default, read live (governance-configurable). The loop runs over the term
+    ///      count, at most `MAX_TERMS_PER_CALL`; a curve array shorter than the term ids reverts
+    ///      on the index, as the vault would, and extra curve ids pair with no term.
+    function _validateCurves(uint256[] memory _curveIds, uint256 _termCount) private view {
+        (, uint256 defaultCurveId_) = MULTI_VAULT.getBondingCurveConfig();
+        for (uint256 i_; i_ < _termCount; ++i_) {
+            if (_curveIds[i_] != defaultCurveId_) revert CurveNotDefault(_curveIds[i_], defaultCurveId_);
         }
     }
 

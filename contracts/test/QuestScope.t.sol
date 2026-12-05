@@ -56,11 +56,14 @@ contract QuestScopeTest is Test {
 
     function setUp() public {
         vault = new MockMultiVault();
-        scope = new QuestScope(IMultiVault(address(vault)), bestOf, DELAY, admin);
+        scope = new QuestScope(IMultiVault(address(vault)), bestOf, collection, DELAY, admin);
 
         // `quest` and `otherQuest` are in the collection; `outsideQuest` is not.
         vault.setTermCreated(vault.calculateTripleId(quest, bestOf, collection), true);
         vault.setTermCreated(vault.calculateTripleId(otherQuest, bestOf, collection), true);
+        vault.setTermCreated(vault.calculateTripleId(keccak256("new quest"), bestOf, collection), true);
+        vault.setTermCreated(vault.calculateTripleId(keccak256("fuzz quest"), bestOf, collection), true);
+        vault.setTermCreated(vault.calculateTripleId(keccak256("late quest"), bestOf, collection), true);
         tripleA = vault.calculateTripleId(entryA, bestOf, quest);
         tripleB = vault.calculateTripleId(entryB, bestOf, quest);
         counterA = vault.getCounterIdFromTripleId(tripleA);
@@ -97,6 +100,26 @@ contract QuestScopeTest is Test {
 
     function _deposit(address receiver, bytes32 termId) internal view returns (bytes memory) {
         return _exec(STAKE, abi.encodeCall(IMultiVault.deposit, (receiver, termId, CURVE_ID, 0)));
+    }
+
+    function _depositOn(bytes32 termId, uint256 curveId) internal view returns (bytes memory) {
+        return _exec(STAKE, abi.encodeCall(IMultiVault.deposit, (wallet, termId, curveId, 0)));
+    }
+
+    /// A two-term deposit batch on tripleA whose second curve id is `secondCurve`.
+    function _batchOn(uint256 secondCurve) internal view returns (bytes memory) {
+        bytes32[] memory termIds = new bytes32[](2);
+        termIds[0] = tripleA;
+        termIds[1] = tripleA;
+        uint256[] memory curveIds = new uint256[](2);
+        curveIds[0] = CURVE_ID;
+        curveIds[1] = secondCurve;
+        uint256[] memory amounts = new uint256[](2);
+        amounts[0] = STAKE;
+        amounts[1] = STAKE;
+        return _exec(
+            2 * STAKE, abi.encodeCall(IMultiVault.depositBatch, (wallet, termIds, curveIds, amounts, new uint256[](2)))
+        );
     }
 
     function _redeem(address receiver, bytes32 termId) internal view returns (bytes memory) {
@@ -164,6 +187,7 @@ contract QuestScopeTest is Test {
     function test_Constructor_SetsImmutablesAndAdmin() public view {
         assertEq(address(scope.MULTI_VAULT()), address(vault));
         assertEq(scope.BEST_OF_ID(), bestOf);
+        assertEq(scope.COLLECTION_ID(), collection);
         assertEq(scope.DELEGATION_DELAY(), DELAY);
         assertEq(scope.owner(), admin);
         assertEq(scope.MAX_TERMS_PER_CALL(), 32);
@@ -172,22 +196,27 @@ contract QuestScopeTest is Test {
 
     function test_RevertWhen_ConstructorVaultIsZero() public {
         vm.expectRevert(QuestScope.ZeroAddress.selector);
-        new QuestScope(IMultiVault(address(0)), bestOf, DELAY, admin);
+        new QuestScope(IMultiVault(address(0)), bestOf, collection, DELAY, admin);
     }
 
     function test_RevertWhen_ConstructorBestOfIsZero() public {
         vm.expectRevert(QuestScope.ZeroTermId.selector);
-        new QuestScope(IMultiVault(address(vault)), bytes32(0), DELAY, admin);
+        new QuestScope(IMultiVault(address(vault)), bytes32(0), collection, DELAY, admin);
+    }
+
+    function test_RevertWhen_ConstructorCollectionIsZero() public {
+        vm.expectRevert(QuestScope.ZeroTermId.selector);
+        new QuestScope(IMultiVault(address(vault)), bestOf, bytes32(0), DELAY, admin);
     }
 
     function test_RevertWhen_ConstructorDelayIsZero() public {
         vm.expectRevert(QuestScope.ZeroDelay.selector);
-        new QuestScope(IMultiVault(address(vault)), bestOf, 0, admin);
+        new QuestScope(IMultiVault(address(vault)), bestOf, collection, 0, admin);
     }
 
     function test_RevertWhen_ConstructorAdminIsZero() public {
         vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableInvalidOwner.selector, address(0)));
-        new QuestScope(IMultiVault(address(vault)), bestOf, DELAY, address(0));
+        new QuestScope(IMultiVault(address(vault)), bestOf, collection, DELAY, address(0));
     }
 
     ////////////////////////////// setSchedule (ADR 0043, 0049) //////////////////////////////
@@ -274,7 +303,7 @@ contract QuestScopeTest is Test {
         scope.setSchedule(quest, START, END);
     }
 
-    /// A first schedule may name a start already past (spec silent; reported as an open question).
+    /// A first schedule may name a start already past (ADR 0061, Q1).
     function test_SetSchedule_FirstWriteMayStartInThePast() public {
         bytes32 newQuest = keccak256("late quest");
         vm.warp(START + 1 days);
@@ -282,6 +311,27 @@ contract QuestScopeTest is Test {
         scope.setSchedule(newQuest, START, END);
         (uint64 start,) = scope.schedule(newQuest);
         assertEq(start, START);
+    }
+
+    /// ADR 0061 (Q3): only quests of the collection get a schedule.
+    function test_RevertWhen_SetScheduleQuestIdIsZero() public {
+        vm.expectRevert(QuestScope.ZeroQuestId.selector);
+        vm.prank(admin);
+        scope.setSchedule(bytes32(0), START, END);
+    }
+
+    function test_RevertWhen_SetScheduleQuestOutsideCollection() public {
+        vm.expectRevert(abi.encodeWithSelector(QuestScope.QuestNotInCollection.selector, outsideQuest, collection));
+        vm.prank(admin);
+        scope.setSchedule(outsideQuest, START, END);
+    }
+
+    /// ADR 0061 (Q2): the admin role cannot be renounced.
+    function test_RevertWhen_AdminRenounces() public {
+        vm.expectRevert(QuestScope.RenounceDisabled.selector);
+        vm.prank(admin);
+        scope.renounceOwnership();
+        assertEq(scope.owner(), admin);
     }
 
     function test_Admin_TransfersInTwoSteps() public {
@@ -632,7 +682,7 @@ contract QuestScopeTest is Test {
         start = uint64(bound(start, 1, type(uint64).max / 4));
         length = uint64(bound(length, uint256(delay) + 1, 365 days * 2));
         uint64 end = start + length;
-        QuestScope fresh = new QuestScope(IMultiVault(address(vault)), bestOf, delay, admin);
+        QuestScope fresh = new QuestScope(IMultiVault(address(vault)), bestOf, collection, delay, admin);
         vm.prank(admin);
         fresh.setSchedule(quest, start, end);
         uint256 nowTs = bound(offset, start, uint256(end) + 1 days);
@@ -706,5 +756,47 @@ contract QuestScopeTest is Test {
         assertFalse(scope.castFlag(otherManager, quest, wallet));
         _hookAs(otherManager, _terms(), _args(quest, entryA), _deposit(wallet, tripleA), delegate);
         assertTrue(scope.castFlag(otherManager, quest, wallet));
+    }
+
+    ////////////////////////////// Curve (ADR 0061, Q4) //////////////////////////////
+
+    function test_RevertWhen_DelegateDepositsOnAnotherCurve() public {
+        _toWindow();
+        vm.expectRevert(abi.encodeWithSelector(QuestScope.CurveNotDefault.selector, 2, CURVE_ID));
+        _hook(_args(quest, entryA), _depositOn(tripleA, 2), delegate);
+    }
+
+    function test_RevertWhen_DelegateBatchHasAnotherCurve() public {
+        _toWindow();
+        vm.expectRevert(abi.encodeWithSelector(QuestScope.CurveNotDefault.selector, 7, CURVE_ID));
+        _hook(_entries(2), _batchOn(7), delegate);
+    }
+
+    function testFuzz_RevertWhen_DelegateDepositsOffTheDefaultCurve(uint256 curveId) public {
+        vm.assume(curveId != CURVE_ID);
+        _toWindow();
+        vm.expectRevert(abi.encodeWithSelector(QuestScope.CurveNotDefault.selector, curveId, CURVE_ID));
+        _hook(_args(quest, entryA), _depositOn(tripleA, curveId), delegate);
+    }
+
+    function test_Delegate_DepositsOnTheDefaultCurveInABatch() public {
+        _toWindow();
+        _hook(_entries(2), _batchOn(CURVE_ID), delegate);
+        assertTrue(_flag());
+    }
+
+    /// The default curve is read live: when governance changes it, delegates follow.
+    function test_Delegate_FollowsTheLiveDefaultCurve() public {
+        vault.setDefaultCurveId(2);
+        _toWindow();
+        _hook(_args(quest, entryA), _depositOn(tripleA, 2), delegate);
+        assertTrue(_flag());
+    }
+
+    /// The owner is not pinned to a curve.
+    function test_Owner_DepositsOnAnyCurve() public {
+        _hook(_args(quest, entryA), _depositOn(tripleA, 2), wallet);
+        _hook(_entries(2), _batchOn(7), wallet);
+        assertTrue(_flag());
     }
 }

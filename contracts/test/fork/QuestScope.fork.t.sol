@@ -57,6 +57,8 @@ contract QuestScopeForkTest is Test {
     uint64 internal constant DELAY = 5 days;
     uint256 internal constant CAP = 1 ether;
     uint256 internal constant VOTE = 0.1 ether;
+    /// A non-default curve registered on 13579 (see the curve tests).
+    uint256 internal constant OTHER_CURVE = 2;
 
     QuestScope internal scope;
     uint256 internal curveId;
@@ -95,6 +97,7 @@ contract QuestScopeForkTest is Test {
         assertGt(ALLOWED_METHODS.code.length, 0, "AllowedMethodsEnforcer missing");
         assertGt(VALUE_LTE.code.length, 0, "ValueLteEnforcer missing");
         (, curveId) = VAULT.getBondingCurveConfig();
+        assertTrue(curveId != OTHER_CURVE, "curve 2 is the default");
 
         address fixtures = makeAddr("fixtureCreator");
         vm.deal(fixtures, 100 ether);
@@ -116,7 +119,7 @@ contract QuestScopeForkTest is Test {
 
         // The quest admin deploys nothing; it only writes the schedule (ADR 0043, 0049).
         admin = makeAddr("questAdmin");
-        scope = new QuestScope(VAULT, BEST_OF, DELAY, admin);
+        scope = new QuestScope(VAULT, BEST_OF, COLLECTION, DELAY, admin);
         start = uint64(block.timestamp + 1 days);
         end = start + 7 days - 1;
         vm.prank(admin);
@@ -545,6 +548,27 @@ contract QuestScopeForkTest is Test {
         vm.expectRevert(bytes4(keccak256("MultiVault_SenderNotApproved()")));
         _redeem(walletC, chain, entry1, exec);
         assertFalse(_flag(walletA));
+    }
+
+    /// ADR 0061 (Q4): a delegate deposits on the vault's default curve only. Curve 2 exists on
+    /// 13579 (registry 0x2AFC…92A1 `count() == 2`, cast at block 9,537,405).
+    function test_Fork_RevertWhen_DelegateDepositsOnAnotherCurve() public {
+        _toWindow();
+        Delegation[] memory chain = _chain1(_aToB());
+        bytes memory exec = abi.encodePacked(
+            address(VAULT), VOTE, abi.encodeCall(IMultiVault.deposit, (walletA, triple1, OTHER_CURVE, 0))
+        );
+        vm.expectRevert(abi.encodeWithSelector(QuestScope.CurveNotDefault.selector, OTHER_CURVE, curveId));
+        _redeem(walletB, chain, entry1, exec);
+    }
+
+    /// The owner is not pinned to a curve: a deposit on curve 2 passes through the self-delegation.
+    function test_Fork_Owner_DepositsOnAnotherCurve() public {
+        bytes memory exec = abi.encodePacked(
+            address(VAULT), VOTE, abi.encodeCall(IMultiVault.deposit, (walletA, triple1, OTHER_CURVE, 0))
+        );
+        _redeem(walletA, _chain1(_selfA()), entry1, exec);
+        assertGt(VAULT.getShares(walletA, triple1, OTHER_CURVE), 0);
     }
 
     ////////////////////////////// Relay A → B → C (G2, ADR 0046) //////////////////////////////

@@ -142,7 +142,7 @@ contract QuestScopeInvariantTest is StdInvariant, Test {
         MockMultiVault vault = new MockMultiVault();
         bytes32 bestOf = keccak256("best of");
         address admin = makeAddr("questAdmin");
-        scope = new QuestScope(IMultiVault(address(vault)), bestOf, 5 days, admin);
+        scope = new QuestScope(IMultiVault(address(vault)), bestOf, keccak256("collection"), 5 days, admin);
         vault.setTermCreated(vault.calculateTripleId(quest, bestOf, keccak256("collection")), true);
         handler = new QuestScopeHandler(vault, scope, manager, admin, wallet, quest, keccak256("entry fixture"));
         targetContract(address(handler));
