@@ -1,6 +1,6 @@
 # 0013 - A vote is one `redeemDelegations` with one single-call execution per vault call
 
-**Status:** Proposed
+**Status:** Accepted (by the user, 2026-12-05)
 **Date:** 2026-12-05
 **Triggered by:** task A of `plan-dev.md`; framework behaviour found while building G1
 
