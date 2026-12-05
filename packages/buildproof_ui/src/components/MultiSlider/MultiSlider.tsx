@@ -38,8 +38,9 @@ const MultiSlider = ({ slider, className, ...props }: MultiSliderProps) => {
           {/* Pourcentage avec input intégré */}
           <div className={cn(
             "min-w-[84px] text-center rounded px-2 py-1 flex items-center justify-center",
-            slider.value === 0 ? 'bg-gray-700' :
-              slider.value > 0 ? 'bg-for text-white' : 'bg-against text-white'
+            // FOR / AGAINST colours are light (mint, orange): dark text reads on them
+            slider.value === 0 ? 'bg-gray-700 text-white' :
+              slider.value > 0 ? 'bg-for text-black/85' : 'bg-against text-black/85'
           )}>
             <div className="flex items-center">
               <input
@@ -60,7 +61,8 @@ const MultiSlider = ({ slider, className, ...props }: MultiSliderProps) => {
                   "w-[58px] bg-transparent text-right text-sm font-medium tabular-nums",
                   "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
                   "focus:outline-none",
-                  "text-white placeholder-white/50"
+                  "text-inherit font-semibold",
+                  slider.value === 0 ? "placeholder-white/50" : "placeholder-black/50"
                 )}
                 min="-100"
                 max="100"

@@ -48,7 +48,18 @@ interface VotingPageProps {
    * Ranking perspective: claim ids in display order, and optionally the figures
    * to show per claim. Without it, rows follow the user's sliders, then TVL.
    */
-  ranking?: { order: string[]; stats?: Map<string, RowStats> }
+  ranking?: {
+    /** identifies the perspective: the sliders are re-filled when it changes */
+    key: string
+    order: string[]
+    stats?: Map<string, RowStats>
+    /**
+     * Slider values (−100…100) to start from in this perspective, e.g. how
+     * everyone voted. Still editable: they are a suggested vote. Omitted: the
+     * user's own positions.
+     */
+    preset?: Record<string, number>
+  }
 }
 
 /** User's position on a triple, valued in assets (wei) via the share price. */
@@ -122,6 +133,19 @@ export const StakeDistribution = ({
     useState(initialSliderValues)
 
   const [sortedItemIds, setSortedItemIds] = useState<string[]>([])
+
+  // Switching perspective pre-fills the sliders with that perspective's votes
+  // (or the user's own positions); the user then adjusts and submits.
+  const presetKey = ranking?.key
+  const preset = ranking?.preset
+  const presetReady = !ranking || ranking.key === 'mine' || !!preset
+  useEffect(() => {
+    if (!presetReady) return
+    const values = preset ?? initialSliderValues
+    setSliderValues(values)
+    setDebouncedSliderValues(values)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetKey, presetReady, !!preset])
 
   const sliderSubject = useRef(new Subject<{ id: string; value: number }>())
 

@@ -89,6 +89,8 @@ export type Standing = {
   label: string
   /** sum of member vote shares (one member = 1) */
   score: number
+  /** same, before flooring at 0 (AGAINST can outweigh FOR) */
+  net: number
   /** members who staked on this entry, either side */
   voters: number
   /** share of the reward, 0–1 (top 3 only) */
@@ -168,6 +170,7 @@ export function useQuestStandings(questId: string | undefined) {
         entryId: t.subject?.term_id ?? '',
         label: t.subject?.label ?? 'Untitled entry',
         score: Math.max(0, pro - con),
+        net: pro - con,
         voters: new Set([...t.positions, ...t.counter_positions].map((p) => p.account_id)).size,
         memberFor: t.positions.reduce((s, p) => s + wei(p.shares, t.term), 0n),
         memberAgainst: t.counter_positions.reduce((s, p) => s + wei(p.shares, t.counter_term), 0n),

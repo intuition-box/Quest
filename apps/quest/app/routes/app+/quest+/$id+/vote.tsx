@@ -1,5 +1,8 @@
 import { useMemo } from 'react'
 
+import { sharesOf } from '@lib/intuition'
+import { useAuth } from '@lib/hooks/useAuth'
+
 import { StakeDistribution, type RowStats } from '@components/vote/StakeDistribution'
 import { useQuestTriples } from '@lib/hooks/useQuestTriples'
 import { useQuestStandings } from '@lib/quest/standings'
@@ -13,7 +16,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return json({ userAddress: user?.wallet?.address ?? undefined })
 }
 
-type Perspective = 'global' | 'members'
+type Perspective = 'global' | 'members' | 'mine'
+
+/** Percentages with 2 decimals, rounded toward 0 so the total never exceeds 100. */
+const pct = (x: number) => Math.trunc(x * 10000) / 100
 
 export default function VotePage() {
   const { userAddress } = useLoaderData<typeof loader>()
@@ -24,16 +30,26 @@ export default function VotePage() {
     userAddress,
   })
   const members = useQuestStandings(id)
+  const { authenticated } = useAuth()
+  const hasVoted = (triplesData?.triples ?? []).some(
+    (t) => sharesOf(t.positions) > 0n || sharesOf(t.counter_positions) > 0n,
+  )
 
   // Perspective lives in the URL (?view=members) so it can be linked to.
   const [params, setParams] = useSearchParams()
-  const perspective: Perspective = params.get('view') === 'members' ? 'members' : 'global'
+  // Default: everyone's votes; someone who already voted starts from their own.
+  const view = params.get('view')
+  const perspective: Perspective =
+    view === 'members' || view === 'global' || (view === 'mine' && authenticated)
+      ? (view as Perspective)
+      : authenticated && hasVoted
+        ? 'mine'
+        : 'global'
   const setPerspective = (p: Perspective) =>
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev)
-        if (p === 'members') next.set('view', 'members')
-        else next.delete('view')
+        next.set('view', p)
         return next
       },
       { replace: true, preventScrollReset: true },
@@ -53,8 +69,18 @@ export default function VotePage() {
           },
         ]),
       )
-      return { order: members.standings.map((s) => s.tripleId), stats }
+      const voters = members.memberVoters
+      const preset =
+        members.isLoading || !voters
+          ? undefined
+          : Object.fromEntries(
+              members.standings
+                .filter((s) => s.net !== 0)
+                .map((s) => [s.tripleId, pct(s.net / voters)]),
+            )
+      return { key: 'members', order: members.standings.map((s) => s.tripleId), stats, preset }
     }
+    if (perspective === 'mine') return { key: 'mine', order: [] }
     // Global: everyone's net stake, FOR minus AGAINST
     const net = (t: (typeof triples)[number]) =>
       BigInt(t.term?.vaults[0]?.total_assets ?? '0') -
@@ -62,8 +88,24 @@ export default function VotePage() {
     const order = [...triples]
       .sort((a, b) => (net(b) > net(a) ? 1 : net(b) < net(a) ? -1 : 0))
       .map((t) => t.term_id)
-    return { order }
-  }, [perspective, triplesData, members.standings])
+    // everyone's stakes as a share of all the stake on this quest
+    const all = triples.reduce(
+      (sum, t) =>
+        sum +
+        BigInt(t.term?.vaults[0]?.total_assets ?? '0') +
+        BigInt(t.counter_term?.vaults[0]?.total_assets ?? '0'),
+      0n,
+    )
+    const preset =
+      all > 0n
+        ? Object.fromEntries(
+            triples
+              .filter((t) => net(t) !== 0n)
+              .map((t) => [t.term_id, pct(Number((net(t) * 1_000_000n) / all) / 1_000_000)]),
+          )
+        : {}
+    return { key: 'global', order, preset }
+  }, [perspective, triplesData, members.standings, members.memberVoters, members.isLoading])
 
   if (loading) {
     return <div className="p-4">Loading entries…</div>
@@ -89,12 +131,14 @@ export default function VotePage() {
     <div className="mt-2 flex flex-col gap-4">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-white/55">
-          {perspective === 'global' ? (
-            'Ranked by everyone’s stakes: FOR minus AGAINST.'
+          {perspective === 'mine' ? (
+            'Your current vote. Adjust the sliders and update it.'
+          ) : perspective === 'global' ? (
+            'Everyone’s votes, as a starting point: adjust the sliders to make them yours, then vote.'
           ) : (
             <>
-              Ranked by {members.memberVoters} of {members.members.length} members, one
-              vote each. Decides the{' '}
+              How {members.memberVoters} of {members.members.length} members voted, one
+              vote each, as a starting point. This ranking decides the{' '}
               <Link to="../details" relative="path" className="text-ib-brand hover:underline">
                 reward split
               </Link>
@@ -111,6 +155,7 @@ export default function VotePage() {
           >
             <option value="global">Global</option>
             <option value="members">Intuition.box members</option>
+            {authenticated && <option value="mine">My current vote</option>}
           </select>
         </label>
       </div>

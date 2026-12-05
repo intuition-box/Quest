@@ -29,9 +29,10 @@ Everything is a claim on [Intuition](https://intuition.systems), with one predic
   its brief, the entry's URL is the deliverable.
 - **Winner split:** only members' votes count, and each member's stakes on a quest's entries
   weigh 100% in total, whatever the amounts (AGAINST subtracts). The top 3 entries share
-  the reward in proportion to these scores. The vote page has a perspective dropdown that
-  re-sorts the list and its figures: Global (everyone, net TRUST) or Intuition.box members
-  (`?view=members`).
+  the reward in proportion to these scores. The vote page has a perspective dropdown
+  (Global, Intuition.box members, My current vote) that re-sorts the list, swaps its
+  figures and pre-fills the sliders with that perspective's votes: a starting point the
+  visitor adjusts and submits as their own vote.
   Code: `apps/quest/app/lib/quest/standings.ts`.
 - Schedule and reward claims count only when a wallet in `VITE_QUEST_ADMINS` made them.
   A quest without one is a proposal.
