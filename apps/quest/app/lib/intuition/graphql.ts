@@ -116,7 +116,9 @@ export function useIntuitionQuery<TData, TVars = Record<string, unknown>>(
         next: (data) =>
           queryClient.setQueryData<TData>(
             queryKey,
-            (prev) => ({ ...(prev as TData), ...data }) as TData,
+            // only patch a full first load: before it, a partial result
+            // (e.g. just the count) would break readers expecting every field
+            (prev) => (prev === undefined ? prev : ({ ...prev, ...data } as TData)),
           ),
         error: (e) => console.warn('[intuition] live update failed', e),
       }),
