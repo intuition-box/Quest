@@ -10,8 +10,11 @@ import {
   zeroHash,
   type Address,
   type Hex,
+  type PublicClient,
 } from 'viem'
 import { z } from 'zod'
+
+import { multivaultV2Abi } from '../intuition/abi'
 
 /**
  * `QuestScope`, the caveat of spec ch. 5.5: its per-chain deployment, read
@@ -113,6 +116,37 @@ export function encodeQuestScopeArgs(questId: Hex, entryIds: readonly Hex[]): He
     throw new Error(`One execution names 1 to ${MAX_TERMS_PER_CALL} term ids, not ${entryIds.length}`)
   }
   return encodeAbiParameters(ARGS_ABI, [questId, entryIds])
+}
+
+export type QuestScopeWitnessRead =
+  | { kind: 'ok'; questId: Hex; entryOf: (termId: Hex) => Hex | undefined }
+  | { kind: 'empty' }
+  | { kind: 'not-a-triple'; termId: Hex }
+  | { kind: 'mixed-quests' }
+
+/**
+ * The redeemer's witnesses for a vote, read on chain (ADR 0051): each term id
+ * is `(entry, best of, quest)` or its counter-triple, and the MultiVault's
+ * `triple(id)` returns the atoms of either (zeros for anything else). All the
+ * term ids must name one quest: the args carry one. Whether the predicate is
+ * `best of` and the quest is in the collection, `QuestScope` checks itself.
+ */
+export async function readQuestScopeWitness(
+  client: Pick<PublicClient, 'readContract'>,
+  { multivault, termIds }: { multivault: Address; termIds: readonly Hex[] },
+): Promise<QuestScopeWitnessRead> {
+  if (termIds.length === 0) return { kind: 'empty' }
+  const atoms = await Promise.all(
+    termIds.map((termId) =>
+      client.readContract({ address: multivault, abi: multivaultV2Abi, functionName: 'triple', args: [termId] }),
+    ),
+  )
+  const missing = atoms.findIndex(([entry]) => entry === zeroHash)
+  if (missing >= 0) return { kind: 'not-a-triple', termId: termIds[missing] }
+  const questId = atoms[0][2]
+  if (atoms.some(([, , quest]) => quest.toLowerCase() !== questId.toLowerCase())) return { kind: 'mixed-quests' }
+  const entries = new Map(termIds.map((termId, i) => [termId.toLowerCase(), atoms[i][0]]))
+  return { kind: 'ok', questId, entryOf: (termId) => entries.get(termId.toLowerCase()) }
 }
 
 /** The `QuestScope` caveat for a voice owned by `wallet`; args are set at redemption. */

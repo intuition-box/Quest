@@ -8,13 +8,17 @@ import {
   type SignedDelegation,
 } from '@lib/delegation/self-delegation'
 import { walletFailure } from '@lib/delegation/wallet-errors'
+import { readQuestScopeWitness } from '@lib/delegation/quest-scope'
+import { loadQuestScope } from '@lib/delegation/quest-scope-manifests'
 import { clearSelfDelegation, loadSelfDelegation, saveSelfDelegation } from '@lib/delegation/storage'
 import {
   buildVoteCall,
+  buildVotesCall,
   checkVoteFunds,
   preflightCall,
   resolveVoteLines,
   stakeOf,
+  type VotePlan,
 } from '@lib/delegation/vote'
 import {
   buildApproveCall,
@@ -35,6 +39,14 @@ import { useAccount, useConfig, usePublicClient } from 'wagmi'
 import { getWalletClient } from 'wagmi/actions'
 
 const CHAIN_ID = INTUITION.chain.id
+/** The chain's `QuestScope` (ADR 0033): once deployed, the self-delegation carries it (ADR 0051). */
+const DEPLOYMENT = loadQuestScope(CHAIN_ID, INTUITION.multivault)
+const QUEST_SCOPE = DEPLOYMENT.kind === 'deployed' ? DEPLOYMENT.config : undefined
+
+/** A broken manifest is never signed against: the app stops and says why. */
+const requireValidDeployment = () => {
+  if (DEPLOYMENT.kind === 'invalid') throw new Error(`QuestScope manifest is invalid: ${DEPLOYMENT.reason}`)
+}
 
 /** The browser's localStorage, or nothing during server rendering. */
 const browserStore = () => (typeof window === 'undefined' ? null : window.localStorage)
@@ -72,7 +84,8 @@ async function readInfo(client: PublicClient, wallet: Address): Promise<VotingAc
   const ownKey = { chainId: CHAIN_ID, redeemer: wallet, owner: wallet }
   const stored = store ? loadSelfDelegation(store, ownKey) : null
   const selfDelegation =
-    stored && selfDelegationFits(stored, { votingAccount: account.address, multivault: INTUITION.multivault })
+    stored &&
+    selfDelegationFits(stored, { votingAccount: account.address, multivault: INTUITION.multivault, questScope: QUEST_SCOPE })
       ? stored
       : null
   if (stored && !selfDelegation && store) clearSelfDelegation(store, ownKey)
@@ -82,6 +95,26 @@ async function readInfo(client: PublicClient, wallet: Address): Promise<VotingAc
     selfDelegation,
     step: onboardingStep(state, !!selfDelegation),
   }
+}
+
+/**
+ * The owner's vote under `QuestScope` (ADR 0051): the same lines through the
+ * self-delegation, with the quest and entries behind its term ids read on
+ * chain as the caveat's args.
+ */
+async function scopedVoteCall(client: PublicClient, enforcer: Address, plan: VotePlan) {
+  const { selfDelegation, multivault, wallet, curveId, redeems, deposits } = plan
+  const termIds = [...redeems, ...deposits].map((line) => line.termId)
+  const witness = await readQuestScopeWitness(client, { multivault, termIds })
+  if (witness.kind === 'empty') throw new Error('Nothing to vote')
+  if (witness.kind === 'not-a-triple') throw new Error(`Term ${witness.termId} is not a quest entry`)
+  if (witness.kind === 'mixed-quests') throw new Error('One vote covers the entries of one quest')
+  return buildVotesCall({
+    multivault,
+    curveId,
+    voices: [{ chain: [selfDelegation], wallet, redeems, deposits }],
+    questScope: { enforcer, questId: witness.questId, entryOf: witness.entryOf },
+  })
 }
 
 /**
@@ -172,12 +205,14 @@ export function useVotingAccount() {
   }, [send, refresh, requireInfo])
 
   const sign = useCallback(async () => {
+    requireValidDeployment()
     const { wallet: owner, walletClient: w } = await ready()
     const unsigned = buildSelfDelegation({
       chainId: CHAIN_ID,
       votingAccount: requireInfo().account.address,
       wallet: owner,
       multivault: INTUITION.multivault,
+      questScope: QUEST_SCOPE,
     })
     const signed = await signSelfDelegation(w, unsigned, CHAIN_ID).catch(named)
     const store = browserStore()
@@ -193,6 +228,7 @@ export function useVotingAccount() {
    */
   const vote = useCallback(
     async (request: VoteRequest, opts?: { onSubmitted?: (hash: Hex) => void }) => {
+      requireValidDeployment()
       const current = requireInfo()
       if (current.step !== 'ready' || !current.selfDelegation) throw new Error('Set up your voting account first')
       const { wallet: owner, client: c } = await ready()
@@ -213,13 +249,8 @@ export function useVotingAccount() {
           `Your voting account is ${formatEther(funds.missing)} ${INTUITION.currencySymbol} short. Add funds, then vote again.`,
         )
       }
-      const call = buildVoteCall({
-        selfDelegation: current.selfDelegation,
-        multivault: INTUITION.multivault,
-        wallet: owner,
-        curveId,
-        ...lines,
-      })
+      const plan = { selfDelegation: current.selfDelegation, multivault: INTUITION.multivault, wallet: owner, curveId, ...lines }
+      const call = QUEST_SCOPE ? await scopedVoteCall(c, QUEST_SCOPE.questScope, plan) : buildVoteCall(plan)
       try {
         return await send(call, opts?.onSubmitted)
       } finally {
