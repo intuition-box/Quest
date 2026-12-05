@@ -1,6 +1,6 @@
 # 0052 - A delegate casts every castable carried voice, with its own split, capped at 1 TRUST
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-05
 **Triggered by:** user decision (task B of the MVP plan); spec ch. 5.2, ADRs 0035, 0041, 0042,
 0046, 0061

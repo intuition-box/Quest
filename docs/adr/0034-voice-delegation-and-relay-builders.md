@@ -1,6 +1,6 @@
 # 0034 - How the app builds self-delegations, voice delegations and relays
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-05
 **Triggered by:** step 3 (voice delegations); ported from branch `feat/voice-delegation` to the
 MVP design (ADRs 0041-0049)

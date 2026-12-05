@@ -1,6 +1,6 @@
 # 0050 - The app reads a quest's session and each voice's cast flag from QuestScope
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-05
 **Triggered by:** step 3 (task B of the MVP plan); spec ch. 5.4 ("the app shows the windows from
 the on-chain schedule"), ADR 0042, 0043, 0049

@@ -1,6 +1,6 @@
 # 0051 - The owner's vote reads its QuestScope witness on chain
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-05
 **Triggered by:** step 3 (task B of the MVP plan); ADR 0046 (the self-delegation carries
 `QuestScope`), ADR 0048 (args `abi.encode(questId, entryIds)`)

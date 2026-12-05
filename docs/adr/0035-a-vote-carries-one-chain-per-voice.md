@@ -1,6 +1,6 @@
 # 0035 - A vote carries one chain per voice; a carried voice is one capped deposit
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-05
 **Triggered by:** step 3 (spec ch. 5.2, G2); ported from branch `feat/voice-delegation` to the
 MVP design (ADRs 0041-0049)

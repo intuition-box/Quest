@@ -1,6 +1,6 @@
 # 0040 - Revocation: a relay by wallet transaction, a voice by a user operation the wallet sends itself
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-05
 **Triggered by:** step 3; ADR 0030 (negative consequence), ADR 0038 (superseded fallbacks).
 Ported from branch `feat/voice-delegation` to the MVP design (ADRs 0041-0049)

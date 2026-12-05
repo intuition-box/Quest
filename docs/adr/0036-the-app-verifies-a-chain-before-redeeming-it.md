@@ -1,6 +1,6 @@
 # 0036 - The app verifies a voice's chain before redeeming it, and finds cycles before signing
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-05
 **Triggered by:** step 3; ADR 0032 ("the app must never trust a published delegation without
 verifying it"); spec ch. 5.3 (cycle warning). Ported from branch `feat/voice-delegation` to the

@@ -1,6 +1,6 @@
 # 0038 - The fallback delegate is the owner's latest valid fallback publication
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-05
 **Triggered by:** step 3; spec ch. 5.1 step 5, CONTEXT.md (fallback delegate). Ported from
 branch `feat/voice-delegation` to the MVP design (ADRs 0041-0049)

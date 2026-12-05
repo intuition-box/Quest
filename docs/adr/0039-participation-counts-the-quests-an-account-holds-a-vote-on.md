@@ -1,6 +1,6 @@
 # 0039 - Participation counts the quests an account holds a vote on
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-05
 **Triggered by:** step 3; spec ch. 5.1 step 5, CONTEXT.md (participation), ADR 0031, ADR 0047.
 Ported from branch `feat/voice-delegation` to the MVP design (ADRs 0041-0049)
