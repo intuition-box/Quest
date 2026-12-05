@@ -475,9 +475,13 @@ contract QuestScopeTest is Test {
         _hook(hex"1234", _deposit(wallet, tripleA), wallet);
     }
 
-    /// Untrusted args: anything but the encoding of the real quest and entry is refused.
+    /// Untrusted args: anything that does not decode to the real quest and entry is refused.
     function testFuzz_RevertWhen_ArgsAreGarbage(bytes memory args) public {
-        vm.assume(keccak256(args) != keccak256(_args(quest, entryA)));
+        // Skip any input that decodes to the valid pair, whatever its bytes (trailing data, other
+        // offsets): only those may pass.
+        try scope.getArgsInfo(args) returns (bytes32 questId, bytes32[] memory entries) {
+            vm.assume(!(questId == quest && entries.length == 1 && entries[0] == entryA));
+        } catch {}
         vm.expectRevert();
         _hook(args, _deposit(wallet, tripleA), wallet);
     }
