@@ -22,18 +22,19 @@ const stakeButtonVariants = cva(
         [StakeButtonVariant.identity]:
           'bg-primary/10 border-primary/30 hover:bg-primary/20 hover:border-primary/60 text-secondary',
         [StakeButtonVariant.claimFor]:
-          'bg-for/10 border-for/30 hover:bg-for hover:border-for/50 text-for',
+          'bg-for/10 border-for/30 hover:bg-for hover:border-for/50 hover:text-black/85 text-for',
         [StakeButtonVariant.claimAgainst]:
-          'bg-against/10 border-against/30 hover:bg-against hover:border-against/50 text-against',
+          'bg-against/10 border-against/30 hover:bg-against hover:border-against/50 hover:text-black/85 text-against',
       },
       userPosition: {
         true: 'bg-primary/20 border-primary/60 hover:border-primary/60',
       },
       positionDirection: {
         [ClaimPosition.claimFor]:
-          'text-primary bg-for border-border/30 hover:border-border/30',
+          // mint / orange are light: dark text reads on them
+          'text-black/85 bg-for border-border/30 hover:border-border/30',
         [ClaimPosition.claimAgainst]:
-          'text-primary bg-against border-border/30 hover:border-border/30',
+          'text-black/85 bg-against border-border/30 hover:border-border/30',
       },
     },
     defaultVariants: {
