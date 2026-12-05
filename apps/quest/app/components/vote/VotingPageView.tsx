@@ -203,16 +203,16 @@ export const VotingPageView = ({
               const hasSlider = (sliderValues[item.id] || 0) !== 0
               return (
               <div key={item.id} className="relative">
-                {/* Redeem now / clear: pinned to the card's top-right corner */}
-                <div className="absolute right-3 top-2.5 z-10">
-                  <ClaimActions
-                    hasPosition={hasPosition}
-                    hasSlider={hasSlider}
-                    onRedeem={() => openRedeem(item)}
-                    onClear={() => resetSingleSlider(item.id)}
-                  />
-                </div>
                 <ClaimRow
+                  // Redeem now / clear: top right, above the stake buttons
+                  actions={
+                    <ClaimActions
+                      hasPosition={hasPosition}
+                      hasSlider={hasSlider}
+                      onRedeem={() => openRedeem(item)}
+                      onClear={() => resetSingleSlider(item.id)}
+                    />
+                  }
                   numPositionsFor={item.numPositionsFor}
                   numPositionsAgainst={item.numPositionsAgainst}
                   totalTVL={formatTVL(item.totalTVL)}

@@ -1,12 +1,5 @@
 import React from 'react'
 
-import { Button, ButtonSize, ButtonVariant } from 'components/Button'
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-} from 'components/ContextMenu'
 import { Icon, IconName } from 'components/Icon'
 import { Separator } from 'components/Separator'
 import { StakeButton, StakeButtonVariant } from 'components/StakeButton'
@@ -28,6 +21,8 @@ export interface ClaimRowProps extends React.HTMLAttributes<HTMLDivElement> {
   onStakeAgainstClick?: () => void
   isFirst?: boolean
   isLast?: boolean
+  /** buttons shown above the stake column, top right (e.g. Redeem now / clear) */
+  actions?: React.ReactNode
 }
 
 const ClaimRow = ({
@@ -38,6 +33,7 @@ const ClaimRow = ({
   tvlAgainst,
   currency = 'ETH',
   className,
+  actions,
   children,
   userPosition,
   positionDirection,
@@ -71,23 +67,10 @@ const ClaimRow = ({
       >
         <div className="flex w-full items-start md:items-center gap-1">
           {children}
-          <ContextMenu>
-            <ContextMenuTrigger className="sm:hidden ml-auto">
-              <Button variant={ButtonVariant.text} size={ButtonSize.icon}>
-                <Icon
-                  name={IconName.context}
-                  className="text-secondary/70 h-4 w-4"
-                />
-              </Button>
-            </ContextMenuTrigger>
-            <ContextMenuContent>
-              <ContextMenuItem>Profile</ContextMenuItem>
-              <ContextMenuItem>Settings</ContextMenuItem>
-              <ContextMenuItem>Logout</ContextMenuItem>
-            </ContextMenuContent>
-          </ContextMenu>
         </div>
         <Separator className="md:hidden" />
+        <div className="flex shrink-0 flex-col items-end gap-2 max-sm:w-full">
+        {actions}
         <div className="flex items-center gap-3 max-sm:w-full">
           <StakeTVL
             totalTVL={+totalTVL}
@@ -120,25 +103,7 @@ const ClaimRow = ({
               />
             </>
           )}
-          <ContextMenu>
-            <ContextMenuTrigger disabled className="max-sm:hidden">
-              <Button
-                variant={ButtonVariant.text}
-                size={ButtonSize.icon}
-                disabled
-              >
-                <Icon
-                  name={IconName.context}
-                  className="text-secondary/70 h-4 w-4"
-                />
-              </Button>
-            </ContextMenuTrigger>
-            <ContextMenuContent>
-              <ContextMenuItem>Profile</ContextMenuItem>
-              <ContextMenuItem>Settings</ContextMenuItem>
-              <ContextMenuItem>Logout</ContextMenuItem>
-            </ContextMenuContent>
-          </ContextMenu>
+        </div>
         </div>
       </div>
       {userPosition && userPosition !== '0' && (
