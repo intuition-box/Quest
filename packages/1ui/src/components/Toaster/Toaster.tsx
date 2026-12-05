@@ -1,14 +1,12 @@
-import { useTheme } from '@storybook/theming'
 import { Toaster as Sonner, toast } from 'sonner'
 
 type ToasterProps = React.ComponentProps<typeof Sonner>
 
-const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = 'system' } = useTheme()
-
+// The app is dark-only; pass `theme` to override.
+const Toaster = ({ theme = 'dark', ...props }: ToasterProps) => {
   return (
     <Sonner
-      theme={theme as ToasterProps['theme']}
+      theme={theme}
       toastOptions={{
         classNames: {
           toast: 'bg-background-primary border-rounded border-primary/30',
