@@ -1,12 +1,13 @@
 // @vitest-environment node
-import { ExecutionMode } from '@metamask/smart-accounts-kit'
-import { decodePermissionContexts } from '@metamask/smart-accounts-kit/utils'
+import { ExecutionMode, type Delegation } from '@metamask/smart-accounts-kit'
+import { decodePermissionContexts, getDelegationHashOffchain } from '@metamask/smart-accounts-kit/utils'
 import {
   BaseError,
   decodeFunctionData,
   encodeErrorResult,
   parseAbi,
   parseEther,
+  getAddress,
   sliceHex,
   hexToBigInt,
   type Address,
@@ -17,8 +18,10 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { multivaultV2Abi } from '../intuition/abi'
 import { FRAMEWORK } from './framework'
+import { encodeQuestScopeArgs, type QuestScopeConfig } from './quest-scope'
 import { buildSelfDelegation, type SignedDelegation } from './self-delegation'
-import { buildVoteCall, checkVoteFunds, preflightCall, resolveVoteLines } from './vote'
+import { buildRelay, buildVoiceDelegation } from './voice-delegation'
+import { buildVoteCall, buildVotesCall, checkVoteFunds, preflightCall, resolveVoteLines } from './vote'
 
 const MULTIVAULT: Address = '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91'
 const VA: Address = '0x3333333333333333333333333333333333333333'
@@ -223,5 +226,173 @@ describe('preflightCall', () => {
       ok: false,
       reason: 'CannotUseADisabledDelegation',
     })
+  })
+})
+
+describe('buildVotesCall: one chain per voice the wallet holds (spec ch. 5.2, G2)', () => {
+  // Placeholders: QuestScope is not deployed anywhere yet; never real ids.
+  const CONFIG: QuestScopeConfig = {
+    chainId: 13579,
+    multivault: MULTIVAULT,
+    questScope: '0x5555555555555555555555555555555555555555',
+    collectionId: `0x${'c0'.repeat(32)}`,
+  }
+  const QUEST: Hex = `0x${'0a'.repeat(32)}`
+  const ENTRY: Record<Hex, Hex> = { [T1]: `0x${'e1'.repeat(32)}`, [T2]: `0x${'e2'.repeat(32)}`, [T3]: `0x${'e3'.repeat(32)}` }
+  const witness = { enforcer: CONFIG.questScope, questId: QUEST, entryOf: (termId: Hex) => ENTRY[termId] }
+
+  const A = getAddress('0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
+  const B = getAddress('0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')
+  const C = getAddress('0xcccccccccccccccccccccccccccccccccccccccc')
+  const D = getAddress('0xdddddddddddddddddddddddddddddddddddddddd')
+  const VA_A: Address = '0xa0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0'
+  const VA_C: Address = '0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0'
+  const VA_D: Address = '0xd0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0'
+
+  const signed = (d: Delegation, n: string): SignedDelegation => ({
+    ...d,
+    signature: `0x${n.repeat(65)}`,
+    hash: getDelegationHashOffchain(d),
+  })
+  // C's own voice, A's voice delegated to C, D's voice relayed by B to C
+  const own = signed(
+    buildSelfDelegation({ chainId: 13579, votingAccount: VA_C, wallet: C, multivault: MULTIVAULT, questScope: CONFIG }),
+    '01',
+  )
+  const aToC = signed(
+    buildVoiceDelegation({ chainId: 13579, ownerVotingAccount: VA_A, ownerWallet: A, delegateWallet: C, questScope: CONFIG }),
+    '02',
+  )
+  const dToB = signed(
+    buildVoiceDelegation({ chainId: 13579, ownerVotingAccount: VA_D, ownerWallet: D, delegateWallet: B, questScope: CONFIG }),
+    '03',
+  )
+  const bToC = signed(
+    buildRelay({ chainId: 13579, carrierWallet: B, nextWallet: C, parent: dToB, questScope: CONFIG }),
+    '04',
+  )
+
+  const plan = {
+    multivault: MULTIVAULT,
+    curveId: 1n,
+    questScope: witness,
+    voices: [
+      {
+        chain: [own],
+        wallet: C,
+        redeems: [{ termId: T1, shares: 10n, minAssets: 9n }],
+        deposits: [{ termId: T2, assets: parseEther('3'), minShares: 1n }],
+      },
+      { chain: [aToC], wallet: A, redeems: [], deposits: [{ termId: T3, assets: parseEther('0.2'), minShares: 2n }] },
+      {
+        chain: [bToC, dToB],
+        wallet: D,
+        redeems: [],
+        deposits: [
+          { termId: T2, assets: parseEther('0.1'), minShares: 3n },
+          { termId: T1, assets: parseEther('0.4'), minShares: 4n },
+        ],
+      },
+    ],
+  }
+
+  const argsOf = (termIds: Hex[]) => encodeQuestScopeArgs(QUEST, termIds.map((t) => ENTRY[t]))
+
+  it('sends every voice in one redeemDelegations, each chain leaf to root', () => {
+    const call = buildVotesCall(plan)
+    expect(call.to).toBe(FRAMEWORK.delegationManager)
+    expect(call.value).toBe(0n)
+    const { chains, modes } = decodeVote(call.data)
+    expect(chains.map((chain) => chain.map((link) => link.signature))).toEqual([
+      [own.signature],
+      [own.signature],
+      [aToC.signature],
+      [bToC.signature, dToB.signature],
+    ])
+    expect(modes).toEqual(chains.map(() => ExecutionMode.SingleDefault))
+  })
+
+  it('credits each execution to its chain’s root wallet: the owner withdraws then stakes, a carried voice is one deposit (ADR 0013, 0042)', () => {
+    const { executions } = decodeVote(buildVotesCall(plan).data)
+    const calls = executions.map((e) => ({ value: e.value, ...decodeFunctionData({ abi: multivaultV2Abi, data: e.callData }) }))
+    expect(calls.map((c) => [c.functionName, c.args?.[0]])).toEqual([
+      ['redeemBatch', C],
+      ['depositBatch', C],
+      ['depositBatch', A],
+      ['depositBatch', D],
+    ])
+    expect(calls.map((c) => c.value)).toEqual([0n, parseEther('3'), parseEther('0.2'), parseEther('0.5')])
+    expect(calls[3].args).toEqual([D, [T2, T1], [1n, 1n], [parseEther('0.1'), parseEther('0.4')], [3n, 4n]])
+  })
+
+  it('hands QuestScope the quest and the entry behind each term id where it sits, the standard caveats nothing (ADR 0048)', () => {
+    const { chains } = decodeVote(buildVotesCall(plan).data)
+    const expected = [argsOf([T1]), argsOf([T2]), argsOf([T3]), argsOf([T2, T1])]
+    chains.forEach((chain, i) => {
+      const root = chain[chain.length - 1]
+      const scope = root.caveats[root.caveats.length - 1]
+      expect(scope.enforcer.toLowerCase()).toBe(CONFIG.questScope.toLowerCase())
+      expect(scope.args).toBe(expected[i])
+      for (const link of chain) {
+        for (const caveat of link.caveats) if (caveat !== scope) expect(caveat.args).toBe('0x')
+      }
+    })
+  })
+
+  it('leaves the signed delegations untouched: args are not part of the hash', () => {
+    const { chains } = decodeVote(buildVotesCall(plan).data)
+    expect(getDelegationHashOffchain(chains[3][0])).toBe(bToC.hash)
+    expect(getDelegationHashOffchain(chains[3][1])).toBe(dToB.hash)
+    expect(dToB.caveats[3].args).toBe('0x')
+  })
+
+  it('skips a voice with nothing to move and refuses a plan with nothing at all', () => {
+    const { chains } = decodeVote(
+      buildVotesCall({ ...plan, voices: [plan.voices[1], { ...plan.voices[2], deposits: [] }] }).data,
+    )
+    expect(chains).toHaveLength(1)
+    expect(() => buildVotesCall({ ...plan, voices: [{ ...plan.voices[1], deposits: [] }] })).toThrow(/Nothing to vote/)
+  })
+
+  it('refuses a withdrawal on a carried voice: a delegate deposits only (ADR 0041)', () => {
+    const voices = [{ ...plan.voices[1], redeems: [{ termId: T3, shares: 1n, minAssets: 0n }] }]
+    expect(() => buildVotesCall({ ...plan, voices })).toThrow(/deposits only/)
+  })
+
+  it('refuses a carried voice above 1 TRUST, which ValueLte would revert (ADR 0046), and lets the owner stake more', () => {
+    const at = (assets: bigint) => [{ ...plan.voices[1], deposits: [{ termId: T3, assets, minShares: 0n }] }]
+    expect(() => buildVotesCall({ ...plan, voices: at(parseEther('1')) })).not.toThrow()
+    expect(() => buildVotesCall({ ...plan, voices: at(parseEther('1') + 1n) })).toThrow(/1 TRUST/)
+    expect(() => buildVotesCall({ ...plan, voices: [plan.voices[0]] })).not.toThrow()
+  })
+
+  it('refuses the same carried voice twice in one call: its cast flag would refuse the second (ADR 0042)', () => {
+    const voices = [plan.voices[1], plan.voices[1]]
+    expect(() => buildVotesCall({ ...plan, voices })).toThrow(/once/)
+  })
+
+  it('refuses more than MAX_TERMS_PER_CALL term ids in one execution under QuestScope', () => {
+    const many = Array.from({ length: 33 }, (_, i) => ({ termId: T3, assets: BigInt(i + 1), minShares: 0n }))
+    expect(() => buildVotesCall({ ...plan, voices: [{ ...plan.voices[0], redeems: [], deposits: many }] })).toThrow(/32/)
+  })
+
+  it('refuses a QuestScope chain without the quest witness', () => {
+    expect(() => buildVotesCall({ ...plan, questScope: undefined })).toThrow(/QuestScope/)
+  })
+
+  it('refuses a term id whose entry the witness does not know', () => {
+    const T4: Hex = `0x${'d4'.repeat(32)}`
+    const voices = [{ ...plan.voices[1], deposits: [{ termId: T4, assets: 1n, minShares: 1n }] }]
+    expect(() => buildVotesCall({ ...plan, voices })).toThrow(/entry/)
+  })
+
+  it('refuses a voice credited to a wallet its QuestScope does not name: the caveat would revert', () => {
+    const voices = [{ ...plan.voices[1], wallet: D }]
+    expect(() => buildVotesCall({ ...plan, voices })).toThrow(/wallet/)
+  })
+
+  it('refuses chains redeemed by different wallets: one sender redeems them all', () => {
+    const voices = [plan.voices[1], { ...plan.voices[2], chain: [dToB] }]
+    expect(() => buildVotesCall({ ...plan, voices })).toThrow(/redeem/)
   })
 })
