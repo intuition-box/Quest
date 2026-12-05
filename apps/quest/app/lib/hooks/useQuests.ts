@@ -80,29 +80,33 @@ const ipfsQueryOptions = (data: string | null | undefined) => ({
   retry: 1,
 })
 
+/** "2026-11-30" → that day at local midnight (not UTC); other formats as Date parses them. */
+const parseDay = (label?: string) => {
+  if (!label) return null
+  const m = label.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  const d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(label)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
 /**
- * Status from the admin schedule. Dates are whole days: a quest starting on the
- * 8th with the default length ends on the 14th, and closes at the end of that day.
+ * Status from the admin schedule. Dates are whole days in the visitor's
+ * timezone: a quest from the 30th to the 6th starts at midnight on the 30th and
+ * closes at the end of the 6th (`end` is that last instant).
  */
 export function questSchedule(
   meta: Parameters<typeof adminMetaValue>[0],
   now = new Date(),
 ) {
-  const start = adminMetaValue(meta, META.startsOn)
-  const startDate = start ? new Date(start) : null
-  if (!startDate || Number.isNaN(startDate.getTime())) {
+  const start = parseDay(adminMetaValue(meta, META.startsOn))
+  if (!start) {
     return { status: 'proposed' as QuestStatus, start: undefined, end: undefined }
   }
-  const endLabel = adminMetaValue(meta, META.endsOn)
-  let endDate = endLabel ? new Date(endLabel) : null
-  if (!endDate || Number.isNaN(endDate.getTime())) {
-    endDate = new Date(startDate.getTime() + (QUEST_DURATION_DAYS - 1) * 86_400_000)
-  }
-  // an end date is inclusive: the quest closes at the end of that day
-  const endOfDay = new Date(endDate.getTime() + 86_400_000)
-  const status: QuestStatus =
-    now < startDate ? 'upcoming' : now < endOfDay ? 'ongoing' : 'past'
-  return { status, start: startDate, end: endDate }
+  const lastDay =
+    parseDay(adminMetaValue(meta, META.endsOn)) ??
+    new Date(start.getFullYear(), start.getMonth(), start.getDate() + QUEST_DURATION_DAYS - 1)
+  const end = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate() + 1, 0, 0, 0, -1)
+  const status: QuestStatus = now < start ? 'upcoming' : now <= end ? 'ongoing' : 'past'
+  return { status, start, end }
 }
 
 /**

@@ -188,11 +188,17 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
       {/* ------------------------------------------------ hero */}
       <header className="relative overflow-hidden rounded-2xl border border-white/10 bg-ib-card">
         <div className="relative h-48 md:h-64">
-          <img
-            src={image && !image.startsWith('/') ? image : '/brand/icon-dark.svg'}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover opacity-80"
-          />
+          {image && !image.startsWith('/') ? (
+            <img
+              src={image}
+              alt=""
+              className="absolute inset-0 h-full w-full object-cover opacity-80"
+            />
+          ) : (
+            <div className="bg-hero-glow-mint absolute inset-0 grid place-items-center [background-position:50%_-600px,50%_-160px]">
+              <img src="/brand/icon-dark.svg" alt="" className="-mt-10 h-14 w-14 rounded-xl" />
+            </div>
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-ib-card via-ib-card/60 to-transparent" />
         </div>
         <div className="relative -mt-16 px-5 pb-6 md:-mt-20 md:px-8">

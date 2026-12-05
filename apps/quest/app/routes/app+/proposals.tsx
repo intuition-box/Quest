@@ -1,6 +1,7 @@
 import { StakeDistribution } from '@components/vote/StakeDistribution'
 import { QUEST_COLLECTION } from '@consts/general'
 import { useQuestTriples } from '@lib/hooks/useQuestTriples'
+import { useQuests } from '@lib/hooks/useQuests'
 import { useAtomIdByLabel } from '@lib/quest/ontology'
 import { json, LoaderFunctionArgs } from '@remix-run/node'
 import { Link, useLoaderData } from '@remix-run/react'
@@ -23,8 +24,16 @@ export default function Proposals() {
     userAddress,
   })
 
+  // Scheduled quests are no longer proposals: keep the rest.
+  const { quests } = useQuests()
+  const scheduled = new Set(quests.filter((q) => q.status !== 'proposed').map((q) => q.id))
+  const proposals = triplesData && {
+    ...triplesData,
+    triples: triplesData.triples.filter((t) => !scheduled.has(t.subject?.term_id ?? '')),
+  }
+
   const isLoading = collection.isLoading || (!!collection.data && loading)
-  const empty = !collection.isLoading && (!collection.data || !triplesData?.triples.length)
+  const empty = !collection.isLoading && (!collection.data || !proposals?.triples.length)
 
   return (
     <div className="w-full py-6">
@@ -62,7 +71,7 @@ export default function Proposals() {
             </p>
           </div>
         ) : (
-          <StakeDistribution triplesData={triplesData!} userAddress={userAddress} />
+          <StakeDistribution triplesData={proposals!} userAddress={userAddress} />
         )}
       </div>
     </div>
