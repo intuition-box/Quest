@@ -164,6 +164,12 @@ signature from the carrier: voice delegations name the recipient's wallet as del
 wallet redeems them directly (ADR 0030). A's voice reaching C is `[B → C relay, A → B]`. Each
 chain executes on its root voting account and deposits to its root wallet.
 
+When a delegate votes, every carried voice still castable is cast in the same transaction, with
+the delegate's own split; a delegate cannot leave one out. Where that split totals more than
+1 TRUST, each carried voice deposits it scaled down proportionally to 1 TRUST, and the app shows
+the scaled amounts before signing. Every delegated deposit uses the vault's default curve, read
+live (ADR 0052).
+
 > **Why & What: a self-delegation, not a second signer**
 >
 > **What:** the wallet stays the only owner; it votes by redeeming a delegation, one popup per
