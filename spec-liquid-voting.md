@@ -54,7 +54,7 @@ Facts this design rests on. Quest at `f0990daf`; chain state read between 2026-1
 | The app writes the MultiVault from the user's wallet: `receiver` is the connected account | `apps/quest/app/lib/intuition/multivault.ts` |
 | The testnet build uses MultiVault `0x2Ece…AB91`; mainnet uses `0x6E35…Fe7e` | `apps/quest/app/lib/intuition/network.ts` |
 | Testnet MultiVault `0x2Ece…AB91` (the one `testnet.intuition.sh` indexes) and mainnet `0x6E35…Fe7e` support `approve(address,uint8)` and `depositBatch`; a third-party deposit and redemption with `receiver` = the approving wallet work on testnet | `cast` probes and anvil fork, 2026-12-04 and 2026-12-05 (ADR 0028) |
-| v1.1.0 approvals: a receiver calls `approve(sender, type)` with `DEPOSIT`, `REDEMPTION`, `BOTH`… | `IMultiVault.sol` in `0xIntuition/intuition-contracts-v2` |
+| MultiVault approvals: a receiver calls `approve(sender, type)` with `DEPOSIT`, `REDEMPTION`, `BOTH`… | `IMultiVault.sol` in `0xIntuition/intuition-contracts-v2` |
 | Delegation Framework v1.3.0 is deployed at its canonical addresses on testnet and mainnet | `cast code` on both chains |
 | `DeleGatorCore.execute` is `onlyEntryPoint`; `redeemDelegations` is callable by any delegate, an EOA included, and executes on the root delegator through `executeFromExecutor` | `DelegationManager.sol`, `DeleGatorCore.sol` (v1.3.0) |
 | `redeemDelegations` takes arrays of chains: several voices move in one transaction | `IDelegationManager.sol` (v1.3.0) |
@@ -300,7 +300,7 @@ Everything is delivered before 2026-12-10.
 
 | Step | Delivers | Check |
 | --- | --- | --- |
-| 1 | App on the v1.1.0 testnet vault; voting account, approval, self-delegation | a vote through the voting account shows in `standings.ts` under the wallet (G1) |
+| 1 | App on the indexed testnet vault; voting account, approval, self-delegation | a vote through the voting account shows in `standings.ts` under the wallet (G1) |
 | 2 | `QuestScope` with tests, deployed on testnet | G3 to G6 in Foundry; fork test on testnet |
 | 3 | Voice delegations, relays, fallback delegate, revocation | G2, G5 on testnet |
 | 4 | Phases and verifier actions | a seeded quest runs through phases 1 to 3 on testnet |
