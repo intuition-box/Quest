@@ -61,7 +61,7 @@ const ClaimRow = ({
               : 'none',
         }}
         className={cn(
-          `w-full flex flex-col md:flex-row justify-between items-center p-4 max-sm:gap-6`,
+          `w-full flex flex-col md:flex-row justify-between items-center md:items-stretch md:gap-6 p-4 max-sm:gap-6`,
           isFirst && 'rounded-t-xl',
         )}
       >
@@ -69,9 +69,10 @@ const ClaimRow = ({
           {children}
         </div>
         <Separator className="md:hidden" />
+        {/* actions pinned top right; stake buttons centred in the rest */}
         <div className="flex shrink-0 flex-col items-end gap-2 max-sm:w-full">
         {actions}
-        <div className="flex items-center gap-3 max-sm:w-full">
+        <div className="flex items-center gap-3 max-sm:w-full md:my-auto">
           <StakeTVL
             className="ml-3"
             totalTVL={+totalTVL}

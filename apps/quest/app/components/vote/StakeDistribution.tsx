@@ -190,6 +190,8 @@ export const StakeDistribution = ({
         tvlAgainst: tvlAgainst.toString(),
         currency,
         subject: triple.subject?.label ?? '',
+        subjectDescription: triple.subject?.value?.thing?.description || undefined,
+        subjectUrl: triple.subject?.value?.thing?.url || undefined,
         predicate: triple.predicate?.label ?? '',
         object: triple.object?.label ?? '',
         votesCount: numFor + numAgainst,

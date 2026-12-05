@@ -1,7 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 
 import {
-  Claim,
   ClaimPosition,
   ClaimRow,
   cn,
@@ -28,7 +27,6 @@ import type { CurrencyType } from '@0xintuition/buildproof_ui'
 
 import { formatUnits, type Hex } from 'viem'
 
-import { useIsPhone } from '@lib/hooks/useMediaQuery'
 
 import { calculateStakeValue } from './CalcuateStakeValue'
 import { CurrencyToggle } from './CurrencyToggle'
@@ -111,7 +109,13 @@ export const VotingPageView = ({
   userAddress,
   isSubmitting = false,
 }: VotingPageViewProps) => {
-  const isPhone = useIsPhone()
+  // Same "predicate → object" on every claim (e.g. all entries of one quest):
+  // say it once above the list instead of on each card.
+  const shared =
+    data.length > 0 &&
+    data.every((d) => d.predicate === data[0].predicate && d.object === data[0].object)
+      ? { predicate: data[0].predicate, object: data[0].object }
+      : null
   const reorder = useReorder(sortedItems.length, (from, to) => {
     const item = sortedItems[from]
     if (item) onMoveItem?.(item.id, to)
@@ -203,6 +207,8 @@ export const VotingPageView = ({
             resetAllSliders={resetAllSliders}
           />
 
+          {shared && <SharedClaim predicate={shared.predicate} object={shared.object} />}
+
           {/* Liste des Claims */}
           <div className="space-y-4">
             {sortedItems.map((item, index) => {
@@ -267,18 +273,7 @@ export const VotingPageView = ({
                   }
                 >
                   <div className="flex w-full min-w-0 flex-col gap-4">
-                    <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <Claim
-                        orientation={isPhone ? 'vertical' : 'horizontal'}
-                        subject={{ variant: 'non-user', label: item.subject }}
-                        predicate={{
-                          variant: 'non-user',
-                          label: item.predicate,
-                        }}
-                        object={{ variant: 'non-user', label: item.object }}
-                      />
-
-                    </div>
+                    <EntryHeading item={item} showRelation={!shared} />
                     <div className="flex items-center gap-4">
                       <div className="flex-1">
                         <MultiSlider
@@ -553,4 +548,71 @@ function useReorder(count: number, onMove: (from: number, to: number) => void) {
   }
 
   return { rows, handleProps, style, dragging: drag?.from ?? null }
+}
+
+
+/** "github.com/org/repo/issues/12" from a URL: host + path, no protocol. */
+const prettyUrl = (url: string) => {
+  try {
+    const u = new URL(url)
+    return (u.host.replace(/^www\./, '') + u.pathname + u.search).replace(/\/$/, '')
+  } catch {
+    return url
+  }
+}
+
+/** Card heading: the subject in full, its description and link. */
+function EntryHeading({ item, showRelation }: { item: VoteItem; showRelation: boolean }) {
+  return (
+    <div className="min-w-0">
+      <h3 className="text-[17px] font-semibold leading-snug text-white">{item.subject}</h3>
+      {item.subjectDescription && (
+        <p
+          className="mt-1 line-clamp-2 max-w-[70ch] text-sm leading-relaxed text-ib-text"
+          title={item.subjectDescription}
+        >
+          {item.subjectDescription}
+        </p>
+      )}
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+        {item.subjectUrl && (
+          <a
+            href={item.subjectUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-w-0 max-w-full items-center gap-1 text-ib-brand/90 hover:text-ib-brand hover:underline"
+          >
+            <span className="truncate">{prettyUrl(item.subjectUrl)}</span>
+            <span aria-hidden>↗</span>
+          </a>
+        )}
+        {showRelation && (
+          <span className="text-white/45">
+            {item.predicate} <span aria-hidden>→</span>{' '}
+            <span className="text-white/70">{item.object}</span>
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** The part of the claim every card shares, said once above the list. */
+function SharedClaim({ predicate, object }: { predicate: string; object: string }) {
+  const chip = 'rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-white'
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 text-sm text-white/60">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        <span>Each card is a claim:</span>
+        <span className={`${chip} border-dashed text-white/70`}>entry</span>
+        <span aria-hidden className="text-white/30">—</span>
+        <span className={chip}>{predicate}</span>
+        <span aria-hidden className="text-white/30">—</span>
+        <span className={chip}>{object}</span>
+      </p>
+      <p className="mt-1.5 text-[13px] text-white/45">
+        Staking FOR says the entry belongs there, AGAINST says it doesn’t.
+      </p>
+    </div>
+  )
 }
