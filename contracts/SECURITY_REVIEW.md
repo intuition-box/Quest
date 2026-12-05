@@ -241,3 +241,16 @@ FAIL. No critical or high finding; M-1 must be fixed (doc correction plus fork t
 - **I-1, I-2, I-3 fixed.** NatSpec on the mock; script layout (errors before the constant); the
   DoS note names `getArgsInfo`.
 - **Q1-Q5** are reported to the user as open questions; no code change.
+
+## Re-review of `bf1bd12a..de8b5090` (contract-reviewer, 2026-12-05)
+
+`forge test`: 107 passed, 0 failed (72 unit, 6 invariant, 25 fork, 4 script); compiler: no warnings.
+Coverage: `src/QuestScope.sol` 100% lines (72/72), statements (101/101), branches (23/23), functions (11/11);
+`script/DeployQuestScope.s.sol` branches 3/3, with only the env-reading `run()` left uncovered.
+
+- M-1: closed. The paragraph is corrected, and the fork test drives a stranger's voting account with terms naming `walletA` through the real DelegationManager. It expects `MultiVault_SenderNotApproved()` and checks the flag stays unset. The 1155 check is carried to the deployment task.
+- L-1: closed. One residual (Info): `testFuzz_RevertWhen_ArgsAreGarbage` excludes only the canonical encoding. `abi.decode` accepts trailing bytes and non-canonical offsets, so a fuzzed input that decodes to `(quest, [entryA])` would pass the hook and fail the test. This is very unlikely at 512 runs and would never be a false pass.
+- L-2: closed for this branch. The guards are tested; the manifest and Blockscout verification are deferred to the deployment task by the task brief.
+- L-3, I-1, I-2, I-3: closed.
+
+Verdict: PASS.
