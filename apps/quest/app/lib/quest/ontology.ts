@@ -14,7 +14,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { Hex } from 'viem'
 
 /**
- * Intuition.box Quest ontology (see plan-quest-ontology.md):
+ * Intuition.box Quest ontology (see spec/plan/quest-ontology.md):
  *
  *   (entry, "best of", quest)                   anyone, while the quest is live
  *   (quest, "best of", "Intuition.box Quest")   anyone: a quest proposal
