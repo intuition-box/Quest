@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 
 import {
   Claim,
@@ -55,6 +55,8 @@ interface VotingPageViewProps {
   totalAbsoluteValue: number
   resetAllSliders: () => void
   sortedItems: VoteItem[]
+  /** drag and drop: move a claim to another position on the page */
+  onMoveItem?: (id: string, toIndex: number) => void
   sliderValues: { [key: string]: number }
   resetSingleSlider: (id: string) => void
   handleSliderChange: (id: string, value: number) => void
@@ -88,6 +90,7 @@ export const VotingPageView = ({
   totalAbsoluteValue,
   resetAllSliders,
   sortedItems,
+  onMoveItem,
   sliderValues,
   resetSingleSlider,
   handleSliderChange,
@@ -109,6 +112,10 @@ export const VotingPageView = ({
   isSubmitting = false,
 }: VotingPageViewProps) => {
   const isPhone = useIsPhone()
+  const reorder = useReorder(sortedItems.length, (from, to) => {
+    const item = sortedItems[from]
+    if (item) onMoveItem?.(item.id, to)
+  })
 
   const openRedeem = (item: VoteItem) => {
     const isFor = item.positionDirection === ClaimPosition.claimFor
@@ -198,11 +205,40 @@ export const VotingPageView = ({
 
           {/* Liste des Claims */}
           <div className="space-y-4">
-            {sortedItems.map((item) => {
+            {sortedItems.map((item, index) => {
               const hasPosition = !!item.userPosition
               const hasSlider = (sliderValues[item.id] || 0) !== 0
+              const canDrag = !!onMoveItem && sortedItems.length > 1
               return (
-              <div key={item.id} className="relative">
+              <div
+                key={item.id}
+                ref={(el) => {
+                  reorder.rows.current[index] = el
+                }}
+                style={reorder.style(index)}
+                className={`relative ${canDrag ? 'pl-8 sm:pl-0' : ''} ${
+                  reorder.dragging === index
+                    ? 'z-20 cursor-grabbing [&>div:last-child]:bg-ib-card [&>div:last-child]:shadow-2xl [&>div:last-child]:shadow-black/70 [&>div:last-child]:ring-1 [&>div:last-child]:ring-ib-brand/40'
+                    : reorder.dragging !== null
+                      ? 'transition-transform duration-200 ease-out'
+                      : ''
+                }`}
+              >
+                {canDrag && (
+                  <button
+                    type="button"
+                    {...reorder.handleProps(index)}
+                    aria-label={`Move “${item.subject}”: drag, or use the arrow keys (position ${index + 1})`}
+                    title="Drag to reorder"
+                    className="drag-handle absolute left-0 top-1/2 z-10 grid h-10 w-7 -translate-y-1/2 cursor-grab touch-none place-items-center rounded-lg text-white/35 transition-colors hover:bg-white/5 hover:text-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/50 active:cursor-grabbing sm:-left-9"
+                  >
+                    <svg aria-hidden viewBox="0 0 10 16" className="h-4 w-2.5" fill="currentColor">
+                      <circle cx="2" cy="2" r="1.4" /><circle cx="8" cy="2" r="1.4" />
+                      <circle cx="2" cy="8" r="1.4" /><circle cx="8" cy="8" r="1.4" />
+                      <circle cx="2" cy="14" r="1.4" /><circle cx="8" cy="14" r="1.4" />
+                    </svg>
+                  </button>
+                )}
                 <ClaimRow
                   // Redeem now / clear: top right, above the stake buttons
                   actions={
@@ -451,4 +487,70 @@ function ClaimActions({
       </div>
     </TooltipProvider>
   )
+}
+
+
+/**
+ * Pointer-based list reordering (mouse and touch) with keyboard fallback.
+ * The dragged row follows the pointer; rows in between slide out of its way.
+ */
+function useReorder(count: number, onMove: (from: number, to: number) => void) {
+  const rows = useRef<(HTMLDivElement | null)[]>([])
+  const start = useRef<{ y: number; rects: DOMRect[] } | null>(null)
+  const [drag, setDrag] = useState<{ from: number; over: number; dy: number } | null>(null)
+
+  const targetIndex = (from: number, pointerY: number, rects: DOMRect[]) => {
+    let to = 0
+    rects.forEach((r, i) => {
+      if (i !== from && pointerY > r.top + r.height / 2) to++
+    })
+    return to
+  }
+
+  const handleProps = (index: number) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (e.button !== 0) return
+      e.preventDefault()
+      e.currentTarget.setPointerCapture(e.pointerId)
+      const rects = rows.current.slice(0, count).map((el) => el!.getBoundingClientRect())
+      start.current = { y: e.clientY, rects }
+      setDrag({ from: index, over: index, dy: 0 })
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (!start.current || !drag) return
+      const dy = e.clientY - start.current.y
+      setDrag({ ...drag, dy, over: targetIndex(drag.from, e.clientY, start.current.rects) })
+    },
+    onPointerUp: () => {
+      if (drag && drag.over !== drag.from) onMove(drag.from, drag.over)
+      start.current = null
+      setDrag(null)
+    },
+    onPointerCancel: () => {
+      start.current = null
+      setDrag(null)
+    },
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === 'ArrowUp' && index > 0) {
+        e.preventDefault()
+        onMove(index, index - 1)
+      } else if (e.key === 'ArrowDown' && index < count - 1) {
+        e.preventDefault()
+        onMove(index, index + 1)
+      }
+    },
+  })
+
+  const style = (index: number): React.CSSProperties | undefined => {
+    if (!drag || !start.current) return undefined
+    const { from, over, dy } = drag
+    if (index === from) return { transform: `translateY(${dy}px)` }
+    const rects = start.current.rects
+    const shift = rects[from].height + 16 // row height + space-y-4
+    if (from < over && index > from && index <= over) return { transform: `translateY(${-shift}px)` }
+    if (over < from && index >= over && index < from) return { transform: `translateY(${shift}px)` }
+    return undefined
+  }
+
+  return { rows, handleProps, style, dragging: drag?.from ?? null }
 }
