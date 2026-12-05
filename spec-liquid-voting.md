@@ -32,9 +32,9 @@ We propose (call with Jérémy, 2026-12-05):
    revocable. A delegate may only **deposit**, at most 1 TRUST per cast, and casts a voice only
    if nothing was deposited on it for that quest yet. Members are suggested first; anyone can be
    a delegate.
-4. **One new caveat, `QuestScope`.** It restricts every delegation to entries of scheduled
-   quests, credited to the voice's owner; it opens delegations only from five days after the
-   quest's start to its end; it refuses a delegate on a voice that already voted.
+4. **One new caveat, `QuestScope`.** It restricts every vote it sees to entries of quests in
+   the collection, credited to the voice's owner; it lets delegates deposit only, from five days
+   after a scheduled quest's start to its end, and never on a voice that already voted.
 5. **One session per quest, in two windows.** First everyone votes their own voice (the
    community's prediction), then delegations open. At the end a script snapshots the positions:
    members' votes decide, as today.
@@ -49,7 +49,7 @@ Facts this design rests on. Quest at `f0990daf`; chain state read between 2026-1
 | Quests and entries are `best of` claims: `(entry, best of, quest)`, `(quest, best of, Intuition.box Quest)` | `apps/quest/app/consts/general.ts` |
 | Staking FOR or AGAINST an entry's `best of` triple is the vote | `README.md`, `plan-quest-ontology.md` |
 | An account's stakes on a quest are normalised to 1 (AGAINST subtracts); the top 3 entries share the reward pro rata | `apps/quest/app/lib/quest/standings.ts` |
-| Members are `(account, is member of, intuition.box)` claims backed by a FOR stake from a `VITE_QUEST_ADMINS` wallet; 13 such claims on the testnet indexer, 2 on mainnet | `apps/quest/app/lib/quest/members.ts`, GraphQL query 2026-12-05 |
+| Members are `(account, is member of, intuition.box)` claims backed by a FOR stake from a `VITE_QUEST_ADMINS` wallet; 13 such claims on the testnet indexer, 2 on mainnet | `apps/quest/app/lib/quest/members.ts`, `standings.ts` (`useQuestMembers`), GraphQL query 2026-12-05 |
 | Atlas keeps its members in its own database, not on chain | Atlas Prisma `Membership` model |
 | The app writes the MultiVault from the user's wallet: `receiver` is the connected account | `apps/quest/app/lib/intuition/multivault.ts` |
 | The testnet build uses MultiVault `0x2Ece…AB91`; mainnet uses `0x6E35…Fe7e` | `apps/quest/app/lib/intuition/network.ts` |
@@ -215,6 +215,8 @@ chain. The app warns before signing a delegation that would close one.
 Each quest keeps its own dates, the `starts_on` and `ends_on` triples the quest admin already
 writes. When scheduling a quest, the admin also calls `QuestScope.setSchedule(quest, start, end)`,
 with `start` at 00:00 UTC of `starts_on` and `end` at 23:59:59 UTC of `ends_on` (ADR 0043).
+Only one wallet holds that role, the co-founder's from `VITE_QUEST_ADMINS`; a schedule can be
+rewritten until its quest starts, then it is fixed (ADR 0049).
 
 | Window | Who votes |
 | --- | --- |
@@ -227,7 +229,7 @@ votes are never timed by the chain. The app shows the windows from the on-chain 
 
 ### 5.5 The `QuestScope` caveat
 
-Adapted from Mission 10's `GraphDomainScope`. Terms: `abi.encode(wallet, collectionId)`. The
+Adapted from Mission 10's `GraphDomainScope`. Terms: `abi.encode(wallet, collectionId)` (ADR 0048). The
 redeemer supplies, in `args`, the quest atom id and the entry atom id behind each `termId`. An
 execution is the owner's when the redeemer is `wallet`, delegated otherwise. Per execution, the
 caveat checks:
@@ -236,16 +238,18 @@ caveat checks:
    `receiver` is `wallet`. (`AllowedMethods` already keeps delegates to deposits.)
 2. `calculateTripleId(entry, bestOf, quest) == termId`, or its counter-triple (AGAINST).
 3. The quest is in the collection: `(quest, best of, collection)` exists.
-4. Delegated only: the quest has a schedule and `start + DELEGATION_DELAY <= now <= end`
+4. Delegated only: the call is a deposit (`redeem` and `redeemBatch` revert, ADR 0048), and the
+   quest has a schedule and `start + DELEGATION_DELAY <= now <= end`
    (ADR 0043).
 5. Delegated only: the voice's cast flag for the quest is not set (ADR 0042).
-6. A deposit, owner's or delegated, sets the cast flag. Redemptions never clear it.
+6. A deposit, owner's or delegated, sets the cast flag, emitting `VoiceCast` the first time.
+   Redemptions never clear it.
 
 There is no verifier: any entry of a scheduled quest is votable (ADR 0044). The flag is stored
 per `(DelegationManager, quest, wallet)`, so only the framework can write it, as the standard
 stateful enforcers do. The schedule is written only by the contract's admin, the quest admin
-wallet, transferable with `Ownable2Step`; `setSchedule` reverts when the quest would have no
-delegation window. Revocation stays native (`disableDelegation`): before a delegate cast a voice,
+wallet, transferable with `Ownable2Step`; `setSchedule` emits `ScheduleSet` and reverts when the
+quest would have no delegation window or has already started (ADR 0049). Revocation stays native (`disableDelegation`): before a delegate cast a voice,
 revoking frees it; after, the positions stay on the owner's wallet and the owner edits them as
 any other vote. Deposits made directly on the MultiVault, outside the system, do not set the
 flag (ADR 0029).
