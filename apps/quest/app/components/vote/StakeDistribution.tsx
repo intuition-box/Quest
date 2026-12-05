@@ -12,6 +12,7 @@ import {
   type GetTriplesWithPositionsData,
   type TripleWithPositions,
 } from '@lib/intuition'
+import { refreshAfterTx } from '@lib/intuition/indexer'
 import { useQueryClient } from '@tanstack/react-query'
 import { Subject } from 'rxjs'
 import { distinctUntilChanged } from 'rxjs/operators'
@@ -60,6 +61,8 @@ interface VotingPageProps {
      */
     preset?: Record<string, number>
   }
+  /** shared-claim line above the list (default: quest entries) */
+  claimHint?: { noun: string; stakes: string }
 }
 
 /** User's position on a triple, valued in assets (wei) via the share price. */
@@ -88,6 +91,7 @@ export const StakeDistribution = ({
   triplesData,
   userAddress,
   ranking,
+  claimHint,
 }: VotingPageProps) => {
   const [selectedTab, setSelectedTab] = useState('voting')
   const [currentPage, setCurrentPage] = useState(1)
@@ -525,6 +529,7 @@ export const StakeDistribution = ({
       )
 
     let current: OpStep['key'] | null = null
+    const hashes: string[] = []
     try {
       // 1) withdrawals first: frees funds and clears the old side of a flip
       if (snapshot.redeems.length > 0) {
@@ -536,6 +541,7 @@ export const StakeDistribution = ({
           { onSubmitted: (h) => patch('withdraw', { status: 'confirming', hash: h }) },
         )
         patch('withdraw', { status: 'done', hash })
+        hashes.push(hash)
       }
       // 2) then the new / increased votes
       if (snapshot.deposits.length > 0) {
@@ -547,17 +553,13 @@ export const StakeDistribution = ({
           { onSubmitted: (h) => patch('deposit', { status: 'confirming', hash: h }) },
         )
         patch('deposit', { status: 'done', hash })
+        hashes.push(hash)
       }
       setRun((prev) => prev && { ...prev, status: 'done' })
-      // Re-read positions until the indexer reflects them (max ~20s).
+      // Wait until the indexer has the transactions, then re-read everything.
       setSyncing(true)
       try {
-        for (let i = 0; i < 10; i++) {
-          await queryClient.invalidateQueries({ queryKey: ['intuition'] })
-          await new Promise((r) => setTimeout(r, 300)) // let the memo recompute
-          if (!hasChangesRef.current) break
-          await new Promise((r) => setTimeout(r, 2000))
-        }
+        await refreshAfterTx(queryClient, hashes)
       } finally {
         setSyncing(false)
       }
@@ -601,6 +603,7 @@ export const StakeDistribution = ({
       resetAllSliders={() => resetAllSlidersWithValidation(setSliderValues)}
       sortedItems={paginatedItems}
       onMoveItem={moveItem}
+      claimHint={claimHint}
       sliderValues={sliderValues}
       resetSingleSlider={handleResetSlider}
       handleSliderChange={(id, value) => {

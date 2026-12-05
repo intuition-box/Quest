@@ -56,7 +56,7 @@ const VotePage = () => {
       orderBy: QUEST_TRIPLES_ORDER_BY,
     },
     // keep showing the previous results while a new filter loads
-    { placeholderData: (prev) => prev },
+    { placeholderData: (prev) => prev, live: true },
   )
 
   // Options come from the dropdowns, so labels match exactly.

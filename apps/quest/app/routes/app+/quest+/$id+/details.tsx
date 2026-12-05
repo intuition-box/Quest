@@ -139,7 +139,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
     ['submission-count'],
     COUNT_TRIPLES_TO_OBJECT,
     { objectId: questId, predicateLabel: BEST_OF },
-    { enabled: !!questId },
+    { enabled: !!questId, live: true },
   )
 
   if (error) {

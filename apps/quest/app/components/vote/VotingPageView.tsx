@@ -53,6 +53,8 @@ interface VotingPageViewProps {
   totalAbsoluteValue: number
   resetAllSliders: () => void
   sortedItems: VoteItem[]
+  /** shared-claim line above the list: what a subject is, what FOR / AGAINST mean */
+  claimHint?: { noun: string; stakes: string }
   /** drag and drop: move a claim to another position on the page */
   onMoveItem?: (id: string, toIndex: number) => void
   sliderValues: { [key: string]: number }
@@ -89,6 +91,7 @@ export const VotingPageView = ({
   resetAllSliders,
   sortedItems,
   onMoveItem,
+  claimHint,
   sliderValues,
   resetSingleSlider,
   handleSliderChange,
@@ -207,7 +210,7 @@ export const VotingPageView = ({
             resetAllSliders={resetAllSliders}
           />
 
-          {shared && <SharedClaim predicate={shared.predicate} object={shared.object} />}
+          {shared && <SharedClaim predicate={shared.predicate} object={shared.object} hint={claimHint} />}
 
           {/* Liste des Claims */}
           <div className="space-y-4">
@@ -598,20 +601,28 @@ function EntryHeading({ item, showRelation }: { item: VoteItem; showRelation: bo
 }
 
 /** The part of the claim every card shares, said once above the list. */
-function SharedClaim({ predicate, object }: { predicate: string; object: string }) {
+function SharedClaim({
+  predicate,
+  object,
+  hint = { noun: 'entry', stakes: 'Staking FOR says the entry belongs there, AGAINST says it doesn’t.' },
+}: {
+  predicate: string
+  object: string
+  hint?: { noun: string; stakes: string }
+}) {
   const chip = 'rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-white'
   return (
     <div className="rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 text-sm text-white/60">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
         <span>Each card is a claim:</span>
-        <span className={`${chip} border-dashed text-white/70`}>entry</span>
+        <span className={`${chip} border-dashed text-white/70`}>{hint.noun}</span>
         <span aria-hidden className="text-white/30">—</span>
         <span className={chip}>{predicate}</span>
         <span aria-hidden className="text-white/30">—</span>
         <span className={chip}>{object}</span>
       </p>
       <p className="mt-1.5 text-[13px] text-white/45">
-        Staking FOR says the entry belongs there, AGAINST says it doesn’t.
+        {hint.stakes}
       </p>
     </div>
   )

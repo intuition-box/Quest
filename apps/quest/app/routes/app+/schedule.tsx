@@ -1,3 +1,5 @@
+import { refreshAfterTx } from '@lib/intuition/indexer'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 
 import { AdminRoute } from '@components/auth/admin-route'
@@ -36,7 +38,8 @@ function ScheduleForm() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const { quests, isLoading } = useQuests()
-  const { scheduleQuest } = useQuestWrites()
+  const { scheduleQuest, lastHash } = useQuestWrites()
+  const queryClient = useQueryClient()
   const { state, run, authenticated } = useTxAction()
 
   const proposals = quests.filter((q) => q.status === 'proposed')
@@ -73,6 +76,8 @@ function ScheduleForm() {
     if (errors.length) return
     run(async () => {
       await scheduleQuest(questId as Hex, { start, end, total, ticker })
+      // open the quest once the graph has it (the button stays busy meanwhile)
+      await refreshAfterTx(queryClient, [lastHash()])
       navigate(`/app/quest/${questId}/details`)
     })
   }

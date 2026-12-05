@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 
 import {
   BEST_OF,
@@ -72,7 +72,25 @@ async function labelUri(label: string): Promise<{ id?: Hex; uri?: string }> {
 }
 
 export function useQuestWrites() {
-  const { ensureAtoms, ensureTriples } = useMultivault()
+  const mv = useMultivault()
+  // last transaction sent, so callers can wait for the indexer to have it
+  const lastHash = useRef<Hex | undefined>(undefined)
+  const ensureAtoms = useCallback(
+    async (uris: string[]) => {
+      const r = await mv.ensureAtoms(uris)
+      if (r.hash) lastHash.current = r.hash
+      return r
+    },
+    [mv.ensureAtoms],
+  )
+  const ensureTriples = useCallback(
+    async (...args: Parameters<typeof mv.ensureTriples>) => {
+      const r = await mv.ensureTriples(...args)
+      if (r.hash) lastHash.current = r.hash
+      return r
+    },
+    [mv.ensureTriples],
+  )
 
   /**
    * Resolves labels and pinned things to atom ids, creating every missing atom
@@ -151,5 +169,5 @@ export function useQuestWrites() {
     [atomIds, ensureTriples],
   )
 
-  return { proposeQuest, submitEntry, scheduleQuest }
+  return { proposeQuest, submitEntry, scheduleQuest, lastHash: () => lastHash.current }
 }
