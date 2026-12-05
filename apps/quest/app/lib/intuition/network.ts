@@ -53,8 +53,8 @@ export const INTUITION_NETWORKS: Record<'testnet' | 'mainnet', IntuitionNetwork>
       chain: intuitionTestnet,
       graphqlUrl: 'https://testnet.intuition.sh/v1/graphql',
       graphqlWsUrl: 'wss://testnet.intuition.sh/v1/graphql',
-      // Intuition Core v1.1.0 (approvals, depositBatch); ADR 0009
-      multivault: '0xF76d6976DeBFbB012ebc53e925BC4AEFCaA7C6c6',
+      // indexed by testnet.intuition.sh; supports approvals and depositBatch (ADR 0028)
+      multivault: '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91',
       explorerUrl: 'https://testnet.explorer.intuition.systems',
       currencySymbol: 'tTRUST',
     },

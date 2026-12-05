@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest'
 
 import { INTUITION_NETWORKS } from './network'
 
-/** Spec ch. 6 step 1: the app runs on the Intuition Core v1.1.0 vaults (ADR 0009). */
+/** Spec ch. 6 step 1: the app runs on the indexed Intuition vaults, which support approvals (ADR 0028). */
 describe('Intuition networks', () => {
-  it('points testnet at the v1.1.0 MultiVault', () => {
-    expect(INTUITION_NETWORKS.testnet.multivault).toBe('0xF76d6976DeBFbB012ebc53e925BC4AEFCaA7C6c6')
+  it('keeps testnet on the indexed MultiVault', () => {
+    expect(INTUITION_NETWORKS.testnet.multivault).toBe('0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91')
     expect(INTUITION_NETWORKS.testnet.chain.id).toBe(13579)
   })
 

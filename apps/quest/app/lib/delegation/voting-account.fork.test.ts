@@ -93,8 +93,8 @@ describe.skipIf(!RPC)('voting account on a 13579 fork', { timeout: 600_000 }, ()
     curveId = (await client.readContract({ address: MV, abi: multivaultV2Abi, functionName: 'getBondingCurveConfig' }))
       .defaultCurveId
 
-    // Two entries of one quest, created on the fork only: the v1.1.0 vault has
-    // no quest claims yet (the seed copies them, spec ch. 6 step 0).
+    // Two entries of one quest, created on the fork only, so the test never
+    // depends on which quests the testnet holds.
     const [atomCost, tripleCost] = await Promise.all([
       client.readContract({ address: MV, abi: multivaultV2Abi, functionName: 'getAtomCost' }),
       client.readContract({ address: MV, abi: multivaultV2Abi, functionName: 'getTripleCost' }),
