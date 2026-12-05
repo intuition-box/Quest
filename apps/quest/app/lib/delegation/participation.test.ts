@@ -2,10 +2,11 @@
 import { getAddress, type Address } from 'viem'
 import { describe, expect, it } from 'vitest'
 
-import { delegateSuggestions, participationOf, participationSuggestions, type QuestLabels } from './participation'
+import { delegateSuggestions, participationOf, participationSuggestions, type QuestTermIds } from './participation'
 import type { GraphqlRequest } from './publication'
 
-const LABELS: QuestLabels = { bestOf: 'best of', collection: 'Intuition.box Quest' }
+/** Placeholders, never real ids: the app reads them from QuestScope (`readQuestTermIds`). */
+const IDS: QuestTermIds = { bestOfId: `0x${'B0'.repeat(32)}`, collectionId: `0x${'C0'.repeat(32)}` }
 const A: Address = '0x538b1A49CdA5f9c9090Ffb78e8690843401B3836'
 const B: Address = '0xAD6fF951EEbe2B4b89d47c6979ca3353c6Ac7Bc6'
 const C: Address = '0x868fE5943fc9F1f515b72601951eFA20B693Daf0'
@@ -42,7 +43,7 @@ const POSITIONS: Position[] = [
 
 describe('participationSuggestions', () => {
   it('ranks accounts by the number of distinct quests they voted on', async () => {
-    expect(await participationSuggestions(indexer(POSITIONS), LABELS)).toEqual([
+    expect(await participationSuggestions(indexer(POSITIONS), IDS)).toEqual([
       { account: B, label: null, quests: 3 },
       { account: A, label: 'alice.box', quests: 2 },
       { account: C, label: '0x868f...Daf0', quests: 1 },
@@ -50,7 +51,7 @@ describe('participationSuggestions', () => {
   })
 
   it('leaves out the owner asking for a fallback delegate', async () => {
-    const ranked = await participationSuggestions(indexer(POSITIONS), LABELS, { exclude: B.toLowerCase() as Address })
+    const ranked = await participationSuggestions(indexer(POSITIONS), IDS, { exclude: B.toLowerCase() as Address })
     expect(ranked.map((p) => p.account)).toEqual([A, C])
   })
 
@@ -59,21 +60,21 @@ describe('participationSuggestions', () => {
       { account: C, label: null, quest: Q1 },
       { account: A, label: null, quest: Q1 },
     ]
-    expect((await participationSuggestions(indexer(tie), LABELS)).map((p) => p.account)).toEqual([A, C])
+    expect((await participationSuggestions(indexer(tie), IDS)).map((p) => p.account)).toEqual([A, C])
   })
 
-  it('reads held positions on entries of quests in the collection only', async () => {
+  it('reads held positions on entries of quests in the collection only, matched by term_id, never by label', async () => {
     const seen: Array<Record<string, unknown>> = []
-    await participationSuggestions(indexer([], seen), LABELS)
+    await participationSuggestions(indexer([], seen), IDS)
     expect(seen[0].where).toEqual({
       shares: { _gt: '0' },
       term: {
         triple: {
-          predicate: { label: { _eq: LABELS.bestOf } },
+          predicate_id: { _eq: `0x${'b0'.repeat(32)}` },
           object: {
             as_subject_triples: {
-              predicate: { label: { _eq: LABELS.bestOf } },
-              object: { label: { _eq: LABELS.collection } },
+              predicate_id: { _eq: `0x${'b0'.repeat(32)}` },
+              object_id: { _eq: `0x${'c0'.repeat(32)}` },
             },
           },
         },
@@ -82,16 +83,16 @@ describe('participationSuggestions', () => {
   })
 
   it('rejects a response that is not the positions list', async () => {
-    await expect(participationSuggestions(async () => ({ positions: [{ account_id: 'x' }] }), LABELS)).rejects.toThrow()
+    await expect(participationSuggestions(async () => ({ positions: [{ account_id: 'x' }] }), IDS)).rejects.toThrow()
   })
 })
 
 describe('participationOf', () => {
   it('counts one account’s distinct quests, its checksummed address in the filter', async () => {
     const seen: Array<Record<string, unknown>> = []
-    expect(await participationOf(indexer(POSITIONS, seen), LABELS, A.toLowerCase() as Address)).toBe(2)
+    expect(await participationOf(indexer(POSITIONS, seen), IDS, A.toLowerCase() as Address)).toBe(2)
     expect(seen[0].where).toMatchObject({ account_id: { _eq: A } })
-    expect(await participationOf(indexer([]), LABELS, A)).toBe(0)
+    expect(await participationOf(indexer([]), IDS, A)).toBe(0)
   })
 })
 

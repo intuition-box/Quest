@@ -151,6 +151,22 @@ export async function readScheduleAdmin(client: Reads, { questScope }: { questSc
   return client.readContract({ address: questScope, abi: questScopeAbi, functionName: 'owner' })
 }
 
+/**
+ * The `best of` and collection term ids `QuestScope` was deployed with, read
+ * on chain: the only source of the ids the app matches quests on (ADR 0039).
+ * Lowercased, as the indexer stores term ids.
+ */
+export async function readQuestTermIds(
+  client: Reads,
+  { questScope }: { questScope: Address },
+): Promise<{ bestOfId: Hex; collectionId: Hex }> {
+  const [bestOfId, collectionId] = await Promise.all([
+    client.readContract({ address: questScope, abi: questScopeAbi, functionName: 'BEST_OF_ID' }),
+    client.readContract({ address: questScope, abi: questScopeAbi, functionName: 'COLLECTION_ID' }),
+  ])
+  return { bestOfId: bestOfId.toLowerCase() as Hex, collectionId: collectionId.toLowerCase() as Hex } // lowercasing keeps hex
+}
+
 /** The admin's `setSchedule(questId, start, end)` transaction. */
 export function buildSetScheduleCall({
   questScope,

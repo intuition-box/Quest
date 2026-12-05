@@ -10,6 +10,7 @@ import {
   readCastFlags,
   readDelegationDelay,
   readQuestSchedule,
+  readQuestTermIds,
   readScheduleAdmin,
   scheduleBounds,
   sessionWindow,
@@ -27,6 +28,8 @@ const DELAY = 5n * DAY
 /** 2026-12-07 00:00:00 UTC */
 const START = 1_796_601_600n
 const END = START + 7n * DAY - 1n
+const BEST_OF: Hex = `0x${'B0'.repeat(32)}`
+const COLLECTION: Hex = `0x${'C0'.repeat(32)}`
 
 type Read = { address: Address; functionName: string; args?: readonly unknown[] }
 
@@ -55,6 +58,10 @@ const questScope = (state: {
         }
         case 'owner':
           return state.owner ?? A
+        case 'BEST_OF_ID':
+          return BEST_OF
+        case 'COLLECTION_ID':
+          return COLLECTION
         default:
           throw new Error(`unexpected read ${read.functionName}`)
       }
@@ -74,6 +81,16 @@ describe('scheduleBounds: the admin’s dates on chain (ADR 0043)', () => {
     expect(scheduleBounds('2026-12-7', '2026-12-13')).toEqual({ ok: false, reason: 'invalid-date' })
     expect(scheduleBounds('2026-02-30', '2026-03-13')).toEqual({ ok: false, reason: 'invalid-date' })
     expect(scheduleBounds('2026-12-13', '2026-12-07')).toEqual({ ok: false, reason: 'end-before-start' })
+  })
+})
+
+describe('readQuestTermIds', () => {
+  it('reads the best of and collection term ids QuestScope was deployed with, lowercased for the indexer', async () => {
+    const { client } = questScope({})
+    expect(await readQuestTermIds(client, { questScope: QUEST_SCOPE })).toEqual({
+      bestOfId: `0x${'b0'.repeat(32)}`,
+      collectionId: `0x${'c0'.repeat(32)}`,
+    })
   })
 })
 

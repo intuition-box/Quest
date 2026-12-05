@@ -1,4 +1,4 @@
-import { getAddress, isAddress, type Address } from 'viem'
+import { getAddress, isAddress, type Address, type Hex } from 'viem'
 import { z } from 'zod'
 
 import type { GraphqlRequest } from './publication'
@@ -8,10 +8,13 @@ import type { GraphqlRequest } from './publication'
  * a vote on, FOR or AGAINST an entry `(entry, best of, quest)` of a quest in
  * the collection (spec ch. 5.1 step 5, ADR 0039). It ranks the fallback
  * delegate suggestions of the `AccountPicker` (ADR 0031).
+ *
+ * Quests are matched by term_id, never by label (ADR 0039): anyone can create
+ * an atom labelled `best of`, so a label filter would count look-alike quests.
  */
 
-/** The labels the app's quest scope matches on (`BEST_OF`, `QUEST_COLLECTION` in `consts/general`). */
-export type QuestLabels = { bestOf: string; collection: string }
+/** The term ids a quest is built from, as `QuestScope` holds them (`readQuestTermIds`). */
+export type QuestTermIds = { bestOfId: Hex; collectionId: Hex }
 
 export type Participant = { account: Address; label: string | null; quests: number }
 
@@ -45,15 +48,15 @@ const positionsSchema = z.object({
 })
 
 /** Held positions on the entries of a quest in the collection, FOR (triple) and AGAINST (counter-triple) alike. */
-const entryPositions = ({ bestOf, collection }: QuestLabels) => ({
+const entryPositions = ({ bestOfId, collectionId }: QuestTermIds) => ({
   shares: { _gt: '0' },
   term: {
     triple: {
-      predicate: { label: { _eq: bestOf } },
+      predicate_id: { _eq: bestOfId.toLowerCase() },
       object: {
         as_subject_triples: {
-          predicate: { label: { _eq: bestOf } },
-          object: { label: { _eq: collection } },
+          predicate_id: { _eq: bestOfId.toLowerCase() },
+          object_id: { _eq: collectionId.toLowerCase() },
         },
       },
     },
@@ -79,16 +82,16 @@ async function readParticipation(gql: GraphqlRequest, where: Record<string, unkn
 /** Every account that voted on a quest, most quests first, ties by address; `exclude` is the owner asking. */
 export async function participationSuggestions(
   gql: GraphqlRequest,
-  labels: QuestLabels,
+  ids: QuestTermIds,
   { exclude }: { exclude?: Address } = {},
 ): Promise<Participant[]> {
-  const ranked = await readParticipation(gql, entryPositions(labels))
+  const ranked = await readParticipation(gql, entryPositions(ids))
   return exclude ? ranked.filter((p) => p.account !== getAddress(exclude)) : ranked
 }
 
 /** The number of distinct quests `wallet` voted on. */
-export async function participationOf(gql: GraphqlRequest, labels: QuestLabels, wallet: Address): Promise<number> {
-  const [own] = await readParticipation(gql, { ...entryPositions(labels), account_id: { _eq: getAddress(wallet) } })
+export async function participationOf(gql: GraphqlRequest, ids: QuestTermIds, wallet: Address): Promise<number> {
+  const [own] = await readParticipation(gql, { ...entryPositions(ids), account_id: { _eq: getAddress(wallet) } })
   return own?.quests ?? 0
 }
 
