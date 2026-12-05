@@ -2,7 +2,7 @@
 
 **Scope:** `src/QuestScope.sol`, `src/interfaces/IMultiVault.sol`, `script/DeployQuestScope.s.sol`
 **Date:** 2026-12-05, branch `feat/quest-scope-mvp` (from `feat/mvp-design` `b33e75b5`)
-**Spec:** `spec-liquid-voting.md` ch. 5.3-5.5; ADRs 0041-0044, 0046, 0048, 0049, 0060
+**Spec:** `spec-liquid-voting.md` ch. 5.3-5.5; ADRs 0041-0044, 0046, 0048, 0049, 0060, 0061
 **Toolchain:** solc 0.8.23 (Shanghai bytecode), optimizer 200 runs, `via_ir = false`; Delegation
 Framework v1.3.0 (`bfbdf979`, OpenZeppelin 5.0.2 inside it), forge-std 1.11.0
 
@@ -24,14 +24,16 @@ compiled to `STATICCALL`:
 | --- | --- |
 | `calculateTripleId(s, p, o)` | each entry; the collection triple |
 | `getCounterIdFromTripleId(t)` | each entry whose term id is not the positive triple |
-| `isTermCreated(t)` | the collection triple |
+| `isTermCreated(t)` | the collection triple (`beforeHook` with `terms.collectionId`; `setSchedule` with `COLLECTION_ID`) |
+| `getBondingCurveConfig()` | delegated executions: the default curve (ADR 0061) |
 
 The only write (the cast flag) comes after every read, and nothing is called after it. A
 `STATICCALL` cannot write state, so a hostile vault could not re-enter with effect. The
 execution itself (vault deposit or redemption, from the voting account) runs after `beforeHook`
 returns; a redemption pays the owner's wallet, which could re-enter `redeemDelegations`, but the
 flag is already written and only ever goes from false to true, so a nested execution sees the
-same or stricter state. `setSchedule` makes no external call. No `nonReentrant`: clean pass.
+same or stricter state. `setSchedule` makes two view calls (`calculateTripleId`, `isTermCreated`)
+before its write. No `nonReentrant`: clean pass.
 
 ### Access control
 
@@ -40,7 +42,7 @@ same or stricter state. `setSchedule` makes no external call. No `nonReentrant`:
 | `beforeHook` | anyone | writes only under `msg.sender`: a caller other than the canonical `DelegationManager` writes flags in its own namespace, which nobody reads |
 | `setSchedule` | the admin | `onlyOwner` (OpenZeppelin `Ownable2Step`), custom error `OwnableUnauthorizedAccount` |
 | `transferOwnership` / `acceptOwnership` | admin, then the pending admin | two steps; a typo in the new address cannot lose the role |
-| `renounceOwnership` | the admin | inherited unchanged: renouncing freezes the schedules already written and makes every new quest undelegable; existing votes and flags are unaffected (open question in the task report) |
+| `renounceOwnership` | nobody | overridden to revert `RenounceDisabled()` (ADR 0061): the role can only be transferred |
 
 The schedule is not namespaced by manager: it is written by the admin alone. Owner versus
 delegate is `_redeemer == terms.wallet`, where `_redeemer` is the DelegationManager's
@@ -79,8 +81,10 @@ values: it cannot overflow. No division, no multiplication. Timestamps are store
   (`InvalidTarget`). Selector: the four vote methods (`InvalidMethod`); calldata under four bytes
   reads as a zero-padded selector and is refused. Receiver: `wallet` (`InvalidReceiver`).
 - `setSchedule`: `end > start + DELEGATION_DELAY` (`EmptyDelegationWindow`), not after the stored
-  start (`ScheduleLocked`). A zero `questId` or a quest outside the collection can be scheduled;
-  a delegated cast on it still fails the collection check.
+  start (`ScheduleLocked`), non-zero quest id (`ZeroQuestId`), quest in `COLLECTION_ID`
+  (`QuestNotInCollection`, read live). A start already past is accepted (ADR 0061, Q1).
+- Delegated deposits: the curve id paired with each term id is the vault's default, read live
+  (`CurveNotDefault`, ADR 0061). Owner executions may use any curve.
 - Constructor: zero vault, zero `best of`, zero delay and zero admin are refused (ADR 0060).
 
 ### Front-running / MEV
@@ -110,11 +114,13 @@ The only external authority is the MultiVault (immutable): triple ids and the ex
 if it is compromised, the attacker can schedule quests that have not started (opening a
 delegation window on any quest of the collection that has no schedule or whose start is still
 ahead) and nothing else: no funds, no flags, no started schedule. A schedule written after the
-fact can name a past start (open question in the task report).
+fact can name a past start, opening the window at once (accepted, ADR 0061). The admin role
+cannot be renounced.
 
 ### DoS via unbounded loops
 
-One loop, over the term ids, bounded by `MAX_TERMS_PER_CALL = 32`. The only function returning a
+Two loops, over the term ids (entries; delegated curve ids), both bounded by the term count,
+at most `MAX_TERMS_PER_CALL = 32`. The only function returning a
 dynamic array is `getArgsInfo` (pure), which returns the decoded input: its size is the caller's.
 
 ### Upgradeability
@@ -138,11 +144,11 @@ Unit suite against the mock vault (`forge test --mc QuestScopeTest --gas-report`
 
 | Function | Min | Median | Max |
 | --- | --- | --- | --- |
-| `beforeHook` | 27,354 | 35,216 | 150,923 (32-term batch) |
-| `setSchedule` | 24,659 | 48,884 | 49,016 |
+| `beforeHook` | 27,354 | 35,653 | 153,602 (32-term batch) |
+| `setSchedule` | 24,272 | 55,216 | 55,360 |
 
-Fork of 13579 (block 9,537,405, vault `0x2Ece…AB91`): deployment 1,253,316 gas (6,113 bytes);
-`setSchedule` 48,920; `castFlag` 2,856; `schedule` 2,625. Whole redemptions, test gas including
+Fork of 13579 (block 9,537,405, vault `0x2Ece…AB91`): deployment 1,474,568 gas (7,245 bytes,
+after ADR 0061); before ADR 0061, `setSchedule` 48,920; `castFlag` 2,856; `schedule` 2,625. Whole redemptions, test gas including
 assertions: owner vote through the self-delegation 442,321; delegate cast through a voice
 delegation 508,118; relay cast A to B to C 642,811; three voices in one transaction 1,274,368.
 
@@ -150,13 +156,13 @@ delegation 508,118; relay cast A to B to C 642,811; three voices in one transact
 
 | Suite | Count | What |
 | --- | --- | --- |
-| `test/QuestScope.t.sol` | 72 (60 unit, 12 fuzz at 512 runs) | every revert path with its encoded error; window edges; schedule lock; flag keys; admin transfer |
+| `test/QuestScope.t.sol` | 82 (69 unit, 13 fuzz at 512 runs) | every revert path with its encoded error; window edges; schedule lock and collection; flag keys; admin transfer and renounce; default curve |
 | `test/QuestScope.invariant.t.sol` | 5 invariants (128 runs x 32 calls) + 1 reachability test | flag never clears; a delegate never redeems; no delegated cast over a flag or outside the window; no schedule rewrite after start |
-| `test/fork/QuestScope.fork.t.sol` | 25 | the real DelegationManager, HybridDeleGator voting accounts, AllowedTargets, AllowedMethods, ValueLte on 13579: G1-G6 end to end; a stranger's voting account naming another wallet is refused by the vault |
-| `test/script/DeployQuestScope.t.sol` | 4 | the deploy script's chain, code and atom guards, and the deployed parameters, on the 13579 fork |
+| `test/fork/QuestScope.fork.t.sol` | 27 | the real DelegationManager, HybridDeleGator voting accounts, AllowedTargets, AllowedMethods, ValueLte on 13579: G1-G6 end to end; a stranger's voting account naming another wallet is refused by the vault; a delegate on curve 2 is refused, the owner passes |
+| `test/script/DeployQuestScope.t.sol` | 5 | the deploy script's chain, code and atom guards, and the deployed parameters, on the 13579 fork |
 
-Coverage (`forge coverage --report lcov`, all suites): `src/QuestScope.sol` 100% lines (72/72),
-statements (101/101), branches (23/23), functions (11/11). `script/DeployQuestScope.s.sol`: every
+Coverage (`forge coverage --report lcov`, all suites): `src/QuestScope.sol` 100% lines (86/86),
+statements (117/117), branches (27/27), functions (13/13). `script/DeployQuestScope.s.sol`: every
 branch of `deploy` (3/3); `run()`, which only reads the environment, is not run by tests.
 
 Enforcer addresses: Delegation Framework v1.3.0 `documents/Deployments.md` (AllowedTargets
@@ -176,8 +182,11 @@ block (`cast code --block 9537405`, 2026-12-05). ValueLte reverts with
    set the flag and the second would refuse the same execution. The app must not put it on
    relays (ADR 0046); a wrong chain fails closed.
 3. **Deposits outside the system.** A direct vault deposit by the owner sets no flag (ADR 0029).
-4. **Curve id.** The caveat does not constrain the curve id of a deposit; the receiver is still
-   the owner and the term an entry of the quest.
+4. **Curve id.** Since ADR 0061 a delegated deposit must use the vault's default curve; the
+   owner's own deposits may use any curve.
+5. **Collection.** `setSchedule` checks `COLLECTION_ID`; `beforeHook` checks the signed
+   `terms.collectionId` and does not compare it to `COLLECTION_ID` (ADR 0061). A delegated cast
+   needs a schedule, so it also needs a quest of `COLLECTION_ID`.
 
 ---
 
@@ -254,3 +263,15 @@ Coverage: `src/QuestScope.sol` 100% lines (72/72), statements (101/101), branche
 - L-3, I-1, I-2, I-3: closed.
 
 Verdict: PASS.
+
+## ADR 0061 (2026-12-05): answers to Q1-Q4
+
+- Q1: past starts stay allowed; documented above and pinned by
+  `test_SetSchedule_FirstWriteMayStartInThePast`.
+- Q2: `renounceOwnership` reverts `RenounceDisabled()` (`test_RevertWhen_AdminRenounces`).
+- Q3: `COLLECTION_ID` immutable; `setSchedule` refuses `ZeroQuestId` and `QuestNotInCollection`
+  (two unit tests); constructor refuses a zero collection; the deploy script reads and checks
+  `COLLECTION_TERM_ID` (script test `test_RevertWhen_DeployCollectionIsNotAnAtom`).
+- Q4: delegated deposits on the default curve only, read live (`CurveNotDefault`; unit tests on
+  `deposit`, `depositBatch`, a fuzz on the curve id, a live change of the default; fork tests on
+  curve 2 for a delegate, refused, and the owner, accepted).
