@@ -224,7 +224,8 @@ quest atom ids behind each `termId`. Per deposit or redemption, the caveat check
 7. A redemption by anyone but the owner's wallet passes only up to the shares that delegated
    deposits added on that voice, quest and term; the owner's own positions are never reachable
    by a delegate (ADR 0025). An owner's redemption lowers that count to the shares left on the
-   wallet (ADR 0027).
+   wallet (ADR 0027). A direct sale then restake on the vault, outside `QuestScope`, is outside
+   its sight; the app shows the owner where a delegate placed their voice (ADR 0029).
 8. The net budget: per voice and quest, what delegates deposited minus what their redemptions
    returned to the owner's wallet stays within the budget in the terms (ADR 0026).
 
