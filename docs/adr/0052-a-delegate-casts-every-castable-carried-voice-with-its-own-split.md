@@ -48,6 +48,7 @@ Two rules follow from earlier ADRs and are pinned by tests:
 - A voice reached by two chains is cast once, by the first chain given; the other is reported
   as `carried-twice` (one cast per voice and quest, ADR 0042).
 - A delegate whose own vote stakes nothing casts no carried voice: there is no split to repeat.
+  Each such voice comes back in `notCast` as `no-split`, so none is left out silently.
 
 The services are `lib/delegation/delegate-vote.ts`: `carriedSplit` (pure) and
 `planDelegateVote` (reads, then builds the call through `buildVotesCall`). Voices that cannot be

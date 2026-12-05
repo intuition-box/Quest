@@ -264,9 +264,14 @@ describe('planDelegateVote: a delegate’s vote casts every castable voice it ca
     expect(plan.notCast).toContainEqual({ wallet: A, reason: 'carried-twice' })
   })
 
-  it('casts no carried voice when the delegate’s own vote stakes nothing', async () => {
+  it('casts no carried voice when the delegate’s own vote stakes nothing, and says so for each', async () => {
     const plan = await planDelegateVote(vault(), input({ deposits: [], redeems: [{ termId: T1, shares: 'max' }] }))
     expect(plan.casts).toEqual([])
+    expect(plan.notCast).toEqual([
+      { wallet: A, reason: 'no-split' },
+      { wallet: D, reason: 'no-split' },
+      { wallet: E, reason: 'already-cast' },
+    ])
     expect(executionsOf(plan.call.data).map((e) => e.root)).toEqual([va('c0')])
   })
 

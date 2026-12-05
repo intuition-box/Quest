@@ -75,7 +75,8 @@ export type CarriedCast = {
 
 export type NotCast = {
   wallet: Address
-  reason: (Castability & { castable: false })['reason'] | 'carried-twice'
+  /** `no-split`: castable, but the delegate's own vote stakes nothing to repeat. */
+  reason: (Castability & { castable: false })['reason'] | 'carried-twice' | 'no-split'
 }
 
 export type DelegateVote = {
@@ -186,6 +187,9 @@ export async function planDelegateVote(client: PublicClient, input: DelegateVote
     curveId,
     own: ownLines,
     casts,
-    notCast: selected.notCast,
+    notCast:
+      deposits.length > 0
+        ? selected.notCast
+        : [...selected.cast.map((v) => ({ wallet: getAddress(v.wallet), reason: 'no-split' as const })), ...selected.notCast],
   }
 }
