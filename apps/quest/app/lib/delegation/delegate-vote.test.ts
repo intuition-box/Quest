@@ -73,14 +73,23 @@ const carried: CarriedVoice[] = [
   { chain: [eToC], wallet: E, castability: { castable: false, reason: 'already-cast' } },
 ]
 
-/** Vault reads at the network boundary: the default curve, 100 shares held, previews at par. */
-const vault = () =>
+/**
+ * Vault reads at the network boundary: the default curve, 100 shares held,
+ * deposit previews from `curve` (at par unless a test gives a bonding curve),
+ * fees in basis points of 10 000 (none unless a test gives them).
+ */
+const vault = (
+  curve: (assets: bigint) => bigint = (assets) => assets,
+  fees = { entryFee: 0n, exitFee: 0n, protocolFee: 0n },
+) =>
   ({
     readContract: vi.fn(async ({ functionName, args }: { functionName: string; args?: readonly unknown[] }) => {
       if (functionName === 'getBondingCurveConfig') return { registry: va('99'), defaultCurveId: DEFAULT_CURVE }
+      if (functionName === 'getVaultFees') return fees
+      if (functionName === 'getGeneralConfig') return { feeDenominator: 10_000n }
       if (functionName === 'maxRedeem') return 100n
       if (functionName === 'previewRedeem') return [args?.[2], args?.[2]]
-      if (functionName === 'previewDeposit') return [args?.[2], args?.[2]]
+      if (functionName === 'previewDeposit') return [curve(args?.[2] as bigint), args?.[2]] // assets is the third argument
       throw new Error(`unexpected read ${functionName}`)
     }),
   }) as unknown as PublicClient // only `readContract` is reached
@@ -209,6 +218,42 @@ describe('planDelegateVote: a delegate’s vote casts every castable voice it ca
     const [withdraw] = executionsOf(plan.call.data)
     expect(withdraw.functionName).toBe('redeemBatch')
     expect(withdraw.args[2]).toEqual([DEFAULT_CURVE])
+  })
+
+  it('bounds each carried deposit by the shares it gets after the deposits before it on the same term', async () => {
+    // a bonding curve: shares are not proportional to assets, so order within the call matters
+    const curve = (assets: bigint) => (assets * assets) / parseEther('1')
+    const plan = await planDelegateVote(
+      vault(curve),
+      input({ slippageBps: 100n, deposits: [{ termId: T1, assets: parseEther('0.3') }] }),
+    )
+    const floor = (shares: bigint) => (shares * 9_900n) / 10_000n
+    expect(plan.own.deposits[0].minShares).toBe(floor(curve(parseEther('0.3'))))
+    // A's deposit lands after C's own 0.3, D's after both
+    expect(plan.casts.map((c) => c.deposits[0].minShares)).toEqual([
+      floor(curve(parseEther('0.6')) - curve(parseEther('0.3'))),
+      floor(curve(parseEther('0.9')) - curve(parseEther('0.6'))),
+    ])
+  })
+
+  it('lowers each carried floor by the entry fee the deposits before it leave in the vault', async () => {
+    // 1% entry fee, 1% protocol fee: each earlier deposit can raise the share price by up to 9 900 / 9 800
+    const fees = { entryFee: 100n, exitFee: 100n, protocolFee: 100n }
+    const plan = await planDelegateVote(
+      vault(undefined, fees),
+      input({ slippageBps: 100n, deposits: [{ termId: T1, assets: parseEther('0.3') }] }),
+    )
+    const floor = (shares: bigint) => (shares * 9_900n) / 10_000n
+    const lift = (shares: bigint, deposits: number) => {
+      let out = shares
+      for (let i = 0; i < deposits; i++) out = (out * 9_800n) / 9_900n
+      return out
+    }
+    expect(plan.own.deposits[0].minShares).toBe(floor(parseEther('0.3')))
+    expect(plan.casts.map((c) => c.deposits[0].minShares)).toEqual([
+      floor(lift(parseEther('0.3'), 1)),
+      floor(lift(parseEther('0.3'), 2)),
+    ])
   })
 
   it('casts a voice once when two chains carry it, the first given', async () => {

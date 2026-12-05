@@ -34,6 +34,15 @@ The user decided:
 - **Default curve, read live.** The planner reads `getBondingCurveConfig().defaultCurveId` from
   the vault on each plan, and every line of the vote, the delegate's own included, uses it.
 
+The voices deposit on the same terms one after the other in one call, so a carried line's
+slippage floor is the shares it gets after the deposits before it. Floors read at the current
+state made the fork revert with `MultiVault_SlippageExceeded`. The floor is the curve's shares
+for the line, `previewDeposit(before + assets) - previewDeposit(before)`, lowered once per
+earlier deposit on the term by `(den - entry - protocol) / (den - protocol)` (fees read live
+with `getVaultFees` and `feeDenominator`): the entry fee a deposit leaves in the vault raises
+the share price by at most that factor. Then the usual slippage applies. With today's 1% entry
+and protocol fees, each earlier deposit lowers the floor by about 1%.
+
 Two rules follow from earlier ADRs and are pinned by tests:
 
 - A voice reached by two chains is cast once, by the first chain given; the other is reported
@@ -66,7 +75,10 @@ cast come back in `notCast` with their reason, for the UI to explain.
   whole transaction revert, and the delegate cannot leave it out. The preflight surfaces the
   revert before signing; what the app does then is an open question for the user.
 - A scaled line can fall below the vault's minimum deposit and revert the same way.
-- One preview read per line and carried voice.
+- Two preview reads per line and carried voice.
+- A carried voice cast late in a long call has a looser slippage floor (about 1% per earlier
+  deposit on the same term): a front-runner could take that much of its shares. A voice moves
+  at most 1 TRUST per cast.
 
 **Neutral (worth knowing):**
 - The UI wiring (the amounts screen, the reasons in `notCast`) is the UI task's (spec ch. 5.7).

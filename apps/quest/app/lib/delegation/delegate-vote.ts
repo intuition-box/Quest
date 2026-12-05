@@ -112,6 +112,14 @@ function selectCarried(carried: readonly CarriedVoice[], delegate: Address) {
  * lines, gives each castable carried voice the delegate's split (scaled to
  * 1 TRUST above it), and builds the one call that casts them all. When the
  * delegate stakes nothing, no carried voice is cast: there is no split to repeat.
+ *
+ * Every voice deposits on the same terms in one call, one after the other, so
+ * a carried line's slippage floor is the shares it gets after the deposits
+ * before it (`MultiVault_SlippageExceeded` on the fork with floors read at
+ * today's state): the curve's shares for those assets,
+ * `preview(before + assets) - preview(before)`, lowered by the entry fee each
+ * earlier deposit leaves in the vault, which raises the share price by at most
+ * `(den - protocol) / (den - entry - protocol)` per deposit.
  */
 export async function planDelegateVote(client: PublicClient, input: DelegateVoteInput): Promise<DelegateVote> {
   const { multivault, wallet, selfDelegation, slippageBps, redeems, deposits, carried, questScope } = input
@@ -126,16 +134,46 @@ export async function planDelegateVote(client: PublicClient, input: DelegateVote
   const casts: CarriedCast[] = []
   if (deposits.length > 0) {
     const split = carriedSplit(deposits)
-    for (const voice of selected.cast) {
-      const lines = await resolveVoteLines(client, {
-        multivault,
-        wallet: voice.wallet,
-        curveId,
-        slippageBps,
-        redeems: [],
-        deposits: split.deposits,
+    const preview = async (termId: Hex, assets: bigint) => {
+      if (assets === 0n) return 0n
+      const [shares] = await client.readContract({
+        address: multivault,
+        abi: multivaultV2Abi,
+        functionName: 'previewDeposit',
+        args: [termId, curveId, assets],
       })
-      casts.push({ wallet: getAddress(voice.wallet), chain: voice.chain, deposits: lines.deposits, scaled: split.scaled })
+      return shares
+    }
+    const [fees, { feeDenominator }] = await Promise.all([
+      client.readContract({ address: multivault, abi: multivaultV2Abi, functionName: 'getVaultFees' }),
+      client.readContract({ address: multivault, abi: multivaultV2Abi, functionName: 'getGeneralConfig' }),
+    ])
+    const retained = feeDenominator - fees.entryFee - fees.protocolFee
+    const kept = feeDenominator - fees.protocolFee
+    const afterFees = (shares: bigint, deposits: number) => {
+      let out = shares
+      for (let i = 0; i < deposits; i++) out = (out * retained) / kept
+      return out
+    }
+    const floor = (shares: bigint) => (shares * (10_000n - slippageBps)) / 10_000n
+    // TRUST deposited on each term earlier in the call, and how many deposits: the delegate's own, then each carried voice
+    const landed = new Map<string, { assets: bigint; deposits: number }>()
+    const land = (termId: Hex, assets: bigint) => {
+      const key = termId.toLowerCase()
+      const prior = landed.get(key) ?? { assets: 0n, deposits: 0 }
+      landed.set(key, { assets: prior.assets + assets, deposits: prior.deposits + 1 })
+      return prior
+    }
+    for (const d of deposits) land(d.termId, d.assets)
+    for (const voice of selected.cast) {
+      const lines: DepositLine[] = []
+      for (const line of split.deposits) {
+        const before = land(line.termId, line.assets)
+        const shares =
+          (await preview(line.termId, before.assets + line.assets)) - (await preview(line.termId, before.assets))
+        lines.push({ ...line, minShares: floor(afterFees(shares, before.deposits)) })
+      }
+      casts.push({ wallet: getAddress(voice.wallet), chain: voice.chain, deposits: lines, scaled: split.scaled })
     }
   }
 
