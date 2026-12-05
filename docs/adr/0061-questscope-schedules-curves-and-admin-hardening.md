@@ -66,6 +66,6 @@ any bonding curve, including one the app does not count (it reads one curve, the
 
 ## References
 
-- Spec: `spec-liquid-voting.md` ch. 5.4, 5.5 (unchanged)
+- Spec: `spec-liquid-voting.md` ch. 3 (G6) and 5.5 (rule 4, the `setSchedule` paragraph), updated with this ADR
 - Code: `contracts/src/QuestScope.sol`, `contracts/script/DeployQuestScope.s.sol`
 - Related ADR: 0043, 0046, 0048, 0049, 0060
