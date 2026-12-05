@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react'
 
 import {
-  Button,
   Claim,
   ClaimPosition,
   ClaimRow,
@@ -279,12 +278,17 @@ export const VotingPageView = ({
           <div className="max-w-4xl mx-auto">
             {operationsPanel}
             <div className="flex justify-center mb-4">
-              <Button
-                variant="primary"
-                size="lg"
+              <button
+                type="button"
                 disabled={!canSubmit || isSubmitting}
                 onClick={handleSubmit}
-                className="w-full max-w-sm rounded-full bg-[#1A1A1A] px-6 text-white/50 sm:w-auto sm:min-w-64"
+                className={
+                  'h-11 w-full max-w-sm rounded-full border px-6 text-[15px] font-medium transition-colors sm:w-auto sm:min-w-64 ' +
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40 ' +
+                  (canSubmit && !isSubmitting
+                    ? 'border-ib-brand bg-ib-brand text-ib-brand-dark hover:bg-ib-brand/85'
+                    : 'cursor-not-allowed border-white/15 bg-[#1A1A1A] text-white/60')
+                }
               >
                 {isSubmitting
                   ? 'Updating…'
@@ -292,7 +296,7 @@ export const VotingPageView = ({
                     (canSubmit
                       ? 'Submit Vote'
                       : `${totalAbsoluteValue}% of 100% Allocated`)}
-              </Button>
+              </button>
             </div>
 
             <div className="flex items-center justify-center text-sm text-white/50 sm:justify-between">

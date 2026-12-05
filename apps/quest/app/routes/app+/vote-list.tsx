@@ -1,6 +1,5 @@
 import { useState } from 'react'
 
-import { BEST_OF, QUEST_COLLECTION } from '@consts/general'
 import { QUEST_TRIPLES_ORDER_BY } from '@lib/hooks/useQuestTriples'
 import {
   GET_TRIPLES_WITH_POSITIONS,
@@ -13,32 +12,13 @@ import {
 import { json, LoaderFunctionArgs } from '@remix-run/node'
 import { useLoaderData } from '@remix-run/react'
 import { getUser } from '@server/auth'
+import { QUEST_SCOPE } from '@lib/quest/scope'
 
 import { StakeDistribution } from '../../components/vote/StakeDistribution'
-import { SearchBar } from '@components/vote/SearchBar'
+import { SearchBar, type ClaimSearch } from '@components/vote/SearchBar'
 
-/** Safety cap: V2 has far too many triples to list unfiltered. */
+/** Safety cap on how many claims are listed. */
 const MAX_TRIPLES = 100
-
-/**
- * Only quest claims: proposals (quest, best of, Intuition.box Quest) and
- * entries (entry, best of, <a quest>). Other apps' claims on the same graph
- * (e.g. BuildProof hackathons) are left out.
- */
-const QUEST_SCOPE = {
-  predicate: { label: { _eq: BEST_OF } },
-  _or: [
-    { object: { label: { _eq: QUEST_COLLECTION } } },
-    {
-      object: {
-        as_subject_triples: {
-          predicate: { label: { _eq: BEST_OF } },
-          object: { label: { _eq: QUEST_COLLECTION } },
-        },
-      },
-    },
-  ],
-}
 
 export async function loader({ request }: LoaderFunctionArgs) {
   // Public: the wallet (if connected) only adds the visitor's own positions.
@@ -49,11 +29,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 const VotePage = () => {
   const { userAddress } = useLoaderData<typeof loader>()
   const [searchConditions, setSearchConditions] = useState<any[]>([])
-  const [currentSearch, setCurrentSearch] = useState<{
-    subject: string | null
-    predicate: string | null
-    object: string | null
-  }>({
+  const [currentSearch, setCurrentSearch] = useState<ClaimSearch>({
     subject: null,
     predicate: null,
     object: null,
@@ -79,37 +55,15 @@ const VotePage = () => {
       limit: MAX_TRIPLES,
       orderBy: QUEST_TRIPLES_ORDER_BY,
     },
+    // keep showing the previous results while a new filter loads
+    { placeholderData: (prev) => prev },
   )
 
-  const handleSearch = (search: {
-    subject: string | null
-    predicate: string | null
-    object: string | null
-  }) => {
-    const conditions = []
-
-    if (search.subject) {
-      conditions.push({
-        _and: [{ subject: { label: { _eq: search.subject } } }],
-      })
-    }
-    if (search.predicate) {
-      conditions.push({
-        _and: [
-          { predicate: { label: { _eq: search.predicate } } },
-          { predicate: { label: { _neq: search.predicate + 's' } } },
-        ],
-      })
-    }
-    if (search.object) {
-      conditions.push({
-        _and: [
-          { object: { label: { _eq: search.object } } },
-          { object: { label: { _neq: search.object + 's' } } },
-        ],
-      })
-    }
-
+  // Options come from the dropdowns, so labels match exactly.
+  const handleSearch = (search: ClaimSearch) => {
+    const conditions = (['subject', 'predicate', 'object'] as const)
+      .filter((k) => search[k])
+      .map((k) => ({ [k]: { label: { _eq: search[k] } } }))
     setSearchConditions(conditions)
     setCurrentSearch(search)
   }
