@@ -45,9 +45,9 @@ const questScope = (state: {
       switch (read.functionName) {
         case 'DELEGATION_DELAY':
           return state.delay ?? DELAY
-        case 'schedules':
+        case 'schedule':
           return state.schedules?.[read.args?.[0] as Hex] ?? [0n, 0n] // the quest id argument
-        case 'isCast': {
+        case 'castFlag': {
           const [manager, quest, wallet] = read.args as [Address, Hex, Address] // the flag's key
           expect(manager).toBe(FRAMEWORK.delegationManager)
           expect(quest).toBe(QUEST)

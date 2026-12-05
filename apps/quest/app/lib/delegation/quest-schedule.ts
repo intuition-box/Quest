@@ -61,10 +61,11 @@ export async function readQuestSchedule(
   { questScope, questId }: { questScope: Address; questId: Hex },
 ): Promise<QuestSchedule> {
   const [[start, end], delay] = await Promise.all([
-    client.readContract({ address: questScope, abi: questScopeAbi, functionName: 'schedules', args: [questId] }),
+    client.readContract({ address: questScope, abi: questScopeAbi, functionName: 'schedule', args: [questId] }),
     readDelegationDelay(client, { questScope }),
   ])
-  if (start === 0n && end === 0n) return { kind: 'unscheduled' }
+  // the contract marks a stored schedule by a non-zero end
+  if (end === 0n) return { kind: 'unscheduled' }
   return { kind: 'scheduled', start, end, delegationOpensAt: start + delay }
 }
 
@@ -90,7 +91,7 @@ export async function readCastFlags(
       client.readContract({
         address: questScope,
         abi: questScopeAbi,
-        functionName: 'isCast',
+        functionName: 'castFlag',
         args: [FRAMEWORK.delegationManager, questId, wallet],
       }),
     ),
