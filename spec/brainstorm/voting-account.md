@@ -43,6 +43,10 @@ wallet's own votes go directly from the wallet, unchanged.
 3. Creation is one card with a 3-step stepper (deploy, `approve(va, 1)`, fund), each step with its
    button and state (done, pending, failed with its cause); a reload resumes at the current step
    (`setupStep`).
+   It reuses step 1's `VotingAccountSetup.tsx` (on dev, PR #12; removed from the vote page by
+   ADR 0012): drop its "Sign your voting permission" step, change the approval text to deposits
+   only (never withdraw), keep its amount form for funding and top-up, and move the card to
+   "Manage my delegations".
 
 ## Open points [DRAFT - input wanted]
 
