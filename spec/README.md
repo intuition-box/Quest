@@ -34,3 +34,4 @@ they explain why the code looks the way it does.
 | [adr/0014-how-the-app-plans-a-delegates-vote.md](adr/0014-how-the-app-plans-a-delegates-vote.md) | accepted |
 | [adr/0015-the-wallet-revokes-its-voting-accounts-delegations-through-the-entrypoint.md](adr/0015-the-wallet-revokes-its-voting-accounts-delegations-through-the-entrypoint.md) | accepted |
 | [adr/0016-a-signed-delegation-is-published-as-a-pinned-thing-and-verified-before-use.md](adr/0016-a-signed-delegation-is-published-as-a-pinned-thing-and-verified-before-use.md) | accepted |
+| [adr/0017-no-deposit-on-the-side-opposite-an-owners-position.md](adr/0017-no-deposit-on-the-side-opposite-an-owners-position.md) | accepted |

@@ -24,7 +24,8 @@ import type { WalletCall } from './voting-account'
  * carried vote with the delegate's own split scaled down, keeping the
  * percentages, to its chain's cap and to its voting account's balance. The
  * delegate cannot leave a usable delegation out; every other one comes back
- * with the reason.
+ * with the reason. No voice deposits on the side of an entry opposite its
+ * owner's position: the vault would revert the whole call (ADR 0017).
  */
 
 /** One line of a split: TRUST staked on a term. */
@@ -55,8 +56,23 @@ export type NotCastReason =
   | 'no-split'
   /** The owner's voting account has no TRUST left for this vote. */
   | 'empty-balance'
+  /** The owner holds the other side of every entry the split stakes (ADR 0017). */
+  | 'holds-other-side'
 
 export type NotCast = { owner: Address; delegationHash: Hex; reason: NotCastReason }
+
+/**
+ * A deposit left out because its owner already holds the other side of the
+ * entry: `MultiVault_HasCounterStake` would revert the call (ADR 0017).
+ */
+export type CounterStake = {
+  owner: Address
+  /** The term the split stakes. */
+  termId: Hex
+  entryId: Hex
+  /** The side the owner already holds. */
+  holds: 'for' | 'against'
+}
 
 export type CarriedCast = {
   owner: Address
@@ -99,6 +115,8 @@ export type DelegateVote = {
   own: { redeems: RedeemLine[]; deposits: DepositLine[] }
   casts: CarriedCast[]
   notCast: NotCast[]
+  /** Every deposit left out for a position on the other side, the delegate's own included. */
+  dropped: CounterStake[]
 }
 
 /**
@@ -133,6 +151,60 @@ async function inDomain(client: Reads, config: QuestVoteEnforcerConfig, questId:
   const tripleId = await client.readContract({ ...vault, functionName: 'calculateTripleId', args: [questId, config.bestOfId, domainId as Hex] }) // lowercased term id
   return client.readContract({ ...vault, functionName: 'isTermCreated', args: [tripleId] })
 }
+
+type Side = { entryId: Hex; holds: CounterStake['holds']; opposite: Hex }
+
+/**
+ * Each split term's entry, the side an owner would already hold to block it,
+ * and that side's term: `(entry, best of, quest)` and its counter-triple.
+ * A term that is neither is left to the enforcer, which refuses it.
+ */
+async function sidesOf(client: Reads, input: DelegateVoteInput): Promise<Map<string, Side>> {
+  const { config, questId, entryOf, deposits } = input
+  const vault = { address: config.multivault, abi: multivaultV2Abi } as const
+  const sides = new Map<string, Side>()
+  for (const { termId } of deposits) {
+    const entryId = entryOf(termId)
+    if (!entryId || sides.has(termId.toLowerCase())) continue
+    const triple = await client.readContract({ ...vault, functionName: 'calculateTripleId', args: [entryId, config.bestOfId, questId] })
+    const counter = await client.readContract({ ...vault, functionName: 'getCounterIdFromTripleId', args: [triple] })
+    const term = termId.toLowerCase()
+    if (term === triple.toLowerCase()) sides.set(term, { entryId, holds: 'against', opposite: counter })
+    else if (term === counter.toLowerCase()) sides.set(term, { entryId, holds: 'for', opposite: triple })
+  }
+  return sides
+}
+
+/**
+ * The split terms `owner` holds the other side of on the default curve,
+ * after the withdrawals the same call makes first (the delegate's own).
+ */
+async function counterStakes(
+  client: Reads,
+  { multivault, curveId, sides, owner, terms, withdrawn = [] }: {
+    multivault: Address
+    curveId: bigint
+    sides: Map<string, Side>
+    owner: Address
+    terms: readonly Hex[]
+    withdrawn?: readonly RedeemLine[]
+  },
+): Promise<CounterStake[]> {
+  const out: CounterStake[] = []
+  for (const termId of terms) {
+    const side = sides.get(termId.toLowerCase())
+    if (!side) continue
+    const shares = await client.readContract({ address: multivault, abi: multivaultV2Abi, functionName: 'getShares', args: [owner, side.opposite, curveId] })
+    const cleared = withdrawn
+      .filter((r) => r.termId.toLowerCase() === side.opposite.toLowerCase())
+      .reduce((sum, r) => sum + r.shares, 0n)
+    if (shares > cleared) out.push({ owner, termId, entryId: side.entryId, holds: side.holds })
+  }
+  return out
+}
+
+const isDropped = (stakes: readonly CounterStake[], termId: Hex) =>
+  stakes.some((c) => c.termId.toLowerCase() === termId.toLowerCase())
 
 /** The first reason a chain cannot be used on the quest now, from chain state; null when it can. */
 async function chainState(
@@ -187,30 +259,47 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
   const multivault = config.multivault
   const vault = { address: multivault, abi: multivaultV2Abi } as const
   const { defaultCurveId: curveId } = await client.readContract({ ...vault, functionName: 'getBondingCurveConfig' })
-  const own = await resolveVoteLines(client, { multivault, wallet, curveId, slippageBps, redeems, deposits })
+  const resolved = await resolveVoteLines(client, { multivault, wallet, curveId, slippageBps, redeems, deposits })
+  const sides = deposits.length > 0 ? await sidesOf(client, input) : new Map<string, Side>()
+  const splitTerms = deposits.map((d) => d.termId)
+  // the delegate's own voice: its withdrawals run first in the call and may clear the other side
+  const dropped = await counterStakes(client, { multivault, curveId, sides, owner: getAddress(wallet), terms: splitTerms, withdrawn: resolved.redeems })
+  const own = { redeems: resolved.redeems, deposits: resolved.deposits.filter((d) => !isDropped(dropped, d.termId)) }
+  const stakesOf = new Map<Address, CounterStake[]>()
 
   const status = windowStatus(window, now)
   const closed: NotCastReason | null =
     status === 'unscheduled' ? 'unscheduled' : status === 'not-open' ? 'window-not-open' : status === 'closed' ? 'window-closed' : null
 
   const notCast: NotCast[] = []
-  const usable: Array<CarriedChain & { cap: bigint }> = []
+  const usable: Array<CarriedChain & { cap: bigint; blocked: CounterStake[] }> = []
   const seen = new Set<Hex>()
   for (const carriedChain of carried) {
     const { chain } = carriedChain
     const owner = getAddress(carriedChain.owner)
     const hashes = hashesOf(chain)
-    const reason: NotCastReason | null = isAddressEqual(owner, wallet)
+    let reason: NotCastReason | null = isAddressEqual(owner, wallet)
       ? 'own-voice'
       : (closed ??
         (await chainState(client, input, chain)) ??
         (hashes.some((hash) => seen.has(hash)) ? 'shares-a-delegation' : deposits.length === 0 ? 'no-split' : null))
+    let blocked: CounterStake[] = []
+    if (!reason) {
+      if (!stakesOf.has(owner)) {
+        const stakes = await counterStakes(client, { multivault, curveId, sides, owner, terms: splitTerms })
+        stakesOf.set(owner, stakes)
+        dropped.push(...stakes)
+      }
+      blocked = stakesOf.get(owner) ?? []
+      // every line blocked: the voice stays out of the call and its delegation unused
+      if (splitTerms.every((termId) => isDropped(blocked, termId))) reason = 'holds-other-side'
+    }
     if (reason) {
       notCast.push({ owner, delegationHash: getDelegationHashOffchain(chain[0]), reason })
       continue
     }
     hashes.forEach((hash) => seen.add(hash))
-    usable.push({ chain, owner, cap: chainCap(chain, config) ?? 0n })
+    usable.push({ chain, owner, cap: chainCap(chain, config) ?? 0n, blocked })
   }
 
   const casts: CarriedCast[] = []
@@ -240,16 +329,18 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
       landed.set(key, { assets: prior.assets + assets, deposits: prior.deposits + 1 })
       return prior
     }
-    for (const d of deposits) land(d.termId, d.assets)
+    for (const d of own.deposits) land(d.termId, d.assets)
 
     // what each voting account still holds for this vote, shared by its owner's delegations
     const left = new Map<Address, bigint>()
-    for (const { chain, owner, cap } of usable) {
+    for (const { chain, owner, cap, blocked } of usable) {
       const account = getAddress(rootOf(chain).delegator)
       if (!left.has(account)) left.set(account, await client.getBalance({ address: account }))
       const balance = left.get(account) ?? 0n
       const bound = cap < balance ? cap : balance
-      const split = scaleSplit(deposits, bound)
+      // scaled as the whole split, then the blocked lines left out: their share stays unspent (ADR 0017)
+      const scaledSplit = scaleSplit(deposits, bound)
+      const split = { ...scaledSplit, deposits: scaledSplit.deposits.filter((line) => !isDropped(blocked, line.termId)) }
       if (split.deposits.length === 0) {
         notCast.push({ owner, delegationHash: getDelegationHashOffchain(chain[0]), reason: 'empty-balance' })
         continue
@@ -281,5 +372,6 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
     own,
     casts,
     notCast,
+    dropped,
   }
 }

@@ -383,16 +383,25 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
     )
     expect(await shares(o.address, triple1)).toBeGreaterThan(0n)
 
-    // The owner holds AGAINST entry 2: a delegate's FOR on it reverts in the vault, its cause in words.
+    // The owner holds AGAINST entry 2: a delegate's FOR there is left out, the rest of the voice is cast (ADR 0017).
     const d = await onboard(await party())
     const oToD = await delegate(o, d)
-    const planned = await plan(d, [{ chain: [oToD], owner: o.address }], [{ termId: triple2, assets: VOTE }])
-    expect(planned.casts.map((cast) => cast.owner)).toEqual([o.address])
-    expect(await preflightCall(client, d.address, planned.call ?? { to: d.address, value: 0n })).toEqual({
-      ok: false,
-      reason: 'MultiVault_HasCounterStake',
-      message: 'The voice’s owner holds the other side of this entry: it is withdrawn before this side is staked.',
-    })
+    const split = [{ termId: triple1, assets: VOTE }, { termId: triple2, assets: VOTE }]
+    const planned = await plan(d, [{ chain: [oToD], owner: o.address }], split)
+    expect(planned.dropped).toEqual([{ owner: o.address, termId: triple2, entryId: entry2, holds: 'against' }])
+    expect(planned.casts.map((cast) => [cast.owner, cast.deposits.map((l) => l.termId)])).toEqual([[o.address, [triple1]]])
+    const heldBefore = await shares(o.address, triple1)
+    await vote(d, planned.call)
+    expect(await shares(o.address, triple1)).toBeGreaterThan(heldBefore)
+    expect(await shares(o.address, triple2)).toBe(0n)
+
+    // Every line blocked: the voice stays out, its delegation unused.
+    const e = await onboard(await party())
+    const oToE = await delegate(o, e)
+    const blocked = await plan(e, [{ chain: [oToE], owner: o.address }], [{ termId: triple2, assets: VOTE }])
+    expect(blocked.notCast).toEqual([{ owner: o.address, delegationHash: oToE.hash, reason: 'holds-other-side' }])
+    await vote(e, blocked.call)
+    expect(await readUsedFlags(client, { config, questId: quest, hashes: [oToE.hash] })).toEqual({ [oToE.hash]: false })
   })
 
   it('a delegate votes its own voice and two carried ones, scaled to the cap and to a low balance, in one call', async () => {

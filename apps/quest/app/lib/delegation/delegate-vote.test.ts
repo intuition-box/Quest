@@ -40,6 +40,12 @@ const QUEST: Hex = `0x${'0a'.repeat(32)}`
 const OTHER_QUEST: Hex = `0x${'0b'.repeat(32)}`
 const TOPIC: Hex = `0x${'70'.repeat(32)}`
 const ENTRY: Record<Hex, Hex> = { [T1]: `0x${'e1'.repeat(32)}`, [T2]: `0x${'e2'.repeat(32)}` }
+/** The AGAINST side of each entry: the counter-triples of T1 and T2. */
+const K1: Hex = `0x${'c1'.repeat(32)}`
+const K2: Hex = `0x${'c2'.repeat(32)}`
+const COUNTER: Record<Hex, Hex> = { [T1]: K1, [T2]: K2 }
+/** ENTRY with the AGAINST side of entry 1 named too. */
+const ENTRY_AND_K1: Record<Hex, Hex> = { ...ENTRY, [K1]: ENTRY[T1] }
 /** The vault's default curve in these tests: not 1, so a hardcoded curve would show. */
 const DEFAULT_CURVE = 7n
 const DAY = 86_400n
@@ -106,7 +112,8 @@ const hash = (d: Delegation) => getDelegationHashOffchain(d).toLowerCase()
  * The chain at the network boundary: vault reads (default curve, 100 shares
  * held, deposit previews from `curve`, fees in basis points of 10 000), the
  * DelegationManager's revocations, the enforcer's use flags, the voting
- * accounts' balances, and the `(quest, best of, domain)` triples that exist.
+ * accounts' balances, the `(quest, best of, domain)` triples that exist, and
+ * the shares each wallet holds, keyed `wallet:term`.
  */
 function chainReads({
   curve = (assets: bigint) => assets,
@@ -114,6 +121,7 @@ function chainReads({
   used = new Set([hash(eUsed)]),
   disabled = new Set([hash(fRevoked)]),
   domainTriples = new Set<string>(),
+  held = {} as Record<string, bigint>,
   balances = {
     [va(A)]: parseEther('10'),
     [va(D)]: parseEther('0.2'),
@@ -148,8 +156,16 @@ function chainReads({
           expect(a[0]).toBe(FRAMEWORK.delegationManager)
           expect(a[2]).toBe(QUEST)
           return used.has((a[1] as string).toLowerCase())
-        case 'calculateTripleId':
+        case 'calculateTripleId': {
+          const entryTerm = (Object.keys(ENTRY) as Hex[]).find((t) => ENTRY[t] === a[0])
+          if (entryTerm && a[1] === CONFIG.bestOfId && a[2] === QUEST) return entryTerm
           return `0x${(a as Hex[]).map((x) => x.slice(2, 6)).join('')}${'00'.repeat(26)}`
+        }
+        case 'getCounterIdFromTripleId':
+          return COUNTER[a[0] as Hex] ?? `0x${'00'.repeat(32)}`
+        case 'getShares':
+          expect(a[2]).toBe(DEFAULT_CURVE)
+          return held[`${getAddress(a[0] as Address)}:${a[1] as string}`] ?? 0n
         case 'isTermCreated':
           return domainTriples.has(a[0] as string)
         default:
@@ -381,5 +397,62 @@ describe('planDelegateVote: own voice plus every usable carried delegation, one 
       floor(lift(parseEther('0.1'), 1)),
       floor(lift(parseEther('0.1'), 2)),
     ])
+  })
+})
+
+describe('planDelegateVote: no deposit on the side opposite an owner’s position (ADR 0017)', () => {
+  const holds = (who: Address, term: Hex, shares = 50n) => ({ [`${who}:${term}`]: shares })
+
+  it('drops a carried owner’s deposit on an entry where it holds the other side, keeps the rest unspent, and reports it', async () => {
+    const plan = await planDelegateVote(chainReads({ held: holds(A, K2) }), input({ carried: [usable[0]] }))
+    const [a] = plan.casts
+    // A's 1 TRUST cap gives T1 2/3 and T2 1/3; T2 is dropped, its third stays in A's voting account
+    expect(a.deposits.map((l) => [l.termId, l.assets])).toEqual([[T1, parseEther('2') / 3n]])
+    expect(plan.dropped).toEqual([{ owner: A, termId: T2, entryId: ENTRY[T2], holds: 'against' }])
+    if (!plan.call) throw new Error('expected a call')
+    const aExecution = executionsOf(plan.call.data).find((e) => e.root === va(A))
+    expect(aExecution?.args[1]).toEqual([T1])
+  })
+
+  it('names FOR when the owner holds FOR and the split stakes AGAINST', async () => {
+    const split = [{ termId: K1, assets: parseEther('0.5') }, { termId: T2, assets: parseEther('0.5') }]
+    const plan = await planDelegateVote(
+      chainReads({ held: holds(A, T1) }),
+      input({ deposits: split, entryOf: (t) => ENTRY_AND_K1[t], carried: [usable[0]] }),
+    )
+    expect(plan.dropped).toEqual([{ owner: A, termId: K1, entryId: ENTRY[T1], holds: 'for' }])
+    expect(plan.casts[0].deposits.map((l) => l.termId)).toEqual([T2])
+  })
+
+  it('leaves out a voice whose every deposit is dropped: not cast, its delegation not consumed', async () => {
+    const plan = await planDelegateVote(chainReads({ held: { ...holds(A, K1), ...holds(A, K2) } }), input({ carried: usable }))
+    expect(plan.casts.map((c) => c.owner)).toEqual([D])
+    expect(plan.notCast).toEqual([{ owner: A, delegationHash: getDelegationHashOffchain(aToC), reason: 'holds-other-side' }])
+    expect(plan.dropped.map((d) => [d.owner, d.termId])).toEqual([
+      [A, T1],
+      [A, T2],
+    ])
+    if (!plan.call) throw new Error('expected a call')
+    expect(executionsOf(plan.call.data).map((e) => e.root)).toEqual([va(C), va(D)])
+  })
+
+  it('applies the same rule to the delegate’s own voice, unless its own withdrawal in the call clears the other side', async () => {
+    const entryOf = (t: Hex) => ENTRY_AND_K1[t]
+    const kept = await planDelegateVote(chainReads({ held: holds(C, K1) }), input({ carried: [] }))
+    expect(kept.own.deposits.map((l) => l.termId)).toEqual([T2])
+    expect(kept.dropped).toEqual([{ owner: C, termId: T1, entryId: ENTRY[T1], holds: 'against' }])
+
+    // a flip: withdrawing all of K1 first (maxRedeem is 100 here) leaves nothing against T1
+    const flip = await planDelegateVote(chainReads({ held: holds(C, K1) }), input({ carried: [], entryOf, redeems: [{ termId: K1, shares: 'max' }] }))
+    expect(flip.own.deposits.map((l) => l.termId)).toEqual([T1, T2])
+    expect(flip.dropped).toEqual([])
+    // a partial withdrawal leaves some: the deposit is still dropped
+    const partial = await planDelegateVote(chainReads({ held: holds(C, K1) }), input({ carried: [], entryOf, redeems: [{ termId: K1, shares: 10n }] }))
+    expect(partial.own.deposits.map((l) => l.termId)).toEqual([T2])
+  })
+
+  it('still repeats the full split on carried voices when the delegate’s own line is dropped', async () => {
+    const plan = await planDelegateVote(chainReads({ held: holds(C, K1) }), input({ carried: [usable[0]] }))
+    expect(plan.casts[0].deposits.map((l) => l.termId)).toEqual([T1, T2])
   })
 })

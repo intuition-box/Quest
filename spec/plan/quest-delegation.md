@@ -119,7 +119,8 @@ fixed at deployment. Not upgradeable.
 A delegate votes for themselves and, in the same transaction, for every delegation they carry
 that is still usable on the quest, with their own split: they cannot leave one out. Each carried
 vote is scaled down, keeping the percentages, to its cap and to the voting account's balance,
-so it always passes; the app shows the amounts before signing. Delegate suggestions list
+so it always passes; the app shows the amounts before signing. No voice deposits on an entry
+whose other side its owner holds: that line is left out and its share unspent (ADR 0017). Delegate suggestions list
 approved members first, then other accounts by participation (quests matched by term id); any
 address can be searched. Naming a delegate at onboarding is optional.
 
