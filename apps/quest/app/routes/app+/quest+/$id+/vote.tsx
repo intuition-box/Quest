@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { sharesOf } from '@lib/intuition'
 import { useAuth } from '@lib/hooks/useAuth'
 
+import { CarriedVoices } from '@components/vote/CarriedVoices'
 import { StakeDistribution, type RowStats } from '@components/vote/StakeDistribution'
 import { useQuestTriples } from '@lib/hooks/useQuestTriples'
 import { useQuestStandings } from '@lib/quest/standings'
@@ -164,6 +165,8 @@ export default function VotePage() {
         userAddress={userAddress}
         ranking={ranking}
       />
+      {/* the delegate's voices, after its own vote (spec/plan/delegate-phase.md) */}
+      {id && authenticated && <CarriedVoices questId={id} triples={triplesData.triples} />}
     </div>
   )
 }
