@@ -24,21 +24,27 @@ wallet's own votes go directly from the wallet, unchanged.
 2. The app shows the address the account will have, what it is for (deposit in your name for
    your delegates, never withdraw), and the budget to put in.
 3. Transactions, in order: deploy, `approve(va, 1)`, fund. Each is one wallet popup.
-4. The page then shows the account's balance, the budget's runway, "Top up" and "Withdraw".
+4. The page then shows the account's balance, the casts it covers, "Top up" and "Withdraw".
 
 ## Budget
 
-- Suggested amount = sum of the caps of the chosen delegates × expected quests in the period
-  (see [manage-delegations.md](manage-delegations.md)).
-- Wallets other than MetaMask fund in one go, by pack: 1 month, 1 year (example: 1000 TRUST for a
-  year rather than 100 a month). MetaMask auto-refill is [`auto-refill.md`](auto-refill.md).
-- When the balance cannot cover a vote, the delegate's planner skips that voice; the owner sees
-  it in the history.
+- The amount is free: the wallet types what it puts in. No packs, and no estimate from a rhythm
+  of quests: what delegates vote on will grow beyond quests, so no cadence holds.
+- Funding is mandatory: a delegation can be signed only once the account holds a budget.
+- The page shows the balance and how many casts it covers at the current total per quest
+  (balance ÷ total per quest), which needs no rhythm.
+- MetaMask auto-refill is [`auto-refill.md`](auto-refill.md).
+- When the balance cannot cover a cast, the delegate's planner skips that voice (`empty-balance`).
+
+## Decided (2026-12-06)
+
+1. Funding before the first delegation is mandatory.
+2. Free amount only, no packs, no rhythm-based suggestion.
+3. Creation is one card with a 3-step stepper (deploy, `approve(va, 1)`, fund), each step with its
+   button and state (done, pending, failed with its cause); a reload resumes at the current step
+   (`setupStep`).
 
 ## Open points [DRAFT - input wanted]
 
-1. Is funding mandatory before the first delegation is signed, or only suggested?
-2. Pack sizes and labels (1 month, 3 months, 1 year?) and how "a month" is estimated (quests per
-   week from the schedule, or a fixed figure).
-3. Runway warning threshold (e.g. under 2 weeks) and where it shows (header badge, page only).
-4. Are the three setup transactions shown as one stepper, or one card per step?
+1. A low-balance warning: below how many casts, and where it shows (page only, or a badge in the
+   header)?
