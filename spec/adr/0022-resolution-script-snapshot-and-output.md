@@ -1,6 +1,6 @@
 # 0022 — The resolution script: snapshot block, members, output file
 
-**Status:** Proposed
+**Status:** Accepted (user, 2026-12-06)
 **Date:** 2026-12-06
 **Details:** `spec/plan/resolution.md`, `apps/quest/scripts/resolve-quest.ts`, `apps/quest/app/lib/quest/resolution.ts`, `resolution-reads.ts`, `score-standings.ts`
 

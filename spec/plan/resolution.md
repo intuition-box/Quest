@@ -1,6 +1,6 @@
 # The resolution script
 
-Status: plan, decided 2026-12-06, built (step 7; choices in ADR 0022, proposed). Part of
+Status: plan, decided 2026-12-06, built (step 7; choices in ADR 0022, accepted). Part of
 [quest-delegation.md](quest-delegation.md); decisions in ADRs 0007, 0015, 0022.
 
 ## Goal
