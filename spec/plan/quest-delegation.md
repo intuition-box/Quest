@@ -1,7 +1,7 @@
 # Delegated voting for Quest
 
 Status: plan, being built. Merges the brainstorm of 2026-12-05 (Jérémy) with the liquid-voting
-work (Maxime), after the 2026-12-05 call. Decisions: `spec/adr/0001` to `0007`. Glossary:
+work (Maxime), after the 2026-12-05 call. Decisions: `spec/adr/0001` to `0008`. Glossary:
 [`spec/CONTEXT.md`](../CONTEXT.md). Deadline: a testable version on 2026-12-09, everything
 delivered before 2026-12-10.
 
@@ -132,6 +132,10 @@ block numbers:
 - the **result**: members' voices at the end, with the `standings.ts` formula;
 - the **community signal**: every wallet's voice at the end;
 - each delegated vote and who cast it, from `RedeemedDelegation` and `DelegationUsed`.
+  The script keeps only `DelegationUsed` events whose indexed `delegationManager` is the
+  canonical DelegationManager `0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3`, and matches each to
+  the `RedeemedDelegation` of the same transaction: anyone can call `beforeHook` directly and
+  emit `DelegationUsed` under their own address.
 
 Members then meet off-app and the funds are sent.
 
@@ -151,8 +155,8 @@ Members then meet off-app and the funds are sent.
 | Step | Content | State |
 | --- | --- | --- |
 | 1 | Voting account, approval, self-delegation, vote through it | built (PR #12) |
-| 2 | `QuestVoteEnforcer` to ADR 0005, Foundry tests, deployed on testnet | to rework from `QuestScope` (PR #16) |
-| 3 | Timestamp atoms in scheduling (ADR 0002) | built on `feat/timestamp-atoms` (ADRs 0009-0011); testnet seed not run |
+| 2 | `QuestVoteEnforcer` to ADR 0005, Foundry tests, deployed on testnet | built and fork-tested (ADR 0008); testnet deployment pending |
+| 3 | Timestamp atoms in scheduling (ADR 0002) | built (PR #23, ADRs 0009-0011); testnet seed not run |
 | 4 | Delegation services to ADRs 0004-0006 | to rework (PR #17) |
 | 5 | UI: onboarding, Delegation page, delegate's vote, window indicator | to build |
 | 6 | Resolution script | to build |
