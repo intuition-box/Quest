@@ -51,7 +51,7 @@ per delegate, percentage and TRUST per quest).
    and signs the new one (one signature), with a line explaining the two popups: a signed
    delegation cannot be modified.
    Built as one editor whose "Save changes" revokes and re-signs every changed delegate
-   (ADR 0016, proposed: awaiting the user's acceptance).
+   (ADR 0016).
 4. Relays are shown: under a delegate, one line per relay read from the published delegations
    ("relayed to C, quest 5, cap 2"), so the owner sees the whole chain and revokes at the root.
 5. Delegations to different delegates are independent: one delegate's cast never blocks
@@ -67,4 +67,8 @@ per delegate, percentage and TRUST per quest).
    wallet (`receiver = wallet`), so the feed already holds both the wallet's own votes and those
    its delegates cast; those get "cast by <delegate>", read from `RedeemedDelegation`. It is part of
    the profile page, not a page of its own.
+8. Delegating passes on every carried voice (ADR 0017): saving "My delegates" also signs, for each
+   voice B carries, one relay per delegate at B's shares (carried cap × share). A voice received
+   later shows "Pass on to my delegates" in "Voices I carry".
+9. No expiry field in v0.1: revocation is the way out (ADR 0017).
 
