@@ -26,14 +26,16 @@ import { DELEGATION_KEY, DELEGATION_QUERY, useDelegationEnv } from './useDelegat
  */
 
 /** The reasons a delegate sees; every other one hides the voice. */
-const SHOWN = ['empty-balance', 'holds-other-side', 'used', 'shares-a-delegation', 'no-split'] as const
+const SHOWN = ['empty-balance', 'holds-other-side', 'below-minimum', 'used', 'shares-a-delegation', 'no-split'] as const
 export type ShownReason = (typeof SHOWN)[number]
 // widened to string[] only to call includes: the guard narrows the result back
 const isShown = (reason: NotCastReason): reason is ShownReason => (SHOWN as readonly string[]).includes(reason)
 
 export type VoiceOutcome =
   | { kind: 'cast'; deposits: DepositLine[]; scaled: boolean; dropped: CounterStake[] }
-  | { kind: 'skipped'; reason: ShownReason }
+  | { kind: 'skipped'; reason: Exclude<ShownReason, 'below-minimum'> }
+  /** `minDeposit`: the vault's minimum, read live, that a line falls under (ADR 0026). */
+  | { kind: 'skipped'; reason: 'below-minimum'; minDeposit: bigint }
 
 export type DelegateVoice = { hash: Hex; owner: Address; cap: bigint; budget: bigint; outcome: VoiceOutcome }
 
@@ -118,7 +120,12 @@ export function useDelegateVote({
           return [{ ...base, outcome: { kind: 'cast', deposits: cast.deposits, scaled: cast.scaled, dropped } }]
         }
         const skipped = plan.notCast.find((n) => n.delegationHash.toLowerCase() === hash.toLowerCase())
-        return skipped && isShown(skipped.reason) ? [{ ...base, outcome: { kind: 'skipped', reason: skipped.reason } }] : []
+        if (!skipped) return []
+        if (skipped.reason === 'below-minimum') {
+          return [{ ...base, outcome: { kind: 'skipped', reason: 'below-minimum', minDeposit: skipped.minDeposit } }]
+        }
+        const { reason } = skipped
+        return isShown(reason) ? [{ ...base, outcome: { kind: 'skipped', reason } }] : []
       })
       if (voices.length === 0) return { kind: 'none' }
       return { kind: 'open', closesAt: window.closesAt, voices, plan, hasSplit: deposits.length > 0 }

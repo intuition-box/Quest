@@ -2,7 +2,7 @@ import { shortAddress } from '@components/quest/AccountPicker'
 import { SubmitButton, TxError, useTxAction } from '@components/quest/forms'
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from '@consts/general'
 import { percentOf, stakeOf } from '@lib/delegation/vote'
-import { useDelegateVote, type ShownReason } from '@lib/hooks/useDelegateVote'
+import { useDelegateVote, type ShownReason, type VoiceOutcome } from '@lib/hooks/useDelegateVote'
 import { useQuestAtom } from '@lib/hooks/useQuests'
 import type { TripleWithPositions } from '@lib/intuition/queries'
 import { formatEther, type Hex } from 'viem'
@@ -20,13 +20,27 @@ const utc = (seconds: bigint) =>
   })
 
 /** Why a voice is left out of the cast, as the delegate reads it (ADR 0013). */
-const REASON: Record<ShownReason, string> = {
+const REASON: Record<Exclude<ShownReason, 'below-minimum'>, string> = {
   'empty-balance': 'Budget empty: their voting account has nothing left for this vote.',
   'holds-other-side': 'They already hold the other side of every entry you back.',
   used: 'Already cast on this quest, by you or someone it was relayed to.',
   'shares-a-delegation': 'Shares a delegation with another voice cast here: only one of them can be used.',
   'no-split': 'Nothing to repeat yet: vote for yourself above first.',
 }
+
+/** The reason of a skipped voice; the minimum deposit is the vault's, read live (ADR 0026). */
+const reasonOf = (outcome: Extract<VoiceOutcome, { kind: 'skipped' }>) =>
+  outcome.reason === 'below-minimum' ? (
+    <>
+      Line under the{' '}
+      <span className="font-mono tabular-nums">
+        {formatEther(outcome.minDeposit)} {CURRENCY_SYMBOL}
+      </span>{' '}
+      minimum deposit: raise the cap or change the split.
+    </>
+  ) : (
+    REASON[outcome.reason]
+  )
 
 /**
  * The delegate's carried voices on a quest (spec/plan/delegate-phase.md,
@@ -144,7 +158,7 @@ function CarriedVoicesView({
                 </ul>
               </div>
             ) : (
-              <p className="mt-1 text-sm text-amber-400">Not cast: {REASON[v.outcome.reason]}</p>
+              <p className="mt-1 text-sm text-amber-400">Not cast: {reasonOf(v.outcome)}</p>
             )}
           </li>
         ))}

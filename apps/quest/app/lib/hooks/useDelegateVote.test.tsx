@@ -60,7 +60,7 @@ function quest({ own }: { own: bigint }) {
     getCounterIdFromTripleId: () => K1,
     isUsed: () => false,
     getVaultFees: () => ({ entryFee: 0n, exitFee: 0n, protocolFee: 0n }),
-    getGeneralConfig: () => ({ feeDenominator: 10_000n }),
+    getGeneralConfig: () => ({ feeDenominator: 10_000n, minDeposit: parseEther('0.001') }),
     previewDeposit: ({ args }) => [args?.[2], args?.[2]],
   }
 }
@@ -91,6 +91,20 @@ describe('useDelegateVote: the delegate’s carried voices on a quest (spec/plan
     await act(() => result.current.cast())
     expect(net.sent.map((s) => s.to)).toEqual([FRAMEWORK.delegationManager])
     expect(result.current.lastCast?.casts).toEqual([{ owner: OWNER.address, amount: parseEther('0.3') }])
+  })
+
+  it('shows a voice whose line would fall under the vault’s minimum deposit as not cast, with the minimum, and casts the others', async () => {
+    quest({ own: 5n })
+    await publishDelegation(config, OWNER, DELEGATE.address, { cap: parseEther('0.0005') })
+    await publishDelegation(config, OTHER, DELEGATE.address)
+    net.balances[(await deriveVotingAccount(CHAIN, OTHER.address)).address] = parseEther('10')
+    const { result } = render(OPEN)
+    await waitFor(() => expect(result.current.data).toBeDefined())
+    const data = result.current.data
+    if (data?.kind !== 'open') throw new Error(`not open: ${JSON.stringify(result.current.error?.message ?? data)}`)
+    const byOwner = Object.fromEntries(data.voices.map((v) => [v.owner, v.outcome]))
+    expect(byOwner[OWNER.address]).toEqual({ kind: 'skipped', reason: 'below-minimum', minDeposit: parseEther('0.001') })
+    expect(byOwner[OTHER.address]).toMatchObject({ kind: 'cast', deposits: [{ termId: T1, assets: parseEther('0.5') }] })
   })
 
   it('asks the delegate to vote first when it has no split: every voice no-split, nothing to send', async () => {

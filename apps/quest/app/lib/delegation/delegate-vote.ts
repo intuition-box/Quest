@@ -15,7 +15,9 @@ import type { WalletCall } from './voting-account'
  * "The delegate's vote in the app", ADRs 0012, 0013): every delegation
  * still usable on the quest, in one `redeemDelegations`, each with the
  * delegate's own split scaled down, keeping the percentages, to its chain's
- * cap and to its voting account's balance. The delegate's own vote is a
+ * cap and to its voting account's balance. A voice with a line under the
+ * vault's minimum deposit is left out whole, its split never altered
+ * (ADR 0026). The delegate's own vote is a
  * separate transaction from its wallet, as every owner's is. The delegate
  * cannot leave a usable delegation out; every other one comes back with the
  * reason. No voice deposits on the side of an entry opposite its owner's
@@ -52,8 +54,16 @@ export type NotCastReason =
   | 'empty-balance'
   /** The owner holds the other side of every entry the split stakes (ADR 0013). */
   | 'holds-other-side'
+  /** A line, scaled to the cap and the budget, is under the vault's minimum deposit (ADR 0026). */
+  | 'below-minimum'
 
-export type NotCast = { owner: Address; delegationHash: Hex; reason: NotCastReason }
+/** Every reason but the minimum deposit's, which carries the minimum. */
+type PlainReason = Exclude<NotCastReason, 'below-minimum'>
+
+export type NotCast =
+  | { owner: Address; delegationHash: Hex; reason: PlainReason }
+  /** `minDeposit`: the vault's minimum the line was checked against, read live. */
+  | { owner: Address; delegationHash: Hex; reason: 'below-minimum'; minDeposit: bigint }
 
 /**
  * A deposit left out because its owner already holds the other side of the
@@ -193,7 +203,7 @@ async function chainState(
   client: Reads,
   input: DelegateVoteInput,
   chain: readonly Delegation[],
-): Promise<NotCastReason | null> {
+): Promise<PlainReason | null> {
   const { config, questId, now } = input
   const hashes = hashesOf(chain)
   const [disabled, used, domains] = await Promise.all([
@@ -248,7 +258,7 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
   const stakesOf = new Map<Address, CounterStake[]>()
 
   const status = windowStatus(window, now)
-  const closed: NotCastReason | null =
+  const closed: PlainReason | null =
     status === 'unscheduled' ? 'unscheduled' : status === 'not-open' ? 'window-not-open' : status === 'closed' ? 'window-closed' : null
 
   const notCast: NotCast[] = []
@@ -258,7 +268,7 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
     const { chain } = carriedChain
     const owner = getAddress(carriedChain.owner)
     const hashes = hashesOf(chain)
-    let reason: NotCastReason | null = isAddressEqual(owner, wallet)
+    let reason: PlainReason | null = isAddressEqual(owner, wallet)
       ? 'own-voice'
       : (closed ??
         (await chainState(client, input, chain)) ??
@@ -284,7 +294,7 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
 
   const casts: CarriedCast[] = []
   if (usable.length > 0) {
-    const [fees, { feeDenominator }] = await Promise.all([
+    const [fees, { feeDenominator, minDeposit }] = await Promise.all([
       client.readContract({ ...vault, functionName: 'getVaultFees' }),
       client.readContract({ ...vault, functionName: 'getGeneralConfig' }),
     ])
@@ -322,6 +332,13 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
       const split = { ...scaledSplit, deposits: scaledSplit.deposits.filter((line) => !isDropped(blocked, line.termId)) }
       if (split.deposits.length === 0) {
         notCast.push({ owner, delegationHash: getDelegationHashOffchain(chain[0]), reason: 'empty-balance' })
+        continue
+      }
+      // every line still cast, a line scaled to nothing included, at least the minimum: the vault
+      // refuses `assets < minDeposit` and the whole call with it; the split is never altered (ADR 0026)
+      const scaledTo = (termId: Hex) => scaledSplit.deposits.find((line) => line.termId === termId)?.assets ?? 0n
+      if (deposits.some((line) => !isDropped(blocked, line.termId) && scaledTo(line.termId) < minDeposit)) {
+        notCast.push({ owner, delegationHash: getDelegationHashOffchain(chain[0]), reason: 'below-minimum', minDeposit })
         continue
       }
       const lines: DepositLine[] = []

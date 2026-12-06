@@ -103,6 +103,18 @@ describe('revertMessage: every revert a vote or a revocation meets has a cause t
     )
   })
 
+  it('names the vault’s minimum-deposit refusal (0xe219a6cd, ADR 0026)', () => {
+    const data = encodeErrorResult({
+      abi: parseAbi(['error MultiVault_DepositBelowMinimumDeposit()']),
+      errorName: 'MultiVault_DepositBelowMinimumDeposit',
+    })
+    expect(data).toBe('0xe219a6cd')
+    expect(revertMessage(data)).toBe(
+      'A deposit in this vote is under the MultiVault’s minimum deposit: raise the cap or change the split.',
+    )
+    expect(decodeRevert(data)).toBe('MultiVault_DepositBelowMinimumDeposit')
+  })
+
   it('returns null when the revert speaks for itself or is unknown', () => {
     expect(revertMessage(errorString('something else'))).toBeNull()
     expect(revertMessage('0xdeadbeef')).toBeNull()

@@ -47,6 +47,8 @@ const COUNTER: Record<Hex, Hex> = { [T1]: K1, [T2]: K2 }
 const ENTRY_AND_K1: Record<Hex, Hex> = { ...ENTRY, [K1]: ENTRY[T1] }
 /** The vault's default curve in these tests: not 1, so a hardcoded curve would show. */
 const DEFAULT_CURVE = 7n
+/** The vault's minimum deposit in these tests, 13579's on 2026-12-06. */
+const MIN_DEPOSIT = parseEther('0.001')
 const DAY = 86_400n
 const NOW = 1_800_000_000n
 const ADMIN: Address = '0x9999999999999999999999999999999999999999'
@@ -111,7 +113,8 @@ const hash = (d: Delegation) => getDelegationHashOffchain(d).toLowerCase()
  * held, deposit previews from `curve`, fees in basis points of 10 000), the
  * DelegationManager's revocations, the enforcer's use flags, the voting
  * accounts' balances, the `(quest, best of, domain)` triples that exist, and
- * the shares each wallet holds, keyed `wallet:term`.
+ * the shares each wallet holds, keyed `wallet:term`, and the vault's minimum
+ * deposit.
  */
 function chainReads({
   curve = (assets: bigint) => assets,
@@ -120,6 +123,7 @@ function chainReads({
   disabled = new Set([hash(fRevoked)]),
   domainTriples = new Set<string>(),
   held = {} as Record<string, bigint>,
+  minDeposit = MIN_DEPOSIT,
   balances = {
     [va(A)]: parseEther('10'),
     [va(D)]: parseEther('0.2'),
@@ -139,7 +143,7 @@ function chainReads({
         case 'getVaultFees':
           return fees
         case 'getGeneralConfig':
-          return { feeDenominator: 10_000n }
+          return { feeDenominator: 10_000n, minDeposit }
         case 'previewDeposit':
           return [curve(a[2] as bigint), a[2]] // assets is the third argument
         case 'disabledDelegations':
@@ -422,5 +426,76 @@ describe('planDelegateVote: no deposit on the side opposite an owner’s positio
     const plan = await planDelegateVote(chainReads({ held: holds(C, K1) }), input({ carried: [usable[0]] }))
     expect(plan.casts[0].deposits.map((l) => l.termId)).toEqual([T1, T2])
     expect(plan.dropped).toEqual([])
+  })
+})
+
+describe('planDelegateVote: a carried line under the vault’s minimum deposit skips the voice (ADR 0026)', () => {
+  // the delegate's split 60/40, as on 13579 on 2026-12-06
+  const split = [
+    { termId: T1, assets: parseEther('0.006') },
+    { termId: T2, assets: parseEther('0.004') },
+  ]
+  const capped = (cap: string) => delegate(A, C, '0e', { capPerQuest: parseEther(cap) })
+
+  it('skips a voice whose scaled line falls under the minimum, with the minimum, and casts the others', async () => {
+    // cap 0.002: lines 0.0012 and 0.0008, the second under 0.001
+    const low = capped('0.002')
+    const plan = await planDelegateVote(chainReads(), input({ deposits: split, carried: [{ chain: [low], owner: A }, usable[1]] }))
+    expect(plan.notCast).toEqual([
+      { owner: A, delegationHash: getDelegationHashOffchain(low), reason: 'below-minimum', minDeposit: MIN_DEPOSIT },
+    ])
+    expect(plan.casts.map((c) => c.owner)).toEqual([D])
+    if (!plan.call) throw new Error('expected a call')
+    expect(executionsOf(plan.call.data).map((e) => e.root)).toEqual([va(D)])
+  })
+
+  it('never alters the split: no line dropped, raised or moved to fit the minimum', async () => {
+    const plan = await planDelegateVote(chainReads(), input({ deposits: split, carried: [{ chain: [capped('0.002')], owner: A }] }))
+    expect(plan.casts).toEqual([])
+    expect(plan.call).toBeNull()
+  })
+
+  it('casts a line equal to the minimum: the vault refuses only below it', async () => {
+    // cap 0.0025: lines 0.0015 and 0.001
+    const plan = await planDelegateVote(chainReads(), input({ deposits: split, carried: [{ chain: [capped('0.0025')], owner: A }] }))
+    expect(plan.notCast).toEqual([])
+    expect(plan.casts[0].deposits.map((l) => l.assets)).toEqual([parseEther('0.0015'), parseEther('0.001')])
+  })
+
+  it('skips the voice when the scaling rounds a line to nothing, rather than dropping the line', async () => {
+    const tiny = [{ termId: T1, assets: parseEther('1') }, { termId: T2, assets: 1n }]
+    const plan = await planDelegateVote(chainReads({ minDeposit: 1n }), input({ deposits: tiny, carried: [{ chain: [capped('0.5')], owner: A }] }))
+    expect(plan.notCast.map((n) => n.reason)).toEqual(['below-minimum'])
+  })
+
+  it('reads the minimum live: the same voice casts under a lower one', async () => {
+    const low = { chain: [capped('0.002')], owner: A }
+    const lower = await planDelegateVote(chainReads({ minDeposit: parseEther('0.0005') }), input({ deposits: split, carried: [low] }))
+    expect(lower.casts.map((c) => c.owner)).toEqual([A])
+    const higher = await planDelegateVote(chainReads({ minDeposit: parseEther('0.01') }), input({ deposits: split, carried: [low] }))
+    expect(higher.notCast).toEqual([
+      { owner: A, delegationHash: getDelegationHashOffchain(low.chain[0]), reason: 'below-minimum', minDeposit: parseEther('0.01') },
+    ])
+  })
+
+  it('leaves a skipped voice’s budget to the owner’s next delegation in the same call', async () => {
+    // D's budget is the split's 0.01: a low-cap voice skipped first spends none of it
+    const lowD = delegate(D, C, '0f', { capPerQuest: parseEther('0.002') })
+    const plan = await planDelegateVote(
+      chainReads({ balances: { [va(D)]: parseEther('0.01') } }),
+      input({ deposits: split, carried: [{ chain: [lowD], owner: D }, usable[1]] }),
+    )
+    expect(plan.notCast.map((n) => n.reason)).toEqual(['below-minimum'])
+    expect(plan.casts[0].deposits.map((l) => l.assets)).toEqual([parseEther('0.006'), parseEther('0.004')])
+  })
+
+  it('checks only the lines it casts: a line left out for a counter stake does not skip the voice', async () => {
+    // A holds AGAINST entry 2: the 0.0008 line on T2 is left out (ADR 0013), the 0.0012 line casts
+    const plan = await planDelegateVote(
+      chainReads({ held: { [`${A}:${K2}`]: 50n } }),
+      input({ deposits: split, carried: [{ chain: [capped('0.002')], owner: A }] }),
+    )
+    expect(plan.notCast).toEqual([])
+    expect(plan.casts[0].deposits.map((l) => [l.termId, l.assets])).toEqual([[T1, parseEther('0.0012')]])
   })
 })

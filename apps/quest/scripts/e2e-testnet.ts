@@ -510,7 +510,7 @@ async function signAndPublish(s: Signer, unsigned: Parameters<typeof signDelegat
 async function revokeAll(s: Signer, delegations: SignedDelegation[], what: string): Promise<void> {
   const votingAccount = await votingAccountOf(s)
   const check = await preflightRevocation(client, { delegator: votingAccount, delegations })
-  if (!check.ok) throw new Error(`${s.name}: revocation refused: ${check.message} [${check.reason}]`)
+  if (!check.ok) throw new Error(`${s.name}: revocation refused: ${check.message} [${explain(check.reason)}]`)
   const userOperation = await buildRevocationUserOp(client, { chainId: CHAIN_ID, votingAccount, delegations })
   await runAccountOp(s, userOperation, what)
 }
@@ -977,7 +977,8 @@ const CTRL_CAP = parseEther('0.002')
  * The control delegates' own vote: entry A only. A carried line is the split
  * scaled to the cap, and the vault refuses a line under its `minDeposit`
  * (0.001 on 13579, `MultiVault_DepositBelowMinimumDeposit`): a 60/40 split at
- * this cap gives a 0.0008 line, which the planner does not catch (first run).
+ * this cap gives a 0.0008 line, which the planner now skips with its reason
+ * (ADR 0026).
  */
 const CTRL_OWN_VOTE = parseEther('0.006')
 /** A's own deposit after the delegates cast (14c), and the size of the forced redemptions. */
@@ -1280,8 +1281,8 @@ async function step14d({ Z }: ControlQuests, windows: Windows): Promise<void> {
   const forced = await forcedDeposit([toC], owner.address, Z, windows.Z, CTRL_DEPOSIT)
   if (!(await isDisabled(toC.hash))) {
     const check = await preflightCall(client, c.address, forced)
-    note(`simulation (eth_call from ${short(c.address)}): C casts A's voice on Z before the revocation: ${check.ok ? 'passes' : `reverts ${check.reason}`}`)
-    assert('before the revocation, C could cast A\'s voice on the unused quest Z', check.ok, check.ok ? '' : check.reason)
+    note(`simulation (eth_call from ${short(c.address)}): C casts A's voice on Z before the revocation: ${check.ok ? 'passes' : `reverts ${explain(check.reason)}`}`)
+    assert('before the revocation, C could cast A\'s voice on the unused quest Z', check.ok, check.ok ? '' : explain(check.reason))
     await revokeAll(owner, [toC], 'A revokes its collection delegation to C')
   } else note('the delegation to C was revoked in an earlier run')
   assert('A\'s delegation to C is disabled on chain', await isDisabled(toC.hash))

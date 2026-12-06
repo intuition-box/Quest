@@ -11,7 +11,9 @@ import { DELEGATE_CLOSES, DELEGATE_OPENS, questVoteEnforcerErrorsAbi } from './q
  * (selector 0xd76f6ff8) and `MultiVault_SlippageExceeded` when a floor is
  * missed (0x40a0e8d2), `MultiVault_HasCounterStake` when the receiver
  * holds the other side of the term (0x332c26cd), `MultiVault_RedeemerNotApproved`
- * when the voting account, approved for deposits only, tries to redeem (0x25d56e62).
+ * when the voting account, approved for deposits only, tries to redeem (0x25d56e62),
+ * `MultiVault_DepositBelowMinimumDeposit` when a line is under the vault's
+ * minimum deposit (0xe219a6cd, ADR 0026).
  */
 const revertAbi = [
   ...questVoteEnforcerErrorsAbi,
@@ -20,6 +22,7 @@ const revertAbi = [
     'error MultiVault_SlippageExceeded()',
     'error MultiVault_HasCounterStake()',
     'error MultiVault_RedeemerNotApproved()',
+    'error MultiVault_DepositBelowMinimumDeposit()',
     'error Error(string reason)',
     'error CannotUseADisabledDelegation()',
     'error AlreadyDisabled()',
@@ -139,6 +142,8 @@ const CUSTOM: Record<string, (args: readonly unknown[]) => string> = {
     'The voting account only deposits for its wallet: the wallet withdraws its own positions.',
   MultiVault_HasCounterStake: () =>
     'The voice’s owner holds the other side of this entry: it is withdrawn before this side is staked.',
+  MultiVault_DepositBelowMinimumDeposit: () =>
+    'A deposit in this vote is under the MultiVault’s minimum deposit: raise the cap or change the split.',
 }
 
 /** The user-facing cause of a revert, or null when its reason speaks for itself or is unknown. */
