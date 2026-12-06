@@ -57,3 +57,9 @@ per delegate, percentage and TRUST per quest).
    "Voices I carry" (delegations and relays I received: owner, domain, cap per quest, budget
    left). Receiving needs no signature and no opt-in; the second section is read-only and is
    how a delegate knows it has voices to cast in phase 2.
+7. A third section, "History": the existing `ActivityFeed` / `useActivityFeed` filtered on the
+   wallet (a small `account` filter added beside `questId`). Delegated deposits land on the
+   wallet (`receiver = wallet`), so the feed already holds both the wallet's own votes and those
+   its delegates cast; those get "cast by <delegate>", read from `RedeemedDelegation`. No new
+   account page.
+
