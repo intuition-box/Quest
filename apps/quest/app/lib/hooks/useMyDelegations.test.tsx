@@ -1,15 +1,16 @@
+import { ROOT_AUTHORITY } from '@metamask/smart-accounts-kit'
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { encodeAbiParameters, encodeEventTopics, parseEther, zeroAddress, type Log } from 'viem'
+import { encodeAbiParameters, encodeEventTopics, getAddress, parseEther, zeroAddress, type Log } from 'viem'
 import { entryPoint07Abi } from 'viem/account-abstraction'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { accountUserOpHash } from '@lib/delegation/account-operation'
-import { buildRelay } from '@lib/delegation/delegations'
+import { buildRelay, delegationTerms } from '@lib/delegation/delegations'
 import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
 import { FRAMEWORK } from '@lib/delegation/framework'
-import { encodePublication } from '@lib/delegation/publication'
+import { decodePublication, encodePublication } from '@lib/delegation/publication'
 import type { QuestVoteEnforcerConfig } from '@lib/delegation/quest-vote-enforcer'
-import { buildRevocationUserOp } from '@lib/delegation/revocation'
+import { buildRevocationUserOp, buildRevokeRelayCall } from '@lib/delegation/revocation'
 import { signDelegation, type SignedDelegation } from '@lib/delegation/signing'
 import { deriveVotingAccount } from '@lib/delegation/voting-account'
 import { INTUITION } from '@lib/intuition/network'
@@ -22,6 +23,7 @@ import {
   OTHER,
   OWNER,
   publishDelegation,
+  publishRelay,
   resetNet,
   walletClientFor,
   wrapper,
@@ -68,7 +70,8 @@ const opSucceeded = async (delegations: SignedDelegation[]) => {
 
 const loaded = async () => {
   const hook = renderHook(() => useMyDelegations(), { wrapper: wrapper() })
-  await waitFor(() => expect(hook.result.current.data).toBeDefined())
+  await waitFor(() => expect(hook.result.current.error ?? hook.result.current.data).toBeDefined())
+  if (hook.result.current.error) throw hook.result.current.error
   return hook
 }
 
@@ -177,3 +180,109 @@ describe('useMyDelegations: the delegations a wallet gives (spec/plan/profile.md
     expect(net.sent.map((s) => s.to)).toEqual([FRAMEWORK.entryPoint])
   })
 })
+
+/** The relays the hook pinned, decoded from each pinned Thing's description. */
+const pinnedRelays = () =>
+  net.pinned.flatMap((thing) => {
+    const publication = decodePublication((thing as { description: string }).description) // the pin mock records the Thing pinned
+    return publication && publication.delegation.authority.toLowerCase() !== ROOT_AUTHORITY.toLowerCase() ? [publication.delegation] : []
+  })
+
+describe('useMyDelegations: passing on the voices the wallet carries (ADR 0017)', () => {
+  it('reads the live relays the wallet signed and the voices it carries', async () => {
+    const carried = await publishDelegation(config, OTHER, OWNER.address, { cap: parseEther('4') })
+    const relay = await publishRelay(config, OWNER, carried, DELEGATE.address, { cap: parseEther('1') })
+    const { result } = await loaded()
+    const data = result.current.data
+    if (data?.kind !== 'found') throw new Error('not found')
+    expect(data.relays.map((r) => [r.hash, r.parent, r.delegate, r.cap])).toEqual([[relay.hash, carried.hash, DELEGATE.address, parseEther('1')]])
+    expect(data.voices.map((v) => [v.hash, v.owner])).toEqual([[carried.hash, OTHER.address]])
+  })
+
+  it('saving signs one relay per delegate and carried voice, from the wallet, at carried cap × share, each published', async () => {
+    funded()
+    const carried = await publishDelegation(config, OTHER, OWNER.address, { cap: parseEther('10'), domainId: QUEST })
+    const THIRD = getAddress('0x3333333333333333333333333333333333333333')
+    const { result } = await loaded()
+    await act(() =>
+      result.current.save({
+        total: parseEther('2'),
+        rows: [
+          { delegate: DELEGATE.address, percent: 70, domainId: config.collectionId },
+          { delegate: THIRD, percent: 30, domainId: config.collectionId },
+        ],
+      }),
+    )
+    expect(net.pinned).toHaveLength(4)
+    expect(pinnedRelays().map((r) => [r.delegator, r.delegate, r.authority, delegationTerms(r, config)?.domainId, delegationTerms(r, config)?.capPerQuest])).toEqual([
+      [OWNER.address, DELEGATE.address, carried.hash, QUEST, parseEther('7')],
+      [OWNER.address, THIRD, carried.hash, QUEST, parseEther('3')],
+    ])
+  })
+
+  it('a changed split revokes the changed relay from the wallet, then signs the new one', async () => {
+    funded()
+    const carried = await publishDelegation(config, OTHER, OWNER.address, { cap: parseEther('10') })
+    const given = await publishDelegation(config, OWNER, DELEGATE.address, { cap: parseEther('1') })
+    const old = await publishRelay(config, OWNER, carried, DELEGATE.address, { cap: parseEther('10') })
+    const THIRD = getAddress('0x3333333333333333333333333333333333333333')
+    await opSucceeded([given])
+    const { result } = await loaded()
+    await act(() =>
+      result.current.save({
+        total: parseEther('1'),
+        rows: [
+          { delegate: DELEGATE.address, percent: 50, domainId: config.collectionId, current: given.hash },
+          { delegate: THIRD, percent: 50, domainId: config.collectionId },
+        ],
+      }),
+    )
+    // the account's revocation (handleOps), then the relay's disableDelegation from the wallet
+    expect(net.sent[0].to).toBe(FRAMEWORK.entryPoint)
+    expect(net.sent[1]).toMatchObject({ to: FRAMEWORK.delegationManager, data: buildRevokeRelayCall({ carrierWallet: OWNER.address, relay: old }).data })
+    expect(pinnedRelays().map((r) => [r.delegate, delegationTerms(r, config)?.capPerQuest])).toEqual([
+      [DELEGATE.address, parseEther('5')],
+      [THIRD, parseEther('5')],
+    ])
+  })
+
+  it('refuses before any popup a relay to anyone already in the voice’s chain', async () => {
+    funded()
+    const given = await publishDelegation(config, OWNER, DELEGATE.address, { cap: parseEther('1') })
+    const carried = await publishDelegation(config, OTHER, DELEGATE.address)
+    const relayed = await publishRelay(config, DELEGATE, carried, OWNER.address)
+    const { result } = await loaded()
+    const reason = `${DELEGATE.address} already carries ${OTHER.address}’s voice that you carry: passing it on would close a loop.`
+    expect(result.current.passOnPlan(relayed.hash)).toEqual({ kind: 'invalid', reason })
+    await expect(result.current.passOn(relayed.hash)).rejects.toThrow(reason)
+    await expect(
+      result.current.save({ total: parseEther('1'), rows: [{ delegate: DELEGATE.address, percent: 100, domainId: config.collectionId, current: given.hash }] }),
+    ).rejects.toThrow(reason)
+    expect(net.sent).toEqual([])
+    expect(net.pinned).toEqual([])
+  })
+
+  it('a voice received later is passed on at the current shares, one signature per delegate', async () => {
+    funded()
+    await publishDelegation(config, OWNER, DELEGATE.address, { cap: parseEther('3') })
+    const carried = await publishDelegation(config, OTHER, OWNER.address, { cap: parseEther('2') })
+    const { result } = await loaded()
+    const plan = result.current.passOnPlan(carried.hash)
+    expect(plan).toMatchObject({ kind: 'ok', revoke: [], sign: [{ delegate: DELEGATE.address, cap: parseEther('2') }] })
+    await act(() => result.current.passOn(carried.hash))
+    expect(pinnedRelays().map((r) => [r.delegate, r.authority])).toEqual([[DELEGATE.address, carried.hash]])
+  })
+
+  it('has nothing to pass on without a delegate, or once every delegate has its relay', async () => {
+    const carried = await publishDelegation(config, OTHER, OWNER.address, { cap: parseEther('2') })
+    const first = await loaded()
+    expect(first.result.current.passOnPlan(carried.hash)).toBeNull()
+    first.unmount()
+
+    await publishDelegation(config, OWNER, DELEGATE.address, { cap: parseEther('3') })
+    await publishRelay(config, OWNER, carried, DELEGATE.address)
+    const { result } = await loaded()
+    expect(result.current.passOnPlan(carried.hash)).toEqual({ kind: 'ok', revoke: [], sign: [] })
+  })
+})
+
