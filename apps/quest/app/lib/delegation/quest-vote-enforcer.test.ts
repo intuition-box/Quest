@@ -65,7 +65,14 @@ describe('questVoteEnforcerDeployment: the per-chain manifest (ADR 0014)', () =>
       kind: 'deployed',
       config: { ...config, enforcer: getAddress(ENFORCER) },
       deployBlock: 123n,
+      publisher: null,
     })
+  })
+
+  it('reads the Quest publisher’s wallet, checksummed, when the manifest names one (ADR 0027)', () => {
+    const result = load({ 13579: { ...manifest, publisher: '0x0bca5bd498d089e4585c6e2d02dd73aaae28a234' } })
+    expect(result).toMatchObject({ kind: 'deployed', publisher: '0x0bCA5Bd498d089e4585c6e2D02dD73AAaE28A234' })
+    expect(load({ 13579: { ...manifest, publisher: '0x0000000000000000000000000000000000000000' } }).kind).toBe('invalid')
   })
 
   it('keeps fields the deployment adds (block, owner, admins) out of the config', () => {

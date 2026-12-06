@@ -5,6 +5,7 @@ import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from '@consts/general'
 import { LOW_BALANCE_CASTS } from '@lib/delegation/delegate-split'
 import type { SetupStep } from '@lib/delegation/voting-account'
 import { INTUITION } from '@lib/intuition'
+import { useBrowserKey } from '@lib/hooks/useBrowserKey'
 import type { DelegationBudget } from '@lib/hooks/useDelegationBudget'
 import type { useVotingAccount } from '@lib/hooks/useVotingAccount'
 import { formatEther, parseEther } from 'viem'
@@ -144,6 +145,39 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
  * three steps, resumed from chain state, then its balance, the casts it covers
  * at the total per quest, the low-balance alert, top-up and withdrawal.
  */
+/**
+ * "Sign in this browser" (ADR 0028): a key this browser keeps, registered as a
+ * second signer of the voting account, signs delegations and revocations with
+ * no wallet popup. Turning it on asks the wallet once (a signature, then a
+ * transaction); turning it off asks for one transaction.
+ */
+function BrowserKeyControl() {
+  const { state, isLoading, error, enable, remove } = useBrowserKey()
+  if (isLoading) return null
+  if (error) return <p className="mt-3 text-sm text-white/50">This browser’s signing key couldn’t be read: {error.message}</p>
+  if (!state) return null
+  const active = state.kind === 'active'
+  return (
+    <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.02] p-3">
+      <div className="text-sm font-medium text-white/90">
+        {active ? 'This browser signs for your voting account' : 'Sign in this browser'}
+      </div>
+      <p className="mt-1 max-w-[62ch] text-xs leading-relaxed text-white/55">
+        {active
+          ? 'Delegations and revocations are signed here, with no wallet popup. The key never leaves this browser and can’t be copied out of it. It can spend your voting account’s balance, never your positions: keep the balance to what your delegates need. Remove it on a shared computer.'
+          : 'Let this browser sign your delegations and revocations, so saving delegates needs no wallet popup. Your wallet registers a key this browser keeps and can’t export: once, a signature then a transaction. The key can spend your voting account’s balance, never your positions; your wallet can remove it at any time.'}
+      </p>
+      {state.kind === 'unregistered' && (
+        <p className="mt-1 text-xs text-amber-400">This browser keeps a key your voting account no longer accepts: turn it on again or remove it.</p>
+      )}
+      <div className="flex flex-wrap gap-x-6">
+        {!active && <ActionForm cta="Sign in this browser" action={enable} />}
+        {state.kind !== 'none' && <ActionForm cta="Remove this browser’s key" action={remove} />}
+      </div>
+    </div>
+  )
+}
+
 export function VotingAccountSetup({ hook, budget }: { hook: VotingAccountHook; budget: DelegationBudget | null }) {
   const { status } = hook
 
@@ -209,6 +243,8 @@ export function VotingAccountSetup({ hook, budget }: { hook: VotingAccountHook; 
           your delegates can keep voting for you.
         </p>
       )}
+
+      {ready && <BrowserKeyControl />}
 
       {ready ? (
         <div className="mt-2 flex flex-wrap gap-x-10">

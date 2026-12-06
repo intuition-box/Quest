@@ -139,8 +139,13 @@ const previewAbi = parseAbi([
   'function previewTripleCreate(bytes32 termId, uint256 assets) view returns (uint256 shares, uint256 assetsAfterFixedFees, uint256 assetsAfterFees)',
 ])
 
+/** What each publishing call creates, in the order of `calls`. */
+export type PublishPart =
+  | { kind: 'atoms'; atoms: Array<'delegation' | 'account'> }
+  | { kind: 'triple' }
+
 export type PublishPlan =
-  | { kind: 'ready'; calls: WalletCall[]; delegationAtomId: Hex; tripleId: Hex }
+  | { kind: 'ready'; calls: WalletCall[]; parts: PublishPart[]; delegationAtomId: Hex; tripleId: Hex }
   | { kind: 'pin-failed'; reason: string }
 
 /**
@@ -156,12 +161,15 @@ export async function preparePublication({
   multivault,
   predicateId,
   publication,
+  stake = 0n,
 }: {
   client: Pick<PublicClient, 'readContract'>
   pin: PinThing
   multivault: Address
   predicateId: Hex
   publication: Publication
+  /** Deposited on the triple on top of its cost, so its creator holds a position (the Quest publisher, ADR 0027). */
+  stake?: bigint
 }): Promise<PublishPlan> {
   const thing = encodePublication(publication)
   let uri: string
@@ -198,11 +206,16 @@ export async function preparePublication({
     await client.readContract({ ...preview, functionName: 'previewAtomCreate', args: [id, atomCost] })
   }
   if (!tripleExists) {
-    await client.readContract({ ...preview, functionName: 'previewTripleCreate', args: [tripleId, tripleCost] })
+    await client.readContract({ ...preview, functionName: 'previewTripleCreate', args: [tripleId, tripleCost + stake] })
   }
 
   const calls: WalletCall[] = []
+  const parts: PublishPart[] = []
   if (missing.length > 0) {
+    parts.push({
+      kind: 'atoms',
+      atoms: (['delegation', 'account'] as const).filter((_, i) => ![delegationExists, accountExists][i]),
+    })
     calls.push({
       to: multivault,
       data: encodeFunctionData({
@@ -214,15 +227,16 @@ export async function preparePublication({
     })
   }
   if (!tripleExists) {
+    parts.push({ kind: 'triple' })
     calls.push({
       to: multivault,
       data: encodeFunctionData({
         abi: multivaultV2Abi,
         functionName: 'createTriples',
-        args: [[delegationAtomId], [predicateId], [accountAtomId], [tripleCost]],
+        args: [[delegationAtomId], [predicateId], [accountAtomId], [tripleCost + stake]],
       }),
-      value: tripleCost,
+      value: tripleCost + stake,
     })
   }
-  return { kind: 'ready', calls, delegationAtomId, tripleId }
+  return { kind: 'ready', calls, parts, delegationAtomId, tripleId }
 }

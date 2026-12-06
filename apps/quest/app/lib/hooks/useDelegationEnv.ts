@@ -3,6 +3,7 @@ import { useCallback, useMemo } from 'react'
 import { accountOpOutcome, accountUserOpHash, buildHandleOpsCall, signAccountUserOp } from '@lib/delegation/account-operation'
 import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
 import { resolveDelegatesTo } from '@lib/delegation/publication'
+import { signAccountUserOpWithKey, type BrowserKey } from '@lib/delegation/browser-key'
 import type { PublishedContext } from '@lib/delegation/published-delegations'
 import { delegationClient } from '@lib/delegation/rpc-client'
 import { preflightCall } from '@lib/delegation/vote'
@@ -47,6 +48,9 @@ const named = (error: unknown): never => {
   throw cause ? new Error(cause) : error
 }
 
+/** Progress of one transaction: its wallet popup is about to open, then it was broadcast. */
+export type TxProgress = { prompt?: () => void; submitted?: (hash: Hex) => void }
+
 /** The context of the published-delegation reads, once the `delegates to` predicate is resolved. */
 export type Published =
   | { kind: 'found'; ctx: PublishedContext }
@@ -71,7 +75,7 @@ export function useDelegationEnv() {
     if (predicate.kind === 'predicate-missing') return predicate
     return {
       kind: 'found',
-      ctx: { gql: indexerRequest, client, config: deployment.config, predicateId: predicate.predicateId },
+      ctx: { gql: indexerRequest, client, config: deployment.config, predicateId: predicate.predicateId, publisher: deployment.publisher },
     }
   }, [client, deployment])
 
@@ -89,10 +93,15 @@ export function useDelegationEnv() {
 
   /** Simulates the call from the wallet, sends it and waits; a revert carries its reason. */
   const send = useCallback(
-    async (call: WalletCall & { gas?: bigint }): Promise<{ hash: Hex; receipt: TransactionReceipt }> => {
+    async (
+      call: WalletCall & { gas?: bigint },
+      /** Progress: the wallet popup is about to open, then the transaction was broadcast. */
+      on?: TxProgress,
+    ): Promise<{ hash: Hex; receipt: TransactionReceipt }> => {
       const { wallet: from, client: c, walletClient } = await ready()
       const check = await preflightCall(c, from, call)
       if (!check.ok) throw new Error(check.message)
+      on?.prompt?.()
       const hash = await walletClient
         .sendTransaction({
           account: walletClient.account,
@@ -103,6 +112,7 @@ export function useDelegationEnv() {
           gas: call.gas,
         })
         .catch(named)
+      on?.submitted?.(hash)
       const receipt = await c.waitForTransactionReceipt({ hash })
       if (receipt.status !== 'success') throw new Error(`Transaction reverted: ${hash}`)
       return { hash, receipt }
@@ -117,10 +127,22 @@ export function useDelegationEnv() {
    * from the EntryPoint's events.
    */
   const runAccountOp = useCallback(
-    async (userOperation: UserOperation<'0.7'>): Promise<Hex> => {
-      const { wallet: beneficiary, walletClient } = await ready()
-      const signed = await signAccountUserOp(walletClient, { chainId: DELEGATION_CHAIN_ID, userOperation }).catch(named)
-      const { hash, receipt } = await send(buildHandleOpsCall({ userOperation: signed, beneficiary }))
+    async (
+      userOperation: UserOperation<'0.7'>,
+      /** Progress: the signature popup, then the `handleOps` transaction's. */
+      on?: { signature?: () => void } & TxProgress,
+      /** This browser's key signs instead of the wallet: no signature popup (ADR 0028). */
+      key?: BrowserKey | null,
+    ): Promise<Hex> => {
+      const { wallet: beneficiary, client: c, walletClient } = await ready()
+      let signed: UserOperation<'0.7'>
+      if (key) {
+        signed = await signAccountUserOpWithKey(c, key, userOperation)
+      } else {
+        on?.signature?.()
+        signed = await signAccountUserOp(walletClient, { chainId: DELEGATION_CHAIN_ID, userOperation }).catch(named)
+      }
+      const { hash, receipt } = await send(buildHandleOpsCall({ userOperation: signed, beneficiary }), on)
       const outcome = accountOpOutcome(receipt.logs, accountUserOpHash(DELEGATION_CHAIN_ID, signed))
       if (!outcome.ok) throw new Error(outcome.message)
       return hash

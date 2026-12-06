@@ -50,7 +50,13 @@ export type QuestVoteEnforcerConfig = {
 
 export type EnforcerDeployment =
   /** `deployBlock`: where the delegation log scans start; nothing of ours predates the enforcer. */
-  | { kind: 'deployed'; config: QuestVoteEnforcerConfig; deployBlock: bigint }
+  | {
+      kind: 'deployed'
+      config: QuestVoteEnforcerConfig
+      deployBlock: bigint
+      /** The Quest publisher's wallet (ADR 0027): it shares signed delegations on the graph; null where there is none. */
+      publisher: Address | null
+    }
   | { kind: 'not-deployed'; chainId: number }
   | { kind: 'invalid'; chainId: number; reason: string }
 
@@ -81,6 +87,7 @@ const enforcerManifestSchema = z.object({
   startsOnId: termId,
   endsOnId: termId,
   deployBlock: z.number().int().nonnegative(),
+  publisher: nonZeroAddress.optional(),
 })
 
 /**
@@ -116,6 +123,7 @@ export function questVoteEnforcerDeployment(
       endsOnId: m.endsOnId,
     },
     deployBlock: BigInt(m.deployBlock),
+    publisher: m.publisher ?? null,
   }
 }
 

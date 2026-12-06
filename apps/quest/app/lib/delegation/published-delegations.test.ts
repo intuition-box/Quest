@@ -52,7 +52,15 @@ const walletOf = (account: typeof A) =>
 const atomOf = (wallet: Address) => keccak256(stringToHex(getAddress(wallet)))
 
 /** One triple `(delegation, delegates to, account)` as the indexer holds it. */
-type Row = { tripleId: Hex; createdAt: string; creator: Address; account: Address; description: string | null }
+type Row = {
+  tripleId: Hex
+  createdAt: string
+  creator: Address
+  account: Address
+  description: string | null
+  /** Wallets holding a position on the triple. */
+  holders: Address[]
+}
 
 let rowCount = 0
 const row = (
@@ -62,8 +70,10 @@ const row = (
     at,
     account = delegation.delegate,
     chainId = CHAIN,
-  }: { creator: Address; at: string; account?: Address; chainId?: number },
+    holders = [],
+  }: { creator: Address; at: string; account?: Address; chainId?: number; holders?: Address[] },
 ): Row => ({
+  holders,
   tripleId: `0x${(++rowCount).toString(16).padStart(64, '0')}`,
   createdAt: at,
   creator,
@@ -71,26 +81,43 @@ const row = (
   description: encodePublication({ chainId, delegation }).description,
 })
 
+/** The documents' only filters: predicate, object, creator, a description pattern, and `_or` of them. */
+type Where = {
+  predicate_id?: { _eq: string }
+  object_id?: { _eq: string }
+  creator_id?: { _eq: string }
+  subject?: { value: { thing: { description: { _ilike: string } } } }
+  _or?: Where[]
+}
+
+const matches = (r: Row, where: Where): boolean => {
+  if (where.object_id && atomOf(r.account) !== where.object_id._eq) return false
+  if (where.creator_id && r.creator !== where.creator_id._eq) return false
+  if (where.subject) {
+    // `%text%`, in any case
+    const text = where.subject.value.thing.description._ilike.replaceAll('%', '').toLowerCase()
+    if (!r.description?.toLowerCase().includes(text)) return false
+  }
+  return !where._or || where._or.some((w) => matches(r, w))
+}
+
 /**
  * The indexer at the network boundary: the published triples, filtered as
- * the query asks (predicate, object or creator), newest first.
+ * the query asks, newest first, with the Quest publisher's position if any.
  */
 const indexer = (rows: Row[]) => {
   const gql: GraphqlRequest = async (_query, variables) => {
-    const where = variables.where as {
-      predicate_id: { _eq: string }
-      object_id?: { _eq: string }
-      creator_id?: { _eq: string }
-    } // the documents' only filters
-    expect(where.predicate_id._eq).toBe(PREDICATE)
+    const where = variables.where as Where
+    expect(where.predicate_id?._eq).toBe(PREDICATE)
+    const publisher = variables.publisher as Address
     const triples = rows
-      .filter((r) => !where.object_id || atomOf(r.account) === where.object_id._eq)
-      .filter((r) => !where.creator_id || r.creator === where.creator_id._eq)
+      .filter((r) => matches(r, where))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map((r) => ({
         term_id: r.tripleId,
         created_at: r.createdAt,
         creator_id: r.creator,
+        positions: r.holders.includes(publisher) ? [{ shares: '1000000000000000' }] : [],
         subject: { value: { thing: r.description === null ? null : { description: r.description } } },
         object: { data: r.account },
       }))
@@ -174,12 +201,16 @@ const T1 = '2026-12-05T10:00:00+00:00'
 const T2 = '2026-12-05T11:00:00+00:00'
 const T3 = '2026-12-05T12:00:00+00:00'
 
-const ctx = (rows: Row[], disabled: Hex[] = []) => ({
+const ctx = (rows: Row[], disabled: Hex[] = [], publisher: Address | null = null) => ({
   gql: indexer(rows),
   client: chainReads({ owners, disabled }),
   config: CONFIG,
   predicateId: PREDICATE,
+  publisher,
 })
+
+// The Quest publisher (ADR 0027): a wallet with no delegation of its own.
+const PUBLISHER = getAddress('0x0bCA5Bd498d089e4585c6e2D02dD73AAaE28A234')
 
 describe('findCarried', () => {
   it('finds a delegation given to the wallet, verified, with its owner and chain', async () => {
@@ -257,5 +288,57 @@ describe('delegationEdges', () => {
       { from: B.address, to: C.address },
     ])
     expect(findCycle(edges, { from: C.address, to: A.address })).toEqual({ cycle: true, path: [C.address, A.address, C.address] })
+  })
+})
+
+describe('the Quest publisher (ADR 0027)', () => {
+  it('counts what it published like the signer’s own, while it holds a position', async () => {
+    const r = row(aToC, { creator: PUBLISHER, at: T1, holders: [PUBLISHER] })
+    expect(await findCarried(ctx([r], [], PUBLISHER), C.address)).toEqual([
+      { usable: true, tripleId: r.tripleId, publishedAt: T1, delegate: C.address, owner: A.address, chain: [aToC] },
+    ])
+  })
+
+  it('stops counting it once the publisher withdrew its position', async () => {
+    const r = row(aToC, { creator: PUBLISHER, at: T1 })
+    expect(await findCarried(ctx([r], [], PUBLISHER), C.address)).toEqual([
+      { usable: false, tripleId: r.tripleId, publishedAt: T1, delegate: C.address, fault: { kind: 'withdrawn' } },
+    ])
+  })
+
+  it('is a third party like any other where the deployment names no publisher', async () => {
+    const r = row(aToC, { creator: PUBLISHER, at: T1, holders: [PUBLISHER] })
+    const [found] = await findCarried(ctx([r]), C.address)
+    expect(found).toMatchObject({ usable: false, fault: { kind: 'not-published-by-signer', publisher: PUBLISHER, signer: A.address } })
+  })
+
+  it('rebuilds a relay’s chain from a parent the publisher published', async () => {
+    const parent = row(aToB, { creator: PUBLISHER, at: T1, holders: [PUBLISHER] })
+    const relay = row(bToC, { creator: PUBLISHER, at: T2, holders: [PUBLISHER] })
+    expect(await findCarried(ctx([parent, relay], [], PUBLISHER), C.address)).toEqual([
+      { usable: true, tripleId: relay.tripleId, publishedAt: T2, delegate: C.address, owner: A.address, chain: [bToC, aToB] },
+    ])
+  })
+
+  it('lists under the signer what the publisher published for it, and nothing another wallet signed', async () => {
+    const mine = row(aToB, { creator: PUBLISHER, at: T1, holders: [PUBLISHER] })
+    const own = row(aToD, { creator: A.address, at: T2 })
+    const theirs = row(cToD, { creator: PUBLISHER, at: T3, holders: [PUBLISHER] })
+    const listed = await listPublishedBy(ctx([mine, own, theirs], [], PUBLISHER), A.address)
+    expect(listed.map((p) => p.tripleId)).toEqual([own.tripleId, mine.tripleId])
+    expect(listed.every((p) => p.usable)).toBe(true)
+    // the relay B signed, which names A's wallet in its terms, is B's
+    const relay = row(bToC, { creator: PUBLISHER, at: T3, holders: [PUBLISHER] })
+    expect((await listPublishedBy(ctx([mine, relay], [], PUBLISHER), B.address)).map((p) => p.tripleId)).toEqual([relay.tripleId])
+  })
+
+  it('draws the cycle graph’s edges from the signer, never from the publisher', async () => {
+    const rows = [row(aToB, { creator: PUBLISHER, at: T1, holders: [PUBLISHER] }), row(bToC, { creator: PUBLISHER, at: T2, holders: [PUBLISHER] })]
+    expect(await delegationEdges(ctx(rows, [], PUBLISHER))).toEqual(
+      expect.arrayContaining([
+        { from: A.address, to: B.address },
+        { from: B.address, to: C.address },
+      ]),
+    )
   })
 })
