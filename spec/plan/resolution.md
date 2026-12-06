@@ -1,7 +1,7 @@
 # The resolution script
 
-Status: plan, decided 2026-12-06, to build. Part of [quest-delegation.md](quest-delegation.md);
-decisions in ADRs 0007, 0015.
+Status: plan, decided 2026-12-06, built (step 7; choices in ADR 0022, accepted). Part of
+[quest-delegation.md](quest-delegation.md); decisions in ADRs 0007, 0015, 0022.
 
 ## Goal
 
@@ -25,3 +25,8 @@ sent.
 3. The JSON shows, for each member, the part of its position cast by a delegate (from
    `RedeemedDelegation` and `DelegationUsed` of the canonical DelegationManager, ADR 0008). In the
    app, the profile page's history already shows "cast by".
+
+## Built
+
+`bun run resolve <questTermId>` in `apps/quest` (`scripts/resolve-quest.ts`), output
+`resolutions/<chainId>/<questTermId>.json`. Details and open choices: ADR 0022.

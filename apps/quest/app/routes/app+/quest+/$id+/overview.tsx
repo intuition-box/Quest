@@ -5,6 +5,7 @@ import { Skeleton } from '@0xintuition/buildproof_ui'
 
 import { SimpleQuestInfo } from '@components/quest/SimpleQuestInfo'
 import { Countdown } from '@components/quest/Countdown'
+import { QuestPhaseNote } from '@components/quest/QuestPhaseNote'
 import { ProposalSupport } from '@components/quest/ProposalSupport'
 import { SubmitEntry } from '@components/quest/SubmitEntry'
 import { questSchedule, useQuestAtom } from '@lib/hooks/useQuests'
@@ -32,7 +33,7 @@ export default function Overview() {
   const { atom, ipfs } = useQuestAtom(id)
   // re-evaluated when the countdown ends, so the page flips to "live"
   const [, setTick] = useState(0)
-  const { status, start } = questSchedule(atom?.as_subject_triples)
+  const { status, start, end, timeZone } = questSchedule(atom?.as_subject_triples)
   const { triplesData, loading, error } = useQuestTriples({
     questId: id || '',
     userAddress,
@@ -92,6 +93,9 @@ export default function Overview() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-white/55">
                 {STATUS_LINE[status]}
+                {status === 'ongoing' && timeZone === 'UTC' && start && end && (
+                  <> <QuestPhaseNote start={start} end={end} /></>
+                )}
               </p>
               <div className="flex items-center gap-5">
                 {ipfs?.url && (

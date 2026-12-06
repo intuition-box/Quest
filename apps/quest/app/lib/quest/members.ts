@@ -14,12 +14,9 @@ import { hashDataToIPFS } from '@lib/utils/ipfs-utils'
 import { useCallback } from 'react'
 import { getAddress, type Hex } from 'viem'
 
-/** Every membership claim: (account, is member of, intuition.box), from anyone. */
-export const MEMBERSHIP_WHERE = {
-  predicate: { label: { _in: MEMBER_PREDICATES } },
-  object: { label: { _in: MEMBER_ORGS } },
-  subject: { type: { _eq: 'Account' } },
-}
+import { MEMBERSHIP_WHERE } from './membership'
+
+export { MEMBERSHIP_WHERE }
 
 /** Membership claims with stakes (and the visitor's own positions), for voting. */
 export function useMembershipClaims(userAddress?: string) {

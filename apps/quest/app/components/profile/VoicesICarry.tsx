@@ -1,0 +1,128 @@
+import { addressGradient, shortAddress } from '@components/quest/AccountPicker'
+import { TxError, useTxAction } from '@components/quest/forms'
+import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from '@consts/general'
+import { relayCost, skippedLine, type RelayChanges } from '@lib/delegation/relay-plan'
+import type { useCarriedVoices } from '@lib/hooks/useCarriedVoices'
+import { formatEther, type Address, type Hex } from 'viem'
+
+const fmt = (wei: bigint) => `${Number(formatEther(wei)).toFixed(4).replace(/\.?0+$/, '')} ${CURRENCY_SYMBOL}`
+
+const pillCls =
+  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-50'
+
+/**
+ * "Pass on to my delegates" on a voice not yet passed on to the wallet's
+ * current delegates (ADR 0017): one signature per missing relay. Nothing
+ * without a delegate or once every delegate has its relay; a relay that
+ * would loop back or whose cap rounds to zero is skipped, and the row says why (ADR 0018).
+ */
+function PassOn({ owner, plan, run }: { owner: Address; plan: RelayChanges | null; run: () => Promise<void> }) {
+  const { state, run: start } = useTxAction()
+  if (!plan) return null
+  if (plan.skipped.length > 0) {
+    return <p className="mt-3 text-xs text-amber-400">{skippedLine(plan.skipped[0], shortAddress)}</p>
+  }
+  if (plan.sign.length === 0) return null
+  const { signatures, transactions } = relayCost(plan)
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-white/5 pt-3">
+      <button
+        type="button"
+        className={pillCls}
+        disabled={state.kind === 'busy'}
+        onClick={() => start(run)}
+        aria-label={state.kind === 'busy' ? undefined : `Pass on to my delegates: ${owner}’s voice`}
+      >
+        {state.kind === 'busy' ? 'Confirm in your wallet…' : 'Pass on to my delegates'}
+      </button>
+      <span className="text-xs text-white/45">
+        <span className="font-mono tabular-nums">{signatures}</span> {signatures === 1 ? 'signature' : 'signatures'} at
+        your current shares, then up to <span className="font-mono tabular-nums">{transactions}</span>{' '}
+        {transactions === 1 ? 'transaction' : 'transactions'}
+        {plan.revoke.length > 0 && `, revoking ${plan.revoke.length} outdated ${plan.revoke.length === 1 ? 'relay' : 'relays'} first`}.
+        Until then you cast it yourself.
+      </span>
+      {state.kind === 'error' && <TxError message={state.message} />}
+    </div>
+  )
+}
+
+/**
+ * "Voices I carry" (spec/plan/profile.md "Decided" 6 and 8): the delegations
+ * and relays the wallet received, with owner, domain, cap per quest and the
+ * budget left. It is how a delegate knows it has voices to cast in the
+ * delegation window. Receiving needs no signature; a voice not yet passed on
+ * to the wallet's delegates offers to pass it on (ADR 0017).
+ */
+export function VoicesICarry({
+  hook,
+  domainLabel,
+  passOnPlan,
+  passOn,
+}: {
+  hook: ReturnType<typeof useCarriedVoices>
+  domainLabel: (id: Hex) => string
+  /** The relays passing a voice on would sign, null without a delegate (`useMyDelegations`). */
+  passOnPlan: (hash: Hex) => RelayChanges | null
+  passOn: (hash: Hex) => Promise<void>
+}) {
+  const { data, error } = hook
+  if (error) {
+    return (
+      <p role="alert" className="text-sm text-ib-red">
+        The voices you carry couldn’t be read: {(error instanceof Error ? error.message : String(error)).split('\n')[0]}
+      </p>
+    )
+  }
+  if (!data) return <p className="text-sm text-white/50">Loading the voices you carry…</p>
+  if (data.kind === 'predicate-missing' || data.voices.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-white/10 px-5 py-6 text-center text-sm text-white/55">
+        Nobody has delegated their voice to you yet. When someone does, it shows here, and you cast it on each quest
+        while delegates vote (from the quest’s start + 3 days to its end − 1 day).
+      </p>
+    )
+  }
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2">
+      {data.voices.map((v) => (
+        <li key={v.hash} className="rounded-xl border border-white/10 bg-ib-card px-4 py-3">
+          <div className="flex items-center gap-3">
+            <span aria-hidden className="h-8 w-8 shrink-0 rounded-full" style={{ background: addressGradient(v.owner) }} />
+            <a
+              href={`${BLOCK_EXPLORER_URL}/address/${v.owner}`}
+              target="_blank"
+              rel="noreferrer"
+              className="font-mono text-sm text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40"
+              title={v.owner}
+            >
+              {shortAddress(v.owner)}
+            </a>
+            {v.relay && (
+              <span className="text-xs text-white/45">
+                relayed by <span className="font-mono">{shortAddress(v.from)}</span>
+              </span>
+            )}
+          </div>
+          <dl className="mt-2 grid grid-cols-3 gap-2 text-xs">
+            <div>
+              <dt className="text-white/45">Quests</dt>
+              <dd className="mt-0.5 text-white/85">{domainLabel(v.domainId)}</dd>
+            </div>
+            <div>
+              <dt className="text-white/45">Cap per quest</dt>
+              <dd className="mt-0.5 font-mono tabular-nums text-white/85">{fmt(v.cap)}</dd>
+            </div>
+            <div>
+              <dt className="text-white/45">Budget left</dt>
+              <dd className={`mt-0.5 font-mono tabular-nums ${v.budget === 0n ? 'text-amber-400' : 'text-white/85'}`}>
+                {fmt(v.budget)}
+              </dd>
+            </div>
+          </dl>
+          <PassOn owner={v.owner} plan={passOnPlan(v.hash)} run={() => passOn(v.hash)} />
+        </li>
+      ))}
+    </ul>
+  )
+}

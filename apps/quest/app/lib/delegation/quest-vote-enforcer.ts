@@ -49,7 +49,8 @@ export type QuestVoteEnforcerConfig = {
 }
 
 export type EnforcerDeployment =
-  | { kind: 'deployed'; config: QuestVoteEnforcerConfig }
+  /** `deployBlock`: where the delegation log scans start; nothing of ours predates the enforcer. */
+  | { kind: 'deployed'; config: QuestVoteEnforcerConfig; deployBlock: bigint }
   | { kind: 'not-deployed'; chainId: number }
   | { kind: 'invalid'; chainId: number; reason: string }
 
@@ -69,7 +70,7 @@ const termId = z
 
 /**
  * The fields the app reads from `apps/quest/deployments/<chainId>.json`
- * (ADR 0014); the deployment may record more (block, owner, admins).
+ * (ADR 0014); the deployment may record more (owner, admins).
  */
 const enforcerManifestSchema = z.object({
   chainId: z.number().int().positive(),
@@ -79,6 +80,7 @@ const enforcerManifestSchema = z.object({
   bestOfId: termId,
   startsOnId: termId,
   endsOnId: termId,
+  deployBlock: z.number().int().nonnegative(),
 })
 
 /**
@@ -113,6 +115,7 @@ export function questVoteEnforcerDeployment(
       startsOnId: m.startsOnId,
       endsOnId: m.endsOnId,
     },
+    deployBlock: BigInt(m.deployBlock),
   }
 }
 

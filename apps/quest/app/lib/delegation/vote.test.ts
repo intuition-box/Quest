@@ -22,7 +22,7 @@ import { FRAMEWORK } from './framework'
 import { buildDelegation, buildRelay } from './delegations'
 import { encodeQuestVoteArgs, questVoteEnforcerErrorsAbi, type QuestVoteEnforcerConfig } from './quest-vote-enforcer'
 import type { SignedDelegation } from './signing'
-import { buildVotesCall, preflightCall } from './vote'
+import { buildVotesCall, percentOf, preflightCall } from './vote'
 
 const MULTIVAULT: Address = '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91'
 const WALLET: Address = '0x1111111111111111111111111111111111111111'
@@ -287,5 +287,17 @@ describe('buildVotesCall: one chain per voice the delegate carries (ADRs 0005, 0
   it('refuses chains redeemed by different wallets: one sender redeems them all', () => {
     const voices = [plan.voices[0], { ...plan.voices[1], chain: [dToB] }]
     expect(() => buildVotesCall({ ...plan, voices })).toThrow(/redeem/)
+  })
+})
+
+describe('percentOf', () => {
+  it('gives a part of a whole in percent, one decimal', () => {
+    expect(percentOf(66_000000000000000n, 500_000000000000000n)).toBe('13.2 %')
+    expect(percentOf(1n, 3n)).toBe('33.3 %')
+    expect(percentOf(5n, 5n)).toBe('100 %')
+  })
+
+  it('is 0 % of an empty whole rather than a division by zero', () => {
+    expect(percentOf(0n, 0n)).toBe('0 %')
   })
 })

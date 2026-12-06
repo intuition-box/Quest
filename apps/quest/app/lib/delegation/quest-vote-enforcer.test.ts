@@ -38,6 +38,7 @@ const manifest = {
   bestOfId: BEST_OF,
   startsOnId: STARTS_ON,
   endsOnId: ENDS_ON,
+  deployBlock: 123,
 }
 
 const config: QuestVoteEnforcerConfig = {
@@ -63,11 +64,12 @@ describe('questVoteEnforcerDeployment: the per-chain manifest (ADR 0014)', () =>
     expect(load({ 13579: { ...manifest, bestOfId: BEST_OF.toUpperCase().replace('0X', '0x') } })).toEqual({
       kind: 'deployed',
       config: { ...config, enforcer: getAddress(ENFORCER) },
+      deployBlock: 123n,
     })
   })
 
   it('keeps fields the deployment adds (block, owner, admins) out of the config', () => {
-    const result = load({ 13579: { ...manifest, deployBlock: 123, owner: WALLET, admins: [ADMIN] } })
+    const result = load({ 13579: { ...manifest, owner: WALLET, admins: [ADMIN] } })
     expect(result.kind).toBe('deployed')
     if (result.kind === 'deployed') expect(Object.keys(result.config).sort()).toEqual(Object.keys(config).sort())
   })
@@ -79,6 +81,8 @@ describe('questVoteEnforcerDeployment: the per-chain manifest (ADR 0014)', () =>
     ['a short collection id', { ...manifest, collectionId: '0xc0' }],
     ['a zero best of id', { ...manifest, bestOfId: `0x${'00'.repeat(32)}` }],
     ['a missing ends_on id', { ...manifest, endsOnId: undefined }],
+    ['no deployment block, where log scans start', { ...manifest, deployBlock: undefined }],
+    ['a negative deployment block', { ...manifest, deployBlock: -1 }],
     ['another vault', { ...manifest, multivault: '0xF76d6976DeBFbB012ebc53e925BC4AEFCaA7C6c6' }],
     ['not an object', 'QuestVoteEnforcer'],
   ])('refuses a manifest with %s, saying why', (_label, bad) => {

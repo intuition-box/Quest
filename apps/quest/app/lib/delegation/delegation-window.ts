@@ -111,3 +111,19 @@ export function windowStatus(window: DelegationWindow, now: bigint): WindowStatu
   if (now > window.closesAt) return 'closed'
   return 'open'
 }
+
+/**
+ * A scheduled quest's phase (spec/plan/delegate-phase.md "Flow" 1): owners
+ * vote from the start, delegates join from start + 3 days to end − 1 day by
+ * the enforcer's inclusive bounds, and the last day is the owners' again.
+ */
+export type QuestPhase = 'not-started' | 'owners' | 'delegates' | 'last-day' | 'ended'
+
+/** The phase at `now`, all in unix seconds; `end` is the quest's last second. */
+export function questPhase({ start, end }: { start: bigint; end: bigint }, now: bigint): QuestPhase {
+  if (now < start) return 'not-started'
+  if (now > end) return 'ended'
+  if (now < start + DELEGATE_OPENS) return 'owners'
+  if (now <= end - DELEGATE_CLOSES) return 'delegates'
+  return 'last-day'
+}

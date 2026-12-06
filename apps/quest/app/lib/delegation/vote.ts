@@ -36,6 +36,15 @@ export type DepositLine = { termId: Hex; assets: bigint; minShares: bigint }
 export const stakeOf = (deposits: DepositLine[]) =>
   deposits.reduce((sum, d) => sum + d.assets, 0n)
 
+/** `part` as a percent of `whole`, one decimal, trailing zero dropped; 0 % of an empty whole. */
+export function percentOf(part: bigint, whole: bigint): string {
+  if (whole === 0n) return '0 %'
+  const tenths = (part * 1000n + whole / 2n) / whole
+  const units = tenths / 10n
+  const decimal = tenths % 10n
+  return decimal === 0n ? `${units} %` : `${units}.${decimal} %`
+}
+
 /** A carried voice's stakes: one `depositBatch` credited to its owner's wallet. */
 function depositExecution(
   { multivault, curveId }: { multivault: Address; curveId: bigint },

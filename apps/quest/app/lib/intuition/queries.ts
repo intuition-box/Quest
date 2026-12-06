@@ -439,6 +439,13 @@ export const SUB_ACTIVITY_SIGNALS = /* GraphQL */ `
       account {
         ${ACCOUNT_LITE}
       }
+      deposit {
+        sender_id
+        receiver_id
+        receiver {
+          ${ACCOUNT_LITE}
+        }
+      }
       term {
         type
         triple {
@@ -465,6 +472,12 @@ export type ActivitySignal = {
   deposit_id: string | null
   redemption_id: string | null
   account: { id: string; label: string; image: string | null } | null
+  /** a delegated deposit has sender (the voting account) != receiver (the owner's wallet), ADR 0020 */
+  deposit: {
+    sender_id: string
+    receiver_id: string
+    receiver: { id: string; label: string; image: string | null } | null
+  } | null
   term: {
     type: string
     triple: {
