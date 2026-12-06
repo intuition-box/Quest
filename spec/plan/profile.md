@@ -69,7 +69,9 @@ per delegate, percentage and TRUST per quest).
    voting account with `receiver = wallet`, so the indexer files it under the voting account:
    the feed reads it as the wallet's vote, "cast by <delegate>" (the transaction's sender), in
    the global Activity feed and here (ADR 0020, superseding the `RedeemedDelegation` source of
-   ADR 0016). It is part of the profile page, not a page of its own.
+   ADR 0016). A delegate's History also lists the votes it cast for others, read as the owner's
+   and "cast by" it: the transactions it redeemed come from the `RedeemedDelegation` logs with
+   `redeemer = wallet` (ADR 0023). It is part of the profile page, not a page of its own.
 8. Delegating passes on every carried voice (ADR 0017): saving "My delegates" also signs, for each
    voice B carries, one relay per delegate at B's shares (carried cap × share). A voice received
    later shows "Pass on to my delegates" in "Voices I carry".
