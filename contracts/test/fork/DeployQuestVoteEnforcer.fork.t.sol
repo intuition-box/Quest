@@ -9,15 +9,15 @@ import {IMultiVault} from "../../src/interfaces/IMultiVault.sol";
 
 /// @notice The deploy script's guards on a fork of 13579 (nothing is broadcast: inside a test,
 ///         `vm.startBroadcast` only records). Runs only when `INTUITION_TESTNET_RPC` is set, like
-///         the fork suite. Ids and offsets are the testnet values of spec ADRs 0008 and 0009.
+///         the fork suite. Ids are the testnet values of spec ADR 0008; offsets are 3 days / 1 day.
 contract DeployQuestVoteEnforcerForkTest is Test {
     IMultiVault internal constant VAULT = IMultiVault(0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91);
     bytes32 internal constant COLLECTION = 0xae2a10b4b578a90f843ca9b13ec2d6ee5471e0d67d9290852717e60ecab68659;
     bytes32 internal constant BEST_OF = 0xda00c8b305eda3350956f78c2d14b6cd7d794cadac6d2bb23d4d425abf002313;
     bytes32 internal constant STARTS_ON = 0x2cb1ffb607e726d6e4b375acc63c114b6b9f84d8eae1a2da64cfa6d5de308d5c;
     bytes32 internal constant ENDS_ON = 0xe8fc2097d0de4dbc436cd0a1a3e89e9e7da875cf9d86c99a5ced86b15f5477d6;
-    uint64 internal constant OPENS = 10 minutes;
-    uint64 internal constant CLOSES = 5 minutes;
+    uint64 internal constant OPENS = 3 days;
+    uint64 internal constant CLOSES = 1 days;
 
     DeployQuestVoteEnforcer internal script;
     uint256 internal key;
@@ -78,8 +78,6 @@ contract DeployQuestVoteEnforcerForkTest is Test {
         vm.setEnv("BEST_OF_TERM_ID", vm.toString(BEST_OF));
         vm.setEnv("STARTS_ON_TERM_ID", vm.toString(STARTS_ON));
         vm.setEnv("ENDS_ON_TERM_ID", vm.toString(ENDS_ON));
-        vm.setEnv("DELEGATE_OPENS_SECONDS", "600");
-        vm.setEnv("DELEGATE_CLOSES_SECONDS", "300");
         vm.setEnv("ENFORCER_OWNER_ADDRESS", vm.toString(coFounder));
         vm.setEnv("QUEST_ADMIN_ADDRESSES", string.concat(vm.toString(admin1), ",", vm.toString(admin2)));
         QuestVoteEnforcer e = script.run();
@@ -97,22 +95,10 @@ contract DeployQuestVoteEnforcerForkTest is Test {
         script.deploy(key, 1155, c, coFounder, a);
     }
 
-    /// On chain 1155 the testnet minutes are refused.
-    function test_RevertWhen_MainnetOffsetsAreNotThreeDaysAndOneDay() public {
-        vm.chainId(1155);
-        QuestVoteEnforcer.Config memory c = _config();
-        address[] memory a = _admins();
-        vm.expectRevert(abi.encodeWithSelector(DeployQuestVoteEnforcer.MainnetOffsets.selector, OPENS, CLOSES));
-        script.deploy(key, 1155, c, coFounder, a);
-    }
-
-    function test_RevertWhen_MainnetClosingIsNotOneDay() public {
-        vm.chainId(1155);
-        QuestVoteEnforcer.Config memory c = _config();
-        c.delegateOpens = 3 days;
-        address[] memory a = _admins();
-        vm.expectRevert(abi.encodeWithSelector(DeployQuestVoteEnforcer.MainnetOffsets.selector, 3 days, CLOSES));
-        script.deploy(key, 1155, c, coFounder, a);
+    /// `run` uses the script's constants: 3 days and 1 day on every chain.
+    function test_Script_OffsetsAreThreeDaysAndOneDay() public view {
+        assertEq(script.DELEGATE_OPENS(), 3 days);
+        assertEq(script.DELEGATE_CLOSES(), 1 days);
     }
 
     function test_RevertWhen_VaultHasNoCode() public {

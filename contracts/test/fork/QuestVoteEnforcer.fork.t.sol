@@ -24,7 +24,7 @@ interface ITimestampEnforcer {
 /// @notice Fork suite on Intuition testnet 13579: the real MultiVault 0x2Ece, the real
 ///         DelegationManager v1.3.0, HybridDeleGator voting accounts and the standard
 ///         TimestampEnforcer, every Quest delegation carrying `QuestVoteEnforcer` (spec ADRs 0003,
-///         0004, 0005, 0012). Runs only when `INTUITION_TESTNET_RPC` is set, against a local
+///         0004, 0005, 0008). Runs only when `INTUITION_TESTNET_RPC` is set, against a local
 ///         `anvil --fork-url https://testnet.rpc.intuition.systems/http`; skipped otherwise.
 ///         Nothing is broadcast: the state lives in Foundry's fork of the anvil node.
 contract QuestVoteEnforcerForkTest is Test {
@@ -51,9 +51,9 @@ contract QuestVoteEnforcerForkTest is Test {
     bytes32 internal constant ENDS_ON = 0xe8fc2097d0de4dbc436cd0a1a3e89e9e7da875cf9d86c99a5ced86b15f5477d6;
     string internal constant ENDS_ON_DATA = "ipfs://bafkreid6m2lliwie655g756ea67r4jmslg3wdjuvrwftvdwgjgb6y2yiny";
 
-    // Testnet offsets (spec ADR 0009).
-    uint64 internal constant OPENS = 10 minutes;
-    uint64 internal constant CLOSES = 5 minutes;
+    // The offsets of every chain (spec ADR 0008).
+    uint64 internal constant OPENS = 3 days;
+    uint64 internal constant CLOSES = 1 days;
     uint256 internal constant CAP = 1 ether;
     uint256 internal constant VOTE = 0.1 ether;
     uint256 internal constant NO_CAP = type(uint256).max;
@@ -148,9 +148,10 @@ contract QuestVoteEnforcerForkTest is Test {
         triple2 = _triple(fixtures, entry2, BEST_OF, quest);
         quest2Triple = _triple(fixtures, entry1, BEST_OF, quest2);
 
-        // A one-hour quest starting in an hour, scheduled by the admin as timestamp atoms (ADR 0002).
-        start = block.timestamp + 1 hours;
-        end = start + 1 hours;
+        // A quest that started 3 days ago and ends in 2 days, scheduled by the admin as timestamp
+        // atoms (ADR 0002): its delegation window is open from now for a day, with no time travel.
+        start = block.timestamp - 3 days;
+        end = block.timestamp + 2 days;
         _scheduleBy(admin, quest, start, end);
         _scheduleBy(admin, quest2, start, end);
 
@@ -393,10 +394,10 @@ contract QuestVoteEnforcerForkTest is Test {
 
     ////////////////////////////// Self-delegation: the owner //////////////////////////////
 
-    /// The owner votes through its self-delegation before the quest starts, above any cap; the
-    /// shares land on the wallet, the voting account pays, no use is recorded.
+    /// The owner votes through its self-delegation in the last 24 h, when delegates may not, above
+    /// any cap; the shares land on the wallet, the voting account pays, no use is recorded.
     function test_Fork_Owner_VotesThroughSelfDelegation() public {
-        assertLt(block.timestamp, start);
+        vm.warp(end - CLOSES + 1);
         uint256 accountBefore = vaA.balance;
         Delegation memory self = _self(vaA, walletA, pkA);
         _redeem(walletA, _chain1(self), quest, entry1, _depositExec(walletA, triple1, 2 ether));
@@ -463,7 +464,7 @@ contract QuestVoteEnforcerForkTest is Test {
         _redeem(walletC, chain, quest2, entry1, exec);
     }
 
-    ////////////////////////////// Relay: narrowing, shared use (ADR 0012) //////////////////////////////
+    ////////////////////////////// Relay: narrowing, shared use (ADR 0004) //////////////////////////////
 
     function test_Fork_Relay_SubDelegateVotesWithinTheNarrowedCap() public {
         _toWindow();
@@ -595,7 +596,14 @@ contract QuestVoteEnforcerForkTest is Test {
         _redeem(walletB, chain, quest, entry1, exec);
     }
 
-    ////////////////////////////// Window edges (ADR 0009 offsets) //////////////////////////////
+    ////////////////////////////// Window edges //////////////////////////////
+
+    /// Past-start schedule, no warp: the quest started 3 days ago, so a delegate votes at once.
+    function test_Fork_PastStart_DelegateVotesWithoutWarping() public {
+        assertEq(block.timestamp, start + OPENS, "setUp schedule is not 3 days old");
+        _redeem(walletB, _chain1(_aToB()), quest, entry1, _depositExec(walletA, triple1, VOTE));
+        assertGt(VAULT.getShares(walletA, triple1, curveId), 0);
+    }
 
     function test_Fork_Delegate_VotesAtTheOpening() public {
         vm.warp(start + OPENS);
@@ -627,7 +635,7 @@ contract QuestVoteEnforcerForkTest is Test {
         _redeem(walletB, chain, quest, entry1, exec);
     }
 
-    ////////////////////////////// Schedule authority (ADR 0002, 0011) //////////////////////////////
+    ////////////////////////////// Schedule authority (ADR 0002) //////////////////////////////
 
     /// A schedule written and held by someone who is not a listed admin does not count.
     function test_Fork_RevertWhen_ScheduleIsHeldByAnUnlistedAccount() public {
@@ -653,7 +661,7 @@ contract QuestVoteEnforcerForkTest is Test {
     }
 
     /// A listed admin who created the schedule triple with the bare triple cost holds no shares
-    /// on it, so it does not count (ADR 0011): scheduling must stake.
+    /// on it, so it does not count (ADR 0002: an admin holds it): scheduling must stake.
     function test_Fork_RevertWhen_AdminCreatedTheScheduleWithoutStaking() public {
         bytes32 quest3 = _atom(admin, "quest-vote-enforcer-fork-fixture: quest 3");
         _triple(admin, quest3, BEST_OF, COLLECTION);

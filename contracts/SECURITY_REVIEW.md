@@ -3,12 +3,12 @@
 **Scope:** `src/QuestVoteEnforcer.sol`, `src/interfaces/IMultiVault.sol`,
 `script/DeployQuestVoteEnforcer.s.sol`
 **Date:** 2026-12-06, branch `feat/quest-vote-enforcer` (from `feat/voting-account` `8f67e2f0`)
-**Spec:** `spec/plan/quest-delegation.md`; spec ADRs 0002-0005 and 0008-0014
+**Spec:** `spec/plan/quest-delegation.md`; spec ADRs 0002-0005 and 0008
 **Toolchain:** solc 0.8.23 (Shanghai bytecode), optimizer 200 runs, `via_ir = false`; Delegation
 Framework v1.3.0 (`bfbdf979`, OpenZeppelin 5.0.2 inside it), forge-std 1.11.0
 
 `QuestVoteEnforcer` is the caveat every Quest delegation carries: the self-delegation, voice
-delegations and relays (spec ADR 0012). Its state-changing entry points are `beforeHook`, called
+delegations and relays (see "Shared use across relays"). Its state-changing entry points are `beforeHook`, called
 by a `DelegationManager` before each execution, and `setAdmin`, called by the owner. It holds no
 funds and transfers no value. It replaces the `QuestScope` MVP of closed PR #16 (schedule
 registry, per-wallet cast flag); none of that logic remains.
@@ -94,7 +94,7 @@ earlier than `DELEGATE_CLOSES` cannot underflow (`test_RevertWhen_EndIsBeforeThe
 - Constructor: zero vault (`ZeroAddress`), any zero atom id (`ZeroTermId`), more than 16 admins
   (`TooManyAdmins`), a zero or duplicate admin (`ZeroAddress`, `AdminUnchanged`), zero owner
   (`OwnableInvalidOwner`). The offsets are not range-checked in the contract; the deploy script
-  pins them on 1155.
+  fixes them at 3 days / 1 day on every chain (spec ADR 0008).
 
 ### Front-running / MEV
 
@@ -103,9 +103,10 @@ earlier than `DELEGATE_CLOSES` cannot underflow (`test_RevertWhen_EndIsBeforeThe
 - Anyone can create `(quest, starts_on | ends_on, <time>)` triples at any time. They count only
   when a listed admin holds shares on them, read live; creating a competing triple does nothing.
 - If a listed admin holds shares on two `starts_on` (or `ends_on`) triples of one quest, the
-  redeemer may witness either: the window is the most permissive pair. A rescheduling admin must
-  redeem its shares on the outdated triple. To state in the scheduling step (step 3).
-- `block.timestamp` can drift by seconds; the windows are minutes (testnet) to days (mainnet).
+  redeemer may witness either: the window is the most permissive pair. There is no on-chain
+  guard: the enforcer relies on the app (step 3) redeeming the admin's shares from outdated
+  schedule triples when a quest is rescheduled (spec ADR 0008).
+- `block.timestamp` can drift by seconds; the windows are days (3 days / 1 day on both chains).
 - Front-running of carried votes on the same term costs about 1% of shares (spec ADR 0006,
   accepted).
 
@@ -131,7 +132,7 @@ default curve and admin shares. The admin list is the trusted input:
   delist the real admins (stops delegated voting). No funds are at risk. Ownership cannot be
   renounced.
 - **Governance changes the default curve**: delegates must use the new one, and schedules held
-  on the old curve stop counting (spec ADR 0011).
+  on the old curve stop counting (see "Vault facts relied on").
 
 ### DoS via unbounded loops
 
@@ -174,14 +175,73 @@ Deployment: 2,019,684 gas, 10,652 bytes.
 
 | Suite | Tests | How it runs |
 | --- | --- | --- |
-| `test/QuestVoteEnforcer.t.sol` | 87 (8 fuzz, 512 runs each) | `forge test` |
+| `test/QuestVoteEnforcer.t.sol` | 94 (14 fuzz, 512 runs each) | `forge test` |
 | `test/QuestVoteEnforcer.invariant.t.sol` | 6 invariants (128 runs x 32 calls) + 1 unit | `forge test` |
-| `test/fork/QuestVoteEnforcer.fork.t.sol` | 31 | `INTUITION_TESTNET_RPC=<anvil>`, one file at a time; skipped otherwise |
-| `test/fork/DeployQuestVoteEnforcer.fork.t.sol` | 10 | same |
+| `test/fork/QuestVoteEnforcer.fork.t.sol` | 32 | `INTUITION_TESTNET_RPC=<anvil>`, one file at a time; skipped otherwise |
+| `test/fork/DeployQuestVoteEnforcer.fork.t.sol` | 9 | same |
 
 Every revert path of the contract has a dedicated `vm.expectRevert` test. `forge coverage`
 (unit and invariant suites): `src/QuestVoteEnforcer.sol` 100% lines (115/115), statements
 (163/163), branches (34/34), functions (17/17). `forge test` compiles with zero warnings.
+
+The fork suite schedules its quests in the past (start 3 days ago, end 2 days ahead), so the
+window is open at the fork's own time; `test_Fork_PastStart_DelegateVotesWithoutWarping` votes
+without any time travel, and the edge tests warp around it.
+
+## Properties pinned (timestamp parser and window)
+
+Reviewed against the Trail of Bits property-based-testing skill: each property states a rule
+over a whole input domain, none restates the implementation, and constraints sit in the input
+generation rather than in `vm.assume`. Each was checked to kill a matching mutant (opening edge
+`<` to `<=`, closing edge `>` to `>=`, 13-digit bound, digit range to `0x3a`, digit value off by
+one), the source restored afterwards.
+
+| Property | Kind | Test |
+| --- | --- | --- |
+| A 1-12 digit text, leading zeros included, parses to `vm.parseUint` of it | oracle (independent parser) | `testFuzz_ParseTimestamp_MatchesTheDecimalOracle` |
+| The result is below 10^length (at most 10^12 - 1: no overflow) | bound | same |
+| `parse(toString(x)) == x` for x up to 10^12 - 1; 0 and 999999999999 pinned | roundtrip | `testFuzz_ParseTimestamp_RoundTripsEveryDecimal`, `test_ParseTimestamp_ReadsTheAppFormat` |
+| On arbitrary bytes: accepted exactly when 1-12 digits, with the oracle's value; otherwise exactly `InvalidTimestamp(data)` | totality | `testFuzz_ParseTimestamp_IsTotalOnArbitraryBytes` |
+| Each of the 246 non-digit bytes is refused, alone and after a digit | exhaustive | `test_ParseTimestamp_RejectsEachOfThe246NonDigits` |
+| A non-digit at any position of a valid text is refused | rejection | `testFuzz_RevertWhen_TimestampHasANonDigit` |
+| An all-digit text of 13-80 bytes is refused | length bound | `testFuzz_RevertWhen_TimestampIsLongerThanTheBound` |
+| Over fuzzed schedules (empty windows, ends before `DELEGATE_CLOSES`), a delegate is accepted exactly on `[start + OPENS, end - CLOSES]`; a refusal is exactly `OutsideDelegationWindow`, never a panic | spec interval | `testFuzz_Window_AcceptsExactlyTheSpecInterval` |
+| Opening and closing seconds accepted, the seconds just outside refused | both edges | `testFuzz_Window_BothEdgesAreInclusive` |
+| Between two accepted times every time is accepted | interval shape | `testFuzz_Window_IsAnInterval` |
+| Shifting the schedule by `d` shifts the accepted times by `d` | translation (monotonic edges) | `testFuzz_Window_MovesWithTheSchedule` |
+| No delegated vote outside the window across random call sequences | invariant | `invariant_NoDelegatedVoteOutsideTheWindow` |
+
+## Vault facts relied on
+
+Probed with `cast call` on 2026-12-06, testnet `0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91` and
+mainnet `0x6E35cF57A41fA15eA0EaE9C33e751b01A784Fe7e` (the `starts_on` triple
+`0x3c8927e7…6391e`, its counter `0x736969e2…7d7a`, the `starts_on` atom):
+
+| Call | Triple | Counter-triple | Atom | Unknown id |
+| --- | --- | --- | --- | --- |
+| `getVaultType(bytes32) returns (uint8)` | 1 | 2 | 0 | reverts `0xbdd4a699` |
+| `isCounterTriple(bytes32)` | false | true | false | false |
+| `isTriple(bytes32)` | true | true | false | false |
+| `isTermCreated(bytes32)` | true | true | true | false |
+
+`calculateTripleId(s, p, o)` returns the positive triple id. The enforcer recomputes each
+schedule triple id itself (positive by construction), checks `isTermCreated`, then requires
+`getVaultType == 1` as defense in depth (after `isTermCreated`, since it reverts on unknown ids).
+"Held" means `getShares(admin, tripleId, defaultCurveId) > 0` on the default curve read live:
+shares on the counter-triple or another curve do not count. The default curve id is 1 on both
+chains.
+
+## Shared use across relays
+
+Delegation Framework v1.3.0 `redeemDelegations` computes each link's hash and calls every caveat
+of every link with that link's own hash as `_delegationHash`, the redeemer being `msg.sender`;
+chains in one call run one after the other (before-hooks, execution, after-hooks). Every Quest
+delegation carries `QuestVoteEnforcer`, so the root link (the owner's voice delegation) always
+flags `(manager, rootHash, quest)`, whoever redeems. The first delegated vote on a quest, by the
+delegate or any sub-delegate, uses the delegation there; every later one reverts
+`DelegationAlreadyUsed` on the root, as ADR 0004 states. Pinned on the fork: delegate then
+sub-delegate, sub-delegate then delegate, and two chains of one root in one call. A relay's own
+flag is set too and binds nothing more.
 
 ## Findings and notes
 
@@ -190,7 +250,7 @@ Every revert path of the contract has a dedicated `vm.expectRevert` test. `forge
   `test_Fork_RevertWhen_AdminCreatedTheScheduleWithoutStaking`). The app's `ensureTriples`
   sends the bare cost today; step 3 must deposit FOR on each schedule triple.
 - **Info: duplicate schedule triples.** See front-running: the redeemer picks among the
-  admin-held schedule triples of a quest.
+  admin-held schedule triples of a quest; the app's rescheduling must clear the old ones.
 - **Info: mainnet receiver approval.** The receiver-approval revert of the vault, which stops a
   stranger's account depositing in someone's name, is checked on 13579 only; check on 1155
   before deploying there.

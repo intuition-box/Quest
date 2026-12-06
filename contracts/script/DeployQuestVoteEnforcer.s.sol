@@ -2,15 +2,15 @@
 pragma solidity >=0.8.23 <0.9.0;
 
 import {Script, console2} from "forge-std/Script.sol";
-import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
 import {QuestVoteEnforcer} from "../src/QuestVoteEnforcer.sol";
 import {IMultiVault} from "../src/interfaces/IMultiVault.sol";
 
-/// @notice Deploys `QuestVoteEnforcer` (spec ADRs 0005, 0014). Every key and parameter comes from
-///         the environment (`contracts/.env.example`); a missing variable stops the script before
-///         anything is broadcast. The four atoms must already exist on the vault: no id is
-///         invented here (spec ADR 0008).
+/// @notice Deploys `QuestVoteEnforcer` (spec ADRs 0005, 0008). Every key, address and atom id
+///         comes from the environment (`contracts/.env.example`); a missing variable stops the
+///         script before anything is broadcast. The four atoms must already exist on the vault: no
+///         id is invented here. The delegation window offsets are 3 days and 1 day on every chain
+///         (spec ADR 0008), so they are constants, not inputs.
 contract DeployQuestVoteEnforcer is Script {
     /// @notice The RPC's chain is not `EXPECTED_CHAIN_ID`.
     error WrongChain(uint256 expected, uint256 actual);
@@ -18,15 +18,10 @@ contract DeployQuestVoteEnforcer is Script {
     error NoCodeAt(address account);
     /// @notice A deployment term id is not a created atom on the vault.
     error NotAnAtom(string name, bytes32 termId);
-    /// @notice On mainnet the offsets must be 3 days and 1 day (spec ADRs 0005, 0009).
-    error MainnetOffsets(uint64 opens, uint64 closes);
-
-    /// @notice Intuition mainnet.
-    uint256 public constant MAINNET_CHAIN_ID = 1155;
-    /// @notice Mainnet `DELEGATE_OPENS`.
-    uint64 public constant MAINNET_OPENS = 3 days;
-    /// @notice Mainnet `DELEGATE_CLOSES`.
-    uint64 public constant MAINNET_CLOSES = 1 days;
+    /// @notice `DELEGATE_OPENS` on every chain (spec ADR 0008).
+    uint64 public constant DELEGATE_OPENS = 3 days;
+    /// @notice `DELEGATE_CLOSES` on every chain (spec ADR 0008).
+    uint64 public constant DELEGATE_CLOSES = 1 days;
 
     /// @notice Reads the environment and deploys `QuestVoteEnforcer` with it.
     /// @return enforcer The deployed enforcer.
@@ -38,8 +33,8 @@ contract DeployQuestVoteEnforcer is Script {
             bestOfId: vm.envBytes32("BEST_OF_TERM_ID"),
             startsOnId: vm.envBytes32("STARTS_ON_TERM_ID"),
             endsOnId: vm.envBytes32("ENDS_ON_TERM_ID"),
-            delegateOpens: SafeCast.toUint64(vm.envUint("DELEGATE_OPENS_SECONDS")),
-            delegateCloses: SafeCast.toUint64(vm.envUint("DELEGATE_CLOSES_SECONDS"))
+            delegateOpens: DELEGATE_OPENS,
+            delegateCloses: DELEGATE_CLOSES
         });
         enforcer = deploy(
             vm.envUint("DEPLOYER_PRIVATE_KEY"),
@@ -53,7 +48,7 @@ contract DeployQuestVoteEnforcer is Script {
     /// @notice Checks the parameters against the chain, then deploys `QuestVoteEnforcer`.
     /// @param deployerKey The deploying account's private key.
     /// @param expectedChainId The chain the deployment must land on (13579 or 1155).
-    /// @param config The enforcer's deployment parameters.
+    /// @param config The enforcer's deployment parameters (`run` sets the offsets to the constants).
     /// @param owner The account that keeps the admin list (the co-founder's wallet).
     /// @param admins The quest admin wallets listed from the start.
     /// @return enforcer The deployed enforcer.
@@ -65,10 +60,6 @@ contract DeployQuestVoteEnforcer is Script {
         address[] memory admins
     ) public returns (QuestVoteEnforcer enforcer) {
         if (block.chainid != expectedChainId) revert WrongChain(expectedChainId, block.chainid);
-        if (
-            block.chainid == MAINNET_CHAIN_ID
-                && (config.delegateOpens != MAINNET_OPENS || config.delegateCloses != MAINNET_CLOSES)
-        ) revert MainnetOffsets(config.delegateOpens, config.delegateCloses);
         IMultiVault vault = config.multiVault;
         if (address(vault).code.length == 0) revert NoCodeAt(address(vault));
         // `isAtom` also refuses triple ids and unknown ids.
