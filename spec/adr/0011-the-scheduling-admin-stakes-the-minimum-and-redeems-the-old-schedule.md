@@ -44,5 +44,7 @@ enforcer accepts either. The user decided on 2026-12-06 that a reschedule remove
   schedule again redeems the old one.
 - Only the scheduling admin's own shares are redeemed: another admin's earlier schedule stays
   valid until that admin redeems it.
+- The seed's test data puts quest 1 from three days ago to two days ahead (UTC), inside its
+  delegation window on the day it runs, and quest 2 right after it.
 - The schedule form lists proposals only, so the app has no reschedule screen yet; the
   service handles a reschedule when one is added.

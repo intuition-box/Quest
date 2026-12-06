@@ -103,6 +103,7 @@ describe.skipIf(!RPC)('quest schedule on a 13579 fork', { timeout: 600_000 }, ()
   }
 
   beforeAll(async () => {
+    // viem's chain-specific client type; the test only sends plain reads and receipts
     client = createPublicClient({ chain: intuitionTestnet, transport: http(RPC) }) as PublicClient
     wallet = createWalletClient({ account: admin, chain: intuitionTestnet, transport: http(RPC) })
     await createTestClient({ mode: 'anvil', transport: http(RPC) }).setBalance({ address: admin.address, value: parseEther('100') })

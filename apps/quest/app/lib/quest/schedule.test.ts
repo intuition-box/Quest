@@ -207,6 +207,7 @@ function vault(state: { created?: Hex[]; shares?: Record<Hex, bigint>; triples?:
   const created = new Set(state.created ?? [])
   const readContract = vi.fn(async ({ address, functionName, args }: { address: Address; functionName: string; args?: readonly unknown[] }) => {
     expect(address).toBe(MULTIVAULT)
+    // the casts below follow the ABI: each function's args are those bytes32 / address values
     switch (functionName) {
       case 'calculateAtomId':
         return atomIdOf(Buffer.from((args![0] as Hex).slice(2), 'hex').toString('utf8'))
@@ -322,14 +323,15 @@ describe('findHeldScheduleTriples', () => {
   const T1: Hex = `0x${'a1'.repeat(32)}`
 
   it('asks the indexer for this quest\'s schedule triples the admin holds shares on', async () => {
-    const gql = vi.fn(async () => ({ triples: [{ term_id: T1 }] }))
+    const gql = vi.fn(async (_query: string, _variables: Record<string, unknown>) => ({ triples: [{ term_id: T1 }] }))
     const ids = await findHeldScheduleTriples(gql, {
       questId: QUEST,
       predicateIds: [STARTS_ON, ENDS_ON],
+      // lowercasing an address keeps it an address
       admin: SCHEDULER.toLowerCase() as Address,
     })
     expect(ids).toEqual([T1])
-    const [, vars] = gql.mock.calls[0] as unknown as [string, Record<string, unknown>]
+    const [, vars] = gql.mock.calls[0]
     expect(vars).toEqual({ questId: QUEST, predicates: [STARTS_ON, ENDS_ON], admin: getAddress(SCHEDULER) })
   })
 
