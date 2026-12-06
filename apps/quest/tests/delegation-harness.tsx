@@ -17,7 +17,7 @@ import {
 } from 'viem'
 import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts'
 
-import { buildDelegation } from '@lib/delegation/delegations'
+import { buildDelegation, buildRelay } from '@lib/delegation/delegations'
 import { FRAMEWORK } from '@lib/delegation/framework'
 import { encodePublication } from '@lib/delegation/publication'
 import type { QuestVoteEnforcerConfig } from '@lib/delegation/quest-vote-enforcer'
@@ -232,4 +232,27 @@ export async function publishDelegation(
     description: encodePublication({ chainId: CHAIN, delegation }).description,
   })
   return delegation
+}
+
+/** A relay of `parent` from `carrier`'s wallet to `next`, signed and published by the carrier as the app does. */
+export async function publishRelay(
+  config: QuestVoteEnforcerConfig,
+  carrier: PrivateKeyAccount,
+  parent: SignedDelegation,
+  next: Address,
+  { cap, domainId }: { cap?: bigint; domainId?: Hex } = {},
+): Promise<SignedDelegation> {
+  const relay = await signDelegation(
+    walletClientFor(carrier),
+    buildRelay({ config, parent, carrierWallet: carrier.address, nextWallet: next, capPerQuest: cap, domainId }),
+    CHAIN,
+  )
+  net.rows.push({
+    tripleId: `0x${(++rowCount).toString(16).padStart(64, '0')}`,
+    createdAt: new Date(1_800_000_000_000 + rowCount).toISOString(),
+    creator: carrier.address,
+    account: next,
+    description: encodePublication({ chainId: CHAIN, delegation: relay }).description,
+  })
+  return relay
 }
