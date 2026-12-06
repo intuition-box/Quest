@@ -13,15 +13,15 @@ import { freshSalt } from './signing'
 
 /**
  * Delegations and relays (spec/plan/quest-delegation.md "Delegations", ADRs
- * 0004, 0013).
+ * 0004, 0012).
  *
  * A delegation goes from the owner's voting account to a delegate's wallet; a
  * relay from a carrier's wallet to the next wallet, its parent's hash as
  * authority. Every link carries `QuestVoteEnforcer` naming the owner's wallet,
- * with its domain and cap per quest, and the standard `TimestampEnforcer` as
- * its expiry: three months after signing for every quest, the quest's end for
- * one quest (ADR 0012). A redemption runs every caveat of every link, so a
- * relay can narrow what its parent allows, never widen it.
+ * with its domain and cap per quest, and, only when the delegator sets one,
+ * the standard `TimestampEnforcer` as its expiry (ADR 0012). A redemption runs
+ * every caveat of every link, so a relay can narrow what its parent allows,
+ * never widen it.
  */
 
 /** The framework's ANY_DELEGATE: whoever holds the signature could redeem it. */
@@ -72,43 +72,9 @@ export function delegationTerms(delegation: Delegation, config: QuestVoteEnforce
   return caveat ? decodeQuestVoteTerms(caveat.terms) : null
 }
 
-/**
- * Three calendar months after `seconds`, at the same UTC time of day: the
- * same day of the month, or the month's last day when it has fewer
- * (Nov 30 → Feb 28, or 29 in a leap year). ADR 0012.
- */
-export function threeMonthsAfter(seconds: bigint): bigint {
-  const from = new Date(Number(seconds) * 1000)
-  const year = from.getUTCFullYear()
-  const month = from.getUTCMonth() + 3
-  // day 0 of the month after is the target month's last day; Date.UTC carries months past December
-  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
-  const day = Math.min(from.getUTCDate(), lastDay)
-  return BigInt(Date.UTC(year, month, day, from.getUTCHours(), from.getUTCMinutes(), from.getUTCSeconds()) / 1000)
-}
-
-/** When a link is signed and, for one quest, when the quest ends; `expiresAt` replaces the default. */
-export type ExpiryInput = {
-  /** Unix seconds, the signing time. */
-  signedAt: bigint
-  /** The quest's end instant (ADR 0010, `DelegationWindow.end`); required for a one-quest domain. */
-  questEnd?: bigint
-  /** Unix seconds; replaces the default expiry. */
-  expiresAt?: bigint
-}
-
-/** The link's expiry: explicit, else three months for the collection, else the quest's end (ADR 0012). */
-function expiryFor(config: QuestVoteEnforcerConfig, domainId: Hex, { signedAt, questEnd, expiresAt }: ExpiryInput): bigint {
-  if (expiresAt !== undefined) return expiresAt
-  if (domainId.toLowerCase() === config.collectionId.toLowerCase()) return threeMonthsAfter(signedAt)
-  if (questEnd === undefined) throw new Error('A delegation for one quest expires at the quest’s end: pass it')
-  if (questEnd <= signedAt) throw new Error('This quest has ended: a delegation for it would never be usable')
-  return questEnd
-}
-
-const caveatsOf = (config: QuestVoteEnforcerConfig, terms: QuestVoteTerms, expiry: ExpiryInput): Caveat[] => [
+const caveatsOf = (config: QuestVoteEnforcerConfig, terms: QuestVoteTerms, expiresAt: bigint | undefined): Caveat[] => [
   questVoteCaveat(config, terms),
-  expiryCaveat(expiryFor(config, terms.domainId, expiry)),
+  ...(expiresAt === undefined ? [] : [expiryCaveat(expiresAt)]),
 ]
 
 /** The unsigned delegation: the owner's voting account to the delegate's wallet. */
@@ -119,8 +85,8 @@ export function buildDelegation({
   delegateWallet,
   domainId,
   capPerQuest,
-  ...expiry
-}: ExpiryInput & {
+  expiresAt,
+}: {
   config: QuestVoteEnforcerConfig
   ownerVotingAccount: Address
   ownerWallet: Address
@@ -129,6 +95,8 @@ export function buildDelegation({
   domainId: Hex
   /** The most TRUST, in wei, one vote through it deposits on a quest. */
   capPerQuest: bigint
+  /** Unix seconds; optional, no expiry by default (ADR 0012). */
+  expiresAt?: bigint
 }): Delegation {
   assertDelegate(delegateWallet, [ownerWallet, ownerVotingAccount])
   if (capPerQuest <= 0n) throw new Error('A delegation’s cap per quest is above zero')
@@ -136,7 +104,7 @@ export function buildDelegation({
     delegate: delegateWallet,
     delegator: ownerVotingAccount,
     authority: ROOT_AUTHORITY,
-    caveats: caveatsOf(config, { wallet: ownerWallet, domainId, capPerQuest }, expiry),
+    caveats: caveatsOf(config, { wallet: ownerWallet, domainId, capPerQuest }, expiresAt),
     salt: freshSalt(),
     signature: '0x',
   }
@@ -155,8 +123,8 @@ export function buildRelay({
   nextWallet,
   domainId,
   capPerQuest,
-  ...expiry
-}: ExpiryInput & {
+  expiresAt,
+}: {
   config: QuestVoteEnforcerConfig
   /** A delegation or a relay whose delegate is `carrierWallet`. */
   parent: Delegation
@@ -166,6 +134,8 @@ export function buildRelay({
   domainId?: Hex
   /** Defaults to the parent's. */
   capPerQuest?: bigint
+  /** Unix seconds; optional, no expiry by default (ADR 0012). */
+  expiresAt?: bigint
 }): Delegation {
   if (!isAddressEqual(parent.delegate, carrierWallet)) throw new Error('The carrier is not the parent delegation’s delegate')
   const terms = delegationTerms(parent, config)
@@ -184,7 +154,7 @@ export function buildRelay({
     delegate: nextWallet,
     delegator: carrierWallet,
     authority: getDelegationHashOffchain(parent),
-    caveats: caveatsOf(config, { wallet: terms.wallet, domainId: domain, capPerQuest: cap }, expiry),
+    caveats: caveatsOf(config, { wallet: terms.wallet, domainId: domain, capPerQuest: cap }, expiresAt),
     salt: freshSalt(),
     signature: '0x',
   }

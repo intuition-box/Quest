@@ -54,7 +54,8 @@ funds it with the budget for its delegates, topped up the same way. A delegate's
 deposits with `receiver = wallet`, so positions and identity stay on the wallet; the account
 cannot redeem them (`MultiVault_RedeemerNotApproved`). The budget comes back to the wallet by
 the account's own user operation, signed and sent by the wallet. No self-delegation. Any EOA
-works.
+works. The app suggests a budget proportional to the delegates chosen and their caps; wallets
+top it up by hand until MetaMask wallets get an automatic refill (step 6, ADR 0012).
 
 ### Delegations (ADRs 0001, 0004)
 
@@ -62,15 +63,15 @@ works.
 | --- | --- |
 | Domain | the collection (every quest) or one quest; checked on the graph like `GraphDomainScope` |
 | Cap per quest | the most TRUST the delegation deposits on one quest |
-| Expiry | the standard `TimestampEnforcer`: three calendar months after signing for every quest, the quest's end for one quest (ADR 0012) |
+| Expiry | optional, the standard `TimestampEnforcer`; none by default (ADR 0012) |
 
 - A wallet may sign several delegations, each to one delegate's **wallet**, each with its own
   domain and cap. Example: Max gives Zet every quest with a 2 TRUST cap and Saulo quest 5 with
   1 TRUST.
 - Two types, both revocable: **general** (every quest) and **per-quest** (one quest); no
   per-quest opt-out of a general one. Overlapping delegations **add up**: on quest 5 both Zet
-  and Saulo cast, each within its own cap. A general delegation expires three months after
-  signing and is renewed by signing a new one; a per-quest one at the quest's end (ADR 0012).
+  and Saulo cast, each within its own cap. A delegation lasts until revoked unless its
+  delegator sets an expiry; a per-quest one is bounded by its quest's window (ADR 0012).
 - A delegate re-delegates with a **relay**, signed by its wallet, one per voice it carries, the
   parent's hash as `authority`; a relay may narrow the domain (every quest → one quest) and
   lower the cap. Every link's checks apply.
@@ -168,8 +169,9 @@ Members then meet off-app and the funds are sent.
 | 3 | Timestamp atoms in scheduling (ADR 0002) | built (PR #23, ADRs 0009-0011); testnet seed not run |
 | 4 | Delegation services to ADRs 0004, 0005, 0013 | built and fork-tested (ADRs 0012-0014); manifest waits for the step 2 testnet deployment |
 | 5 | UI: onboarding, Delegation page, delegate's vote, window indicator | to build |
-| 6 | Resolution script | to build |
-| 7 | Tutorial and guide | to build |
+| 6 | Auto-refill of the voting account's budget for MetaMask wallets: EIP-7702 upgrade, ERC-7715 native-token stream to the voting account, refill triggered by delegates (ADR 0012); first test that MetaMask exposes ERC-7715 on 13579 and 1155 | designed, not built |
+| 7 | Resolution script | to build |
+| 8 | Tutorial and guide | to build |
 
 PRs #12-#17 cite the ADR numbers of the earlier liquid-voting series; steps 2 and 4 replace those
 references with ADRs 0001-0007.

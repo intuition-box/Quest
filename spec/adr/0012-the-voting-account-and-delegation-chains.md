@@ -3,7 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-12-06
 **Supersedes:** 0003
-**Amends:** 0004 ("Expiry, optional" becomes a default expiry)
 **Details:** `spec/plan/quest-delegation.md` "Voting account", "Delegations"; `apps/quest/app/lib/delegation/voting-account.ts`, `account-operation.ts`, `delegations.ts`, `chain-verification.ts`, `revocation.ts`
 
 ## Context
@@ -17,7 +16,8 @@ Jérémy decided (v0.1) that only delegation needs it.
 `QuestVoteEnforcer` (ADR 0005) checks the call shape, the MultiVault target, the vote methods,
 the receiver, deposit-only and the cap itself. No bundler runs on 13579. Jérémy's review of
 LiquidFeedback (PR #22) asked for a per-quest opt-out, an override rule between overlapping
-delegations, a default expiry, and a rule for relays racing their intermediary.
+delegations, a default expiry, and a rule for relays racing their intermediary. A delegate
+spends from the account's budget, which the owner has to keep funded.
 
 ## Decision
 
@@ -59,13 +59,14 @@ The account's `execute` and `disableDelegation` are `onlyEntryPoint` or `onlyEnt
 - A relay is revoked by the carrier's wallet calling `disableDelegation` directly.
 - A delegate pays the gas for the voices it carries (ADR 0013).
 
-### Every link carries `QuestVoteEnforcer` and an expiry, nothing else
+### Every link carries `QuestVoteEnforcer`, and an expiry only when asked
 
 - The framework is v1.3.0 at its canonical CREATE2 addresses, each checked with `cast code` on
   13579 and 1155. The only standard enforcer the app uses is `TimestampEnforcer`.
 - A delegation and a relay carry `QuestVoteEnforcer` first, with `(wallet, domainId,
-  capPerQuest)`, and the standard `TimestampEnforcer` second, terms `(after = 0, before =
-  expiry)`, valid while `now < before`. No `AllowedTargets`, `AllowedMethods` or `ValueLte`:
+  capPerQuest)`, and, only when the delegator sets an `expiresAt` (optional, ADR 0004), the
+  standard `TimestampEnforcer` second, terms `(after = 0, before = expiresAt)`, valid while
+  `now < before`. No `AllowedTargets`, `AllowedMethods` or `ValueLte`:
   the enforcer is the one place each check lives. Chain verification accepts
   `[QuestVoteEnforcer]` or `[QuestVoteEnforcer, TimestampEnforcer]` on every link.
 - A relay keeps the owner's `wallet`; it keeps its parent's domain or narrows the collection to
@@ -74,7 +75,7 @@ The account's `execute` and `disableDelegation` are `onlyEntryPoint` or `onlyEnt
 - A delegate is never `ANY_DELEGATE`, the zero address, the delegator's own wallet or voting
   account, nor, for a relay, the voice's owner.
 
-### Two types, overlap, default expiry, relays
+### Two types, overlap, no default expiry, relays
 
 1. **Two types, both revocable** with `disableDelegation`: a **general** delegation (domain =
    the collection) and a **per-quest** one (domain = one quest). No per-quest opt-out of a
@@ -84,19 +85,34 @@ The account's `execute` and `disableDelegation` are `onlyEntryPoint` or `onlyEnt
    Saulo both cast on quest 5, each within its own cap and once per quest. Each delegation is a
    separate signed budget the enforcer checks on its own; an override would need a registry the
    enforcer reads.
-3. **Default expiry**:
-   - **general**: three calendar months after signing, same UTC time of day, same day of the
-     month or that month's last day (Nov 30 → Feb 28, or 29 in a leap year), so "renew on the
-     6th" stays true;
-   - **per-quest**: the quest's end (ADR 0010) read from the admin-held schedule; the builder
-     refuses a quest that has ended.
-   `buildDelegation` and `buildRelay` set it from the signing time and, for one quest, the
-   quest's end; a relay follows its own domain. An explicit `expiresAt` replaces the default.
-   Re-confirmation is a new delegation with a new salt; the prompt two weeks before a general
-   delegation expires is step 5 UI.
+3. **No default expiry.** A delegation lasts until it is revoked, unless the delegator sets an
+   `expiresAt`. A per-quest delegation is already bounded by its quest's delegation window. A
+   default may be revisited later by asking delegators to re-sign; re-signing is a new
+   delegation with a new salt.
 4. **Relays race their intermediary, by design.** A sub-delegate who casts first uses the
    delegation on that quest (once per quest, ADR 0004). The window opens three days into the
    quest (ADR 0002), which leaves the intermediary time to vote first.
+
+### Auto-refill of the budget (design only, not built)
+
+- The budget the app suggests is proportional to the delegates chosen and their caps.
+- **MetaMask users**: their EOA is upgraded to a MetaMask smart account (EIP-7702,
+  `EIP7702StatelessDeleGatorImpl`) and grants the voting account an ERC-7715 native-token
+  **stream** permission (`NativeTokenStreamingEnforcer`), preferred over a periodic one
+  (`NativeTokenPeriodTransferEnforcer`) because an unused budget keeps accruing. The voting
+  account re-delegates the refill right to its delegates with a caveat restricting the transfer
+  to itself. A delegate triggers the refill as the first chain of its `redeemDelegations` and
+  pays its gas. No relayer.
+- **Other wallets**: manual top-up, with a hint that connecting with MetaMask enables
+  auto-refill.
+- **Before building**: test that MetaMask exposes ERC-7715 on 13579 and 1155. Already checked
+  on chain: both chains accept type-4 transactions in estimation; `EIP7702StatelessDeleGatorImpl`
+  `0x63c0c19a282a1B52b07dD5a65b58948A07DAE32B`, `NativeTokenStreamingEnforcer`
+  `0xD10b97905a320b13a0608f7E9cC506b56747df19` and `NativeTokenPeriodTransferEnforcer`
+  `0x9BC0FAf4Aca5AE429F4c06aEEaC517520CB16BD9` are deployed on both. Which caveat restricts the
+  refill to the voting account is settled when it is built.
+- Delegate voting stays in its own phase and place in the app, apart from the owner's direct
+  vote.
 
 ## Alternatives considered
 
@@ -110,8 +126,10 @@ The account's `execute` and `disableDelegation` are `onlyEntryPoint` or `onlyEnt
 - **Per-quest opt-out flag on chain, or the narrower delegation overriding the broader**: new
   enforcer state for what revocation and the owner's own vote already give; and an owner who
   wants both delegates to vote could not say so.
-- **No default expiry**: a voice would stay with an inactive delegate for good. **90 days
-  flat**: a renewal date that drifts from the signing day.
+- **A default expiry** (three months for a general delegation, the quest's end for one quest):
+  dropped for now; delegators would re-sign on a schedule nobody asked for yet.
+- **A periodic refill permission**: an unused period's budget is lost; a stream keeps accruing.
+- **A relayer paying the refill**: a service to operate; the delegate who needs the budget pays.
 - **Relay waits for the intermediary**: ordering state in the enforcer.
 
 ## Consequences
@@ -120,7 +138,8 @@ The account's `execute` and `disableDelegation` are `onlyEntryPoint` or `onlyEnt
   `StakeDistribution.tsx`, `PendingOperationsPanel.tsx` and the vote route are Jérémy's again.
 - Revoking an owner's delegation, or withdrawing the budget, costs two popups: the user
   operation's signature, then `handleOps`.
-- A general delegation is re-signed every three months.
+- A voice may stay with an inactive delegate until the owner revokes it.
+- Until auto-refill is built, every owner tops the budget up by hand.
 - An owner with overlapping delegations may see two delegated votes on one quest, up to the sum
   of the caps, and can withdraw either position at any time.
 - Testnet wallets that signed a step 1 self-delegation keep it, unused.

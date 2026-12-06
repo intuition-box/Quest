@@ -25,8 +25,6 @@ import type { SignedDelegation } from './signing'
 import { buildVotesCall, preflightCall } from './vote'
 
 const MULTIVAULT: Address = '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91'
-/** 2026-12-05T00:00:00Z: when the test delegations are signed. */
-const SIGNED = 1_796_428_800n
 const WALLET: Address = '0x1111111111111111111111111111111111111111'
 const T1: Hex = `0x${'a1'.repeat(32)}`
 const T2: Hex = `0x${'b2'.repeat(32)}`
@@ -152,7 +150,6 @@ describe('buildVotesCall: one chain per voice the delegate carries (ADRs 0005, 0
       delegateWallet: C,
       domainId: CONFIG.collectionId,
       capPerQuest: parseEther('1'),
-      signedAt: SIGNED,
       expiresAt: 1_900_000_000n,
     }),
     '02',
@@ -165,12 +162,11 @@ describe('buildVotesCall: one chain per voice the delegate carries (ADRs 0005, 0
       delegateWallet: B,
       domainId: CONFIG.collectionId,
       capPerQuest: parseEther('2'),
-      signedAt: SIGNED,
     }),
     '03',
   )
   const bToC = signed(
-    buildRelay({ config: CONFIG, parent: dToB, carrierWallet: B, nextWallet: C, domainId: QUEST, capPerQuest: parseEther('0.5'), signedAt: SIGNED, questEnd: SIGNED + 86_400n }),
+    buildRelay({ config: CONFIG, parent: dToB, carrierWallet: B, nextWallet: C, domainId: QUEST, capPerQuest: parseEther('0.5') }),
     '04',
   )
 
@@ -252,7 +248,6 @@ describe('buildVotesCall: one chain per voice the delegate carries (ADRs 0005, 0
         delegateWallet: C,
         domainId: CONFIG.collectionId,
         capPerQuest: parseEther('1'),
-        signedAt: SIGNED,
       }),
       '05',
     )

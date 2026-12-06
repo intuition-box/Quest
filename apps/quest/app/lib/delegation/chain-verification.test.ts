@@ -22,8 +22,6 @@ import { signDelegation, type SignedDelegation } from './signing'
 import { deriveVotingAccount } from './voting-account'
 
 const CHAIN = 13579
-/** 2026-12-05T00:00:00Z: when the test delegations are signed. */
-const SIGNED = 1_796_428_800n
 // Placeholders: QuestVoteEnforcer is deployed nowhere yet; never real ids.
 const CONFIG: QuestVoteEnforcerConfig = {
   chainId: CHAIN,
@@ -93,14 +91,13 @@ beforeAll(async () => {
       delegateWallet: B.address,
       domainId: CONFIG.collectionId,
       capPerQuest: parseEther('2'),
-      signedAt: SIGNED,
       expiresAt: 1_900_000_000n,
     }),
     CHAIN,
   )
   bToC = await signDelegation(
     walletOf(B),
-    buildRelay({ config: CONFIG, parent: aToB, carrierWallet: B.address, nextWallet: C.address, domainId: QUEST, signedAt: SIGNED, questEnd: SIGNED + 86_400n }),
+    buildRelay({ config: CONFIG, parent: aToB, carrierWallet: B.address, nextWallet: C.address, domainId: QUEST }),
     CHAIN,
   )
   // a step 1 style self-delegation: C's account to C's own wallet, never built any more (ADR 0012)
@@ -111,7 +108,6 @@ beforeAll(async () => {
     delegateWallet: B.address,
     domainId: CONFIG.collectionId,
     capPerQuest: 1n,
-    signedAt: SIGNED,
   })
   ownC = await signDelegation(walletOf(C), { ...toSelf, delegate: C.address }, CHAIN)
 })

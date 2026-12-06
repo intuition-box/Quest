@@ -196,9 +196,6 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
       value: assets,
     })
 
-  /** Signed now, by the fork's clock; a one-quest domain expires at the quest's end (ADR 0012). */
-  const timing = async () => ({ signedAt: await now(), questEnd: window.kind === 'scheduled' ? window.end : undefined })
-
   const delegate = async (owner: Party, to: Party, opts: { domainId?: Hex; capPerQuest?: bigint; expiresAt?: bigint } = {}) =>
     signDelegation(
       owner.wallet,
@@ -209,7 +206,6 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
         delegateWallet: to.address,
         domainId: opts.domainId ?? COLLECTION,
         capPerQuest: opts.capPerQuest ?? parseEther('1'),
-        ...(await timing()),
         ...(opts.expiresAt === undefined ? {} : { expiresAt: opts.expiresAt }),
       }),
       CHAIN,
@@ -218,7 +214,7 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
   const relay = async (carrier: Party, next: Party, parent: Delegation, opts: { domainId?: Hex; capPerQuest?: bigint } = {}) =>
     signDelegation(
       carrier.wallet,
-      buildRelay({ config, parent, carrierWallet: carrier.address, nextWallet: next.address, ...(await timing()), ...opts }),
+      buildRelay({ config, parent, carrierWallet: carrier.address, nextWallet: next.address, ...opts }),
       CHAIN,
     )
 
@@ -380,10 +376,8 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
     const [a, b, c] = [await onboard(await party()), await onboard(await party(), parseEther('0.2')), await onboard(await party())]
     const aToC = await delegate(a, c, { domainId: COLLECTION, capPerQuest: parseEther('0.5') })
     const bToC = await delegate(b, c, { domainId: quest, capPerQuest: parseEther('2') })
-    // ADR 0012: the general delegation lasts three months, the quest one until the quest's end
-    if (window.kind !== 'scheduled') throw new Error('unscheduled fixture')
-    expect(expiryOf(bToC)).toBe(window.end)
-    expect(expiryOf(aToC)).toBeGreaterThan((await now()) + 88n * DAY)
+    // ADR 0012: no expiry unless the delegator sets one; the quest window bounds the quest one
+    expect([expiryOf(aToC), expiryOf(bToC)]).toEqual([null, null])
     for (const chain of [[aToC], [bToC]]) {
       expect(await verifyChain(client, chain, { redeemer: c.address, config })).toMatchObject({ ok: true })
     }

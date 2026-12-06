@@ -74,8 +74,6 @@ const delegate = (owner: Address, to: Address, n: string, over: Partial<Paramete
       delegateWallet: to,
       domainId: CONFIG.collectionId,
       capPerQuest: parseEther('1'),
-      signedAt: NOW - DAY,
-      questEnd: OPEN.kind === 'scheduled' ? OPEN.end : undefined,
       ...over,
     }),
     n,
@@ -85,7 +83,7 @@ const delegate = (owner: Address, to: Address, n: string, over: Partial<Paramete
 const aToC = delegate(A, C, '02')
 const dToB = delegate(D, B, '03', { capPerQuest: parseEther('2') })
 const bToC = sign(
-  buildRelay({ config: CONFIG, parent: dToB, carrierWallet: B, nextWallet: C, domainId: QUEST, capPerQuest: parseEther('0.5'), signedAt: NOW - DAY, questEnd: NOW + 2n * DAY }),
+  buildRelay({ config: CONFIG, parent: dToB, carrierWallet: B, nextWallet: C, domainId: QUEST, capPerQuest: parseEther('0.5') }),
   '04',
 )
 // voices C carries that cannot be used, each for one reason
@@ -300,7 +298,7 @@ describe('planDelegateVote: every usable carried delegation, one call (ADRs 0012
   })
 
   it('uses a delegation once when two chains share it: the use flag would refuse the second', async () => {
-    const relay2 = sign(buildRelay({ config: CONFIG, parent: dToB, carrierWallet: B, nextWallet: C, signedAt: NOW - DAY }), '0c')
+    const relay2 = sign(buildRelay({ config: CONFIG, parent: dToB, carrierWallet: B, nextWallet: C }), '0c')
     const plan = await planDelegateVote(chainReads(), input({ carried: [usable[1], { chain: [relay2, dToB], owner: D }] }))
     expect(plan.casts).toHaveLength(1)
     expect(plan.notCast).toEqual([{ owner: D, delegationHash: getDelegationHashOffchain(relay2), reason: 'shares-a-delegation' }])

@@ -15,7 +15,7 @@ import {
 import { privateKeyToAccount } from 'viem/accounts'
 import { describe, expect, it } from 'vitest'
 
-import { buildDelegation, buildRelay, delegationTerms, expiryCaveat, expiryOf, threeMonthsAfter, validAfterOf } from './delegations'
+import { buildDelegation, buildRelay, delegationTerms, expiryCaveat, expiryOf, validAfterOf } from './delegations'
 import { FRAMEWORK } from './framework'
 import { decodeQuestVoteTerms, type QuestVoteEnforcerConfig } from './quest-vote-enforcer'
 import { delegationTypedData, signDelegation } from './signing'
@@ -39,10 +39,8 @@ const B = privateKeyToAccount('0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870f
 const C: Address = '0xcccccccccccccccccccccccccccccccccccccccc'
 const VA_A: Address = '0x3333333333333333333333333333333333333333'
 const TWO = parseEther('2')
-/** 2027-01-15T08:00:00Z: when the test delegations are signed. */
+/** 2027-01-15T08:00:00Z, unix seconds. */
 const SIGNED = 1_800_000_000n
-const QUEST_END = SIGNED + 5n * 86_400n
-const utc = (iso: string) => BigInt(Date.parse(iso) / 1000)
 
 const delegation = (over: Partial<Parameters<typeof buildDelegation>[0]> = {}) =>
   buildDelegation({
@@ -52,13 +50,11 @@ const delegation = (over: Partial<Parameters<typeof buildDelegation>[0]> = {}) =
     delegateWallet: B.address,
     domainId: CONFIG.collectionId,
     capPerQuest: TWO,
-    signedAt: SIGNED,
-    questEnd: QUEST_END,
     ...over,
   })
 
 const relay = (parent: Delegation, over: Partial<Parameters<typeof buildRelay>[0]> = {}) =>
-  buildRelay({ config: CONFIG, parent, carrierWallet: B.address, nextWallet: C, signedAt: SIGNED, questEnd: QUEST_END, ...over })
+  buildRelay({ config: CONFIG, parent, carrierWallet: B.address, nextWallet: C, ...over })
 
 const walletOf = (account: typeof A) =>
   // A wallet client whose transport is never reached: the local account signs.
@@ -73,14 +69,16 @@ describe('buildDelegation: owner’s voting account to a delegate’s wallet (AD
     expect([d.delegator, d.delegate, d.authority, d.signature]).toEqual([VA_A, B.address, ROOT_AUTHORITY, '0x'])
   })
 
-  it('signs the owner’s wallet, the domain and the cap per quest into QuestVoteEnforcer, then its expiry', () => {
+  it('signs the owner’s wallet, the domain and the cap per quest into QuestVoteEnforcer, nothing else by default', () => {
     const d = delegation({ domainId: QUEST, capPerQuest: parseEther('1') })
-    expect(d.caveats.map((c) => c.enforcer)).toEqual([CONFIG.enforcer, FRAMEWORK.enforcers.timestamp])
+    expect(d.caveats.map((c) => c.enforcer)).toEqual([CONFIG.enforcer])
+    expect(expiryOf(d)).toBeNull()
     expect(delegationTerms(d, CONFIG)).toEqual({ wallet: A.address, domainId: QUEST, capPerQuest: parseEther('1') })
   })
 
-  it('expires through the standard TimestampEnforcer: valid before that second, no start bound', () => {
+  it('expires, when the delegator sets one, through the standard TimestampEnforcer: valid before that second, no start bound', () => {
     const d = delegation({ expiresAt: SIGNED + 60n })
+    expect(d.caveats.map((c) => c.enforcer)).toEqual([CONFIG.enforcer, FRAMEWORK.enforcers.timestamp])
     // TimestampEnforcer terms: uint128 after, uint128 before (delegation-framework v1.3.0)
     expect(d.caveats[1].terms).toBe(encodePacked(['uint128', 'uint128'], [0n, SIGNED + 60n]))
     expect(expiryOf(d)).toBe(SIGNED + 60n)
@@ -112,40 +110,8 @@ describe('buildDelegation: owner’s voting account to a delegate’s wallet (AD
     ['a zero cap', { capPerQuest: 0n }],
     ['an expiry at zero', { expiresAt: 0n }],
     ['an expiry past uint128', { expiresAt: 2n ** 128n }],
-    ['a quest delegation without the quest’s end', { domainId: QUEST, questEnd: undefined }],
-    ['a quest delegation for a quest already ended', { domainId: QUEST, questEnd: SIGNED }],
   ])('refuses %s', (_label, over) => {
     expect(() => delegation(over)).toThrow()
-  })
-})
-
-describe('default expiry (ADR 0012)', () => {
-  it('a general delegation expires three calendar months after signing, at the same UTC time', () => {
-    expect(expiryOf(delegation())).toBe(utc('2027-04-15T08:00:00Z'))
-  })
-
-  it('a quest delegation expires at the quest’s end', () => {
-    expect(expiryOf(delegation({ domainId: QUEST }))).toBe(QUEST_END)
-  })
-
-  it('an explicit expiry replaces the default', () => {
-    expect(expiryOf(delegation({ expiresAt: SIGNED + 60n }))).toBe(SIGNED + 60n)
-  })
-
-  it('a relay follows the same rule by its own domain and signing time', () => {
-    expect(expiryOf(relay(delegation(), { signedAt: utc('2027-02-01T00:00:00Z') }))).toBe(utc('2027-05-01T00:00:00Z'))
-    expect(expiryOf(relay(delegation(), { domainId: QUEST }))).toBe(QUEST_END)
-    expect(() => relay(delegation(), { domainId: QUEST, questEnd: undefined })).toThrow(/end/)
-  })
-
-  it.each([
-    ['2026-12-06T09:30:15Z', '2027-03-06T09:30:15Z'],
-    ['2026-11-30T12:00:00Z', '2027-02-28T12:00:00Z'],
-    ['2027-11-30T12:00:00Z', '2028-02-29T12:00:00Z'],
-    ['2026-08-31T23:59:59Z', '2026-11-30T23:59:59Z'],
-    ['2026-10-31T00:00:00Z', '2027-01-31T00:00:00Z'],
-  ])('three months after %s is %s, clamped to the month’s last day', (from, to) => {
-    expect(threeMonthsAfter(utc(from))).toBe(utc(to))
   })
 })
 
@@ -175,7 +141,7 @@ describe('buildRelay: a delegate passes a voice on (ADR 0004)', () => {
 
   it('relays a relay', () => {
     const r1 = relay(delegation())
-    const r2 = buildRelay({ config: CONFIG, parent: r1, carrierWallet: C, nextWallet: B.address, signedAt: SIGNED })
+    const r2 = buildRelay({ config: CONFIG, parent: r1, carrierWallet: C, nextWallet: B.address })
     expect(r2.authority).toBe(getDelegationHashOffchain(r1))
     expect(delegationTerms(r2, CONFIG)?.wallet).toBe(A.address)
   })
@@ -203,7 +169,7 @@ describe('buildRelay: a delegate passes a voice on (ADR 0004)', () => {
 
   it('never relays a voice back from its owner: a step 1 self-delegation stored on testnet is not a delegation', () => {
     const self = { ...delegation(), delegate: A.address }
-    expect(() => buildRelay({ config: CONFIG, parent: self, carrierWallet: A.address, nextWallet: C, signedAt: SIGNED })).toThrow(/self/)
+    expect(() => buildRelay({ config: CONFIG, parent: self, carrierWallet: A.address, nextWallet: C })).toThrow(/self/)
   })
 
   it('refuses a parent without QuestVoteEnforcer', () => {
