@@ -24,7 +24,7 @@ export function DelegateSignal({ view }: { view: SignalView }) {
   }
   return (
     <details className="group text-xs text-white/60">
-      <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40">
+      <summary className="inline-flex cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden gap-2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40">
         <span aria-hidden className="text-white/40 transition-transform group-open:rotate-90">
           ›
         </span>
@@ -46,10 +46,10 @@ export function DelegateSignal({ view }: { view: SignalView }) {
               <>
                 <span className="text-white/80">{v.choice.label}</span>
                 <span className="font-mono tabular-nums text-white/80">{v.percent} %</span>
-                {v.top3 && <span className="rounded-full border border-ib-brand/30 bg-ib-brand/10 px-2 py-0.5 text-[11px] text-ib-brand">Top 3</span>}
+                {v.top3 && <span className="rounded-full border border-ib-brand/30 bg-ib-brand/10 px-2 py-0.5 text-xs text-ib-brand">Top 3</span>}
               </>
             ) : (
-              <span className="text-white/40">Did not vote</span>
+              <span className="text-white/45">Did not vote</span>
             )}
           </li>
         ))}
