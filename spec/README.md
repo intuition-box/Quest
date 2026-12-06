@@ -21,7 +21,7 @@ they explain why the code looks the way it does.
 | [plan/profile.md](plan/profile.md) | plan, built (step 5), testnet check pending: the profile page, voting account, delegations, voices carried and history |
 | [plan/delegate-phase.md](plan/delegate-phase.md) | plan, built (step 5), testnet check pending: the delegate's vote in phase 2 |
 | [brainstorm/onboarding.md](brainstorm/onboarding.md) | brainstorm: onboarding tutorial and phase indicator |
-| [plan/resolution.md](plan/resolution.md) | plan, to build: the resolution script |
+| [plan/resolution.md](plan/resolution.md) | plan, built (step 7): the resolution script, run on testnet quest 1 (provisional) |
 | [brainstorm/auto-refill.md](brainstorm/auto-refill.md) | brainstorm, later: MetaMask auto-refill of the voting account |
 | [quest-ontology.png](quest-ontology.png) | schema of the ontology and of delegation domains, used by the delegation plan |
 | [adr/0001-delegations-spend-trust-with-a-cap-per-quest.md](adr/0001-delegations-spend-trust-with-a-cap-per-quest.md) | accepted, amended by 0003, 0004, 0006 and 0013 |
@@ -44,3 +44,4 @@ they explain why the code looks the way it does.
 | [adr/0018-passing-on-carried-voices-implementation-choices.md](adr/0018-passing-on-carried-voices-implementation-choices.md) | accepted: ADR 0017's implementation choices; a voice that would loop or has a zero cap is skipped, not refused |
 | [adr/0019-delegation-reads-batched-and-scanned-from-the-deployment.md](adr/0019-delegation-reads-batched-and-scanned-from-the-deployment.md) | accepted: one batched client for delegation reads, log scans from the deployment block; supersedes in part 0016 |
 | [adr/0020-delegated-votes-in-the-activity-feed.md](adr/0020-delegated-votes-in-the-activity-feed.md) | accepted: a delegated vote reads as the owner's, "cast by" the delegate, in the feed and the History; supersedes in part 0016, 0019 |
+| [adr/0022-resolution-script-snapshot-and-output.md](adr/0022-resolution-script-snapshot-and-output.md) | proposed: resolution script's snapshot block, members, delegated part and JSON output |

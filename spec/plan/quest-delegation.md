@@ -170,7 +170,7 @@ Members then meet off-app and the funds are sent.
 | 4 | Delegation services to ADRs 0004, 0005, 0013 | built and fork-tested (ADRs 0012-0014); reads the 13579 manifest |
 | 5 | UI: profile page ([voting-account.md](voting-account.md), [profile.md](profile.md)), delegate's vote ([delegate-phase.md](delegate-phase.md)), window indicator (ADRs 0015, 0016) | built; relays of carried voices built (ADRs 0017, 0018); testnet check pending; delegate signal and expiry input not built |
 | 6 | Auto-refill of the voting account's budget for MetaMask wallets: EIP-7702 upgrade, ERC-7715 native-token stream to the voting account, refill triggered by delegates (ADR 0012); first test that MetaMask exposes ERC-7715 on 13579 and 1155 | designed, not built |
-| 7 | Resolution script ([resolution.md](resolution.md), ADR 0015) | specified, to build |
+| 7 | Resolution script ([resolution.md](resolution.md), ADRs 0015, 0022) | built (`scripts/resolve-quest.ts`, `bun run resolve`); run on testnet quest 1 as a provisional snapshot (it ends 2026-12-08); no delegated cast on it yet |
 | 8 | Onboarding and guide ([`brainstorm/onboarding.md`](../brainstorm/onboarding.md), Jérémy) | brainstorm |
 
 PRs #12-#17 cite the ADR numbers of the earlier liquid-voting series; steps 2 and 4 replace those
