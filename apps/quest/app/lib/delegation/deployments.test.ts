@@ -10,6 +10,16 @@ describe('loadQuestVoteEnforcer', () => {
     expect(loadQuestVoteEnforcer(424242, VAULT)).toEqual({ kind: 'not-deployed', chainId: 424242 })
   })
 
+  it('loads the testnet deployment from apps/quest/deployments/13579.json', () => {
+    const d = loadQuestVoteEnforcer(13579, VAULT)
+    expect(d.kind).toBe('deployed')
+    if (d.kind === 'deployed') expect(d.config.enforcer).toBe('0xc57Aa2D55c7633BbE3A7AA8596754AF122fda16D')
+  })
+
+  it('refuses the testnet manifest against another vault', () => {
+    expect(loadQuestVoteEnforcer(13579, '0xF76d6976DeBFbB012ebc53e925BC4AEFCaA7C6c6').kind).toBe('invalid')
+  })
+
   it('keys every shipped manifest by the chain id in its file name', () => {
     for (const key of Object.keys(ENFORCER_MANIFESTS)) expect(Number.isInteger(Number(key))).toBe(true)
   })

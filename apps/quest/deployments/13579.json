@@ -1,0 +1,15 @@
+{
+  "chainId": 13579,
+  "multivault": "0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91",
+  "questVoteEnforcer": "0xc57Aa2D55c7633BbE3A7AA8596754AF122fda16D",
+  "collectionId": "0xae2a10b4b578a90f843ca9b13ec2d6ee5471e0d67d9290852717e60ecab68659",
+  "bestOfId": "0xda00c8b305eda3350956f78c2d14b6cd7d794cadac6d2bb23d4d425abf002313",
+  "startsOnId": "0x2cb1ffb607e726d6e4b375acc63c114b6b9f84d8eae1a2da64cfa6d5de308d5c",
+  "endsOnId": "0xe8fc2097d0de4dbc436cd0a1a3e89e9e7da875cf9d86c99a5ced86b15f5477d6",
+  "delegateOpens": 259200,
+  "delegateCloses": 86400,
+  "owner": "0x0478C3b20204AB3ab93241dFF3a04fA178Ae0F74",
+  "admins": ["0x0478C3b20204AB3ab93241dFF3a04fA178Ae0F74"],
+  "deployTx": "0x0ecd63223fc1e4c5b019833c1c955f4a7025fa2d56c5aa21ccfccfc675c84a96",
+  "deployBlock": 9564199
+}
