@@ -33,9 +33,11 @@ vote (phase 1).
    not carried for it and is not shown either.
 5. One transaction; the result shows what was cast for whom.
 
-## Open points [DRAFT - input wanted]
+## Decided (2026-12-06)
 
-1. If the delegate has not voted personally, can it cast carried voices with a split set on the
-   spot?
-2. Is "cast for my delegators" one button for all, as ADR 0013 requires, with no deselect?
-3. Notify owners when their voice was cast (in-app only for now)?
+1. A delegate with no personal vote on the quest first votes for itself on the existing vote
+   page (no new split screen); its carried voices then reuse that split.
+2. "Cast for my delegators" is one button for every usable voice, with no deselect (ADR 0013).
+3. Owners are not notified in v0.1: a cast shows in the history of "Manage my delegations".
+4. Reuse first: the existing vote page, `StakeDistribution` and the transaction forms
+   (`useTxAction`, `TxError`); new UI only for the carried-voices list and its button.
