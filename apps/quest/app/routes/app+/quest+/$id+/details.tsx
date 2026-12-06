@@ -27,11 +27,12 @@ export async function loader() {
 
 const DAY = 24 * 60 * 60 * 1000
 
-const formatDate = (d: Date) =>
+const formatDate = (d: Date, timeZone?: string) =>
   d.toLocaleDateString(undefined, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
+    timeZone,
   })
 
 /** "in 12 days", "3 weeks ago"… */
@@ -168,7 +169,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
   const description = ipfs?.description
   const image = ipfsToGatewayUrl(atom.image) || ipfsToGatewayUrl(ipfs?.image)
   const briefUrl = ipfs?.url
-  const { start = null, end = null, status: schedStatus } = questSchedule(meta)
+  const { start = null, end = null, status: schedStatus, timeZone } = questSchedule(meta)
   const now = new Date()
   const sched = schedule(start, end, now)
 
@@ -286,7 +287,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
             <div className="mt-8 flex justify-between font-mono text-sm tabular-nums">
               <div>
                 <div className={eyebrow}>Starts</div>
-                <div className="mt-1 text-white/90">{formatDate(start)}</div>
+                <div className="mt-1 text-white/90">{formatDate(start, timeZone)}</div>
               </div>
               <div className="text-center">
                 <div className={eyebrow}>Duration</div>
@@ -296,7 +297,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
               </div>
               <div className="text-right">
                 <div className={eyebrow}>Ends</div>
-                <div className="mt-1 text-white/90">{formatDate(end)}</div>
+                <div className="mt-1 text-white/90">{formatDate(end, timeZone)}</div>
               </div>
             </div>
           </>

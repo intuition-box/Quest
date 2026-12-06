@@ -3,10 +3,16 @@ import { useMemo } from 'react'
 import {
   BEST_OF,
   META,
+  QUEST_ADMINS,
   QUEST_COLLECTION,
   QUEST_DURATION_DAYS,
 } from '@consts/general'
 import { adminMetaValue } from '@lib/quest/ontology'
+import {
+  resolveQuestSchedule,
+  type QuestStatus,
+  type ScheduleTriple,
+} from '@lib/quest/schedule'
 import {
   GET_ATOM,
   GET_TRIPLES_DETAILED,
@@ -18,9 +24,12 @@ import {
   type GetTriplesDetailedVars,
 } from '@lib/intuition'
 import { useQueries, useQuery } from '@tanstack/react-query'
+import { getAddress } from 'viem'
 
-/** `proposed`: no admin has scheduled it yet. */
-export type QuestStatus = 'proposed' | 'upcoming' | 'ongoing' | 'past'
+export type { QuestStatus }
+
+/** Admins whose positions the schedule reads; the indexer's account ids are checksummed. */
+const SCHEDULE_ADMINS = QUEST_ADMINS.map((a) => getAddress(a))
 
 export interface Quest {
   /** quest atom bytes32 term_id (route param `$id`) */
@@ -33,6 +42,8 @@ export interface Quest {
   imgSrc: string
   startDate: string
   endDate: string
+  /** 'UTC' when the dates are timestamp atoms: show them as UTC days (ADR 0010) */
+  timeZone?: 'UTC'
   /** the brief: the quest atom's `url` */
   briefUrl?: string
   status: QuestStatus
@@ -80,38 +91,28 @@ const ipfsQueryOptions = (data: string | null | undefined) => ({
   retry: 1,
 })
 
-/** "2026-11-30" → that day at local midnight (not UTC); other formats as Date parses them. */
-const parseDay = (label?: string) => {
-  if (!label) return null
-  const m = label.match(/^(\d{4})-(\d{2})-(\d{2})$/)
-  const d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(label)
-  return Number.isNaN(d.getTime()) ? null : d
-}
-
 /**
- * Status from the admin schedule. Dates are whole days in the visitor's
- * timezone: a quest from the 30th to the 6th starts at midnight on the 30th and
- * closes at the end of the 6th (`end` is that last instant).
+ * Status from the admin schedule: timestamp atoms an admin holds shares on
+ * (UTC instants, ADR 0002), else the pinned dates of quests scheduled before
+ * them, read as whole days in the visitor's timezone (lib/quest/schedule.ts).
  */
 export function questSchedule(
-  meta: Parameters<typeof adminMetaValue>[0],
+  meta: ScheduleTriple[] | null | undefined,
   now = new Date(),
 ) {
-  const start = parseDay(adminMetaValue(meta, META.startsOn))
-  if (!start) {
-    return { status: 'proposed' as QuestStatus, start: undefined, end: undefined }
-  }
-  const lastDay =
-    parseDay(adminMetaValue(meta, META.endsOn)) ??
-    new Date(start.getFullYear(), start.getMonth(), start.getDate() + QUEST_DURATION_DAYS - 1)
-  const end = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate() + 1, 0, 0, 0, -1)
-  const status: QuestStatus = now < start ? 'upcoming' : now <= end ? 'ongoing' : 'past'
-  return { status, start, end }
+  return resolveQuestSchedule(meta, {
+    admins: QUEST_ADMINS,
+    now,
+    durationDays: QUEST_DURATION_DAYS,
+    startsOn: META.startsOn,
+    endsOn: META.endsOn,
+  })
 }
 
 /**
  * Every quest: triples `(quest, "best of", "Intuition.box Quest")`, from anyone.
- * Schedule and reward come from admin-created triples only (see ontology.ts).
+ * Reward and pinned dates come from admin-created triples (see ontology.ts),
+ * timestamp dates from triples an admin holds shares on (see schedule.ts).
  */
 export function useQuests(options: { enabled?: boolean } = {}) {
   const curveId = useCurveId()
@@ -132,6 +133,7 @@ export function useQuests(options: { enabled?: boolean } = {}) {
       limit: 200,
       orderBy: [{ created_at: 'desc' }],
       curveId,
+      admins: SCHEDULE_ADMINS,
     },
     { enabled, live: true },
   )
@@ -170,6 +172,7 @@ export function useQuests(options: { enabled?: boolean } = {}) {
         DEFAULT_IMAGE,
       startDate: schedule.start?.toISOString() ?? '',
       endDate: schedule.end?.toISOString() ?? '',
+      timeZone: schedule.timeZone,
       briefUrl: ipfs?.url || undefined,
       status: schedule.status,
       createdAt: triple.created_at,
@@ -187,7 +190,7 @@ export function useQuestAtom(termId: string | undefined) {
   const atomQuery = useIntuitionQuery<GetAtomData, GetAtomVars>(
     ['quest-atom'],
     GET_ATOM,
-    { termId: termId ?? '', curveId },
+    { termId: termId ?? '', curveId, admins: SCHEDULE_ADMINS },
     { enabled: valid },
   )
   const atom = atomQuery.data?.atom ?? null
