@@ -20,6 +20,11 @@ export type ChainReader = Pick<PublicClient, 'multicall' | 'getLogs'>
 const CALLS_PER_MULTICALL = 400
 const BLOCKS_PER_LOG_SCAN = 100_000n
 
+const need = <T>(v: T | undefined): T => {
+  if (v === undefined) throw new Error('A delegation log came without one of its arguments')
+  return v
+}
+
 const chunks = <T>(xs: readonly T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(xs.length / size) }, (_, i) => xs.slice(i * size, (i + 1) * size))
 
@@ -146,21 +151,22 @@ export async function readDelegationEvents(
       client.getLogs({ address: delegationManager, event: redeemedDelegationEvent, args: { rootDelegator: accounts }, ...range }),
       client.getLogs({ address: multivault, event: depositedEvent, args: { sender: accounts }, ...range }),
     ])
+    // a log filtered by its indexed topics always decodes with every argument
     for (const l of used) {
-      events.used.push({ txHash: l.transactionHash, delegationManager: l.args.delegationManager, wallet: l.args.wallet })
+      events.used.push({ txHash: l.transactionHash, delegationManager: need(l.args.delegationManager), wallet: need(l.args.wallet) })
     }
     for (const l of redeemed) {
-      events.redeemed.push({ txHash: l.transactionHash, rootDelegator: l.args.rootDelegator, redeemer: l.args.redeemer })
+      events.redeemed.push({ txHash: l.transactionHash, rootDelegator: need(l.args.rootDelegator), redeemer: need(l.args.redeemer) })
     }
     for (const l of deposits) {
       events.deposits.push({
         txHash: l.transactionHash,
         blockNumber: l.blockNumber,
-        sender: l.args.sender,
-        receiver: l.args.receiver,
-        termId: l.args.termId,
-        shares: l.args.shares,
-        assets: l.args.assets,
+        sender: need(l.args.sender),
+        receiver: need(l.args.receiver),
+        termId: need(l.args.termId),
+        shares: need(l.args.shares),
+        assets: need(l.args.assets),
       })
     }
   }
