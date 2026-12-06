@@ -44,6 +44,7 @@ const option = (name: string) => {
   const i = args.indexOf(name)
   return i >= 0 ? args[i + 1] : undefined
 }
+// the regex admits only 32-byte hex, so the cast is safe
 const questId = args.find((a, i) => /^0x[0-9a-fA-F]{64}$/.test(a) && args[i - 1] !== '--out')?.toLowerCase() as Hex | undefined
 const fail = (message: string): never => {
   console.error(`resolve-quest: ${message}`)
@@ -63,11 +64,13 @@ try {
 }
 const deployment = questVoteEnforcerDeployment(chainId, { [chainId]: manifest }, { multivault: network.multivault })
 if (deployment.kind !== 'deployed') fail(`chain ${chainId}: ${deployment.kind === 'invalid' ? deployment.reason : 'not deployed'}`)
+// `fail` above exits unless the deployment is `deployed`, so the narrowing is safe
 const { config, deployBlock } = deployment as Extract<typeof deployment, { kind: 'deployed' }>
 
 // the app's admins (VITE_QUEST_ADMINS), else the ones the deployment recorded
 const questAdmins = [
   ...new Set(
+    // the manifest's `admins` is an address list written by the deploy script, read only for the ones that pass `isAddress`
     ((process.env.VITE_QUEST_ADMINS ?? '') || ((manifest as { admins?: string[] }).admins ?? []).join(','))
       .split(',')
       .map((a) => a.trim())
@@ -84,6 +87,7 @@ const gql = async (query: string, variables: Record<string, unknown>) => {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ query, variables }),
   })
+  // the indexer answers the standard GraphQL envelope; `data` stays unknown and is parsed by zod in the reads
   const body = (await res.json()) as { data?: unknown; errors?: Array<{ message: string }> }
   if (!res.ok || body.errors) fail(`indexer: ${body.errors?.map((e) => e.message).join('; ') ?? res.statusText}`)
   return body.data

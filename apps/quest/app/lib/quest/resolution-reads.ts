@@ -53,10 +53,12 @@ export async function readSharesAndPrices(
     for (const part of chunks(contracts, chunk)) {
       const res = await client.multicall({
         // the two calls are typed by the vault's ABI; the union is narrowed by `functionName` above
+        // each call is a getShares or currentSharePrice of the vault ABI: the union is not narrowed per element
         contracts: part.map((c) => ({ ...mv, ...c })) as never,
         blockNumber: block,
         allowFailure: false,
       })
+      // both functions return uint256, a bigint
       out.push(...(res as unknown as T[]))
     }
     return out
@@ -266,7 +268,7 @@ export async function readEntries(
     t.subject
       ? [
           {
-            // the regex above admits only 32-byte hex
+            // the zod regex above admits only 32-byte hex: all three casts are safe
             tripleId: t.term_id as Hex,
             counterId: t.counter_term_id as Hex,
             entryId: t.subject.term_id as Hex,
@@ -300,7 +302,7 @@ export async function readMembershipClaims(request: GraphqlRequest): Promise<Arr
   if (triples.length === CLAIMS_LIMIT) throw new Error(`${CLAIMS_LIMIT} membership claims or more: paginate the read`)
   return triples.flatMap((t) =>
     t.subject?.data && isAddress(t.subject.data)
-      ? // the regex above admits only 32-byte hex
+      ? // the zod regex above admits only 32-byte hex, so the cast is safe
         [{ termId: t.term_id as Hex, account: getAddress(t.subject.data) }]
       : [],
   )
