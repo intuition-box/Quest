@@ -27,6 +27,7 @@ import {
   stringToHex,
   type Hex,
 } from 'viem'
+import { z } from 'zod'
 
 const require = createRequire(import.meta.url)
 const ows = require(
@@ -224,6 +225,11 @@ async function textAtoms(wallet: string, texts: string[]): Promise<Hex[]> {
   return ids
 }
 
+const graphqlBody = z.object({
+  data: z.unknown().optional(),
+  errors: z.array(z.object({ message: z.string() })).optional(),
+})
+
 /** The indexer, for the schedule triples a reschedule redeems. */
 async function gql(query: string, variables: Record<string, unknown>): Promise<unknown> {
   const res = await fetch(GRAPHQL, {
@@ -231,10 +237,12 @@ async function gql(query: string, variables: Record<string, unknown>): Promise<u
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ query, variables }),
   })
-  const body = (await res.json()) as { data?: unknown; errors?: Array<{ message: string }> }
+  const body = graphqlBody.parse(await res.json())
   if (body.errors?.length) throw new Error(`GraphQL: ${body.errors.map((e) => e.message).join('; ')}`)
   return body.data
 }
+
+const spo = (s: Hex, p: Hex, o: Hex): [Hex, Hex, Hex] => [s, p, o]
 
 async function triples(wallet: string, list: Array<[Hex, Hex, Hex]>, label: string): Promise<Hex[]> {
   const ids: Hex[] = await Promise.all(list.map((t) => read('calculateTripleId', t)))
@@ -373,8 +381,8 @@ for (const [i, s] of schedule.entries()) {
   await triples(
     w(1),
     [
-      ...plan.create.map((t) => [t.subjectId, t.predicateId, t.objectId] as [Hex, Hex, Hex]),
-      ...pairs.map((_, k) => [s.quest, ids[2 * k], ids[2 * k + 1]] as [Hex, Hex, Hex]),
+      ...plan.create.map((t) => spo(t.subjectId, t.predicateId, t.objectId)),
+      ...pairs.map((_, k) => spo(s.quest, ids[2 * k], ids[2 * k + 1])),
     ],
     `schedule + reward of quest ${i + 1}`,
   )
