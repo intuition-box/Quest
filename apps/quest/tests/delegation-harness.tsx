@@ -63,9 +63,15 @@ export const net = {
   txSenders: {} as Record<string, Address>,
   txReads: [] as string[],
   receiptLogs: [] as Log[],
-  /** The `best of` triples the signal query answers, and the variables it was asked with. */
-  signalTriples: [] as unknown[],
-  signalQueries: [] as Array<Record<string, unknown>>,
+  /** The delegate signal's world: membership claims, each quest's entries, who holds what (`account:term`, lowercase), the reads made. */
+  claims: [] as Array<{ term_id: Hex; subject: { data: string } }>,
+  questEntries: {} as Record<string, unknown[]>,
+  holdings: {} as Record<string, bigint>,
+  entryQueries: [] as Array<Record<string, unknown>>,
+  multicalls: [] as Array<{ blockNumber?: bigint; calls: number }>,
+  /** Block timestamps for the snapshot search: block n is mined at `blockTime(n)`; the latest block. */
+  blockTime: undefined as ((block: bigint) => bigint) | undefined,
+  latest: 1000n,
   /** A revert the preflight `eth_call` reports, if any. */
   callError: null as Error | null,
   sent: [] as Sent[],
@@ -88,8 +94,13 @@ export function resetNet(wallet: Address | undefined) {
     txSenders: {},
     txReads: [],
     receiptLogs: [],
-    signalTriples: [],
-    signalQueries: [],
+    claims: [],
+    questEntries: {},
+    holdings: {},
+    entryQueries: [],
+    multicalls: [],
+    blockTime: undefined,
+    latest: 1000n,
     callError: null,
     sent: [],
     pinned: [],
@@ -110,7 +121,16 @@ export const fakeClient = {
     Object.entries(net.balances).find(([a]) => isAddressEqual(a as Address, address))?.[1] ?? 0n,
   getLogs: async ({ address }: { address: Address }) =>
     isAddressEqual(address, FRAMEWORK.delegationManager) ? net.redeemedLogs : net.approvalLogs,
-  getBlock: async () => ({ timestamp: net.block }),
+  getBlock: async ({ blockNumber }: { blockNumber?: bigint } = {}) => ({
+    timestamp: net.blockTime && blockNumber !== undefined ? net.blockTime(blockNumber) : net.block,
+  }),
+  getBlockNumber: async () => net.latest,
+  multicall: async ({ contracts, blockNumber }: { contracts: Array<{ functionName: string; args: readonly unknown[] }>; blockNumber?: bigint }) => {
+    net.multicalls.push({ blockNumber, calls: contracts.length })
+    return contracts.map((c) =>
+      c.functionName === 'getShares' ? (net.holdings[`${c.args[0]}:${c.args[1]}`.toLowerCase()] ?? 0n) : 10n ** 18n,
+    )
+  },
   getTransaction: async ({ hash }: { hash: Hex }) => {
     net.txReads.push(hash)
     const from = net.txSenders[hash.toLowerCase()]
@@ -174,9 +194,10 @@ export async function fakeGql(query: string, variables: Record<string, unknown>)
       }))
     return { triples }
   }
-  if (query.includes('DelegateSignals')) {
-    net.signalQueries.push(variables)
-    return { triples: net.signalTriples }
+  if (query.includes('MembershipClaims')) return { triples: net.claims }
+  if (query.includes('QuestEntries')) {
+    net.entryQueries.push(variables)
+    return { triples: net.questEntries[variables.questId as string] ?? [] }
   }
   throw new Error(`unexpected query ${query.slice(0, 40)}`)
 }

@@ -5,12 +5,14 @@ export type SignalView = { kind: 'loading' } | { kind: 'error'; message: string 
 
 /**
  * The signal on a delegate (ADR 0021, spec/plan/profile.md "Decided" 2): one
- * line, "Last 5 quests: backed an entry on 4, top 3 on 3 of them", that opens
- * to its vote on each quest (entry and share of its stake). It reads the
- * delegate's personal positions, not the voices it carries.
+ * line, "Voted on 3 of the last 5 quests", that opens to its whole split on
+ * each quest as it stood when the quest ended: every entry it held, FOR and
+ * AGAINST with the same weight, each with its share of its stake, and a mark
+ * on the entries that finished in the top 3. It reads the delegate's personal
+ * positions, not the voices it carries.
  */
 export function DelegateSignal({ view }: { view: SignalView }) {
-  if (view.kind === 'loading') return <p className="text-xs text-white/45">Reading its votes on the last quests…</p>
+  if (view.kind === 'loading') return <p className="text-xs text-white/45">Reading its positions on the last quests…</p>
   if (view.kind === 'error') {
     return (
       <p role="alert" className="text-xs text-ib-red">
@@ -29,27 +31,34 @@ export function DelegateSignal({ view }: { view: SignalView }) {
           ›
         </span>
         <span>
-          Last {signal.votes.length} {signal.votes.length === 1 ? 'quest' : 'quests'}: backed an entry on{' '}
-          <span className="font-mono tabular-nums text-white/80">{signal.voted}</span>
-          {signal.voted > 0 && (
-            <>
-              , in the top 3 on <span className="font-mono tabular-nums text-ib-brand">{signal.top3}</span> of them
-            </>
-          )}
+          Voted on <span className="font-mono tabular-nums text-white/80">{signal.voted}</span> of the last {signal.votes.length}{' '}
+          {signal.votes.length === 1 ? 'quest' : 'quests'}
         </span>
       </summary>
-      <ul className="mt-2 space-y-1 pl-5">
+      <p className="mt-2 pl-5 text-white/45">Its positions when each quest ended, as a share of its stake on that quest.</p>
+      <ul className="mt-2 space-y-2 pl-5">
         {signal.votes.map((v) => (
-          <li key={v.questId} className="flex flex-wrap items-baseline gap-x-2">
-            <span className="text-white/55">{v.title}</span>
-            {v.choice ? (
-              <>
-                <span className="text-white/80">{v.choice.label}</span>
-                <span className="font-mono tabular-nums text-white/80">{v.percent} %</span>
-                {v.top3 && <span className="rounded-full border border-ib-brand/30 bg-ib-brand/10 px-2 py-0.5 text-xs text-ib-brand">Top 3</span>}
-              </>
+          <li key={v.questId}>
+            <span className="text-white/70">{v.title}</span>
+            {v.positions.length === 0 ? (
+              <span className="ml-2 text-white/45">Did not vote</span>
             ) : (
-              <span className="text-white/45">Did not vote</span>
+              <ul className="mt-1 space-y-1">
+                {v.positions.map((p) => (
+                  <li key={`${p.entryId}:${p.side}`} className="flex flex-wrap items-baseline gap-x-2">
+                    <span
+                      className={`w-[4.5rem] rounded-full border px-2 py-0.5 text-center text-[11px] font-medium ${
+                        p.side === 'for' ? 'border-ib-brand/30 bg-ib-brand/10 text-ib-brand' : 'border-ib-orange/30 bg-ib-orange/10 text-ib-orange'
+                      }`}
+                    >
+                      {p.side === 'for' ? 'FOR' : 'AGAINST'}
+                    </span>
+                    <span className="text-white/80">{p.label}</span>
+                    <span className="font-mono tabular-nums text-white/80">{p.percent} %</span>
+                    {p.top3 && <span className="rounded-full border border-white/20 px-2 py-0.5 text-white/70">Top 3</span>}
+                  </li>
+                ))}
+              </ul>
             )}
           </li>
         ))}

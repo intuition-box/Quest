@@ -1,7 +1,7 @@
 import type { Address } from 'viem'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import { delegateSignals, lastEndedQuests, readDelegateSignals, type SignalTriple } from './delegate-signal'
+import { delegateSignals, lastEndedQuests, type SignalTriple } from './delegate-signal'
 
 const ONE = (10n ** 18n).toString()
 const price = { vaults: [{ current_share_price: ONE }] }
@@ -29,51 +29,110 @@ const quests = [
   { id: 'q3', title: 'Quest 3' },
 ]
 
-const triples: SignalTriple[] = [
-  // q1: M1 splits 6/2 over A and B, M2 puts everything on C: scores C 1, A 0.75, B 0.25, D 0 (top 3 = C, A, B)
-  triple('q1', 'A', { [M1]: 6 }),
-  triple('q1', 'B', { [M1]: 2 }),
-  triple('q1', 'C', { [M2]: 4 }),
-  triple('q1', 'D', { [D2]: 5 }), // a non-member's stake never ranks an entry
-  // q2: nobody we look at voted
-  triple('q2', 'E', { [M2]: 1 }),
-  // q3: M1 backs X with 1 and is against Y with 3
-  triple('q3', 'X', { [M1]: 1 }),
-  triple('q3', 'Y', {}, { [M1]: 3 }),
+const questData = [
+  {
+    quest: quests[0],
+    // the members at q1's snapshot block
+    members: [M1, M2],
+    triples: [
+      // M1 splits 6/2 over A and B, M2 puts everything on C: scores C 1, A 0.75, B 0.25, D 0 (top 3 = C, A, B)
+      triple('q1', 'A', { [M1]: 6 }),
+      triple('q1', 'B', { [M1]: 2 }),
+      triple('q1', 'C', { [M2]: 4 }),
+      triple('q1', 'D', { [D2]: 5 }), // a non-member's stake never ranks an entry
+    ],
+  },
+  { quest: quests[1], members: [M1, M2], triples: [triple('q2', 'E', { [M2]: 1 })] }, // nobody we look at voted
+  {
+    quest: quests[2],
+    members: [M1, M2],
+    // M1 backs X with 1 and is against Y with 3: X scores 0.25, Y is floored at 0
+    triples: [triple('q3', 'X', { [M1]: 1 }), triple('q3', 'Y', {}, { [M1]: 3 })],
+  },
 ]
 
-describe('delegateSignals: the signal on a delegate (ADR 0021)', () => {
-  const [s1, s2] = delegateSignals({ quests, delegates: [M1, D2], members: [M1, M2], triples })
+describe('delegateSignals: the signal on a delegate at the quests snapshots (ADR 0021)', () => {
+  const [s1, s2] = delegateSignals({ delegates: [M1, D2], questData })
 
-  it('shows, per quest, the entry with the delegate largest stake and its percent of the delegate stake on that quest', () => {
-    expect(s1.votes[0]).toMatchObject({ questId: 'q1', choice: { entryId: 'A', label: 'Entry A' }, percent: 75 })
-    // AGAINST stakes count in the total: 1 of 4 on q3
-    expect(s1.votes[2]).toMatchObject({ questId: 'q3', choice: { entryId: 'X' }, percent: 25 })
+  it('lists every entry the delegate holds, in entry order, with its percent of its whole stake on the quest', () => {
+    expect(s1.votes[0].positions).toEqual([
+      { entryId: 'A', label: 'Entry A', side: 'for', percent: 75, top3: true },
+      { entryId: 'B', label: 'Entry B', side: 'for', percent: 25, top3: true },
+    ])
   })
 
-  it('keeps a quest the delegate did not vote on, with no choice', () => {
-    expect(s1.votes[1]).toMatchObject({ questId: 'q2', choice: null, percent: null, top3: false })
+  it('shows FOR and AGAINST alike, AGAINST counting in the total, with no main choice', () => {
+    expect(s1.votes[2].positions).toEqual([
+      { entryId: 'X', label: 'Entry X', side: 'for', percent: 25, top3: true },
+      { entryId: 'Y', label: 'Entry Y', side: 'against', percent: 75, top3: false },
+    ])
+    expect(s1.votes[2]).not.toHaveProperty('choice')
   })
 
-  it('marks a choice that ended in the top 3 of the member standings, and counts the quests voted', () => {
-    expect(s1.votes.map((v) => v.top3)).toEqual([true, false, true])
-    expect(s1).toMatchObject({ voted: 2, top3: 2 })
+  it('has percents that sum to 100 whatever the rounding', () => {
+    const thirds = [
+      {
+        quest: quests[0],
+        members: [],
+        triples: [triple('q1', 'A', { [D2]: 1 }), triple('q1', 'B', { [D2]: 1 }, {}), triple('q1', 'C', {}, { [D2]: 1 })],
+      },
+    ]
+    const [s] = delegateSignals({ delegates: [D2], questData: thirds })
+    const percents = s.votes[0].positions.map((p) => p.percent)
+    expect(percents.reduce((a, b) => a + b, 0)).toBe(100)
+    expect([...percents].sort()).toEqual([33, 33, 34])
+  })
+
+  it('keeps a quest the delegate did not vote on, with no position', () => {
+    expect(s1.votes[1]).toEqual({ questId: 'q2', title: 'Quest 2', positions: [] })
+  })
+
+  it('counts the quests voted on, nothing about the top 3', () => {
+    expect(s1.voted).toBe(2)
+    expect(s1).not.toHaveProperty('top3')
+  })
+
+  it('marks an entry that ended in the top 3 of the member standings at the snapshot, not one outside it', () => {
+    // A scores 0.1 against 0.9 + 0.44 for B, 0.33 for C and 0.22 for D: it falls out of the top 3
+    const crowded = [
+      {
+        quest: quests[0],
+        members: [M1, M2],
+        triples: [
+          triple('q1', 'A', { [M1]: 1 }),
+          triple('q1', 'B', { [M1]: 9, [M2]: 4 }),
+          triple('q1', 'C', { [M2]: 3 }),
+          triple('q1', 'D', { [M2]: 2 }),
+        ],
+      },
+    ]
+    const [s] = delegateSignals({ delegates: [M1], questData: crowded })
+    expect(s.votes[0].positions).toEqual([
+      { entryId: 'A', label: 'Entry A', side: 'for', percent: 10, top3: false },
+      { entryId: 'B', label: 'Entry B', side: 'for', percent: 90, top3: true },
+    ])
   })
 
   it('reads a non-member delegate the same way, its stake not counting in the standings', () => {
-    expect(s2.votes[0]).toMatchObject({ choice: { entryId: 'D' }, percent: 100, top3: false })
-    expect(s2).toMatchObject({ voted: 1, top3: 0 })
+    expect(s2.votes[0].positions).toEqual([{ entryId: 'D', label: 'Entry D', side: 'for', percent: 100, top3: false }])
+    expect(s2.voted).toBe(1)
   })
 
-  it('has no vote for a delegate whose only stake on a quest is AGAINST', () => {
-    const only = [triple('q3', 'Y', {}, { [D2]: 3 })]
-    const [s] = delegateSignals({ quests: [quests[2]], delegates: [D2], members: [], triples: only })
-    expect(s.votes[0]).toMatchObject({ choice: null, percent: null })
+  it('has a position for a delegate whose only stake on a quest is AGAINST', () => {
+    const only = [{ quest: quests[2], members: [], triples: [triple('q3', 'Y', {}, { [D2]: 3 })] }]
+    const [s] = delegateSignals({ delegates: [D2], questData: only })
+    expect(s.votes[0].positions).toEqual([{ entryId: 'Y', label: 'Entry Y', side: 'against', percent: 100, top3: false }])
+  })
+
+  it('lists FOR then AGAINST when the delegate holds both on one entry', () => {
+    const both = [{ quest: quests[0], members: [], triples: [triple('q1', 'A', { [D2]: 3 }, { [D2]: 1 })] }]
+    const [s] = delegateSignals({ delegates: [D2], questData: both })
+    expect(s.votes[0].positions.map((p) => [p.side, p.percent])).toEqual([['for', 75], ['against', 25]])
   })
 
   it('matches accounts whatever their case', () => {
-    const [s] = delegateSignals({ quests: [quests[0]], delegates: [M1.toUpperCase().replace('0X', '0x') as Address /* test input: the same address in upper case */], members: [M1, M2], triples })
-    expect(s.votes[0].choice?.entryId).toBe('A')
+    const [s] = delegateSignals({ delegates: [M1.toUpperCase().replace('0X', '0x') as Address /* test input: the same address in upper case */], questData: [questData[0]] })
+    expect(s.votes[0].positions[0].entryId).toBe('A')
   })
 })
 
@@ -91,28 +150,5 @@ describe('lastEndedQuests', () => {
       q('h', 'upcoming', ''),
     ]
     expect(lastEndedQuests(all).map((x) => x.id)).toEqual(['g', 'f', 'e', 'c', 'd'])
-  })
-})
-
-describe('readDelegateSignals: one indexer query for every delegate', () => {
-  it('asks once, for the quests and the delegates and members together', async () => {
-    const gql = vi.fn(async () => ({ triples }))
-    const out = await readDelegateSignals(gql, { quests, delegates: [M1, D2], members: [M2], curveId: '1' })
-    expect(gql).toHaveBeenCalledTimes(1)
-    const vars = (gql.mock.calls[0] as unknown[])[1] as { questIds: string[]; accounts: string[]; curveId: string }
-    expect(vars.questIds).toEqual(['q1', 'q2', 'q3'])
-    expect(vars.accounts.map((a) => a.toLowerCase()).sort()).toEqual([M1, M2, D2].sort())
-    expect(out.map((s) => s.delegate.toLowerCase())).toEqual([M1, D2])
-  })
-
-  it('asks nothing without a delegate or an ended quest', async () => {
-    const gql = vi.fn()
-    expect(await readDelegateSignals(gql, { quests, delegates: [], members: [], curveId: '1' })).toEqual([])
-    expect(await readDelegateSignals(gql, { quests: [], delegates: [M1], members: [], curveId: '1' })).toEqual([])
-    expect(gql).not.toHaveBeenCalled()
-  })
-
-  it('refuses a malformed answer', async () => {
-    await expect(readDelegateSignals(async () => ({ triples: [{}] }), { quests, delegates: [M1], members: [], curveId: '1' })).rejects.toThrow()
   })
 })

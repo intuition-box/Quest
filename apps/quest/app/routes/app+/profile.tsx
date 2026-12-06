@@ -85,7 +85,7 @@ export default function Profile() {
                 funded={funded}
                 quests={openQuests}
                 isMember={isMember}
-                signalSource={{ quests, members, curveId }}
+                signalSource={{ quests, curveId }}
               />
             )}
           </section>

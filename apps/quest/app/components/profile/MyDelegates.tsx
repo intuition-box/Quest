@@ -109,8 +109,8 @@ export function MyDelegates({
   funded: boolean
   quests: DomainQuest[]
   isMember: (address: string) => boolean
-  /** What the signal on a delegate is read from (ADR 0021): every quest with its status, the members who rank entries, the curve. */
-  signalSource: { quests: ReadonlyArray<{ id: string; title: string; status: string; endDate: string }>; members: readonly string[]; curveId: string }
+  /** What the signal on a delegate is read from (ADR 0021): every quest with its status and end date, the curve. */
+  signalSource: { quests: ReadonlyArray<{ id: string; title: string; status: string; endDate: string }>; curveId: string }
 }) {
   const { data, collectionId, save, revoke } = hook
   const live = data?.kind === 'found' ? data.delegations : null

@@ -64,8 +64,11 @@ export async function readSharesAndPrices(
     return out
   }
 
-  const held = await read(heldKeys.map((k) => ({ functionName: 'getShares' as const, args: [k.account, k.termId, curveId] })))
-  const priced = await read(termIds.map((t) => ({ functionName: 'currentSharePrice' as const, args: [t, curveId] })))
+  // concurrent, so a batched client sends the two reads as one round trip
+  const [held, priced] = await Promise.all([
+    read(heldKeys.map((k) => ({ functionName: 'getShares' as const, args: [k.account, k.termId, curveId] }))),
+    read(termIds.map((t) => ({ functionName: 'currentSharePrice' as const, args: [t, curveId] }))),
+  ])
   return {
     shares: heldKeys.map((k, i) => ({ ...k, shares: held[i] })),
     prices: Object.fromEntries(termIds.map((t, i) => [t, priced[i]])),
