@@ -1,6 +1,6 @@
 # Onboarding and phase indicator
 
-Status: brainstorm. Owner of the UI: Maxime.
+Status: brainstorm. Owner: Jérémy (onboarding and the delegate-to-members default).
 
 ## Goal
 
@@ -17,8 +17,18 @@ phase a quest is in.
 - Revoke at any time.
 - Results count members' votes, normalised: your split matters, not the amount.
 
-## Open points [DRAFT - input wanted]
+## Decided (2026-12-06)
 
-1. When does the tutorial show: first visit, first click on "Manage my delegations", or both?
-2. Format: a short stepper (3-4 screens) or inline hints on each page?
-3. Phase indicator: on the quest card, the quest page, or both?
+1. Intent: everyone delegates to members by default. The onboarding therefore shows on the first
+   visit, not only on the delegations page, and leads to delegating to members (suggested
+   first, as `delegateSuggestions` already orders them).
+
+## Open points [DRAFT - input wanted] (Jérémy)
+
+1. How "delegate to members by default" is offered: members pre-selected with equal sliders, a
+   one-click "Delegate to the members" choice, or members only suggested.
+2. Format: proposed, a 3-screen stepper reusing step 1's stepper card (your vote stays yours;
+   the voting account and delegates; phases and revocation), plus a "How delegation works" link
+   to replay it.
+3. Phase indicator: proposed, on the quest card and the quest page next to the UTC dates, three
+   states: "Your vote", "Delegates vote (from <date>)", "Last day: owners only".
