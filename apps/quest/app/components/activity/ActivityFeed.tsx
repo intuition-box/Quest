@@ -74,11 +74,14 @@ function ActivityRow({
   now,
   showQuest,
   fresh,
+  castBy,
 }: {
   event: ActivityEvent
   now: number
   showQuest: boolean
   fresh: boolean
+  /** the delegate who cast this vote for the wallet, if one did */
+  castBy?: string
 }) {
   const styleKey =
     event.kind === 'voted' || event.kind === 'flipped'
@@ -153,6 +156,20 @@ function ActivityRow({
           )}
         </p>
         <p className="mt-0.5 text-xs text-white/45">
+          {castBy && (
+            <span>
+              cast by{' '}
+              <a
+                href={`${BLOCK_EXPLORER_URL}/address/${castBy}`}
+                target="_blank"
+                rel="noreferrer"
+                className="font-mono text-white/70 hover:text-white"
+              >
+                {shortHex(castBy)}
+              </a>{' '}
+              ·{' '}
+            </span>
+          )}
           {event.amount > 0n && (
             <span className="font-mono tabular-nums">
               {event.kind === 'submitted' ? 'initial stake ' : ''}
@@ -177,21 +194,28 @@ function ActivityRow({
 /**
  * Live activity feed (submissions, votes, withdrawals).
  * - `questId`: only that quest; omit for every quest
+ * - `account`: only that wallet's activity; `castBy` marks the votes a
+ *   delegate cast for it (transaction hash, lowercase → delegate)
  * - `compact`: short recap (no header, fewer rows) for cards
  */
 export function ActivityFeed({
   questId,
+  account,
+  castBy,
   limit = 50,
   compact = false,
   title = 'Activity',
 }: {
   questId?: string
+  account?: string
+  castBy?: Readonly<Record<string, string>>
   limit?: number
   compact?: boolean
   title?: string
 }) {
   const { events, loading, status, freshIds } = useActivityFeed({
     questId,
+    account,
     limit,
   })
   const now = useNow()
@@ -223,7 +247,9 @@ export function ActivityFeed({
         <p className="rounded-lg border border-dashed border-white/10 px-4 py-8 text-center text-sm text-white/55">
           {status === 'error'
             ? 'Activity is unavailable right now. Check your connection and refresh the page.'
-            : questId
+            : account
+              ? 'No activity yet. Your votes, and the ones your delegates cast for you, will appear here.'
+              : questId
               ? 'No activity yet. Submissions and votes on this quest will appear here as they happen.'
               : 'No activity yet. Submissions and votes on any quest will appear here as they happen.'}
         </p>
@@ -236,6 +262,7 @@ export function ActivityFeed({
               now={now}
               showQuest={!questId}
               fresh={freshIds.has(e.id)}
+              castBy={castBy?.[e.txHash.toLowerCase()]}
             />
           ))}
         </ol>
