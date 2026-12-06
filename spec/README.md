@@ -42,4 +42,4 @@ they explain why the code looks the way it does.
 | [adr/0016-delegation-ui-implementation-choices.md](adr/0016-delegation-ui-implementation-choices.md) | accepted: step 5's implementation choices |
 | [adr/0017-passing-on-carried-voices.md](adr/0017-passing-on-carried-voices.md) | accepted: delegating passes on every carried voice at the same split |
 | [adr/0018-passing-on-carried-voices-implementation-choices.md](adr/0018-passing-on-carried-voices-implementation-choices.md) | proposed: ADR 0017's implementation choices |
-| [adr/0019-delegation-reads-batched-and-scanned-from-the-deployment.md](adr/0019-delegation-reads-batched-and-scanned-from-the-deployment.md) | proposed: one batched client for delegation reads, log scans from the deployment block; supersedes in part 0016 |
+| [adr/0019-delegation-reads-batched-and-scanned-from-the-deployment.md](adr/0019-delegation-reads-batched-and-scanned-from-the-deployment.md) | accepted: one batched client for delegation reads, log scans from the deployment block; supersedes in part 0016 |

@@ -1,6 +1,6 @@
 # 0019 — Delegation reads: one batched client, scans from the deployment block
 
-**Status:** Proposed (awaiting the user)
+**Status:** Accepted (user, 2026-12-06)
 **Date:** 2026-12-06
 **Supersedes in part:** 0016 (the "cast by" read from block 0 now starts at the deployment block)
 **Details:** `apps/quest/app/lib/delegation/rpc-client.ts`, `chain-verification.ts`, `published-delegations.ts`, `quest-vote-enforcer.ts`, `cast-history.ts`, `voting-account.ts`, `apps/quest/app/lib/hooks/useDelegationEnv.ts`, `apps/quest/tests/profile-rpc-load.test.tsx`
