@@ -382,6 +382,13 @@ contract QuestVoteEnforcerForkTest is Test {
 
     ////////////////////////////// Sanity //////////////////////////////
 
+    /// The real vault's `getVaultType` on an unknown id reverts with the selector the mock mirrors.
+    function test_Fork_VaultGetVaultTypeRevertsOnAnUnknownId() public {
+        bytes32 unknown = keccak256("never created");
+        vm.expectRevert(abi.encodeWithSelector(bytes4(0xbdd4a699), unknown));
+        VAULT.getVaultType(unknown);
+    }
+
     function test_Fork_Setup() public view {
         assertEq(address(enforcer.MULTI_VAULT()), address(VAULT));
         assertEq(enforcer.owner(), coFounder);

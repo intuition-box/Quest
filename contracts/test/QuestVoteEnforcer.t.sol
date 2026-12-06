@@ -230,6 +230,16 @@ contract QuestVoteEnforcerTest is Test {
         vm.warp(START + OPENS);
     }
 
+    ////////////////////////////// Mock fidelity //////////////////////////////
+
+    /// The mock reverts like the real vault on an unknown id (0xbdd4a699, pinned on the fork).
+    function test_Mock_GetVaultTypeRevertsLikeTheVaultOnAnUnknownId() public {
+        bytes32 unknown = keccak256("never created");
+        assertEq(MockMultiVault.MultiVaultCore_TermDoesNotExist.selector, bytes4(0xbdd4a699));
+        vm.expectRevert(abi.encodeWithSelector(MockMultiVault.MultiVaultCore_TermDoesNotExist.selector, unknown));
+        vault.getVaultType(unknown);
+    }
+
     ////////////////////////////// Constructor //////////////////////////////
 
     function test_Constructor_SetsImmutablesOwnerAndAdmins() public view {
