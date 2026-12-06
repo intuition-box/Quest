@@ -183,9 +183,9 @@ Deployment: 2,019,708 gas, 10,652 bytes (`forge test --gas-report` on the fork, 
 
 | Suite | Tests | How it runs |
 | --- | --- | --- |
-| `test/QuestVoteEnforcer.t.sol` | 94 (14 fuzz, 512 runs each) | `forge test` |
-| `test/QuestVoteEnforcer.invariant.t.sol` | 6 invariants (128 runs x 32 calls) + 1 unit | `forge test` |
-| `test/fork/QuestVoteEnforcer.fork.t.sol` | 32 | `INTUITION_TESTNET_RPC=<anvil>`, one file at a time; skipped otherwise |
+| `test/QuestVoteEnforcer.t.sol` | 95 (14 fuzz, 512 runs each) | `forge test` |
+| `test/QuestVoteEnforcer.invariant.t.sol` | 6 invariants (128 runs x 128 calls), `afterInvariant` non-vacuity check, + 1 unit | `forge test` |
+| `test/fork/QuestVoteEnforcer.fork.t.sol` | 33 | `INTUITION_TESTNET_RPC=<anvil>`, one file at a time; skipped otherwise |
 | `test/fork/DeployQuestVoteEnforcer.fork.t.sol` | 9 | same |
 
 Every revert path of the contract has a dedicated `vm.expectRevert` test. `forge coverage`
@@ -381,3 +381,15 @@ schedules, mainnet receiver approval, `forge build` panic) stand.
 ### Verdict
 
 **PASS.** L-1 to L-3 should be fixed; none blocks the merge.
+
+### Fixes after the reviewer pass (2026-12-06)
+
+| Finding | Fix | Commit |
+| --- | --- | --- |
+| L-1 | `spec/plan/quest-delegation.md`, "Results": the resolution script keeps only `DelegationUsed` events whose indexed `delegationManager` is the canonical `0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3` and matches each to the `RedeemedDelegation` of the same transaction. No contract change. | `51fdeacf` |
+| L-2 | `MockMultiVault.getVaultType` reverts with the custom error `MultiVaultCore_TermDoesNotExist(bytes32)`, selector `0xbdd4a699` (`cast sig`), the vault's own error; every mock function has `@param` / `@return`. Pinned by `test_Mock_GetVaultTypeRevertsLikeTheVaultOnAnUnknownId` (unit) and `test_Fork_VaultGetVaultTypeRevertsOnAnUnknownId` (the real vault 0x2Ece reverts with the same data). | see git log |
+| L-3 | `afterInvariant()` asserts every run accepted at least one delegated vote and one owner execution. It failed first (red) with the old handler; the handler now keeps three warps in four inside the window, delists the admin on one call in eight, redeems on one delegated call in eight and draws values up to 1.5 caps (a third above the cap), and `[invariant] depth` is 128. Green on six fuzz seeds (1-6). Note: Foundry replays a persisted invariant counterexample from `cache/invariant/` first; clear it after changing the handler. | see git log |
+
+After the fixes: `forge test --force` 102 passed, 2 fork suites skipped, 0 warnings; fork suites
+33 and 9 passed on anvil, one file at a time; `src/QuestVoteEnforcer.sol` coverage still 100%
+(115/115 lines, 163/163 statements, 34/34 branches, 17/17 functions).

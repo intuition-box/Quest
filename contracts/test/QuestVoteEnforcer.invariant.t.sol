@@ -74,23 +74,32 @@ contract QuestVoteEnforcerHandler is Test {
 
     /// @notice Moves the clock from before the start to after the end.
     function warp(uint256 seed) external {
-        vm.warp(bound(seed, start - 1 days, end + 1 days));
+        uint256 opens = start + enforcer.DELEGATE_OPENS();
+        uint256 closes = end - enforcer.DELEGATE_CLOSES();
+        // One warp in four goes anywhere from a day before the start to a day after the end; the
+        // others stay inside the window, so every run also reaches accepted delegated votes.
+        if (seed % 4 == 0) vm.warp(bound(seed, start - 1 days, end + 1 days));
+        else vm.warp(bound(seed, opens, closes));
     }
 
-    /// @notice The enforcer's owner toggles the schedule admin's listing.
-    function toggleAdmin() external {
-        bool listed = enforcer.isAdmin(admin);
+    /// @notice The enforcer's owner lists or delists the schedule admin.
+    function setAdminListed(uint256 seed) external {
+        // Delisted on one call in eight, listed otherwise: both states recur in every long run.
+        bool listed = seed % 8 != 0;
+        if (enforcer.isAdmin(admin) == listed) return;
         vm.prank(enforcerOwner);
-        enforcer.setAdmin(admin, !listed);
+        enforcer.setAdmin(admin, listed);
     }
 
     /// @notice A delegated execution: any delegation, quest, redeemer, value, deposit or redemption.
-    function delegated(uint256 hashSeed, uint256 questSeed, uint256 redeemerSeed, uint256 value, bool redeem)
+    function delegated(uint256 hashSeed, uint256 questSeed, uint256 redeemerSeed, uint256 value, uint256 kindSeed)
         external
     {
         bytes32 hash = hashes[hashSeed % 3];
         uint256 q = questSeed % 2;
-        value = bound(value, 0, 2 * CAP);
+        // A redemption on one call in eight; values up to 1.5 caps, so a third exceed the cap.
+        bool redeem = kindSeed % 8 == 0;
+        value = bound(value, 0, CAP + CAP / 2);
         bool listed = enforcer.isAdmin(admin);
         if (!_hook(hash, q, _exec(q, value, redeem), delegates[redeemerSeed % 3])) return;
         ++delegatedVotes;
@@ -257,10 +266,16 @@ contract QuestVoteEnforcerInvariantTest is StdInvariant, Test {
         assertEq(handler.flagsSetByOwner(), 0);
     }
 
+    /// Every run of the campaign reaches both paths: the invariants above are not vacuous.
+    function afterInvariant() public view {
+        assertGt(handler.delegatedVotes(), 0, "no delegated vote accepted in this run");
+        assertGt(handler.ownerExecutions(), 0, "no owner execution in this run");
+    }
+
     /// The handler is not vacuous: from setUp, each path accepts an execution.
     function test_HandlerReachesBothPaths() public {
         handler.owner(0, 0, 1 ether, false);
-        handler.delegated(0, 0, 0, 0.5 ether, false);
+        handler.delegated(0, 0, 0, 0.5 ether, 1);
         assertEq(handler.ownerExecutions(), 1);
         assertEq(handler.delegatedVotes(), 1);
         assertEq(handler.usesOf(0, 0), 1);

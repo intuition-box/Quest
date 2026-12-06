@@ -21,7 +21,8 @@ runs = 512
 
 [invariant]
 runs = 128
-depth = 32
+# 128 calls per run: every run reaches the delegated and the owner paths (afterInvariant).
+depth = 128
 
 # Dependencies come from Soldeer; remappings.txt is written by hand.
 [soldeer]
