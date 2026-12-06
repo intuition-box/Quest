@@ -106,17 +106,19 @@ function AccountLink({ account }: { account: ActivityEvent['account'] }) {
 }
 
 /**
- * One delegated cast of the History (ADR 0024): every vote of one
- * transaction as one block, the detail per owner and entry behind a
- * disclosure.
+ * One delegated cast (ADR 0024, 0025): every vote of one transaction as one
+ * block, the detail per owner and entry behind a disclosure.
  */
 function CastRow({
   cast,
   now,
+  showQuest,
   fresh,
 }: {
   cast: HistoryCast<ActivityEvent>
   now: number
+  /** false in a quest's feed, whose rows omit their quest */
+  showQuest: boolean
   fresh: boolean
 }) {
   const [open, setOpen] = useState(false)
@@ -150,16 +152,22 @@ function CastRow({
           ) : (
             'A delegate'
           )}{' '}
-          cast {voices} {voices === 1 ? 'voice' : 'voices'} in{' '}
-          {severalQuests ? (
-            `${cast.quests.length} quests`
-          ) : (
-            <Link
-              to={`/app/quest/${cast.quests[0].id}/overview`}
-              className="text-white/90 underline decoration-white/20 underline-offset-2 hover:decoration-white/60"
-            >
-              {cast.quests[0].label}
-            </Link>
+          cast {voices} {voices === 1 ? 'voice' : 'voices'}
+          {showQuest && (
+            <>
+              {' '}
+              in{' '}
+              {severalQuests ? (
+                `${cast.quests.length} quests`
+              ) : (
+                <Link
+                  to={`/app/quest/${cast.quests[0].id}/overview`}
+                  className="text-white/90 underline decoration-white/20 underline-offset-2 hover:decoration-white/60"
+                >
+                  {cast.quests[0].label}
+                </Link>
+              )}
+            </>
           )}
         </p>
         <p className="mt-0.5 text-xs text-white/45">
@@ -284,14 +292,11 @@ function ActivityRow({
   now,
   showQuest,
   fresh,
-  castBy,
 }: {
   event: ActivityEvent
   now: number
   showQuest: boolean
   fresh: boolean
-  /** the delegate who cast this vote for its owner, if one did (ADR 0020) */
-  castBy?: string
 }) {
   const styleKey =
     event.kind === 'voted' || event.kind === 'flipped'
@@ -357,20 +362,6 @@ function ActivityRow({
           )}
         </p>
         <p className="mt-0.5 text-xs text-white/45">
-          {castBy && (
-            <span>
-              cast by{' '}
-              <a
-                href={`${BLOCK_EXPLORER_URL}/address/${castBy}`}
-                target="_blank"
-                rel="noreferrer"
-                className="font-mono text-white/70 hover:text-white"
-              >
-                {shortHex(castBy)}
-              </a>{' '}
-              ·{' '}
-            </span>
-          )}
           {event.amount > 0n && (
             <span className="font-mono tabular-nums">
               {event.kind === 'submitted' ? 'initial stake ' : ''}
@@ -393,11 +384,11 @@ function ActivityRow({
 }
 
 /**
- * Live activity feed (submissions, votes, withdrawals).
+ * Live activity feed (submissions, votes, withdrawals). The delegated votes
+ * of one transaction show as one cast block (ADR 0020, 0024, 0025).
  * - `questId`: only that quest; omit for every quest
- * - `account`: only that wallet's activity, its History: the delegated
- *   votes of one transaction show as one cast block (ADR 0020, 0024), and
- *   chips filter the list by role (All, My votes, Cast for others, Cast for me)
+ * - `account`: only that wallet's activity, its History, where chips filter
+ *   the list by role (All, My votes, Cast for others, Cast for me)
  * - `compact`: short recap (no header, fewer rows) for cards
  */
 export function ActivityFeed({
@@ -421,17 +412,15 @@ export function ActivityFeed({
   const now = useNow()
   const castBy = useRedeemers(delegatedTxHashes(events))
   const [filter, setFilter] = useState<HistoryFilter>('all')
-  // the History only: one block per delegated cast, filtered by role (ADR 0024)
-  const history = useMemo(
-    () =>
-      account
-        ? filterHistory(
-            groupHistory(events, { castBy, wallet: account, redeemedTxs }),
-            filter,
-            account,
-          )
-        : null,
-    [account, events, castBy, redeemedTxs, filter],
+  // one block per delegated cast in every feed (ADR 0025); the History alone
+  // has a wallet, hence the redeemed fallback and the role chips (ADR 0024)
+  const items = useMemo(
+    () => groupHistory(events, { castBy, wallet: account ?? null, redeemedTxs }),
+    [account, events, castBy, redeemedTxs],
+  )
+  const shown = useMemo(
+    () => (account ? filterHistory(items, filter, account) : items),
+    [account, items, filter],
   )
 
   return (
@@ -457,7 +446,7 @@ export function ActivityFeed({
             </li>
           ))}
         </ul>
-      ) : events.length === 0 && (status === 'error' || !history) ? (
+      ) : events.length === 0 && (status === 'error' || !account) ? (
         <p className={EMPTY}>
           {status === 'error'
             ? 'Activity is unavailable right now. Check your connection and refresh the page.'
@@ -465,10 +454,10 @@ export function ActivityFeed({
               ? 'No activity yet. Submissions and votes on this quest will appear here as they happen.'
               : 'No activity yet. Submissions and votes on any quest will appear here as they happen.'}
         </p>
-      ) : history ? (
+      ) : (
         <>
-          <HistoryChips value={filter} onChange={setFilter} />
-          {history.length === 0 ? (
+          {account && <HistoryChips value={filter} onChange={setFilter} />}
+          {shown.length === 0 ? (
             <p className={EMPTY}>
               {HISTORY_FILTERS.find((f) => f.value === filter)?.empty}
             </p>
@@ -478,12 +467,13 @@ export function ActivityFeed({
               className="-mx-3 divide-y divide-white/5"
               aria-live="polite"
             >
-              {history.map((item) =>
+              {shown.map((item) =>
                 item.kind === 'cast' ? (
                   <CastRow
                     key={item.id}
                     cast={item}
                     now={now}
+                    showQuest={!questId}
                     fresh={item.votes.some((v) => freshIds.has(v.id))}
                   />
                 ) : (
@@ -491,7 +481,7 @@ export function ActivityFeed({
                     key={item.event.id}
                     event={item.event}
                     now={now}
-                    showQuest
+                    showQuest={!questId}
                     fresh={freshIds.has(item.event.id)}
                   />
                 ),
@@ -499,19 +489,6 @@ export function ActivityFeed({
             </ol>
           )}
         </>
-      ) : (
-        <ol className="-mx-3 divide-y divide-white/5" aria-live="polite">
-          {events.map((e) => (
-            <ActivityRow
-              key={e.id}
-              event={e}
-              now={now}
-              showQuest={!questId}
-              fresh={freshIds.has(e.id)}
-              castBy={castBy[e.txHash.toLowerCase()]}
-            />
-          ))}
-        </ol>
       )}
     </section>
   )

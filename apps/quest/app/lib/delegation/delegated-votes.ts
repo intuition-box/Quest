@@ -38,7 +38,7 @@ export function delegatedTxHashes(events: readonly { delegated: boolean; txHash:
 /**
  * Transaction hash → the delegate who sent it. One `getTransaction` per hash,
  * folded into one JSON-RPC batch by the delegation client; a failed read
- * leaves its hash out, so the row simply has no "cast by" mark.
+ * leaves its hash out, so its cast block reads "A delegate" (ADR 0025).
  */
 export async function readRedeemers(
   client: Pick<PublicClient, 'getTransaction'>,

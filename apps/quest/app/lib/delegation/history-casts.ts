@@ -1,7 +1,8 @@
 /**
- * The History's blocks and chips (ADR 0024). A delegated cast, the delegated
- * votes (ADR 0020) of one transaction, reads as one block; every other event
- * stays its own row. The chips filter that one list by the wallet's role.
+ * The History's blocks and chips (ADR 0024), the blocks also in the Activity
+ * feeds (ADR 0025). A delegated cast, the delegated votes (ADR 0020) of one
+ * transaction, reads as one block; every other event stays its own row. The
+ * History's chips filter that one list by the wallet's role.
  */
 
 export type HistoryAccount = { id: string; label: string; image: string | null }

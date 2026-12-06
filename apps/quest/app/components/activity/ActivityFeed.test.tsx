@@ -167,15 +167,48 @@ describe('History: the empty states of All and My votes (ADR 0024)', () => {
   })
 })
 
-describe('the global feed is unchanged (ADR 0024)', () => {
-  it('keeps one row per signal and no chips', async () => {
-    const Wrapper = wrapper()
-    render(
-      <Wrapper>
-        <ActivityFeed title="Activity" />
-      </Wrapper>,
-    )
-    await waitFor(() => expect(screen.getAllByText(/voted/)).toHaveLength(11))
+const renderFeed = (props: { title: string; questId?: string }) => {
+  const Wrapper = wrapper()
+  return render(
+    <Wrapper>
+      <ActivityFeed {...props} limit={100} />
+    </Wrapper>,
+  )
+}
+
+describe('the Activity feeds: one block per delegated cast, no chips (ADR 0025)', () => {
+  it('shows the global feed the cast as one block in its quest, beside the own vote', async () => {
+    renderFeed({ title: 'Activity across all quests' })
+    const block = (await castHeading()).closest('li')
+    if (!block) throw new Error('the cast renders as a list item')
+    await waitFor(() => expect(within(block).getByText('0xE596…1AA1')).toBeTruthy())
+    expect(block.textContent).toContain('cast 2 voices in Give actionable feedback')
+    expect(block.textContent).toContain('for 0xCd62…ae88, wieedze.eth')
+    expect(block.textContent).toContain('10 tTRUST')
+    const listed = [...screen.getByRole('list', { name: 'Activity across all quests events' }).children]
+    expect(listed).toHaveLength(2)
+    expect(listed[0].textContent).toMatch(/wieedze\.eth voted FOR Entry 1 in Give actionable feedback/)
+    expect(screen.getByRole('button', { name: /10 votes/ }).getAttribute('aria-expanded')).toBe('false')
     expect(screen.queryByRole('group', { name: 'Filter the History' })).toBeNull()
+  })
+
+  it("drops the quest from the block's header in a quest's feed, as its other rows do", async () => {
+    renderFeed({ title: 'Activity log', questId: '0xquest' })
+    const block = (await castHeading()).closest('li')
+    if (!block) throw new Error('the cast renders as a list item')
+    await waitFor(() => expect(within(block).getByText('0xE596…1AA1')).toBeTruthy())
+    expect(block.textContent).toMatch(/cast 2 voices\s*for 0xCd62…ae88, wieedze\.eth/)
+    expect(block.textContent).not.toContain('in Give actionable feedback')
+    const listed = [...screen.getByRole('list', { name: 'Activity log events' }).children]
+    expect(listed).toHaveLength(2)
+    expect(listed[0].textContent).not.toContain('in Give actionable feedback')
+    expect(screen.queryByRole('group', { name: 'Filter the History' })).toBeNull()
+  })
+
+  it('reads "A delegate" when the transaction sender cannot be read', async () => {
+    net.txSenders = {}
+    renderFeed({ title: 'Activity across all quests' })
+    expect(await screen.findByText(/A delegate\s+cast 2 voices/)).toBeTruthy()
+    expect(screen.queryByText('0xE596…1AA1')).toBeNull()
   })
 })
