@@ -166,7 +166,6 @@ export function MyDelegates({
             inputMode="decimal"
             className={`${inputCls} font-mono`}
             value={total}
-            placeholder="10"
             onChange={(e) => setTotal(e.target.value)}
             aria-invalid={totalWei === null && total.trim() !== ''}
           />
@@ -219,7 +218,7 @@ export function MyDelegates({
                       ))}
                     </select>
                   </label>
-                  <div className="min-w-[240px] flex-1" aria-label={`Share of ${r.delegate}`}>
+                  <div className="min-w-[240px] flex-1" role="group" aria-label={`Share of ${r.delegate}`}>
                     <MultiSlider
                       slider={{
                         id: r.key,

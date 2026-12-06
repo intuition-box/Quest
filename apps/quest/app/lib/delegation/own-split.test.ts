@@ -20,9 +20,9 @@ function vault(shares: Record<string, bigint>) {
       if (functionName === 'getShares') {
         expect(args[0]).toBe(WALLET)
         expect(args[2]).toBe(1n)
-        return shares[args[1] as string] ?? 0n
+        return shares[args[1] as string] ?? 0n // args[1] is the term id
       }
-      if (functionName === 'convertToAssets') return (args[2] as bigint) * 2n
+      if (functionName === 'convertToAssets') return (args[2] as bigint) * 2n // args[2] is the share count
       throw new Error(`unexpected read ${functionName}`)
     },
   } as unknown as Pick<PublicClient, 'readContract'> // only readContract is reached

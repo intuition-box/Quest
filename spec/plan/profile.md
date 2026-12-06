@@ -50,6 +50,8 @@ per delegate, percentage and TRUST per quest).
 3. Changing a delegate's cap is one "Edit" action: it revokes the old delegation (one user op)
    and signs the new one (one signature), with a line explaining the two popups: a signed
    delegation cannot be modified.
+   Built as one editor whose "Save changes" revokes and re-signs every changed delegate
+   (ADR 0016, proposed: awaiting the user's acceptance).
 4. Relays are shown: under a delegate, one line per relay read from the published delegations
    ("relayed to C, quest 5, cap 2"), so the owner sees the whole chain and revokes at the root.
 5. Delegations to different delegates are independent: one delegate's cast never blocks

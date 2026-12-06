@@ -136,8 +136,8 @@ describe('useMyDelegations: the delegations a wallet gives (spec/plan/profile.md
       result.current.save({ total: parseEther('2'), rows: [{ delegate: DELEGATE.address, percent: 100, domainId: config.collectionId }] }),
     )
     expect(net.pinned).toHaveLength(1)
-    const pinned = net.pinned[0] as { description: string }
-    const payload = JSON.parse(pinned.description) as { delegation: { delegator: string; delegate: string } }
+    const pinned = net.pinned[0] as { description: string } // the pin mock records the Thing the hook pinned
+    const payload = JSON.parse(pinned.description) as { delegation: { delegator: string; delegate: string } } // encodePublication's JSON
     expect(payload.delegation).toMatchObject({ delegator: va, delegate: DELEGATE.address })
     expect(net.sent.map((s) => s.to)).toEqual([INTUITION.multivault, INTUITION.multivault])
   })

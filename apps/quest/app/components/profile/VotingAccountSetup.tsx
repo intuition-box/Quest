@@ -215,7 +215,7 @@ export function VotingAccountSetup({ hook, budget }: { hook: VotingAccountHook; 
           <AmountForm
             id="va-topup"
             label={`Add ${CURRENCY_SYMBOL}`}
-            defaultAmount={formatEther(budget && budget.totalPerQuest > 0n ? budget.totalPerQuest : parseEther('1'))}
+            defaultAmount=""
             cta="Top up"
             action={hook.fund}
           />
@@ -258,7 +258,7 @@ export function VotingAccountSetup({ hook, budget }: { hook: VotingAccountHook; 
                       <AmountForm
                         id="va-fund"
                         label={`Amount (${CURRENCY_SYMBOL})`}
-                        defaultAmount="1"
+                        defaultAmount=""
                         cta="Fund"
                         action={hook.fund}
                       />

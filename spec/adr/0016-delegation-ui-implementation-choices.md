@@ -39,6 +39,8 @@ the slider editor maps to signed delegations, what "the current total per quest"
   quests dated by timestamp atoms: "Your vote. Delegates vote from …", "Delegates vote until …",
   "Last day: owners only." Not on the quest card, which stays Jérémy's open point
   (`spec/brainstorm/onboarding.md`).
+- **No prefilled amounts**: the funding, top-up, withdrawal and total fields start empty; the
+  amount is the user's (spec/plan/voting-account.md "Decided" 2).
 - **Where**: the profile page is `/app/profile`, the route the wallet menu already linked to, with a
   "Profile" item in the sidebar; the low-balance badge sits beside the wallet button. The carried
   voices sit under the vote page's own split; outside the window they show one line with the

@@ -44,7 +44,7 @@ export type Sent = { to: Address; data?: Hex; value?: bigint; gas?: bigint }
 
 type ReadArgs = { address: Address; functionName: string; args?: readonly unknown[] }
 
-/** What the faked network holds; each test sets the parts it needs. */
+/** What the faked network holds; each test sets the parts it needs. The casts below only type the empty starting values. */
 export const net = {
   wallet: undefined as Address | undefined,
   signer: OWNER as PrivateKeyAccount,
