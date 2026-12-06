@@ -45,7 +45,7 @@ function cost(plan: { sign: unknown[]; signRelays: unknown[]; revoke: unknown[] 
   return [
     plan.sign.length > 0 && count(plan.sign.length, 'delegation', 'delegations'),
     plan.signRelays.length > 0 && `${count(plan.signRelays.length, 'relay', 'relays')} of the voices you carry`,
-    plan.revoke.length > 0 && '1 to revoke',
+    plan.revoke.length > 0 && '1 revocation',
   ]
     .filter(Boolean)
     .join(', ')
@@ -303,6 +303,18 @@ export function MyDelegates({
           {data.voices.length > 0 &&
             ' The voices you carry go to your delegates at the same shares: one relay per voice and delegate, each a signature, published the same way. A changed share revokes its relays, one transaction each.'}
         </p>
+        {plan.kind === 'invalid' && rows.length > 0 && sum === 100 && (
+          <p role="status" className="text-sm text-amber-400">
+            {plan.reason}
+          </p>
+        )}
+        {plan.kind === 'ok' && plan.signatures === 0 && plan.transactions > 0 && (
+          <p role="status" className="text-sm text-white/80">
+            Saving asks for no signature, then{' '}
+            <span className="font-mono tabular-nums">{plan.transactions}</span>{' '}
+            {plan.transactions === 1 ? 'transaction' : 'transactions'} to revoke outdated relays.
+          </p>
+        )}
         {plan.kind === 'ok' && plan.signatures > 0 && (
           <p role="status" className="text-sm text-white/80">
             Saving asks for <span className="font-mono tabular-nums">{plan.signatures}</span>{' '}

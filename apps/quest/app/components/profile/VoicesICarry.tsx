@@ -1,9 +1,9 @@
 import { addressGradient, shortAddress } from '@components/quest/AccountPicker'
 import { TxError, useTxAction } from '@components/quest/forms'
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from '@consts/general'
-import type { RelayChanges } from '@lib/delegation/relay-plan'
+import { relayCost, type RelayChanges } from '@lib/delegation/relay-plan'
 import type { useCarriedVoices } from '@lib/hooks/useCarriedVoices'
-import { formatEther, type Hex } from 'viem'
+import { formatEther, type Address, type Hex } from 'viem'
 
 const fmt = (wei: bigint) => `${Number(formatEther(wei)).toFixed(4).replace(/\.?0+$/, '')} ${CURRENCY_SYMBOL}`
 
@@ -16,20 +16,28 @@ const pillCls =
  * without a delegate or once every delegate has its relay; a relay that
  * would close a loop is named instead of offered.
  */
-function PassOn({ plan, run }: { plan: RelayChanges | null; run: () => Promise<void> }) {
+function PassOn({ owner, plan, run }: { owner: Address; plan: RelayChanges | null; run: () => Promise<void> }) {
   const { state, run: start } = useTxAction()
   if (!plan) return null
   if (plan.kind === 'invalid') return <p className="mt-3 text-xs text-amber-400">{plan.reason}</p>
   if (plan.sign.length === 0) return null
-  const n = plan.sign.length
+  const { signatures, transactions } = relayCost(plan)
   return (
     <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-white/5 pt-3">
-      <button type="button" className={pillCls} disabled={state.kind === 'busy'} onClick={() => start(run)}>
+      <button
+        type="button"
+        className={pillCls}
+        disabled={state.kind === 'busy'}
+        onClick={() => start(run)}
+        aria-label={`Pass on ${owner}’s voice to my delegates`}
+      >
         {state.kind === 'busy' ? 'Confirm in your wallet…' : 'Pass on to my delegates'}
       </button>
       <span className="text-xs text-white/45">
-        {n} {n === 1 ? 'signature' : 'signatures'}, at your current shares
-        {plan.revoke.length > 0 && `; ${plan.revoke.length} outdated ${plan.revoke.length === 1 ? 'relay' : 'relays'} revoked first`}.
+        <span className="font-mono tabular-nums">{signatures}</span> {signatures === 1 ? 'signature' : 'signatures'} at
+        your current shares, then up to <span className="font-mono tabular-nums">{transactions}</span>{' '}
+        {transactions === 1 ? 'transaction' : 'transactions'}
+        {plan.revoke.length > 0 && `, revoking ${plan.revoke.length} outdated ${plan.revoke.length === 1 ? 'relay' : 'relays'} first`}.
         Until then you cast it yourself.
       </span>
       {state.kind === 'error' && <TxError message={state.message} />}
@@ -110,7 +118,7 @@ export function VoicesICarry({
               </dd>
             </div>
           </dl>
-          <PassOn plan={passOnPlan(v.hash)} run={() => passOn(v.hash)} />
+          <PassOn owner={v.owner} plan={passOnPlan(v.hash)} run={() => passOn(v.hash)} />
         </li>
       ))}
     </ul>

@@ -116,6 +116,11 @@ export function planRelayChanges<R extends LiveRelay>({
   return { kind: 'ok', revoke, sign }
 }
 
+/** What passing a voice on asks for: one signature per relay; a transaction per revoked relay and up to two to publish each new one. */
+export function relayCost(changes: { revoke: readonly unknown[]; sign: readonly unknown[] }): { signatures: number; transactions: number } {
+  return { signatures: changes.sign.length, transactions: changes.revoke.length + 2 * changes.sign.length }
+}
+
 export type SavePlan<T extends CurrentDelegation = CurrentDelegation, R extends LiveRelay = LiveRelay> =
   | {
       kind: 'ok'

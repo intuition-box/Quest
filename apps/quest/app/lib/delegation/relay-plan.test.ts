@@ -7,6 +7,7 @@ import {
   currentShares,
   planRelayChanges,
   planSave,
+  relayCost,
   sharesByDelegate,
   type LiveRelay,
   type RelayableVoice,
@@ -236,3 +237,14 @@ describe('planSave: what saving "My delegates" asks for (ADR 0017)', () => {
     ).toEqual({ kind: 'invalid', reason: `${ALICE} owns a voice you carry: passing it back would close a loop.` })
   })
 })
+
+describe('relayCost: what "Pass on to my delegates" asks for (ADR 0018)', () => {
+  it('counts a signature per new relay, a transaction per revoked relay and up to two to publish each new one', () => {
+    const v = voice()
+    expect(relayCost({ revoke: [relay('1', v.hash, ZET, 1n)], sign: [{ parent: v.hash, delegate: SAULO, domainId: COLLECTION, cap: 1n }] })).toEqual({
+      signatures: 1,
+      transactions: 3,
+    })
+  })
+})
+
