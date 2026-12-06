@@ -17,7 +17,7 @@ const sign = (salt: `0x${string}`): SignedDelegation => ({
   hash: `0x${salt.slice(2).padEnd(64, '0')}`,
 })
 const own = sign('0x01')
-/** A leaf: the same redeeming wallet, carrying another owner's voice (ADR 0022). */
+/** Another owner's entry under the same redeeming wallet. */
 const leaf = sign('0x02')
 
 /** The wallet's own voice: redeemer and owner are the same wallet. */
@@ -55,7 +55,7 @@ describe('self-delegation storage', () => {
     expect(loadSelfDelegation(store, { chainId: 13579, redeemer: OTHER_OWNER, owner: OTHER_OWNER })).toBeNull()
   })
 
-  it('keeps a leaf for another owner beside the own self-delegation, neither shadowing the other (ADR 0022)', () => {
+  it('keeps an entry for another owner beside the own self-delegation, neither shadowing the other', () => {
     saveSelfDelegation(store, ownKey, own)
     saveSelfDelegation(store, leafKey, leaf)
     expect(loadSelfDelegation(store, ownKey)).toEqual(own)

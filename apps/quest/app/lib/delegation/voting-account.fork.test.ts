@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * Fork test: a vote through the voting account lands as the wallet's position
- * (spec ch. 6 step 1, goal G1) on an anvil fork of Intuition testnet 13579.
+ * (spec/plan/quest-delegation.md step 1) on an anvil fork of Intuition testnet 13579.
  *
  *   anvil --fork-url https://testnet.rpc.intuition.systems/http --port 8611
  *   FORK_RPC_URL=http://127.0.0.1:8611 bunx vitest run voting-account.fork
@@ -158,7 +158,7 @@ describe.skipIf(!RPC)('voting account on a 13579 fork', { timeout: 600_000 }, ()
     expect(onChain).toBe(self.hash)
   })
 
-  it('votes FOR and AGAINST in one redeemDelegations; the shares land on the wallet (G1)', async () => {
+  it('votes FOR and AGAINST in one redeemDelegations; the shares land on the wallet', async () => {
     const deposits = [
       { termId: forTerm, assets: parseEther('0.3'), minShares: await minShares(forTerm, parseEther('0.3')) },
       { termId: againstTerm, assets: parseEther('0.2'), minShares: await minShares(againstTerm, parseEther('0.2')) },
@@ -175,7 +175,7 @@ describe.skipIf(!RPC)('voting account on a 13579 fork', { timeout: 600_000 }, ()
     expect(await shares(account.address, againstTerm)).toBe(0n)
     expect(await client.getBalance({ address: account.address })).toBe(parseEther('0.5'))
 
-    // the resolution script attributes the voice from these events (spec ch. 5.7)
+    // the resolution script attributes the voice from these events (spec/plan/quest-delegation.md)
     const redeemed = receipt.logs
       .filter((l) => l.address.toLowerCase() === FRAMEWORK.delegationManager.toLowerCase())
       .map((l) => {
@@ -192,7 +192,7 @@ describe.skipIf(!RPC)('voting account on a 13579 fork', { timeout: 600_000 }, ()
     }
   })
 
-  it('edits the split in one transaction; the withdrawal pays the wallet, not the voting account (ADR 0020)', async () => {
+  it('edits the split in one transaction; the withdrawal pays the wallet, not the voting account (ADR 0003)', async () => {
     const owned = await shares(owner.address, againstTerm)
     const [minAssets] = await client.readContract({
       address: MV,
@@ -216,7 +216,7 @@ describe.skipIf(!RPC)('voting account on a 13579 fork', { timeout: 600_000 }, ()
     expect(await client.getBalance({ address: owner.address })).toBeGreaterThan(walletBefore - gas)
   })
 
-  it('spends more than 1 TRUST in total through the self-delegation, across votes (ADR 0021)', async () => {
+  it('spends more than 1 TRUST in total through the self-delegation, across votes (ADR 0003)', async () => {
     // 0.9 TRUST already staked through it by the two votes above
     await send(buildFundCall(account.address, parseEther('1')))
     const before = await shares(owner.address, forTerm)
@@ -229,7 +229,7 @@ describe.skipIf(!RPC)('voting account on a 13579 fork', { timeout: 600_000 }, ()
     expect(await client.getBalance({ address: account.address })).toBe(parseEther('0.5'))
   })
 
-  it('refuses batch-mode execution: the standard enforcers take single calls only (ADR 0013)', async () => {
+  it('refuses batch-mode execution: the standard enforcers take single calls only (ADR 0003)', async () => {
     const execution = encodeSingleExecution({
       target: MV,
       value: 0n,

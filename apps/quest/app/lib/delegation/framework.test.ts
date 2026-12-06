@@ -5,7 +5,7 @@ import { FRAMEWORK, votingEnvironment } from './framework'
 
 /**
  * Delegation Framework v1.3.0 canonical addresses, pinned in the project's
- * CLAUDE.md and checked with `cast code` on 13579 and 1155 (ADR 0010).
+ * CLAUDE.md and checked with `cast code` on 13579 and 1155 (ADR 0003).
  */
 const CANONICAL = {
   delegationManager: '0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3',
@@ -22,7 +22,7 @@ describe('framework', () => {
     expect(FRAMEWORK.entryPoint).toBe(CANONICAL.entryPoint)
   })
 
-  // AllowedTargets and AllowedMethods: the self-delegation; NativeTokenTransferAmount: voice delegations (ADR 0021)
+  // AllowedTargets and AllowedMethods: the self-delegation; NativeTokenTransferAmount: voice delegations (ADR 0003)
   it('names the standard enforcers the delegations use', () => {
     expect(FRAMEWORK.enforcers.allowedTargets).toMatch(/^0x[0-9a-fA-F]{40}$/)
     expect(FRAMEWORK.enforcers.allowedMethods).toMatch(/^0x[0-9a-fA-F]{40}$/)

@@ -13,7 +13,7 @@ import { intuitionMainnet, intuitionTestnet } from '../intuition/network'
  * The Smart Accounts Kit ships no deployment map for 13579 or 1155. The
  * framework is CREATE2-deployed, so its chain-1 v1.3.0 environment carries the
  * same addresses; each one used here was checked with `cast code` on both
- * chains (ADR 0010).
+ * chains (ADR 0003).
  */
 const FRAMEWORK_VERSION = '1.3.0'
 const VERIFIED_CHAINS: readonly number[] = [intuitionTestnet.id, intuitionMainnet.id]

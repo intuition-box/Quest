@@ -68,7 +68,7 @@ async function readInfo(client: PublicClient, wallet: Address): Promise<VotingAc
     multivault: INTUITION.multivault,
   })
   const store = browserStore()
-  // the wallet's own voice: it redeems and owns it (leaves for carried voices are step 3, ADR 0022)
+  // the wallet's own voice: it redeems and owns it
   const ownKey = { chainId: CHAIN_ID, redeemer: wallet, owner: wallet }
   const stored = store ? loadSelfDelegation(store, ownKey) : null
   const selfDelegation =
@@ -85,7 +85,7 @@ async function readInfo(client: PublicClient, wallet: Address): Promise<VotingAc
 }
 
 /**
- * The connected wallet's voting account (spec ch. 5.1-5.2): where it stands,
+ * The connected wallet's voting account (spec/plan/quest-delegation.md): where it stands,
  * the onboarding actions, and the vote through it. Every transaction and the
  * signature go through the connected wagmi wallet.
  */
@@ -187,7 +187,7 @@ export function useVotingAccount() {
   }, [ready, refresh, requireInfo])
 
   /**
-   * One `redeemDelegations` from the wallet for the whole split (G1, ADR 0013).
+   * One `redeemDelegations` from the wallet for the whole split (ADR 0003).
    * Refuses before the popup when the voting account cannot pay, naming the
    * shortfall.
    */

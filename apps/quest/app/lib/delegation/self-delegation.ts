@@ -20,14 +20,14 @@ import { FRAMEWORK, votingEnvironment } from './framework'
 
 /**
  * The self-delegation: the voting account hands its wallet the right to vote
- * with it (spec ch. 5.2, ADR 0002, ADR 0012).
+ * with it (spec/plan/quest-delegation.md, ADR 0003).
  *
- * Its caveats are the voice-delegation set of spec ch. 5.3 without the
- * spending cap (the wallet votes with its own TRUST, ADR 0021) and without
+ * Its caveats are the voice-delegation set of spec/plan/quest-delegation.md without the
+ * spending cap (the wallet votes with its own TRUST, ADR 0003) and without
  * `QuestScope`, which does not exist yet; the wallet re-signs once it lands.
  */
 
-/** The only MultiVault functions a vote may call (spec ch. 5.3). */
+/** The only MultiVault functions a vote may call (spec/plan/quest-delegation.md). */
 export const VOTE_SELECTORS: Hex[] = [
   toFunctionSelector('function deposit(address,bytes32,uint256,uint256)'),
   toFunctionSelector('function depositBatch(address,bytes32[],uint256[],uint256[],uint256[])'),
@@ -46,7 +46,7 @@ function freshSalt(): Hex {
  * The unsigned self-delegation: `AllowedTargets(MultiVault)` and
  * `AllowedMethods`. Built from the caveat builder rather than an SDK scope:
  * the `functionCall` scope adds `ValueLte(0)`, which would refuse every
- * deposit (ADR 0012).
+ * deposit (ADR 0003).
  */
 export function buildSelfDelegation({
   chainId,
@@ -76,7 +76,7 @@ export function buildSelfDelegation({
 /**
  * Whether a stored self-delegation still applies: signed by this voting
  * account and scoped to this vault. One signed for another vault (the testnet
- * one changed, ADR 0009) is dead and must be signed again.
+ * one changed once) is dead and must be signed again.
  */
 export function selfDelegationFits(
   delegation: Delegation,

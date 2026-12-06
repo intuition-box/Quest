@@ -5,10 +5,9 @@ import type { SignedDelegation } from './self-delegation'
 
 /**
  * Signed self-delegations live in the browser's localStorage, never in code
- * (delegation rules). A wallet holds one per voice it redeems: its own, and
- * later one leaf per carried voice (ADR 0022), so the key names the chain, the
- * redeeming wallet and the voice owner. The account address needs no storage:
- * it is derived from the wallet (ADR 0011).
+ * (delegation rules). The key names the chain, the redeeming
+ * wallet and the voice owner. The account address needs no storage:
+ * it is derived from the wallet (ADR 0003).
  */
 
 /** The subset of `Storage` this module uses; `window.localStorage` fits it. */

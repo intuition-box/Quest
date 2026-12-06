@@ -74,7 +74,7 @@ describe('buildVoteCall', () => {
     expect(call.value).toBe(0n)
   })
 
-  it('moves the whole split, FOR and AGAINST, withdrawals first (G1)', () => {
+  it('moves the whole split, FOR and AGAINST, withdrawals first', () => {
     const { chains, modes, executions } = decodeVote(buildVoteCall(plan).data)
     // each execution redeems the wallet's own voice: the chain [self-delegation]
     expect(chains).toHaveLength(2)
@@ -84,7 +84,7 @@ describe('buildVoteCall', () => {
       expect(chain[0].delegate).toBe(WALLET)
       expect(chain[0].signature).toBe(selfDelegation.signature)
     }
-    // the standard enforcers accept single-call executions only (ADR 0013)
+    // the standard enforcers accept single-call executions only (ADR 0003)
     expect(modes).toEqual([ExecutionMode.SingleDefault, ExecutionMode.SingleDefault])
 
     const [withdraw, stake] = executions
@@ -137,7 +137,7 @@ describe('checkVoteFunds', () => {
     })
   })
 
-  it('sets no total limit: past votes do not count against the next (ADR 0021)', () => {
+  it('sets no total limit: past votes do not count against the next (ADR 0003)', () => {
     expect(checkVoteFunds({ balance: parseEther('5'), stake: parseEther('3') })).toEqual({ ok: true })
   })
 })

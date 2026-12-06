@@ -20,7 +20,7 @@ import type { WalletCall } from './voting-account'
 
 /**
  * The vote through the voting account: one `redeemDelegations` transaction
- * from the wallet moves the whole split (spec ch. 5.2, goal G1, ADR 0013).
+ * from the wallet moves the whole split (spec/plan/quest-delegation.md, ADR 0003).
  */
 
 const delegationManagerAbi = parseAbi([
@@ -233,7 +233,7 @@ export type FundsCheck = { ok: true } | { ok: false; missing: bigint }
 
 /**
  * Whether the voting account holds `stake`. The self-delegation carries no
- * spending cap (ADR 0021), so its balance is the only bound.
+ * spending cap (ADR 0003), so its balance is the only bound.
  */
 export function checkVoteFunds({ balance, stake }: { balance: bigint; stake: bigint }): FundsCheck {
   return stake > balance ? { ok: false, missing: stake - balance } : { ok: true }

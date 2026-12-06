@@ -68,9 +68,9 @@ interface VotingPageProps {
   /** shared-claim line above the list (default: quest entries) */
   claimHint?: { noun: string; stakes: string }
   /**
-   * The wallet's voting account (quest votes, spec ch. 5.2). When given, it is
+   * The wallet's voting account (quest votes, spec/plan/quest-delegation.md). When given, it is
    * the only way to vote: the whole split goes through it in one transaction,
-   * and until it is ready the button sends the user to its setup (ADR 0014).
+   * and until it is ready the button sends the user to its setup (ADR 0003).
    * Without it, the screen votes directly from the wallet as before.
    */
   votingAccount?: ReturnType<typeof useVotingAccount>
@@ -476,7 +476,7 @@ export const StakeDistribution = ({
   const [syncing, setSyncing] = useState(false)
   const hasChangesRef = useRef(hasChanges)
   hasChangesRef.current = hasChanges
-  // Quest votes: no vote without a ready voting account (ADR 0014). The gate
+  // Quest votes: no vote without a ready voting account (ADR 0003). The gate
   // reads the voting account's own wallet and status, not the app login's.
   const gate = votingAccount ? questVoteGate(votingAccount.status) : null
   // Not connected: the button opens the wallet modal instead of submitting.
@@ -553,7 +553,7 @@ export const StakeDistribution = ({
 
     // Snapshot the plan: positions refetch while this runs.
     const snapshot = plan
-    // Quest vote: one transaction through the voting account (ADR 0013, 0014).
+    // Quest vote: one transaction through the voting account (ADR 0003).
     const viaVotingAccount = gate?.kind === 'vote'
     const steps: OpStep[] = []
     if (viaVotingAccount) {

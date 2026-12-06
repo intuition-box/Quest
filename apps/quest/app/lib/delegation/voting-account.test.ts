@@ -106,7 +106,7 @@ function mockClient({
 describe('onboardingStep', () => {
   const state = { deployed: true, balance: parseEther('1'), funded: true, lowBalance: false, approved: true }
 
-  it('walks spec ch. 5.1 steps 1 to 4 in order', () => {
+  it('walks spec/plan/quest-delegation.md steps 1 to 4 in order', () => {
     expect(onboardingStep({ ...state, deployed: false, funded: false, approved: false }, false)).toBe('deploy')
     expect(onboardingStep({ ...state, funded: false, approved: false }, false)).toBe('fund')
     expect(onboardingStep({ ...state, approved: false }, false)).toBe('approve')
@@ -188,7 +188,7 @@ describe('questVoteGate', () => {
   })
 
   it.each(['deploy', 'fund', 'approve', 'sign'] as const)(
-    'refuses to vote and sends to the setup while the next step is %s (ADR 0014)',
+    'refuses to vote and sends to the setup while the next step is %s (ADR 0003)',
     (step) => {
       expect(questVoteGate({ kind: 'read', step })).toEqual({ kind: 'setup', step })
     },

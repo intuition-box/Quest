@@ -14,10 +14,10 @@ import { FRAMEWORK, votingEnvironment } from './framework'
 
 /**
  * The voting account: a HybridDeleGator owned by the wallet, holding the TRUST
- * it votes with and depositing in the wallet's name (spec ch. 5.1, ADR 0001).
+ * it votes with and depositing in the wallet's name (spec/plan/quest-delegation.md, ADR 0003).
  *
  * Every write here is built as a plain call for the wallet itself to send: no
- * bundler, no user operation, no second key (ADR 0002, ADR 0011).
+ * bundler, no user operation, no second key (ADR 0003).
  */
 
 /** A call the connected wallet sends as an ordinary transaction. */
@@ -26,12 +26,12 @@ export type WalletCall = { to: Address; data?: Hex; value: bigint }
 /** MultiVault v1.1.0 approval type: DEPOSIT | REDEMPTION. */
 export const APPROVAL_BOTH = 3
 
-/** Onboarding funds at least this much; below it the app warns (spec ch. 5.1 step 2). */
+/** Onboarding funds at least this much; below it the app warns (spec/plan/quest-delegation.md step 2). */
 export const LOW_BALANCE = parseEther('1')
 
 /**
  * One voting account per wallet: the deploy salt is fixed, so the address
- * follows from the owner alone and can be recomputed anywhere (ADR 0011).
+ * follows from the owner alone and can be recomputed anywhere (ADR 0003).
  */
 const DEPLOY_SALT: Hex = '0x'
 
@@ -98,7 +98,7 @@ export type VotingAccountState = {
 export type OnboardingStep = 'deploy' | 'fund' | 'approve' | 'sign' | 'ready'
 
 /**
- * The next onboarding step (spec ch. 5.1 steps 1-4). Funding to 1 TRUST is a
+ * The next onboarding step (spec/plan/quest-delegation.md steps 1-4). Funding to 1 TRUST is a
  * step only before the self-delegation exists; afterwards a low balance is a
  * warning, since every vote spends from it.
  */
@@ -170,7 +170,7 @@ export type QuestVoteGate =
 
 /**
  * Whether a quest vote may be sent. The voting account is mandatory on a
- * quest (ADR 0014): there is no direct vote from the wallet, so anything short
+ * quest (ADR 0003): there is no direct vote from the wallet, so anything short
  * of a ready voting account sends the user to its setup, a retry or the
  * wallet connection.
  */

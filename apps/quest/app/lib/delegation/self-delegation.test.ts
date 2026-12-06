@@ -63,7 +63,7 @@ describe('buildSelfDelegation', () => {
     expect(d.signature).toBe('0x')
   })
 
-  it('carries the caveats of spec ch. 5.3 minus the spending cap (ADR 0021; QuestScope pending)', () => {
+  it('carries the caveats of spec/plan/quest-delegation.md minus the spending cap (ADR 0003; QuestScope pending)', () => {
     const d = build()
     expect(d.caveats.map((c) => c.enforcer)).toEqual([
       FRAMEWORK.enforcers.allowedTargets,
@@ -82,7 +82,7 @@ describe('buildSelfDelegation', () => {
     ])
   })
 
-  it('has no NativeTokenTransferAmount cap: the wallet votes with its own TRUST (ADR 0021)', () => {
+  it('has no NativeTokenTransferAmount cap: the wallet votes with its own TRUST (ADR 0003)', () => {
     const enforcers = build().caveats.map((c) => c.enforcer.toLowerCase())
     expect(enforcers).not.toContain(FRAMEWORK.enforcers.nativeTokenTransferAmount.toLowerCase())
   })

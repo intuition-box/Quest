@@ -143,7 +143,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * Onboarding of the voting account (spec ch. 5.1 steps 1-4), then its
+ * Onboarding of the voting account (spec/plan/quest-delegation.md steps 1-4), then its
  * balance, low-balance warning and top-up once it is ready.
  */
 export function VotingAccountSetup({ hook }: { hook: VotingAccountHook }) {
