@@ -71,7 +71,7 @@ const termId = z
  * The fields the app reads from `apps/quest/deployments/<chainId>.json`
  * (ADR 0014); the deployment may record more (block, owner, admins).
  */
-export const enforcerManifestSchema = z.object({
+const enforcerManifestSchema = z.object({
   chainId: z.number().int().positive(),
   multivault: nonZeroAddress,
   questVoteEnforcer: nonZeroAddress,

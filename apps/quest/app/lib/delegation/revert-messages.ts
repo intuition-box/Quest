@@ -4,7 +4,7 @@ import { DELEGATE_CLOSES, DELEGATE_OPENS, questVoteEnforcerErrorsAbi } from './q
 
 /**
  * Revert reasons a vote or a revocation can meet, and the cause the user
- * reads for each, as `wallet-errors.ts` names wallet failures: standard
+ * reads for each: standard
  * enforcers revert with `Error(string)`, the DelegationManager and the voting
  * account with custom errors (v1.3.0), `QuestVoteEnforcer` with its own, the
  * MultiVault with `MultiVault_SenderNotApproved` when the approval is missing
