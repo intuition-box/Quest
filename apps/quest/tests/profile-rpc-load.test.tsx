@@ -98,7 +98,7 @@ async function answer({ id, method, params }: RpcCall) {
   }
 }
 
-const rpc = { client: fakeClient as PublicClient, posts: 0, calls: 0 }
+const rpc: { client: PublicClient; posts: number; calls: number } = { client: fakeClient, posts: 0, calls: 0 }
 
 const fetchFn = async (_url: RequestInfo | URL, init?: RequestInit) => {
   rpc.posts++

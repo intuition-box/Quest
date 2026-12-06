@@ -1,6 +1,6 @@
 # The delegate's vote (phase 2)
 
-Status: plan, decided 2026-12-06, to build. Part of [quest-delegation.md](quest-delegation.md);
+Status: plan, decided 2026-12-06, built (step 5); testnet check pending. Part of [quest-delegation.md](quest-delegation.md);
 decisions in ADRs 0005, 0013, 0015. Owner of the UI: Maxime.
 
 ## Goal

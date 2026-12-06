@@ -61,6 +61,11 @@ does with an outdated relay.
 
 ## Consequences
 
+- **Open, for the user:** a received voice needs no opt-in, so anyone can publish to B a voice
+  whose cap rounds to zero at B's shares (e.g. 1 wei) or whose chain holds one of B's delegates;
+  as built, it refuses B's whole save until its sender revokes it. Recommended instead: skip that
+  voice, show its reason on its row in "Voices I carry", and save the rest.
+
 - A save's popups grow with the voices carried; the count is shown before the first one.
 - "Revoke" on one delegate does not touch B's relays; the carried voices then show "Pass on to my
   delegates", which revokes the outdated relays.

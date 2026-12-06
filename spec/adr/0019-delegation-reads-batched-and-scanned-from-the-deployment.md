@@ -2,6 +2,7 @@
 
 **Status:** Proposed (awaiting the user)
 **Date:** 2026-12-06
+**Supersedes in part:** 0016 (the "cast by" read from block 0 now starts at the deployment block)
 **Details:** `apps/quest/app/lib/delegation/rpc-client.ts`, `chain-verification.ts`, `published-delegations.ts`, `quest-vote-enforcer.ts`, `cast-history.ts`, `voting-account.ts`, `apps/quest/app/lib/hooks/useDelegationEnv.ts`, `apps/quest/tests/profile-rpc-load.test.tsx`
 
 ## Context
@@ -32,9 +33,10 @@ the ERC-1271 answer and the revocation flag read one after another.
   signatures together with the revocation flags; account atom ids are read once per read context.
 
 Measured in `tests/profile-rpc-load.test.tsx` (one profile load plus the header badge, a fixture
-of two delegations given, one carried and passed on, one relay below): 33 HTTP requests over
-wagmi's unbatched transport with the previous code, 12 HTTP requests carrying 19 JSON-RPC calls
-now.
+of two delegations given, one carried and passed on, one relay below): 35 HTTP requests over an
+unbatched client like wagmi's, 12 HTTP requests carrying 19 JSON-RPC calls over the batched one.
+The same load measured before the verification reads were parallelised gave 33 unbatched requests
+and 16 batched ones.
 
 ## Alternatives considered
 

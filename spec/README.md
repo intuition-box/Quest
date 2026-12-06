@@ -17,9 +17,9 @@ they explain why the code looks the way it does.
 | [plan/quest-rework.md](plan/quest-rework.md) | done: BuildProof re-themed and re-branded as Quest |
 | [plan/quest-ontology.md](plan/quest-ontology.md) | done: "best of" ontology, proposals, schedule, member split |
 | [plan/quest-delegation.md](plan/quest-delegation.md) | plan, being built: delegated voting with ERC-7710 delegations (was `brainstorm/quest-delegation.md`, which ADRs 0001-0002 cite) |
-| [plan/voting-account.md](plan/voting-account.md) | plan, to build: creating and funding the voting account |
-| [plan/profile.md](plan/profile.md) | plan, to build: the profile page, voting account, delegations, voices carried and history |
-| [plan/delegate-phase.md](plan/delegate-phase.md) | plan, to build: the delegate's vote in phase 2 |
+| [plan/voting-account.md](plan/voting-account.md) | plan, built (step 5), testnet check pending: creating and funding the voting account |
+| [plan/profile.md](plan/profile.md) | plan, built (step 5), testnet check pending: the profile page, voting account, delegations, voices carried and history |
+| [plan/delegate-phase.md](plan/delegate-phase.md) | plan, built (step 5), testnet check pending: the delegate's vote in phase 2 |
 | [brainstorm/onboarding.md](brainstorm/onboarding.md) | brainstorm: onboarding tutorial and phase indicator |
 | [plan/resolution.md](plan/resolution.md) | plan, to build: the resolution script |
 | [brainstorm/auto-refill.md](brainstorm/auto-refill.md) | brainstorm, later: MetaMask auto-refill of the voting account |
@@ -42,4 +42,4 @@ they explain why the code looks the way it does.
 | [adr/0016-delegation-ui-implementation-choices.md](adr/0016-delegation-ui-implementation-choices.md) | accepted: step 5's implementation choices |
 | [adr/0017-passing-on-carried-voices.md](adr/0017-passing-on-carried-voices.md) | accepted: delegating passes on every carried voice at the same split |
 | [adr/0018-passing-on-carried-voices-implementation-choices.md](adr/0018-passing-on-carried-voices-implementation-choices.md) | proposed: ADR 0017's implementation choices |
-| [adr/0019-delegation-reads-batched-and-scanned-from-the-deployment.md](adr/0019-delegation-reads-batched-and-scanned-from-the-deployment.md) | proposed: one batched client for delegation reads, log scans from the deployment block |
+| [adr/0019-delegation-reads-batched-and-scanned-from-the-deployment.md](adr/0019-delegation-reads-batched-and-scanned-from-the-deployment.md) | proposed: one batched client for delegation reads, log scans from the deployment block; supersedes in part 0016 |

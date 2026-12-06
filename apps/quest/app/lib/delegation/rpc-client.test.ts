@@ -42,7 +42,7 @@ describe('createDelegationClient: one batched client for every delegation read (
   it('folds concurrent contract reads into one Multicall3 call in one HTTP request', async () => {
     const { seen, fetchFn } = countingEndpoint()
     const client = createDelegationClient(intuitionTestnet, { url: 'http://rpc.test', fetchFn })
-    const hashes = Array.from({ length: 12 }, (_, i) => `0x${(i + 1).toString(16).padStart(64, '0')}` as Hex)
+    const hashes = Array.from({ length: 12 }, (_, i) => `0x${(i + 1).toString(16).padStart(64, '0')}` as Hex) // 64 hex digits: a bytes32
     const disabled = await Promise.all(
       hashes.map((hash) => client.readContract({ address: MANAGER, abi: disabledAbi, functionName: 'disabledDelegations', args: [hash] })),
     )
