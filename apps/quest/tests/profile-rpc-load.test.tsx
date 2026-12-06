@@ -16,7 +16,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
 import { createDelegationClient } from '@lib/delegation/rpc-client'
 import { useCarriedVoices } from '@lib/hooks/useCarriedVoices'
-import { useCastBy } from '@lib/hooks/useCastBy'
 import { useDelegationBudget } from '@lib/hooks/useDelegationBudget'
 import { DELEGATION_KEY } from '@lib/hooks/useDelegationEnv'
 import { useMyDelegations } from '@lib/hooks/useMyDelegations'
@@ -123,7 +122,7 @@ beforeEach(async () => {
   await publishRelay(config, DELEGATE, toDelegate, OTHER.address, { cap: parseEther('1') })
 })
 
-/** The profile page's reads: its sections, its history marks and the header badge. */
+/** The profile page's reads: its sections, and the header badge. */
 function loadProfile() {
   const queryClient = newQueryClient()
   const page = renderHook(
@@ -132,7 +131,6 @@ function loadProfile() {
       given: useMyDelegations(),
       carried: useCarriedVoices(),
       budget: useDelegationBudget(),
-      castBy: useCastBy(OWNER.address),
     }),
     { wrapper: wrapperFor(queryClient) },
   )
@@ -163,10 +161,10 @@ describe('one profile load: fewer RPC requests (testnet RPC limits)', () => {
     expect({ before: unbatchedPosts, after: { posts: rpc.posts, calls: rpc.calls } }).toMatchInlineSnapshot(`
       {
         "after": {
-          "calls": 19,
+          "calls": 18,
           "posts": 12,
         },
-        "before": 35,
+        "before": 34,
       }
     `)
     expect(rpc.posts * 2).toBeLessThan(unbatchedPosts)

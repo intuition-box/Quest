@@ -5,7 +5,6 @@ import { VotingAccountSetup } from '@components/profile/VotingAccountSetup'
 import { shortAddress } from '@components/quest/AccountPicker'
 import { useAuth } from '@lib/hooks/useAuth'
 import { useCarriedVoices } from '@lib/hooks/useCarriedVoices'
-import { useCastBy } from '@lib/hooks/useCastBy'
 import { useDelegationBudget } from '@lib/hooks/useDelegationBudget'
 import { useMyDelegations } from '@lib/hooks/useMyDelegations'
 import { useQuests } from '@lib/hooks/useQuests'
@@ -24,7 +23,6 @@ export default function Profile() {
   const delegations = useMyDelegations()
   const carried = useCarriedVoices()
   const budget = useDelegationBudget()
-  const castBy = useCastBy(address)
   const { quests } = useQuests()
   const { members } = useQuestMembers()
 
@@ -97,7 +95,7 @@ export default function Profile() {
           </section>
 
           <section className="mt-10 rounded-2xl border border-white/10 bg-ib-card p-5 md:p-6">
-            <ActivityFeed title="History" account={address} castBy={castBy} compact limit={50} />
+            <ActivityFeed title="History" account={address} compact limit={50} />
           </section>
         </>
       )}

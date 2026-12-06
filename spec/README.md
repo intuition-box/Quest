@@ -43,3 +43,4 @@ they explain why the code looks the way it does.
 | [adr/0017-passing-on-carried-voices.md](adr/0017-passing-on-carried-voices.md) | accepted: delegating passes on every carried voice at the same split |
 | [adr/0018-passing-on-carried-voices-implementation-choices.md](adr/0018-passing-on-carried-voices-implementation-choices.md) | accepted: ADR 0017's implementation choices; a voice that would loop or has a zero cap is skipped, not refused |
 | [adr/0019-delegation-reads-batched-and-scanned-from-the-deployment.md](adr/0019-delegation-reads-batched-and-scanned-from-the-deployment.md) | accepted: one batched client for delegation reads, log scans from the deployment block; supersedes in part 0016 |
+| [adr/0020-delegated-votes-in-the-activity-feed.md](adr/0020-delegated-votes-in-the-activity-feed.md) | accepted: a delegated vote reads as the owner's, "cast by" the delegate, in the feed and the History; supersedes in part 0016, 0019 |

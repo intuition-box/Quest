@@ -59,6 +59,9 @@ export const net = {
   reads: {} as Record<string, (r: ReadArgs) => unknown>,
   approvalLogs: [] as unknown[],
   redeemedLogs: [] as unknown[],
+  /** Transaction hash (lowercase) → its sender, for `getTransaction`; a hash not listed fails. */
+  txSenders: {} as Record<string, Address>,
+  txReads: [] as string[],
   receiptLogs: [] as Log[],
   /** A revert the preflight `eth_call` reports, if any. */
   callError: null as Error | null,
@@ -79,6 +82,8 @@ export function resetNet(wallet: Address | undefined) {
     reads: {},
     approvalLogs: [],
     redeemedLogs: [],
+    txSenders: {},
+    txReads: [],
     receiptLogs: [],
     callError: null,
     sent: [],
@@ -101,6 +106,12 @@ export const fakeClient = {
   getLogs: async ({ address }: { address: Address }) =>
     isAddressEqual(address, FRAMEWORK.delegationManager) ? net.redeemedLogs : net.approvalLogs,
   getBlock: async () => ({ timestamp: net.block }),
+  getTransaction: async ({ hash }: { hash: Hex }) => {
+    net.txReads.push(hash)
+    const from = net.txSenders[hash.toLowerCase()]
+    if (!from) throw new Error('transaction not found')
+    return { hash, from }
+  },
   call: async () => {
     if (net.callError) throw net.callError
     return { data: '0x' }

@@ -12,6 +12,7 @@ import {
   type ActivityTriplesData,
   type ActivityVars,
 } from '@lib/intuition'
+import { isDelegated, signalAccount } from '@lib/delegation/delegated-votes'
 import { getAddress, isAddress } from 'viem'
 
 export type ActivityKind = 'submitted' | 'voted' | 'withdrew' | 'flipped'
@@ -28,6 +29,8 @@ export interface ActivityEvent {
   at: Date
   txHash: string
   account: { id: string; label: string; image: string | null }
+  /** a deposit a delegate cast from the owner's voting account (ADR 0020): `account` is the owner */
+  delegated: boolean
   submission: { id: string; label: string; image: string | null }
   quest: { id: string; label: string }
   /** assets moved, in wei (initial stake for a submission) */
@@ -99,7 +102,8 @@ function merge(
       side,
       at: new Date(s.created_at),
       txHash: s.transaction_hash,
-      account: accountOf(s.account),
+      account: accountOf(signalAccount(s)),
+      delegated: isDelegated(s),
       submission: {
         id: triple.subject.term_id,
         label: triple.subject.label,
@@ -118,6 +122,7 @@ function merge(
       at: new Date(t.created_at),
       txHash: t.transaction_hash,
       account: accountOf(t.creator),
+      delegated: false,
       submission: { id: t.subject.term_id, label: t.subject.label, image: t.subject.image },
       quest: { id: t.object.term_id, label: t.object.label },
       amount: initialStake.get(`${t.transaction_hash}:${t.term_id}`) ?? 0n,
@@ -180,7 +185,7 @@ function groupFlips(events: ActivityEvent[]): ActivityEvent[] {
  * Live activity for one quest (`questId`) or all
  * quests: submissions, votes and withdrawals, newest first. `account` keeps
  * one wallet's own: its votes (the deposits a delegate cast for it included,
- * since they land on the wallet) and its submissions.
+ * read as its own, ADR 0020) and its submissions.
  * Uses GraphQL subscriptions over websocket (Hasura live queries re-send the
  * result on every change); falls back to polling if the socket fails.
  * `freshIds` = events that arrived after the first load (for highlighting).
@@ -211,7 +216,11 @@ export function useActivityFeed({
     // the indexer's account ids are checksummed
     const who = account && isAddress(account) ? getAddress(account) : null
     const sigVars: ActivityVars = {
-      where: { term: { triple: claim }, ...(who ? { account_id: { _eq: who } } : {}) },
+      // a delegated deposit's signal belongs to the voting account; its receiver is the wallet (ADR 0020)
+      where: {
+        term: { triple: claim },
+        ...(who ? { _or: [{ account_id: { _eq: who } }, { deposit: { receiver_id: { _eq: who } } }] } : {}),
+      },
       limit: limit * 2,
     }
     const triVars: ActivityVars = { where: who ? { ...claim, creator_id: { _eq: who } } : claim, limit }

@@ -8,6 +8,8 @@ import {
   type ActivityEvent,
   type FeedStatus,
 } from '@lib/hooks/useActivityFeed'
+import { delegatedTxHashes } from '@lib/delegation/delegated-votes'
+import { useRedeemers } from '@lib/hooks/useRedeemers'
 import { Link } from '@remix-run/react'
 import { formatUnits } from 'viem'
 
@@ -80,7 +82,7 @@ function ActivityRow({
   now: number
   showQuest: boolean
   fresh: boolean
-  /** the delegate who cast this vote for the wallet, if one did */
+  /** the delegate who cast this vote for its owner, if one did (ADR 0020) */
   castBy?: string
 }) {
   const styleKey =
@@ -194,21 +196,19 @@ function ActivityRow({
 /**
  * Live activity feed (submissions, votes, withdrawals).
  * - `questId`: only that quest; omit for every quest
- * - `account`: only that wallet's activity; `castBy` marks the votes a
- *   delegate cast for it (transaction hash, lowercase → delegate)
+ * - `account`: only that wallet's activity; a vote a delegate cast for a
+ *   wallet reads as the wallet's own, marked "cast by <delegate>" (ADR 0020)
  * - `compact`: short recap (no header, fewer rows) for cards
  */
 export function ActivityFeed({
   questId,
   account,
-  castBy,
   limit = 50,
   compact = false,
   title = 'Activity',
 }: {
   questId?: string
   account?: string
-  castBy?: Readonly<Record<string, string>>
   limit?: number
   compact?: boolean
   title?: string
@@ -219,6 +219,7 @@ export function ActivityFeed({
     limit,
   })
   const now = useNow()
+  const castBy = useRedeemers(delegatedTxHashes(events))
 
   return (
     <section aria-label={title} className="text-white">
@@ -262,7 +263,7 @@ export function ActivityFeed({
               now={now}
               showQuest={!questId}
               fresh={freshIds.has(e.id)}
-              castBy={castBy?.[e.txHash.toLowerCase()]}
+              castBy={castBy[e.txHash.toLowerCase()]}
             />
           ))}
         </ol>
