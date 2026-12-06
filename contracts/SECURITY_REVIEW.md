@@ -6,6 +6,8 @@
 **Spec:** `spec/plan/quest-delegation.md`; spec ADRs 0002-0005 and 0008
 **Toolchain:** solc 0.8.23 (Shanghai bytecode), optimizer 200 runs, `via_ir = false`; Delegation
 Framework v1.3.0 (`bfbdf979`, OpenZeppelin 5.0.2 inside it), forge-std 1.11.0
+**Reviewed:** 2026-12-06, commit `9f9157c5`, by the `contract-reviewer` agent (see "Reviewer pass"
+at the end: Slither triage, entry points, maturity scorecard, property review, verdict)
 
 `QuestVoteEnforcer` is the caveat every Quest delegation carries: the self-delegation, voice
 delegations and relays (see "Shared use across relays"). Its state-changing entry points are `beforeHook`, called
@@ -156,6 +158,12 @@ offsets.
 
 The flag is written only after the check that it was false. No silent write.
 
+`beforeHook` is public: anyone can call it directly and, with args that pass the live checks, emit
+a `DelegationUsed` whose `delegationManager` topic is their own address and whose `wallet`,
+`redeemer` and `delegationHash` they chose. Consumers (the resolution script, ADR 0007) must
+filter on `delegationManager == DelegationManager 0xdb9B…7dB3` (indexed) and pair each event with
+the `RedeemedDelegation` of the same transaction; an unfiltered event proves nothing (finding L-1).
+
 ## Gas
 
 Measured on the fork of 13579 (vault 0x2Ece, `forge test -vvvv` traces, 2026-12-06):
@@ -169,7 +177,7 @@ Measured on the fork of 13579 (vault 0x2Ece, `forge test -vvvv` traces, 2026-12-
 
 A whole delegated vote (`redeemDelegations`, one deposit) costs about 399,000 gas; a relay chain
 about 516,000; a delegate's own voice plus two carried voices in one call about 1,007,000.
-Deployment: 2,019,684 gas, 10,652 bytes.
+Deployment: 2,019,708 gas, 10,652 bytes (`forge test --gas-report` on the fork, 2026-12-06). `setAdmin`: 26,268 gas.
 
 ## Tests
 
@@ -257,3 +265,119 @@ flag is set too and binds nothing more.
 - **Tooling: `forge build` panics** in this worktree (soldeer `hash_folder` cannot walk the
   symlinked `dependencies/`); `forge test` and `forge coverage` compile and run normally. Not a
   code issue; a normal checkout with a real `dependencies/` folder does not hit it.
+
+## Reviewer pass (2026-12-06, commit `9f9157c5`)
+
+### Runs
+
+| Command | Result |
+| --- | --- |
+| `forge test --force` | 101 passed, 0 failed, 2 skipped (the two fork suites without RPC); zero compiler warnings |
+| `forge coverage --report summary --report lcov` | `src/QuestVoteEnforcer.sol` 100% lines (115/115), statements (163/163), branches (34/34), functions (17/17). `script/DeployQuestVoteEnforcer.s.sol` 0% offline: it is covered by the deploy fork suite only |
+| `INTUITION_TESTNET_RPC=<local anvil fork of 13579> forge test --match-path test/fork/QuestVoteEnforcer.fork.t.sol` | 32 passed (anvil forked at block 9,559,020) |
+| same, `test/fork/DeployQuestVoteEnforcer.fork.t.sol` | 9 passed |
+| `forge test --gas-report` (fork suite) | deployment 2,019,708 gas / 10,652 bytes; `setAdmin` 26,268 |
+
+Every custom error of the contract and the deploy script has at least one dedicated
+`vm.expectRevert` test (counted per selector).
+
+### Slither (0.11.5)
+
+Run from `contracts/`: `forge test --force --build-info --match-test none` (since `forge build`
+panics on the symlinked `dependencies/`), then
+`slither . --ignore-compile --filter-paths "dependencies|test|script"`. A fork run rewrites
+`out/build-info` without the `output` key; rebuild before rerunning Slither. 30 results, no high;
+the deploy script alone (`--filter-paths "dependencies|test|src"`) has none.
+
+| Detector | Count | Location | Triage |
+| --- | --- | --- | --- |
+| `uninitialized-local` (medium) | 2 | `_decodeVote` `receiver_` (L369); `beforeHook` `defaultCurveId_` (L285) | False positive. `receiver_` is assigned on both accepted branches and the third reverts. `defaultCurveId_` is read only on the delegated path, which assigns it at L289; the owner path returns at L295 before `_validateWindow` |
+| `unused-return` (medium) | 2 | `getBondingCurveConfig()` registry (L289); `_mode.decode()` selector and payload (L347) | False positive. The registry is not needed; the mode selector and payload are ignored as the framework's own `CaveatEnforcer` modifiers ignore them |
+| `calls-loop` (low) | 2 | `_validateEntries` (L401-402) | Accepted. View calls to the immutable vault, at most `MAX_TERMS_PER_CALL = 32` iterations; a reverting vault reverts the vote, which is the intended outcome |
+| `timestamp` (low) | 1 | `_validateWindow` (L428) | Accepted. Day-scale windows (ADR 0002); seconds of drift do not matter |
+| `solc-version` (info) | 1 | `IMultiVault.sol` `>=0.8.23 <0.9.0` | Accepted. `solidity.md`: only code importing the framework's types is pinned to 0.8.23; the interface compiles with 0.8.23 in this unit |
+| `naming-convention` (info) | 22 | `_`-prefixed parameters, `UPPER_CASE` immutables | Accepted. The Delegation Framework's style, which `solidity.md` asks this contract to follow |
+
+### Entry points (entry-point-analyzer)
+
+State-changing, externally callable:
+
+| Entry point | Access | Writes |
+| --- | --- | --- |
+| `beforeHook` | public, permissionless; meant for the `DelegationManager` | `_used[msg.sender][hash][quest]`, namespaced by caller; `DelegationUsed` |
+| `setAdmin` | `onlyOwner` | `_admins`; `AdminSet` |
+| `transferOwnership` | `onlyOwner` (Ownable2Step) | `_pendingOwner` |
+| `acceptOwnership` | pending owner | `_owner`, `_pendingOwner` |
+| `renounceOwnership` | nobody (`pure`, always reverts) | none |
+| `beforeAllHook`, `afterHook`, `afterAllHook` | public, inherited no-ops | none |
+
+The contract-only intent of `beforeHook` is not enforced by a check but by the storage key: a
+direct caller only writes and emits under its own address (Events, L-1). The deploy script's
+`run`/`deploy` run off chain and broadcast one creation.
+
+### Properties (property-based-testing)
+
+- **Parser: strong.** `MatchesTheDecimalOracle` uses an independent oracle (`vm.parseUint`), not
+  a restatement; `IsTotalOnArbitraryBytes` pins acceptance and the exact error over arbitrary
+  bytes; the 246-byte exhaustive test and the round trip close the domain. No `vm.assume`
+  anywhere: constraints sit in `bound`. Nothing tautological or vacuous.
+- **Window: real.** `AcceptsExactlyTheSpecInterval` writes the spec interval with the
+  subtraction on the other side and guards `end < CLOSES` separately, so it is a spec oracle,
+  not the contract's expression; it also pins that a refusal is exactly
+  `OutsideDelegationWindow`. `BothEdgesAreInclusive` and `MovesWithTheSchedule` (translation)
+  are genuine. `IsAnInterval` is implied by the first and only asserts when both probes land in
+  the window (roughly one run in ten); harmless, not vacuous.
+- **Invariants: real, one gap.** The six ghosts each count an accepted execution that breaks a
+  rule. Non-vacuity is shown by `test_HandlerReachesBothPaths` from `setUp`, not by the campaign
+  itself, and the handler swallows every revert (0 reverts reported): finding L-3.
+
+### Token integration
+
+`token-integration-analyzer` does not apply: TRUST is the chain's native currency, sent as
+`msg.value`; the enforcer holds, transfers and approves no token, and integrates no ERC-20 or
+ERC-721.
+
+### Guidelines (guidelines-advisor, secure-workflow-guide)
+
+Design is minimal: one caveat, no funds, no upgrade path, no assembly of its own (ExecutionLib's
+is the framework's), immutables for every parameter, inheritance limited to the framework's
+`CaveatEnforcer` and OpenZeppelin `Ownable2Step`. Special features: not upgradeable, no ERC to
+conform to, no token. Security properties are written down (threat model, "Properties pinned")
+and tested by fuzz, invariants and a fork suite against the real `DelegationManager`. Gaps are
+operational: no CI job runs `forge test`, coverage or Slither (there is no `.github/workflows`),
+and the owner is a single EOA.
+
+### Code maturity scorecard (Trail of Bits, 0-4)
+
+| Category | Rating | Evidence |
+| --- | --- | --- |
+| Arithmetic | Satisfactory (3) | No `unchecked`, no division; parser bounded to 12 digits; window written without subtraction; fuzzed edges |
+| Auditing | Moderate (2) | `DelegationUsed`, `AdminSet`, OZ ownership events on every write; no monitoring or incident-response plan yet; event consumers must filter the manager (L-1) |
+| Authentication / access controls | Satisfactory (3) | `Ownable2Step`, renounce disabled, owner and admin compromise documented and tested (delisting); one EOA owner, no multisig |
+| Complexity management | Satisfactory (3) | 452 lines, one check per private function, ADR 0005 order documented in NatSpec |
+| Decentralization | Moderate (2) | Immutable contract; but the owner alone curates the admin list and an admin can open any quest's window (bounded by caps, deposit-only, owner keeps the last word); users opt out by `disableDelegation` |
+| Documentation | Satisfactory (3) | ADRs 0002, 0004, 0005, 0008, the plan, full NatSpec, this review with vault facts |
+| Transaction ordering risks | Satisfactory (3) | Only race is first-use among a delegate and its sub-delegates (accepted, ADR 0004); schedules verified live |
+| Low-level manipulation | Strong (4) | No assembly, no low-level call, no `delegatecall`; selector extraction documented |
+| Testing and verification | Satisfactory (3) | 100% coverage, oracle and totality fuzzing, 6 invariants, 41 fork tests, manual mutants; no CI, no automated mutation testing |
+
+Roadmap before mainnet (with `audit-prep-assistant`): a CI job for `forge test`, coverage and
+Slither; the owner as a multisig (a user decision, needs an ADR); the 1155 receiver-approval
+check (ADR 0005); the resolution script's manager filter (L-1).
+
+### Findings of this pass
+
+| ID | Severity | Location | Finding | Recommendation |
+| --- | --- | --- | --- | --- |
+| L-1 | Low | `src/QuestVoteEnforcer.sol:302` | Any caller of `beforeHook` emits a `DelegationUsed` under its own address with values it chose | No contract change. Resolution script (ADR 0007) filters `delegationManager` on the canonical `DelegationManager` and pairs with `RedeemedDelegation`; add one line to the plan's "Results" section |
+| L-2 | Low | `test/mocks/MockMultiVault.sol:183`, `:161-215` | The mock reverts with a `require` string, and its functions have `@notice` without `@param` / `@return` (`solidity.md`: custom errors only, full NatSpec) | Replace the `require` with a custom error (for example the vault's `0xbdd4a699` selector as a named error) and add the missing tags |
+| L-3 | Low | `test/QuestVoteEnforcer.invariant.t.sol:159-267` | The invariant campaign never proves it reached the delegated path: the handler swallows reverts and non-vacuity is checked only from `setUp` | Add `afterInvariant()` asserting `handler.delegatedVotes() > 0` and `handler.ownerExecutions() > 0` |
+| I-1 | Info | repository | No CI runs the contract suite or Slither | Add before mainnet |
+| I-2 | Info | `script/DeployQuestVoteEnforcer.s.sol` | 0% in offline coverage; covered by the 9 deploy fork tests | None |
+
+No critical, high or medium finding. The earlier notes (scheduling must stake, duplicate
+schedules, mainnet receiver approval, `forge build` panic) stand.
+
+### Verdict
+
+**PASS.** L-1 to L-3 should be fixed; none blocks the merge.
