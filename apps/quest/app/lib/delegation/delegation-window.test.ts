@@ -2,7 +2,7 @@
 import { stringToHex, type Address, type Hex, type PublicClient } from 'viem'
 import { describe, expect, it } from 'vitest'
 
-import { readDelegationWindow, windowStatus, type DelegationWindow } from './delegation-window'
+import { questPhase, readDelegationWindow, windowStatus, type DelegationWindow } from './delegation-window'
 import type { QuestVoteEnforcerConfig } from './quest-vote-enforcer'
 
 // Placeholders: QuestVoteEnforcer is deployed nowhere yet; never real ids.
@@ -139,5 +139,20 @@ describe('windowStatus: the enforcer’s inequality, start + 3 days ≤ now ≤ 
 
   it('is unscheduled without a schedule', () => {
     expect(windowStatus({ kind: 'unscheduled' }, 5n)).toBe('unscheduled')
+  })
+})
+
+describe('questPhase: owners, then delegates, then the owners’ last day (spec/plan/delegate-phase.md "Flow" 1)', () => {
+  const quest = { start: BigInt(START), end: BigInt(END) }
+
+  it('follows the enforcer’s inclusive window bounds', () => {
+    expect(questPhase(quest, BigInt(START) - 1n)).toBe('not-started')
+    expect(questPhase(quest, BigInt(START))).toBe('owners')
+    expect(questPhase(quest, BigInt(START) + 3n * DAY - 1n)).toBe('owners')
+    expect(questPhase(quest, BigInt(START) + 3n * DAY)).toBe('delegates')
+    expect(questPhase(quest, BigInt(END) - DAY)).toBe('delegates')
+    expect(questPhase(quest, BigInt(END) - DAY + 1n)).toBe('last-day')
+    expect(questPhase(quest, BigInt(END))).toBe('last-day')
+    expect(questPhase(quest, BigInt(END) + 1n)).toBe('ended')
   })
 })
