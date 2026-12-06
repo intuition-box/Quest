@@ -1,6 +1,6 @@
 # 0016 — Delegation UI: implementation choices
 
-**Status:** Proposed
+**Status:** Accepted (user, 2026-12-06)
 **Date:** 2026-12-06
 **Details:** `spec/plan/profile.md`, `spec/plan/voting-account.md`, `spec/plan/delegate-phase.md`; `apps/quest/app/lib/delegation/delegate-split.ts`, `own-split.ts`, `cast-history.ts`, `delegation-window.ts` (`questPhase`), `apps/quest/app/lib/hooks/use*.ts`, `apps/quest/app/components/profile/`, `components/vote/CarriedVoices.tsx`
 

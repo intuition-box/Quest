@@ -39,4 +39,4 @@ they explain why the code looks the way it does.
 | [adr/0013-planning-a-delegates-carried-vote.md](adr/0013-planning-a-delegates-carried-vote.md) | accepted |
 | [adr/0014-distribution-and-discovery.md](adr/0014-distribution-and-discovery.md) | accepted |
 | [adr/0015-the-delegation-ui-and-the-resolution-output.md](adr/0015-the-delegation-ui-and-the-resolution-output.md) | accepted |
-| [adr/0016-delegation-ui-implementation-choices.md](adr/0016-delegation-ui-implementation-choices.md) | proposed: step 5's implementation choices |
+| [adr/0016-delegation-ui-implementation-choices.md](adr/0016-delegation-ui-implementation-choices.md) | accepted: step 5's implementation choices |
