@@ -1,22 +1,60 @@
 import { addressGradient, shortAddress } from '@components/quest/AccountPicker'
+import { TxError, useTxAction } from '@components/quest/forms'
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from '@consts/general'
+import type { RelayChanges } from '@lib/delegation/relay-plan'
 import type { useCarriedVoices } from '@lib/hooks/useCarriedVoices'
 import { formatEther, type Hex } from 'viem'
 
 const fmt = (wei: bigint) => `${Number(formatEther(wei)).toFixed(4).replace(/\.?0+$/, '')} ${CURRENCY_SYMBOL}`
 
+const pillCls =
+  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-50'
+
 /**
- * "Voices I carry" (spec/plan/profile.md "Decided" 6): read-only, the
- * delegations and relays the wallet received, with owner, domain, cap per
- * quest and the budget left. It is how a delegate knows it has voices to cast
- * in the delegation window.
+ * "Pass on to my delegates" on a voice not yet passed on to the wallet's
+ * current delegates (ADR 0017): one signature per missing relay. Nothing
+ * without a delegate or once every delegate has its relay; a relay that
+ * would close a loop is named instead of offered.
+ */
+function PassOn({ plan, run }: { plan: RelayChanges | null; run: () => Promise<void> }) {
+  const { state, run: start } = useTxAction()
+  if (!plan) return null
+  if (plan.kind === 'invalid') return <p className="mt-3 text-xs text-amber-400">{plan.reason}</p>
+  if (plan.sign.length === 0) return null
+  const n = plan.sign.length
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-white/5 pt-3">
+      <button type="button" className={pillCls} disabled={state.kind === 'busy'} onClick={() => start(run)}>
+        {state.kind === 'busy' ? 'Confirm in your wallet…' : 'Pass on to my delegates'}
+      </button>
+      <span className="text-xs text-white/45">
+        {n} {n === 1 ? 'signature' : 'signatures'}, at your current shares
+        {plan.revoke.length > 0 && `; ${plan.revoke.length} outdated ${plan.revoke.length === 1 ? 'relay' : 'relays'} revoked first`}.
+        Until then you cast it yourself.
+      </span>
+      {state.kind === 'error' && <TxError message={state.message} />}
+    </div>
+  )
+}
+
+/**
+ * "Voices I carry" (spec/plan/profile.md "Decided" 6 and 8): the delegations
+ * and relays the wallet received, with owner, domain, cap per quest and the
+ * budget left. It is how a delegate knows it has voices to cast in the
+ * delegation window. Receiving needs no signature; a voice not yet passed on
+ * to the wallet's delegates offers to pass it on (ADR 0017).
  */
 export function VoicesICarry({
   hook,
   domainLabel,
+  passOnPlan,
+  passOn,
 }: {
   hook: ReturnType<typeof useCarriedVoices>
   domainLabel: (id: Hex) => string
+  /** The relays passing a voice on would sign, null without a delegate (`useMyDelegations`). */
+  passOnPlan: (hash: Hex) => RelayChanges | null
+  passOn: (hash: Hex) => Promise<void>
 }) {
   const { data, error } = hook
   if (error) {
@@ -72,6 +110,7 @@ export function VoicesICarry({
               </dd>
             </div>
           </dl>
+          <PassOn plan={passOnPlan(v.hash)} run={() => passOn(v.hash)} />
         </li>
       ))}
     </ul>

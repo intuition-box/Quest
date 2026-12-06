@@ -88,7 +88,12 @@ export default function Profile() {
             <h2 id="voices-title" className="mb-4 text-xl font-semibold text-white">
               Voices I carry
             </h2>
-            <VoicesICarry hook={carried} domainLabel={domainLabel} />
+            <VoicesICarry
+              hook={carried}
+              domainLabel={domainLabel}
+              passOnPlan={delegations.passOnPlan}
+              passOn={delegations.passOn}
+            />
           </section>
 
           <section className="mt-10 rounded-2xl border border-white/10 bg-ib-card p-5 md:p-6">

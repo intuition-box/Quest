@@ -5,7 +5,8 @@ import { MultiSlider } from '@0xintuition/buildproof_ui'
 import { AccountPicker, addressGradient, shortAddress } from '@components/quest/AccountPicker'
 import { Field, inputCls, SubmitButton, TxError, useTxAction } from '@components/quest/forms'
 import { CURRENCY_SYMBOL } from '@consts/general'
-import { capOf, clampShare, planDelegateChanges, sharesOfCaps, type DelegateRow } from '@lib/delegation/delegate-split'
+import { capOf, clampShare, sharesOfCaps, type DelegateRow } from '@lib/delegation/delegate-split'
+import { planSave } from '@lib/delegation/relay-plan'
 import type { GivenDelegation, useMyDelegations } from '@lib/hooks/useMyDelegations'
 import { formatEther, getAddress, isAddress, isAddressEqual, parseEther, type Address, type Hex } from 'viem'
 
@@ -35,6 +36,19 @@ function fromLive(delegations: GivenDelegation[]): { total: string; rows: EditRo
       current: d.hash,
     })),
   }
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** What the signatures of a save are for: "2 delegations, 6 relays of the voices you carry, 1 revocation". */
+function cost(plan: { sign: unknown[]; signRelays: unknown[]; revoke: unknown[] }): string {
+  return [
+    plan.sign.length > 0 && count(plan.sign.length, 'delegation', 'delegations'),
+    plan.signRelays.length > 0 && `${count(plan.signRelays.length, 'relay', 'relays')} of the voices you carry`,
+    plan.revoke.length > 0 && '1 to revoke',
+  ]
+    .filter(Boolean)
+    .join(', ')
 }
 
 const toWei = (v: string) => {
@@ -77,7 +91,9 @@ function RevokeButton({ label, action }: { label: string; action: () => Promise<
  * "My delegates" (spec/plan/profile.md, ADR 0015): a total per quest, one
  * slider per delegate (shares sum to 100 %, cap = total × share), a domain per
  * delegation, the relays under each delegate, and revoke. Saving revokes what
- * changed and signs and publishes what is new.
+ * changed and signs and publishes what is new, and passes on every voice the
+ * wallet carries at the same shares (ADR 0017); the editor says how many
+ * signatures that asks for before the first popup.
  */
 export function MyDelegates({
   hook,
@@ -134,8 +150,8 @@ export function MyDelegates({
       .filter((r) => r.domainId.toLowerCase() !== collectionId.toLowerCase() && !quests.some((q) => q.id.toLowerCase() === r.domainId.toLowerCase()))
       .map((r) => ({ id: r.domainId, title: shortAddress(r.domainId) })),
   ]
-  // what saving would do, as the hook will plan it: which live delegations it revokes, whether it signs
-  const plan = planDelegateChanges({ total: totalWei ?? 0n, rows, current: live ?? [] })
+  // what saving would do, as the hook will plan it: which live delegations it revokes, whether it signs, which relays
+  const plan = planSave({ total: totalWei ?? 0n, rows, current: live ?? [], voices: data.voices, relays: data.relays })
   const revoking = new Set(plan.kind === 'ok' ? plan.revoke.map((d) => d.hash) : [])
   const changed = (r: EditRow) => !!r.current && revoking.has(r.current)
   const signs = plan.kind === 'ok' && plan.sign.length > 0
@@ -284,7 +300,17 @@ export function MyDelegates({
           A signed delegation cannot be modified. Saving a changed share or quest revokes the old delegation (a signature,
           then a transaction) and signs a new one. Each new delegation takes one signature, then up to two transactions to
           publish it on Intuition, where your delegate finds it.
+          {data.voices.length > 0 &&
+            ' The voices you carry go to your delegates at the same shares: one relay per voice and delegate, each a signature, published the same way. A changed share revokes its relays, one transaction each.'}
         </p>
+        {plan.kind === 'ok' && plan.signatures > 0 && (
+          <p role="status" className="text-sm text-white/80">
+            Saving asks for <span className="font-mono tabular-nums">{plan.signatures}</span>{' '}
+            {plan.signatures === 1 ? 'signature' : 'signatures'} ({cost(plan)}), then up to{' '}
+            <span className="font-mono tabular-nums">{plan.transactions}</span>{' '}
+            {plan.transactions === 1 ? 'transaction' : 'transactions'}.
+          </p>
+        )}
         {!funded && (
           <p role="status" className="text-sm text-amber-400">
             Set up and fund your voting account above before you sign a delegation.
