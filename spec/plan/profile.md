@@ -46,8 +46,9 @@ per delegate, percentage and TRUST per quest).
 
 1. Amounts: a total per quest first, then one slider per delegate (shares sum to 100 %); a
    delegate's cap per quest = total × its share (Jérémy's mock-up).
-2. Signal on a delegate: its personal votes on the last 5 quests (entry and percentage), and how
-   often its choice ended in the top 3.
+2. Signal on a delegate: its whole split (FOR and AGAINST, each entry with its percentage of its
+   stake) on the last 5 ended quests, read at each quest's snapshot block, with the entries that
+   ended in the top 3 marked; no top-3 rate (ADR 0021).
 3. Changing a delegate's cap is one "Edit" action: it revokes the old delegation (one user op)
    and signs the new one (one signature), with a line explaining the two popups: a signed
    delegation cannot be modified.
