@@ -9,6 +9,7 @@ import { useDelegationBudget } from '@lib/hooks/useDelegationBudget'
 import { useMyDelegations } from '@lib/hooks/useMyDelegations'
 import { useQuests } from '@lib/hooks/useQuests'
 import { useVotingAccount } from '@lib/hooks/useVotingAccount'
+import { useCurveId } from '@lib/intuition'
 import { useQuestMembers } from '@lib/quest/standings'
 import type { Hex } from 'viem'
 
@@ -25,6 +26,7 @@ export default function Profile() {
   const budget = useDelegationBudget()
   const { quests } = useQuests()
   const { members } = useQuestMembers()
+  const curveId = useCurveId()
 
   const isMember = (a: string) => members.some((m) => m.toLowerCase() === a.toLowerCase())
   const openQuests = quests.filter((q) => q.status === 'upcoming' || q.status === 'ongoing').map((q) => ({ id: q.id, title: q.title }))
@@ -78,7 +80,13 @@ export default function Profile() {
                 {(delegations.error instanceof Error ? delegations.error.message : String(delegations.error)).split('\n')[0]}
               </p>
             ) : (
-              <MyDelegates hook={delegations} funded={funded} quests={openQuests} isMember={isMember} />
+              <MyDelegates
+                hook={delegations}
+                funded={funded}
+                quests={openQuests}
+                isMember={isMember}
+                signalSource={{ quests, members, curveId }}
+              />
             )}
           </section>
 

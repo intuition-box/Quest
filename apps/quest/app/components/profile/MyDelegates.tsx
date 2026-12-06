@@ -3,10 +3,12 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { MultiSlider } from '@0xintuition/buildproof_ui'
 
 import { AccountPicker, addressGradient, shortAddress } from '@components/quest/AccountPicker'
+import { DelegateSignal, type SignalView } from '@components/profile/DelegateSignal'
 import { Field, inputCls, SubmitButton, TxError, useTxAction } from '@components/quest/forms'
 import { CURRENCY_SYMBOL } from '@consts/general'
 import { capOf, clampShare, sharesOfCaps, type DelegateRow } from '@lib/delegation/delegate-split'
 import { planSave } from '@lib/delegation/relay-plan'
+import { useDelegateSignals } from '@lib/hooks/useDelegateSignals'
 import type { GivenDelegation, useMyDelegations } from '@lib/hooks/useMyDelegations'
 import { formatEther, getAddress, isAddress, isAddressEqual, parseEther, type Address, type Hex } from 'viem'
 
@@ -100,12 +102,15 @@ export function MyDelegates({
   funded,
   quests,
   isMember,
+  signalSource,
 }: {
   hook: MyDelegationsHook
   /** The voting account is set up and funded: signing is allowed (spec/plan/voting-account.md "Decided" 1). */
   funded: boolean
   quests: DomainQuest[]
   isMember: (address: string) => boolean
+  /** What the signal on a delegate is read from (ADR 0021): every quest with its status, the members who rank entries, the curve. */
+  signalSource: { quests: ReadonlyArray<{ id: string; title: string; status: string; endDate: string }>; members: readonly string[]; curveId: string }
 }) {
   const { data, collectionId, save, revoke } = hook
   const live = data?.kind === 'found' ? data.delegations : null
@@ -113,6 +118,14 @@ export function MyDelegates({
   const [rows, setRows] = useState<EditRow[]>([])
   const [picked, setPicked] = useState('')
   const { state, run, authenticated } = useTxAction()
+  const pickedAddress = isAddress(picked.trim()) ? getAddress(picked.trim()) : null
+  // one query covers the delegates listed and the one being picked
+  const signals = useDelegateSignals({
+    ...signalSource,
+    delegates: [...rows.map((r) => r.delegate), ...(pickedAddress ? [pickedAddress] : [])],
+  })
+  const signalView = (address: Address): SignalView =>
+    signals.error ? { kind: 'error', message: signals.error.message.split('\n')[0] } : signals.isLoading ? { kind: 'loading' } : { kind: 'ready', signal: signals.signals[getAddress(address)] }
 
   // the editor restarts from chain state whenever the live delegations change
   const liveKey = live?.map((d) => d.hash).join(',') ?? ''
@@ -158,7 +171,6 @@ export function MyDelegates({
   const update = (key: string, patch: Partial<EditRow>) =>
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)))
 
-  const pickedAddress = isAddress(picked.trim()) ? getAddress(picked.trim()) : null
   const add = () => {
     if (!pickedAddress) return
     setRows((prev) => [
@@ -247,6 +259,9 @@ export function MyDelegates({
                     {cap !== null ? `${fmt(cap)} per quest` : '—'}
                   </span>
                 </div>
+                <div className="mt-3 pl-11">
+                  <DelegateSignal view={signalView(r.delegate)} />
+                </div>
                 {given && given.relays.length > 0 && (
                   <ul className="mt-2 space-y-1 pl-11 text-xs text-white/55">
                     {given.relays.map((relay) => (
@@ -277,6 +292,11 @@ export function MyDelegates({
             membersFirst
             invalid={picked.trim() !== '' && !pickedAddress}
           />
+          {pickedAddress && (
+            <div className="mt-2">
+              <DelegateSignal view={signalView(pickedAddress)} />
+            </div>
+          )}
         </div>
         <button
           type="button"
