@@ -6,7 +6,7 @@
 **Spec:** `spec/plan/quest-delegation.md`; spec ADRs 0002-0005 and 0008
 **Toolchain:** solc 0.8.23 (Shanghai bytecode), optimizer 200 runs, `via_ir = false`; Delegation
 Framework v1.3.0 (`bfbdf979`, OpenZeppelin 5.0.2 inside it), forge-std 1.11.0
-**Reviewed:** 2026-12-06, commit `9f9157c5`, by the `contract-reviewer` agent (see "Reviewer pass"
+**Reviewed:** 2026-12-06, commit `9f9157c5` (`d3f2cdd0` after the rebase onto `dev` `b6c7fbde`), by the `contract-reviewer` agent (see "Reviewer pass"
 at the end: Slither triage, entry points, maturity scorecard, property review, verdict)
 
 `QuestVoteEnforcer` is the caveat every Quest delegation carries: the self-delegation, voice
@@ -266,7 +266,7 @@ flag is set too and binds nothing more.
   symlinked `dependencies/`); `forge test` and `forge coverage` compile and run normally. Not a
   code issue; a normal checkout with a real `dependencies/` folder does not hit it.
 
-## Reviewer pass (2026-12-06, commit `9f9157c5`)
+## Reviewer pass (2026-12-06, commit `9f9157c5` (`d3f2cdd0` after the rebase onto `dev` `b6c7fbde`))
 
 ### Runs
 
@@ -386,9 +386,9 @@ schedules, mainnet receiver approval, `forge build` panic) stand.
 
 | Finding | Fix | Commit |
 | --- | --- | --- |
-| L-1 | `spec/plan/quest-delegation.md`, "Results": the resolution script keeps only `DelegationUsed` events whose indexed `delegationManager` is the canonical `0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3` and matches each to the `RedeemedDelegation` of the same transaction. No contract change. | `51fdeacf` |
-| L-2 | `MockMultiVault.getVaultType` reverts with the custom error `MultiVaultCore_TermDoesNotExist(bytes32)`, selector `0xbdd4a699` (`cast sig`), the vault's own error; every mock function has `@param` / `@return`. Pinned by `test_Mock_GetVaultTypeRevertsLikeTheVaultOnAnUnknownId` (unit) and `test_Fork_VaultGetVaultTypeRevertsOnAnUnknownId` (the real vault 0x2Ece reverts with the same data). | `6f3a4ea2` |
-| L-3 | `afterInvariant()` asserts every run accepted at least one delegated vote and one owner execution. It failed first (red) with the old handler; the handler now keeps three warps in four inside the window, delists the admin on one call in eight, redeems on one delegated call in eight and draws values up to 1.5 caps (a third above the cap), and `[invariant] depth` is 128. Green on six fuzz seeds (1-6). Note: Foundry replays a persisted invariant counterexample from `cache/invariant/` first; clear it after changing the handler. | `241b6bc1` |
+| L-1 | `spec/plan/quest-delegation.md`, "Results": the resolution script keeps only `DelegationUsed` events whose indexed `delegationManager` is the canonical `0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3` and matches each to the `RedeemedDelegation` of the same transaction. No contract change. | `51d4df11` |
+| L-2 | `MockMultiVault.getVaultType` reverts with the custom error `MultiVaultCore_TermDoesNotExist(bytes32)`, selector `0xbdd4a699` (`cast sig`), the vault's own error; every mock function has `@param` / `@return`. Pinned by `test_Mock_GetVaultTypeRevertsLikeTheVaultOnAnUnknownId` (unit) and `test_Fork_VaultGetVaultTypeRevertsOnAnUnknownId` (the real vault 0x2Ece reverts with the same data). | `54cb6d11` |
+| L-3 | `afterInvariant()` asserts every run accepted at least one delegated vote and one owner execution. It failed first (red) with the old handler; the handler now keeps three warps in four inside the window, delists the admin on one call in eight, redeems on one delegated call in eight and draws values up to 1.5 caps (a third above the cap), and `[invariant] depth` is 128. Green on six fuzz seeds (1-6). Note: Foundry replays a persisted invariant counterexample from `cache/invariant/` first; clear it after changing the handler. | `e22b695f` |
 
 After the fixes: `forge test --force` 102 passed, 2 fork suites skipped, 0 warnings; fork suites
 33 and 9 passed on anvil, one file at a time; `src/QuestVoteEnforcer.sol` coverage still 100%
