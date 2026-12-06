@@ -58,12 +58,13 @@ _Avoid_: reputation, activity score, karma.
 entries, weighing 1 whatever the amounts.
 _Avoid_: ballot, points, vote weight.
 
-**Voting account**: the smart account a wallet owns and funds; it deposits in the wallet's name,
-so positions and identity stay on the wallet.
+**Voting account**: the smart account a wallet owns and funds with the TRUST it budgets for its
+delegates; it deposits in the wallet's name, so positions and identity stay on the wallet, and
+cannot withdraw them. Owners vote directly from the wallet (ADR 0019).
 _Avoid_: smart wallet, agent wallet, session account.
 
-**Self-delegation**: the delegation from a voting account to its own wallet that lets the wallet
-vote.
+**Self-delegation**: retired by ADR 0019. It was the delegation from a voting account to its own
+wallet through which the wallet voted (ADR 0003); owners now vote directly.
 
 **Delegation**: a signed permission from a voting account to a delegate's wallet, with a domain,
 a cap per quest and an expiry (ADR 0018).

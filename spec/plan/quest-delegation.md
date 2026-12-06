@@ -11,8 +11,9 @@ Ontology and delegation schema: [`spec/quest-ontology.png`](../quest-ontology.pn
 
 - Voting stays staking TRUST FOR / AGAINST a quest's entries; only members' votes pick the
   winners (`apps/quest/app/lib/quest/standings.ts`, unchanged).
-- Each wallet votes through its own **voting account**, a smart account it owns, which holds its
-  TRUST and deposits in the wallet's name (ADR 0003).
+- Each wallet votes directly, as before. A wallet that delegates has a **voting account**, a
+  smart account it owns, which holds the TRUST budgeted for its delegates and deposits in the
+  wallet's name (ADR 0019).
 - A wallet may **delegate** to several people. Each delegation has a **domain** (every quest of
   Intuition.box Quest, or one quest), a **cap per quest**, an expiry, and is used **once
   per quest**. A delegate only deposits; the owner keeps the last word (ADRs 0001, 0004).
@@ -44,15 +45,16 @@ Chain state read 2026-12-04 to 2026-12-06.
 
 ## Model
 
-### Voting account (ADR 0003)
+### Voting account (ADR 0019)
 
-At first login the app derives the wallet's `HybridDeleGator` (Smart Accounts Kit 0.3.0), owned
-by the wallet. The wallet funds it, approves it on the MultiVault (`approve(votingAccount, BOTH)`)
-and signs one **self-delegation** from the voting account to the wallet: deposit and redeem, no
-cap, no time limit. To vote, the wallet calls
-`redeemDelegations`: one popup per quest, no bundler, no extra key. Every deposit has
-`receiver = wallet`, so positions and identity stay on the wallet; a redemption pays the wallet.
-Any EOA works.
+Owners vote directly from the wallet. The voting account is for delegations only: when a wallet
+first delegates, the app derives its `HybridDeleGator` (Smart Accounts Kit 0.3.0), owned by the
+wallet; the wallet deploys it, approves it for deposits only (`approve(votingAccount, 1)`) and
+funds it with the budget for its delegates, topped up the same way. A delegate's vote through it
+deposits with `receiver = wallet`, so positions and identity stay on the wallet; the account
+cannot redeem them (`MultiVault_RedeemerNotApproved`). The budget comes back to the wallet by
+the account's own user operation, signed and sent by the wallet. No self-delegation. Any EOA
+works.
 
 ### Delegations (ADRs 0001, 0004)
 
@@ -108,7 +110,7 @@ Per execution:
    `receiver = wallet`.
 2. Each term id is `(entry, best of, quest)` or its counter-triple.
 3. The quest is in the domain: equal to it, or `(quest, best of, domain)` exists.
-4. Owner (redeemer = `wallet`): nothing more.
+4. Owner (redeemer = `wallet`): nothing more. Unused since ADR 0019: owners vote directly.
 5. Delegated: deposits only, on the vault's default curve; total value ≤ `capPerQuest`; the
    schedule triples exist, are positive, are held by a listed admin, and
    `start + 3 days ≤ now ≤ end − 1 day`; this delegation has not been used on this quest. The
@@ -119,10 +121,11 @@ Admins are a list kept by the enforcer's owner (`Ownable2Step`, never renounced)
 admin wallets. The collection, `best of`, `starts_on` and `ends_on` atom ids and the offsets are
 fixed at deployment. Not upgradeable.
 
-### The delegate's vote in the app (ADR 0006)
+### The delegate's vote in the app (ADRs 0006, 0019)
 
-A delegate votes for themselves and, in the same transaction, for every delegation they carry
-that is still usable on the quest, with their own split: they cannot leave one out. Each carried
+A delegate votes for themselves directly from the wallet, then, in one transaction, for every
+delegation they carry that is still usable on the quest, with their own split: they cannot leave
+one out. The delegate pays the gas for the voices they carry (ADR 0019). Each carried
 vote is scaled down, keeping the percentages, to its cap and to the voting account's balance,
 so it always passes; the app shows the amounts before signing. No voice deposits on an entry
 whose other side its owner holds: that line is left out and its share unspent (ADR 0017). Delegate suggestions list
@@ -160,10 +163,10 @@ Members then meet off-app and the funds are sent.
 
 | Step | Content | State |
 | --- | --- | --- |
-| 1 | Voting account, approval, self-delegation, vote through it | built (PR #12) |
+| 1 | Voting account for delegations only: deploy, approve DEPOSIT, fund, withdraw the budget; owners vote directly (ADR 0019) | reworked: PR #12's vote path reverted, services built |
 | 2 | `QuestVoteEnforcer` to ADR 0005, Foundry tests, deployed on testnet | built and fork-tested (ADR 0008); testnet deployment pending |
 | 3 | Timestamp atoms in scheduling (ADR 0002) | built (PR #23, ADRs 0009-0011); testnet seed not run |
-| 4 | Delegation services to ADRs 0004-0006 | built and fork-tested (ADRs 0012-0016); manifest waits for the step 2 testnet deployment |
+| 4 | Delegation services to ADRs 0004-0006 | built and fork-tested (ADRs 0012-0019); manifest waits for the step 2 testnet deployment |
 | 5 | UI: onboarding, Delegation page, delegate's vote, window indicator | to build |
 | 6 | Resolution script | to build |
 | 7 | Tutorial and guide | to build |
