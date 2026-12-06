@@ -15,8 +15,12 @@ sent.
 | Standings formula (per account normalised to 1, AGAINST subtracts, top 3 pro rata, members only) | `lib/quest/standings.ts` |
 | Delegated casts are attributable from `RedeemedDelegation` and `DelegationUsed` (canonical DelegationManager only) | ADR 0008 |
 
-## Open points [DRAFT - input wanted]
+## Decided (2026-12-06)
 
-1. Snapshot block: the first block at or after the end timestamp, read with an archive RPC?
-2. Output: a JSON file in the repo, a page in the app, or both?
-3. Does the output show which part of each member's position was cast by a delegate?
+1. Snapshot block: the first block at or after the quest's end timestamp; positions are read at
+   that block (an archive RPC for past quests).
+2. Output: one JSON file per quest written by the script; the app's existing results page is
+   unchanged.
+3. The JSON shows, for each member, the part of its position cast by a delegate (from
+   `RedeemedDelegation` and `DelegationUsed` of the canonical DelegationManager, ADR 0008). In the
+   app, the profile page's history already shows "cast by".
