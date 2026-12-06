@@ -19,6 +19,7 @@ per delegate, percentage and TRUST per quest).
 | Publish a signed delegation, list what a wallet published or carries | `publication.ts`, `published-delegations.ts` |
 | Cycle warning | `cycles.ts` `findCycle` |
 | Revoke (user op from the wallet, no bundler) | `revocation.ts` |
+| Pass on carried voices: relays at the same split, the save's signature count (ADRs 0017, 0018) | `relay-plan.ts`, `carried-voices.ts` |
 
 ## Flow
 

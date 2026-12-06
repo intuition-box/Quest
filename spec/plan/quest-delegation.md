@@ -168,7 +168,7 @@ Members then meet off-app and the funds are sent.
 | 2 | `QuestVoteEnforcer` to ADR 0005, Foundry tests, deployed on testnet | built and fork-tested (ADR 0008); testnet deployment pending |
 | 3 | Timestamp atoms in scheduling (ADR 0002) | built (PR #23, ADRs 0009-0011); testnet seed not run |
 | 4 | Delegation services to ADRs 0004, 0005, 0013 | built and fork-tested (ADRs 0012-0014); manifest waits for the step 2 testnet deployment |
-| 5 | UI: profile page ([voting-account.md](voting-account.md), [profile.md](profile.md)), delegate's vote ([delegate-phase.md](delegate-phase.md)), window indicator (ADRs 0015, 0016) | built; testnet check pending (needs a `delegates to` atom on 13579); delegate signal, relay screen and expiry input not built |
+| 5 | UI: profile page ([voting-account.md](voting-account.md), [profile.md](profile.md)), delegate's vote ([delegate-phase.md](delegate-phase.md)), window indicator (ADRs 0015, 0016) | built; relays of carried voices built (ADRs 0017, 0018); testnet check pending; delegate signal and expiry input not built |
 | 6 | Auto-refill of the voting account's budget for MetaMask wallets: EIP-7702 upgrade, ERC-7715 native-token stream to the voting account, refill triggered by delegates (ADR 0012); first test that MetaMask exposes ERC-7715 on 13579 and 1155 | designed, not built |
 | 7 | Resolution script ([resolution.md](resolution.md), ADR 0015) | specified, to build |
 | 8 | Onboarding and guide ([`brainstorm/onboarding.md`](../brainstorm/onboarding.md), Jérémy) | brainstorm |
