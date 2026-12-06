@@ -73,7 +73,8 @@ per delegate, percentage and TRUST per quest).
    and "cast by" it: the transactions it redeemed come from the `RedeemedDelegation` logs with
    `redeemer = wallet` (ADR 0023). A delegated cast (the delegated votes of one transaction)
    shows as one expandable block, "<delegate> cast 2 voices in <quest>", and chips filter the
-   History: All, My votes, Cast for others, Cast for me (ADR 0024). It is part of the profile
+   History: All, My votes, Cast for others, Cast for me (ADR 0024). The global Activity and a
+   quest's Activity show the same block, without chips (ADR 0025). It is part of the profile
    page, not a page of its own.
 8. Delegating passes on every carried voice (ADR 0017): saving "My delegates" also signs, for each
    voice B carries, one relay per delegate at B's shares (carried cap × share). A voice received
