@@ -29,7 +29,7 @@ live chain state and signed terms; the redeemer's args are witnesses it verifies
 - **Admins**: a list kept by the owner (`Ownable2Step`; `renounceOwnership` reverts), each change
   emitting an event; the owner is the co-founder's wallet. The collection, `best of`,
   `starts_on` and `ends_on` atom ids, `DELEGATE_OPENS` and `DELEGATE_CLOSES` are immutable:
-  3 days and 1 day on mainnet, minutes on testnet.
+  3 days and 1 day, on testnet as on mainnet.
 - Solidity 0.8.23 (the framework's), Foundry, not upgradeable, 100% coverage, a fork suite on
   testnet with the real `DelegationManager`.
 

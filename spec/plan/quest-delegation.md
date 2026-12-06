@@ -88,8 +88,8 @@ admin listed in the enforcer holds shares on it.
 | last 24 h | vote and adjust | no |
 | after end | the script snapshots the result | no |
 
-The two offsets are fixed at deployment: 3 days and 1 day on mainnet, minutes on testnet so a
-whole quest can be run in a test session.
+The two offsets are fixed at deployment: 3 days and 1 day, on testnet as on mainnet. Tests
+reach the window without waiting by scheduling quests whose timestamp atoms lie in the past.
 
 ### `QuestVoteEnforcer` (ADR 0005)
 

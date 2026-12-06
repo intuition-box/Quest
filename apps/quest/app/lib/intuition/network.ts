@@ -53,6 +53,7 @@ export const INTUITION_NETWORKS: Record<'testnet' | 'mainnet', IntuitionNetwork>
       chain: intuitionTestnet,
       graphqlUrl: 'https://testnet.intuition.sh/v1/graphql',
       graphqlWsUrl: 'wss://testnet.intuition.sh/v1/graphql',
+      // indexed by testnet.intuition.sh; supports approvals and depositBatch (ADR 0003)
       multivault: '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91',
       explorerUrl: 'https://testnet.explorer.intuition.systems',
       currencySymbol: 'tTRUST',
