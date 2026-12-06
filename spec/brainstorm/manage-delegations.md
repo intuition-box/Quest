@@ -39,11 +39,21 @@ per delegate, percentage and TRUST per quest).
   on quests the verifier (a quest admin of `VITE_QUEST_ADMINS`) validated by holding shares on
   their schedule triples, as the app already requires to show a quest as scheduled.
 
+## Decided (2026-12-06)
+
+1. Amounts: a total per quest first, then one slider per delegate (shares sum to 100 %); a
+   delegate's cap per quest = total × its share (Jérémy's mock-up).
+2. Signal on a delegate: its personal votes on the last 5 quests (entry and percentage), and how
+   often its choice ended in the top 3.
+3. Changing a delegate's cap is one "Edit" action: it revokes the old delegation (one user op)
+   and signs the new one (one signature), with a line explaining the two popups: a signed
+   delegation cannot be modified.
+4. Relays are shown: under a delegate, one line per relay read from the published delegations
+   ("relayed to C, quest 5, cap 2"), so the owner sees the whole chain and revokes at the root.
+5. Delegations to different delegates are independent: one delegate's cast never blocks
+   another's. Only a relay chain shares a use: in A → B → C, once C casts A's voice on a quest, B
+   cannot, and the reverse. Delegates of one owner share its voting account's balance.
+
 ## Open points [DRAFT - input wanted]
 
-1. Is the total per quest set first (sliders split it), or a cap per delegate (total = sum)?
-2. Past votes signal: which view (last N quests, agreement with the final result, both)?
-3. Changing a delegate's cap: revoke and re-sign (one user op + one signature) shown as one
-   action "Edit"?
-4. Does the page show who carries my voice further (relays), or only my direct delegates?
-5. Can a wallet receive voices without any opt-in, or does it see an inbox of voices it carries?
+1. Can a wallet receive voices without any opt-in, or does it see an inbox of voices it carries?
