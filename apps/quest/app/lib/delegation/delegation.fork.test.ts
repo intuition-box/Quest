@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * Fork test: Quest delegations end to end (spec/plan/quest-delegation.md step 4,
- * ADRs 0004, 0005, 0008, 0013-0015) on an anvil fork of Intuition testnet 13579,
+ * ADRs 0004, 0005, 0008, 0013-0015, 0017-0019) on an anvil fork of Intuition testnet 13579,
  * against the real MultiVault, DelegationManager, EntryPoint, HybridDeleGator and
  * TimestampEnforcer, with `QuestVoteEnforcer` compiled from `contracts/` and
  * deployed on the fork.
@@ -58,17 +58,10 @@ import {
   readUsedFlags,
   type QuestVoteEnforcerConfig,
 } from './quest-vote-enforcer'
-import {
-  buildHandleOpsCall,
-  buildRevocationUserOp,
-  buildRevokeRelayCall,
-  preflightRevocation,
-  revocationOutcome,
-  revocationUserOpHash,
-  signRevocationUserOp,
-} from './revocation'
-import { buildQuestSelfDelegation, buildSelfDelegation, signDelegation, type SignedDelegation } from './self-delegation'
-import { buildVoteCall, buildVotesCall, preflightCall, type QuestVoteArgs } from './vote'
+import { accountOpOutcome, accountUserOpHash, buildHandleOpsCall, signAccountUserOp } from './account-operation'
+import { buildRevocationUserOp, buildRevokeRelayCall, preflightRevocation } from './revocation'
+import { signDelegation } from './signing'
+import { buildVotesCall, preflightCall, type QuestVoteArgs } from './vote'
 import { buildApproveCall, buildDeployCall, buildFundCall, deriveVotingAccount, type WalletCall } from './voting-account'
 
 const RPC = process.env.FORK_RPC_URL
@@ -97,7 +90,6 @@ type Party = {
   wallet: ReturnType<typeof createWalletClient<ReturnType<typeof http>, typeof intuitionTestnet, PrivateKeyAccount>>
   /** Set by `onboard`. */
   va: Address
-  self: SignedDelegation
 }
 
 /** The compiled `QuestVoteEnforcer`: abi and creation bytecode from a forge artifact. */
@@ -186,16 +178,23 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
     }
   }
 
-  /** Step 1 and ADR 0013: voting account deployed, funded, approved, the Quest self-delegation signed. */
+  /** ADR 0019: the voting account deployed, approved for deposits only, funded with the delegation budget. */
   const onboard = async (p: Party, fund = parseEther('3')): Promise<Party> => {
     const account = await deriveVotingAccount(CHAIN, p.address)
     await send(p, buildDeployCall(account))
-    await send(p, buildFundCall(account.address, fund))
     await send(p, buildApproveCall(MV, account.address))
+    await send(p, buildFundCall(account.address, fund))
     p.va = account.address
-    p.self = await signDelegation(p.wallet, buildQuestSelfDelegation({ config, votingAccount: p.va, wallet: p.address }), CHAIN)
     return p
   }
+
+  /** The wallet's own vote, direct to the vault as the app sends it (ADR 0019). */
+  const directDeposit = (p: Party, term: Hex, assets: bigint) =>
+    send(p, {
+      to: MV,
+      data: encodeFunctionData({ ...vault, functionName: 'deposit', args: [p.address, term, curveId, 0n] }),
+      value: assets,
+    })
 
   /** Signed now, by the fork's clock; a one-quest domain expires at the quest's end (ADR 0018). */
   const timing = async () => ({ signedAt: await now(), questEnd: window.kind === 'scheduled' ? window.end : undefined })
@@ -230,9 +229,7 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
     planDelegateVote(client, {
       config,
       wallet: d.address,
-      selfDelegation: d.self,
       slippageBps: 100n,
-      redeems: [],
       deposits,
       questId: quest,
       entryOf,
@@ -248,7 +245,7 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
     return buildVotesCall({
       multivault: MV,
       curveId,
-      voices: [{ chain, wallet: owner, redeems: [], deposits: [{ termId: triple1, assets: parseEther('0.1'), minShares: 0n }] }],
+      voices: [{ chain, wallet: owner, deposits: [{ termId: triple1, assets: parseEther('0.1'), minShares: 0n }] }],
       quest: questArgs,
     })
   }
@@ -341,7 +338,7 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
     expect(windowStatus(window, await now())).toBe('open')
   })
 
-  it('the owner votes FOR and AGAINST through the Quest self-delegation; the step 1 self-delegation still votes', async () => {
+  it('the owner votes FOR and AGAINST directly from the wallet; a delegate’s line opposite it is dropped', async () => {
     const o = await onboard(await party())
     const against = await client.readContract({ ...vault, functionName: 'getCounterIdFromTripleId', args: [triple2] })
     const witness = await readEntryWitness(client, { multivault: MV, termIds: [triple1, against] })
@@ -350,46 +347,13 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
     expect([triple1, against].map(witness.entryOf)).toEqual([entry1, entry2])
 
     const VOTE = parseEther('0.1')
-    await vote(
-      o,
-      buildVoteCall({
-        selfDelegation: o.self,
-        multivault: MV,
-        wallet: o.address,
-        curveId,
-        redeems: [],
-        deposits: [
-          { termId: triple1, assets: VOTE, minShares: 0n },
-          { termId: against, assets: VOTE, minShares: 0n },
-        ],
-        quest: { config, questId: witness.questId, entryOf: witness.entryOf },
-      }),
-    )
+    const vaBefore = await client.getBalance({ address: o.va })
+    await directDeposit(o, triple1, VOTE)
+    await directDeposit(o, against, VOTE)
     expect(await shares(o.address, triple1)).toBeGreaterThan(0n)
     expect(await shares(o.address, against)).toBeGreaterThan(0n)
-    expect(await shares(o.va, triple1)).toBe(0n)
-
-    // The owner withdraws through it too, and a stored step 1 self-delegation still votes today's quests.
-    const held = await shares(o.address, triple1)
-    await vote(
-      o,
-      buildVoteCall({
-        selfDelegation: o.self,
-        multivault: MV,
-        wallet: o.address,
-        curveId,
-        redeems: [{ termId: triple1, shares: held, minAssets: 0n }],
-        deposits: [],
-        quest: { config, questId: quest, entryOf },
-      }),
-    )
-    expect(await shares(o.address, triple1)).toBe(0n)
-    const legacy = await signDelegation(o.wallet, buildSelfDelegation({ chainId: CHAIN, votingAccount: o.va, wallet: o.address, multivault: MV }), CHAIN)
-    await vote(
-      o,
-      buildVoteCall({ selfDelegation: legacy, multivault: MV, wallet: o.address, curveId, redeems: [], deposits: [{ termId: triple1, assets: VOTE, minShares: 0n }] }),
-    )
-    expect(await shares(o.address, triple1)).toBeGreaterThan(0n)
+    // the delegation budget is untouched by the owner's own vote
+    expect(await client.getBalance({ address: o.va })).toBe(vaBefore)
 
     // The owner holds AGAINST entry 2: a delegate's FOR there is left out, the rest of the voice is cast (ADR 0017).
     const d = await onboard(await party())
@@ -408,11 +372,11 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
     const oToE = await delegate(o, e)
     const blocked = await plan(e, [{ chain: [oToE], owner: o.address }], [{ termId: triple2, assets: VOTE }])
     expect(blocked.notCast).toEqual([{ owner: o.address, delegationHash: oToE.hash, reason: 'holds-other-side' }])
-    await vote(e, blocked.call)
+    expect(blocked.call).toBeNull()
     expect(await readUsedFlags(client, { config, questId: quest, hashes: [oToE.hash] })).toEqual({ [oToE.hash]: false })
   })
 
-  it('a delegate votes its own voice and two carried ones, scaled to the cap and to a low balance, in one call', async () => {
+  it('a delegate votes its own voice directly, then two carried ones scaled to the cap and to a low balance, in one call', async () => {
     const [a, b, c] = [await onboard(await party()), await onboard(await party(), parseEther('0.2')), await onboard(await party())]
     const aToC = await delegate(a, c, { domainId: COLLECTION, capPerQuest: parseEther('0.5') })
     const bToC = await delegate(b, c, { domainId: quest, capPerQuest: parseEther('2') })
@@ -424,6 +388,10 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
       expect(await verifyChain(client, chain, { redeemer: c.address, config })).toMatchObject({ ok: true })
     }
 
+    // the delegate's own vote: its wallet, directly; the carried call, which holds only A's and B's
+    // voices, is planned once it has landed, so its slippage floors start from that state (ADR 0019)
+    await directDeposit(c, triple1, parseEther('0.6'))
+    await directDeposit(c, triple2, parseEther('0.4'))
     const p = await plan(c, [{ chain: [aToC], owner: a.address }, { chain: [bToC], owner: b.address }], [
       { termId: triple1, assets: parseEther('0.6') },
       { termId: triple2, assets: parseEther('0.4') },
@@ -438,7 +406,7 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
     await vote(c, p.call)
     expect(await client.getBalance({ address: a.va })).toBe(before[0] - parseEther('0.5'))
     expect(await client.getBalance({ address: b.va })).toBe(0n)
-    expect(await client.getBalance({ address: c.va })).toBe(before[2] - parseEther('1'))
+    expect(await client.getBalance({ address: c.va })).toBe(before[2])
     for (const x of [a, b, c]) {
       expect(await shares(x.address, triple1)).toBeGreaterThan(0n)
       expect(await shares(x.address, triple2)).toBeGreaterThan(0n)
@@ -493,8 +461,8 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
     // The owner's voting account disables its delegation: the wallet signs and sends the user operation (ADR 0015).
     expect(await preflightRevocation(client, { delegator: a.va, delegations: [aToB] })).toEqual({ ok: true })
     const op = await buildRevocationUserOp(client, { chainId: CHAIN, votingAccount: a.va, delegations: [aToB] })
-    const signed = await signRevocationUserOp(a.wallet, { chainId: CHAIN, userOperation: op })
-    const userOpHash = revocationUserOpHash(CHAIN, signed)
+    const signed = await signAccountUserOp(a.wallet, { chainId: CHAIN, userOperation: op })
+    const userOpHash = accountUserOpHash(CHAIN, signed)
     expect(
       await client.readContract({ address: FRAMEWORK.entryPoint, abi: entryPoint07Abi, functionName: 'getUserOpHash', args: [toPackedUserOperation(signed)] }),
     ).toBe(userOpHash)
@@ -502,7 +470,7 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
     const handleOps = buildHandleOpsCall({ userOperation: signed, beneficiary: a.address })
     const receipt = await send(a, handleOps)
     expect(receipt.gasUsed).toBeLessThan(handleOps.gas)
-    expect(revocationOutcome(receipt.logs, userOpHash)).toEqual({ ok: true })
+    expect(accountOpOutcome(receipt.logs, userOpHash)).toEqual({ ok: true })
     expect(await isDisabled(aToB)).toBe(true)
     expect(await client.getBalance({ address: a.va })).toBe(vaBefore)
 
@@ -529,7 +497,7 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
       message: 'This delegation has expired.',
     })
 
-    // Past end − DELEGATE_CLOSES no carried voice is cast; the owner still votes its own.
+    // Past end − DELEGATE_CLOSES no carried voice is cast; the delegate still votes its own, directly.
     if (window.kind !== 'scheduled') throw new Error('unscheduled fixture')
     const fresh = await delegate(a, c)
     await warpTo(window.closesAt + 1n)
@@ -537,7 +505,9 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
     expect(closed.notCast).toEqual([{ owner: a.address, delegationHash: fresh.hash, reason: 'window-closed' }])
     const forced = carriedCall([fresh], a.address)
     expect(await preflightCall(client, c.address, forced)).toMatchObject({ ok: false, reason: expect.stringMatching(/^OutsideDelegationWindow/) })
-    await vote(c, closed.call)
-    expect(await shares(c.address, triple1)).toBeGreaterThan(0n)
+    expect(closed.call).toBeNull()
+    const ownBefore = await shares(c.address, triple1)
+    await directDeposit(c, triple1, parseEther('0.1'))
+    expect(await shares(c.address, triple1)).toBeGreaterThan(ownBefore)
   })
 })
