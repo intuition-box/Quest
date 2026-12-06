@@ -28,3 +28,10 @@ they explain why the code looks the way it does.
 | [adr/0009-timestamp-atoms-are-plain-text-an-exception-to-pinning.md](adr/0009-timestamp-atoms-are-plain-text-an-exception-to-pinning.md) | accepted |
 | [adr/0010-quest-dates-start-and-end-in-utc.md](adr/0010-quest-dates-start-and-end-in-utc.md) | accepted |
 | [adr/0011-the-scheduling-admin-stakes-the-minimum-and-redeems-the-old-schedule.md](adr/0011-the-scheduling-admin-stakes-the-minimum-and-redeems-the-old-schedule.md) | accepted |
+| [adr/0008-enforcer-atom-ids-read-on-testnet.md](adr/0008-enforcer-atom-ids-read-on-testnet.md) | accepted |
+| [adr/0009-testnet-delegation-window-offsets.md](adr/0009-testnet-delegation-window-offsets.md) | accepted |
+| [adr/0010-enforcer-args-are-abi-encoded-witnesses.md](adr/0010-enforcer-args-are-abi-encoded-witnesses.md) | accepted |
+| [adr/0011-schedule-triples-positive-and-held-on-the-default-curve.md](adr/0011-schedule-triples-positive-and-held-on-the-default-curve.md) | accepted |
+| [adr/0012-relays-share-the-root-delegations-use.md](adr/0012-relays-share-the-root-delegations-use.md) | accepted |
+| [adr/0013-voted-quests-belong-to-the-collection.md](adr/0013-voted-quests-belong-to-the-collection.md) | accepted |
+| [adr/0014-admin-list-and-deployment-parameters.md](adr/0014-admin-list-and-deployment-parameters.md) | accepted |
