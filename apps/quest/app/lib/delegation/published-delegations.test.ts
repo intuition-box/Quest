@@ -21,7 +21,7 @@ import { buildDelegation, buildRelay } from './delegations'
 import { encodePublication } from './publication'
 import { delegationEdges, findCarried, listPublishedBy } from './published-delegations'
 import type { QuestVoteEnforcerConfig } from './quest-vote-enforcer'
-import { signDelegation, type SignedDelegation } from './self-delegation'
+import { signDelegation, type SignedDelegation } from './signing'
 import { deriveVotingAccount } from './voting-account'
 
 const CHAIN = 13579

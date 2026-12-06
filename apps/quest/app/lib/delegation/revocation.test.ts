@@ -27,16 +27,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { FRAMEWORK } from './framework'
 import { buildDelegation, buildRelay } from './delegations'
 import type { QuestVoteEnforcerConfig } from './quest-vote-enforcer'
-import {
-  buildHandleOpsCall,
-  buildRevocationUserOp,
-  buildRevokeRelayCall,
-  preflightRevocation,
-  revocationOutcome,
-  revocationUserOpHash,
-  signRevocationUserOp,
-} from './revocation'
-import { signDelegation, type SignedDelegation } from './self-delegation'
+import { accountOpOutcome, accountUserOpHash, buildHandleOpsCall, signAccountUserOp } from './account-operation'
+import { buildRevocationUserOp, buildRevokeRelayCall, preflightRevocation } from './revocation'
+import { signDelegation, type SignedDelegation } from './signing'
 import { deriveVotingAccount } from './voting-account'
 
 const CHAIN = 13579
@@ -207,10 +200,10 @@ const userOpTypes = {
   ],
 } as const
 
-describe('signRevocationUserOp', () => {
+describe('signAccountUserOp', () => {
   it('has the wallet sign the HybridDeleGator’s EIP-712 user operation payload for its voting account', async () => {
     const op = await buildRevocationUserOp(nonceReads(3n).client, { chainId: CHAIN, votingAccount: vaA, delegations: [aToB] })
-    const signed = await signRevocationUserOp(walletOf(A), { chainId: CHAIN, userOperation: op })
+    const signed = await signAccountUserOp(walletOf(A), { chainId: CHAIN, userOperation: op })
     expect({ ...signed, signature: '0x' }).toEqual({ ...op, signature: '0x' })
     const { signature: _signature, ...packed } = toPackedUserOperation({ ...op, signature: '0x' })
     const signer = await recoverTypedDataAddress({
@@ -227,7 +220,7 @@ describe('signRevocationUserOp', () => {
 describe('buildHandleOpsCall', () => {
   it('is the wallet’s own handleOps transaction, the wallet as beneficiary, with an explicit gas limit', async () => {
     const op = await buildRevocationUserOp(nonceReads(0n).client, { chainId: CHAIN, votingAccount: vaA, delegations: [aToB] })
-    const signed = await signRevocationUserOp(walletOf(A), { chainId: CHAIN, userOperation: op })
+    const signed = await signAccountUserOp(walletOf(A), { chainId: CHAIN, userOperation: op })
     const call = buildHandleOpsCall({ userOperation: signed, beneficiary: A.address })
     expect(call.to).toBe(FRAMEWORK.entryPoint)
     expect(call.value).toBe(0n)
@@ -276,7 +269,7 @@ describe('preflightRevocation', () => {
   })
 })
 
-describe('revocationOutcome', () => {
+describe('accountOpOutcome: whether an account operation landed', () => {
   const op = {
     sender: vaA,
     nonce: 0n,
@@ -288,7 +281,7 @@ describe('revocationOutcome', () => {
     maxPriorityFeePerGas: 0n,
     signature: '0x',
   } satisfies UserOperation<'0.7'>
-  const userOpHash = revocationUserOpHash(CHAIN, op)
+  const userOpHash = accountUserOpHash(CHAIN, op)
 
   const entryPointLog = (eventName: 'UserOperationEvent' | 'UserOperationRevertReason', data: Hex): Log =>
     // a receipt log: only address, topics and data are read
@@ -304,7 +297,7 @@ describe('revocationOutcome', () => {
     )
 
   it('is ok when the EntryPoint reports the operation succeeded', () => {
-    expect(revocationOutcome([opEvent(true)], userOpHash)).toEqual({ ok: true })
+    expect(accountOpOutcome([opEvent(true)], userOpHash)).toEqual({ ok: true })
   })
 
   it('surfaces the inner revert: the outer transaction succeeds even when the account call reverted', () => {
@@ -313,7 +306,7 @@ describe('revocationOutcome', () => {
       'UserOperationRevertReason',
       encodeAbiParameters([{ type: 'uint256' }, { type: 'bytes' }], [0n, reason]),
     )
-    expect(revocationOutcome([revert, opEvent(false)], userOpHash)).toEqual({
+    expect(accountOpOutcome([revert, opEvent(false)], userOpHash)).toEqual({
       ok: false,
       reason: 'AlreadyDisabled',
       message: 'This delegation is already revoked.',
@@ -321,15 +314,15 @@ describe('revocationOutcome', () => {
   })
 
   it('is not ok when the receipt holds no event for this operation', () => {
-    expect(revocationOutcome([], userOpHash)).toEqual({
+    expect(accountOpOutcome([], userOpHash)).toEqual({
       ok: false,
-      reason: 'No UserOperationEvent for this revocation',
-      message: 'No UserOperationEvent for this revocation',
+      reason: 'No UserOperationEvent for this operation',
+      message: 'No UserOperationEvent for this operation',
     })
   })
 
   it('hashes the operation as EntryPoint v0.7 does', () => {
     expect(hexToBigInt(sliceHex(userOpHash, 0, 32))).toBeGreaterThan(0n)
-    expect(revocationUserOpHash(CHAIN, { ...op, nonce: 1n })).not.toBe(userOpHash)
+    expect(accountUserOpHash(CHAIN, { ...op, nonce: 1n })).not.toBe(userOpHash)
   })
 })

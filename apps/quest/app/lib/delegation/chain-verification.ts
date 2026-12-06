@@ -14,7 +14,7 @@ import {
 
 import { FRAMEWORK } from './framework'
 import { decodeQuestVoteTerms, type QuestVoteEnforcerConfig } from './quest-vote-enforcer'
-import { delegationTypedData } from './self-delegation'
+import { delegationTypedData } from './signing'
 import { deriveVotingAccount } from './voting-account'
 
 /**
@@ -36,8 +36,8 @@ export type ChainFault =
   | { kind: 'caveats'; index: number }
   /** A link names another owner's wallet than the root's. */
   | { kind: 'mixed-owners'; index: number }
-  /** A relay standing on a self-delegation, which the app never builds (ADR 0008). */
-  | { kind: 'relays-self-delegation' }
+  /** A chain rooted in a delegation from the owner's account to the owner's own wallet: not a delegation (ADR 0019). */
+  | { kind: 'self-delegation' }
   | { kind: 'root-not-voting-account'; delegator: Address; expected: Address }
   | { kind: 'bad-signature'; index: number }
   | { kind: 'disabled'; index: number; hash: Hex }
@@ -97,7 +97,7 @@ export function checkChainShape(
   const owner = owners[owners.length - 1] as Address // every entry is non-null past the check above
   const mixed = owners.findIndex((o) => !o || !isAddressEqual(o, owner))
   if (mixed >= 0) return fail({ kind: 'mixed-owners', index: mixed })
-  if (chain.length > 1 && isAddressEqual(root.delegate, owner)) return fail({ kind: 'relays-self-delegation' })
+  if (isAddressEqual(root.delegate, owner)) return fail({ kind: 'self-delegation' })
   return { ok: true, owner, hashes }
 }
 

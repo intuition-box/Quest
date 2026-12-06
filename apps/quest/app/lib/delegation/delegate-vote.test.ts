@@ -21,7 +21,6 @@ import type { DelegationWindow } from './delegation-window'
 import { buildDelegation, buildRelay } from './delegations'
 import { FRAMEWORK } from './framework'
 import { ARGS_ABI, type QuestVoteEnforcerConfig } from './quest-vote-enforcer'
-import { buildQuestSelfDelegation } from './self-delegation'
 
 // Placeholders: QuestVoteEnforcer is deployed nowhere yet; never real ids.
 const MULTIVAULT: Address = '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91'
@@ -82,8 +81,7 @@ const delegate = (owner: Address, to: Address, n: string, over: Partial<Paramete
     n,
   )
 
-// C votes: its own voice; A's (collection, cap 1); D's relayed by B to C (quest domain, cap 0.5, balance 0.2)
-const own = sign(buildQuestSelfDelegation({ config: CONFIG, votingAccount: va(C), wallet: C }), '01')
+// C carries A's voice (collection, cap 1) and D's relayed by B (quest domain, cap 0.5, balance 0.2)
 const aToC = delegate(A, C, '02')
 const dToB = delegate(D, B, '03', { capPerQuest: parseEther('2') })
 const bToC = sign(
@@ -144,10 +142,6 @@ function chainReads({
           return fees
         case 'getGeneralConfig':
           return { feeDenominator: 10_000n }
-        case 'maxRedeem':
-          return 100n
-        case 'previewRedeem':
-          return [a[2], a[2]]
         case 'previewDeposit':
           return [curve(a[2] as bigint), a[2]] // assets is the third argument
         case 'disabledDelegations':
@@ -181,9 +175,7 @@ function chainReads({
 const input = (over: Partial<DelegateVoteInput> = {}): DelegateVoteInput => ({
   config: CONFIG,
   wallet: C,
-  selfDelegation: own,
   slippageBps: 0n,
-  redeems: [],
   deposits: [
     { termId: T1, assets: parseEther('2') },
     { termId: T2, assets: parseEther('1') },
@@ -242,13 +234,12 @@ describe('scaleSplit: a carried vote keeps the delegate’s percentages under a 
   })
 })
 
-describe('planDelegateVote: own voice plus every usable carried delegation, one call (ADR 0006)', () => {
-  it('votes its own voice and each usable delegation in one redeemDelegations, each credited to its owner', async () => {
+describe('planDelegateVote: every usable carried delegation, one call (ADRs 0006, 0019)', () => {
+  it('votes each usable delegation in one redeemDelegations, each credited to its owner, and not the delegate’s own voice', async () => {
     const plan = await planDelegateVote(chainReads(), input())
     if (!plan.call) throw new Error('expected a call')
     const executions = executionsOf(plan.call.data)
     expect(executions.map((e) => [e.root, e.functionName, e.args[0]])).toEqual([
-      [va(C), 'depositBatch', C],
       [va(A), 'depositBatch', A],
       [va(D), 'depositBatch', D],
     ])
@@ -290,11 +281,10 @@ describe('planDelegateVote: own voice plus every usable carried delegation, one 
     expect(inside.casts.map((c) => c.owner)).toEqual([H])
   })
 
-  it('hands the schedule witnesses to carried chains and none to its own voice', async () => {
+  it('hands the schedule witnesses to every carried chain', async () => {
     const plan = await planDelegateVote(chainReads(), input())
     if (!plan.call) throw new Error('expected a call')
-    const [ownArgs, aArgs] = executionsOf(plan.call.data).map((e) => decodeAbiParameters(ARGS_ABI, e.enforcerArgs)[0])
-    expect(ownArgs.startsOn.admin).toBe('0x0000000000000000000000000000000000000000')
+    const [aArgs] = executionsOf(plan.call.data).map((e) => decodeAbiParameters(ARGS_ABI, e.enforcerArgs)[0])
     expect(aArgs.questId).toBe(QUEST)
     expect(aArgs.entryIds).toEqual([ENTRY[T1], ENTRY[T2]])
     expect(aArgs.startsOn.admin).toBe(ADMIN)
@@ -323,7 +313,7 @@ describe('planDelegateVote: own voice plus every usable carried delegation, one 
     expect(revokedRelay.notCast.map((n) => n.reason)).toEqual(['revoked'])
   })
 
-  it('casts no carried vote outside the window, saying which side, and still votes its own voice', async () => {
+  it('casts no carried vote outside the window, saying which side, and has no call', async () => {
     for (const [window, now, reason] of [
       [OPEN, NOW - 1n, 'window-not-open'],
       [OPEN, NOW + DAY + 1n, 'window-closed'],
@@ -332,8 +322,7 @@ describe('planDelegateVote: own voice plus every usable carried delegation, one 
       const plan = await planDelegateVote(chainReads(), input({ window, now, carried: usable }))
       expect(plan.casts).toEqual([])
       expect(plan.notCast.map((n) => n.reason)).toEqual([reason, reason])
-      if (!plan.call) throw new Error('expected a call')
-      expect(executionsOf(plan.call.data).map((e) => e.root)).toEqual([va(C)])
+      expect(plan.call).toBeNull()
     }
   })
 
@@ -343,13 +332,11 @@ describe('planDelegateVote: own voice plus every usable carried delegation, one 
     expect(plan.notCast.map((n) => n.reason)).toEqual(['not-yet-valid'])
   })
 
-  it('casts no carried vote when its own vote stakes nothing, and says so for each', async () => {
-    const plan = await planDelegateVote(chainReads(), input({ deposits: [], redeems: [{ termId: T1, shares: 'max' }], carried: usable }))
+  it('casts no carried vote when its own split stakes nothing, and says so for each', async () => {
+    const plan = await planDelegateVote(chainReads(), input({ deposits: [], carried: usable }))
     expect(plan.casts).toEqual([])
     expect(plan.notCast.map((n) => n.reason)).toEqual(['no-split', 'no-split'])
-    expect(plan.call).not.toBeNull()
-    const nothing = await planDelegateVote(chainReads(), input({ deposits: [], carried: usable }))
-    expect(nothing.call).toBeNull()
+    expect(plan.call).toBeNull()
   })
 
   it('leaves out a chain rooted in its own voice: that is the owner’s path, not a carried vote', async () => {
@@ -359,15 +346,11 @@ describe('planDelegateVote: own voice plus every usable carried delegation, one 
     expect(plan.notCast.map((n) => n.reason)).toEqual(['own-voice'])
   })
 
-  it('deposits on the vault’s default curve, read live, its own withdrawals included', async () => {
-    const client = chainReads()
-    const plan = await planDelegateVote(client, input({ redeems: [{ termId: T1, shares: 'max' }] }))
+  it('deposits on the vault’s default curve, read live', async () => {
+    const plan = await planDelegateVote(chainReads(), input())
     expect(plan.curveId).toBe(DEFAULT_CURVE)
     if (!plan.call) throw new Error('expected a call')
-    const [withdraw, ...deposits] = executionsOf(plan.call.data)
-    expect(withdraw.functionName).toBe('redeemBatch')
-    expect(withdraw.args[2]).toEqual([DEFAULT_CURVE])
-    for (const d of deposits) expect(d.args[2]).toEqual([DEFAULT_CURVE, DEFAULT_CURVE])
+    for (const d of executionsOf(plan.call.data)) expect(d.args[2]).toEqual([DEFAULT_CURVE, DEFAULT_CURVE])
   })
 
   it('bounds each carried deposit by the shares it gets after the deposits before it on the same term', async () => {
@@ -376,11 +359,10 @@ describe('planDelegateVote: own voice plus every usable carried delegation, one 
     const split = [{ termId: T1, assets: parseEther('0.3') }]
     const plan = await planDelegateVote(chainReads({ curve }), input({ slippageBps: 100n, deposits: split }))
     const floor = (shares: bigint) => (shares * 9_900n) / 10_000n
-    expect(plan.own.deposits[0].minShares).toBe(floor(curve(parseEther('0.3'))))
-    // A's 0.3 lands after C's own 0.3; D's 0.2 after both
+    // A's 0.3 lands first; D's 0.2 after it
     expect(plan.casts.map((c) => c.deposits[0].minShares)).toEqual([
-      floor(curve(parseEther('0.6')) - curve(parseEther('0.3'))),
-      floor(curve(parseEther('0.8')) - curve(parseEther('0.6'))),
+      floor(curve(parseEther('0.3'))),
+      floor(curve(parseEther('0.5')) - curve(parseEther('0.3'))),
     ])
   })
 
@@ -396,8 +378,8 @@ describe('planDelegateVote: own voice plus every usable carried delegation, one 
       return out
     }
     expect(plan.casts.map((c) => c.deposits[0].minShares)).toEqual([
+      floor(lift(parseEther('0.1'), 0)),
       floor(lift(parseEther('0.1'), 1)),
-      floor(lift(parseEther('0.1'), 2)),
     ])
   })
 })
@@ -435,26 +417,12 @@ describe('planDelegateVote: no deposit on the side opposite an owner’s positio
       [A, T2],
     ])
     if (!plan.call) throw new Error('expected a call')
-    expect(executionsOf(plan.call.data).map((e) => e.root)).toEqual([va(C), va(D)])
+    expect(executionsOf(plan.call.data).map((e) => e.root)).toEqual([va(D)])
   })
 
-  it('applies the same rule to the delegate’s own voice, unless its own withdrawal in the call clears the other side', async () => {
-    const entryOf = (t: Hex) => ENTRY_AND_K1[t]
-    const kept = await planDelegateVote(chainReads({ held: holds(C, K1) }), input({ carried: [] }))
-    expect(kept.own.deposits.map((l) => l.termId)).toEqual([T2])
-    expect(kept.dropped).toEqual([{ owner: C, termId: T1, entryId: ENTRY[T1], holds: 'against' }])
-
-    // a flip: withdrawing all of K1 first (maxRedeem is 100 here) leaves nothing against T1
-    const flip = await planDelegateVote(chainReads({ held: holds(C, K1) }), input({ carried: [], entryOf, redeems: [{ termId: K1, shares: 'max' }] }))
-    expect(flip.own.deposits.map((l) => l.termId)).toEqual([T1, T2])
-    expect(flip.dropped).toEqual([])
-    // a partial withdrawal leaves some: the deposit is still dropped
-    const partial = await planDelegateVote(chainReads({ held: holds(C, K1) }), input({ carried: [], entryOf, redeems: [{ termId: K1, shares: 10n }] }))
-    expect(partial.own.deposits.map((l) => l.termId)).toEqual([T2])
-  })
-
-  it('still repeats the full split on carried voices when the delegate’s own line is dropped', async () => {
+  it('leaves the delegate’s own positions to its own direct vote: they block no carried line', async () => {
     const plan = await planDelegateVote(chainReads({ held: holds(C, K1) }), input({ carried: [usable[0]] }))
     expect(plan.casts[0].deposits.map((l) => l.termId)).toEqual([T1, T2])
+    expect(plan.dropped).toEqual([])
   })
 })

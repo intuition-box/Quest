@@ -10,7 +10,8 @@ import { DELEGATE_CLOSES, DELEGATE_OPENS, questVoteEnforcerErrorsAbi } from './q
  * MultiVault with `MultiVault_SenderNotApproved` when the approval is missing
  * (selector 0xd76f6ff8) and `MultiVault_SlippageExceeded` when a floor is
  * missed (0x40a0e8d2), `MultiVault_HasCounterStake` when the receiver
- * holds the other side of the term (0x332c26cd).
+ * holds the other side of the term (0x332c26cd), `MultiVault_RedeemerNotApproved`
+ * when the voting account, approved for deposits only, tries to redeem (0x25d56e62).
  */
 const revertAbi = [
   ...questVoteEnforcerErrorsAbi,
@@ -18,6 +19,7 @@ const revertAbi = [
     'error MultiVault_SenderNotApproved()',
     'error MultiVault_SlippageExceeded()',
     'error MultiVault_HasCounterStake()',
+    'error MultiVault_RedeemerNotApproved()',
     'error Error(string reason)',
     'error CannotUseADisabledDelegation()',
     'error AlreadyDisabled()',
@@ -133,6 +135,8 @@ const CUSTOM: Record<string, (args: readonly unknown[]) => string> = {
   MultiVault_SenderNotApproved: () =>
     'The voting account is not approved on the MultiVault: its owner approves it, then retry.',
   MultiVault_SlippageExceeded: () => 'Prices moved since the vote was prepared: review the amounts and retry.',
+  MultiVault_RedeemerNotApproved: () =>
+    'The voting account only deposits for its wallet: the wallet withdraws its own positions.',
   MultiVault_HasCounterStake: () =>
     'The voice’s owner holds the other side of this entry: it is withdrawn before this side is staked.',
 }

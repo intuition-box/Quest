@@ -10,7 +10,7 @@ import { delegationTerms } from './delegations'
 import { FRAMEWORK } from './framework'
 import { decodePublication, type Publication } from './publication'
 import type { QuestVoteEnforcerConfig } from './quest-vote-enforcer'
-import type { SignedDelegation } from './self-delegation'
+import type { SignedDelegation } from './signing'
 
 /**
  * Discovery of the delegations and relays published on the graph

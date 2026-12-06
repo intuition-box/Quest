@@ -9,7 +9,7 @@ import {
   type QuestVoteEnforcerConfig,
   type QuestVoteTerms,
 } from './quest-vote-enforcer'
-import { freshSalt } from './self-delegation'
+import { freshSalt } from './signing'
 
 /**
  * Delegations and relays (spec/plan/quest-delegation.md "Delegations", ADRs

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { decodeAbiParameters, getAddress, maxUint256, size, stringToHex, zeroAddress, type Address, type Hex, type PublicClient } from 'viem'
+import { decodeAbiParameters, getAddress, size, stringToHex, zeroAddress, type Address, type Hex, type PublicClient } from 'viem'
 import { describe, expect, it } from 'vitest'
 
 import { INTUITION_NETWORKS } from '../intuition/network'
@@ -9,7 +9,6 @@ import {
   DELEGATE_CLOSES,
   DELEGATE_OPENS,
   MAX_TERMS_PER_CALL,
-  UNLIMITED_CAP,
   decodeQuestVoteTerms,
   encodeQuestVoteArgs,
   encodeQuestVoteTerms,
@@ -132,10 +131,6 @@ describe('QuestVoteEnforcer terms (ADR 0008)', () => {
     expect(decodeQuestVoteTerms('0x')).toBeNull()
     expect(decodeQuestVoteTerms(`${encodeQuestVoteTerms(terms)}00`)).toBeNull()
     expect(decodeQuestVoteTerms(encodeQuestVoteTerms(terms).slice(0, 130) as Hex)).toBeNull()
-  })
-
-  it('give the self-delegation type(uint256).max as its cap (ADR 0008)', () => {
-    expect(UNLIMITED_CAP).toBe(maxUint256)
   })
 })
 

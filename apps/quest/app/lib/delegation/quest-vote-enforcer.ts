@@ -6,7 +6,6 @@ import {
   isAddress,
   isAddressEqual,
   isHex,
-  maxUint256,
   parseAbi,
   size,
   stringToHex,
@@ -35,9 +34,6 @@ export const MAX_TERMS_PER_CALL = 32
 export const DELEGATE_OPENS = 3n * 86_400n
 /** `DELEGATE_CLOSES`: delegates stop at a quest's end − 1 day, on every chain (ADR 0008). */
 export const DELEGATE_CLOSES = 86_400n
-
-/** The self-delegation's cap: the owner's path never reads it (ADR 0008). */
-export const UNLIMITED_CAP = maxUint256
 
 /** What the app needs of a chain's `QuestVoteEnforcer` deployment: the contract and the atoms it pins. */
 export type QuestVoteEnforcerConfig = {

@@ -18,7 +18,7 @@ import { checkChainShape, delegationHash, verifyChain } from './chain-verificati
 import { buildDelegation, buildRelay, expiryCaveat } from './delegations'
 import { FRAMEWORK } from './framework'
 import { questVoteCaveat, type QuestVoteEnforcerConfig } from './quest-vote-enforcer'
-import { buildQuestSelfDelegation, buildSelfDelegation, signDelegation, type SignedDelegation } from './self-delegation'
+import { signDelegation, type SignedDelegation } from './signing'
 import { deriveVotingAccount } from './voting-account'
 
 const CHAIN = 13579
@@ -103,7 +103,17 @@ beforeAll(async () => {
     buildRelay({ config: CONFIG, parent: aToB, carrierWallet: B.address, nextWallet: C.address, domainId: QUEST, signedAt: SIGNED, questEnd: SIGNED + 86_400n }),
     CHAIN,
   )
-  ownC = await signDelegation(walletOf(C), buildQuestSelfDelegation({ config: CONFIG, votingAccount: VA_C, wallet: C.address }), CHAIN)
+  // a step 1 style self-delegation: C's account to C's own wallet, never built any more (ADR 0019)
+  const toSelf = buildDelegation({
+    config: CONFIG,
+    ownerVotingAccount: VA_C,
+    ownerWallet: C.address,
+    delegateWallet: B.address,
+    domainId: CONFIG.collectionId,
+    capPerQuest: 1n,
+    signedAt: SIGNED,
+  })
+  ownC = await signDelegation(walletOf(C), { ...toSelf, delegate: C.address }, CHAIN)
 })
 
 describe('delegationHash', () => {
@@ -121,9 +131,12 @@ describe('checkChainShape (ADR 0013)', () => {
     expect(shape([bToC, aToB])).toEqual({ ok: true, owner: A.address, hashes: [bToC.hash, aToB.hash] })
   })
 
-  it('accepts a delegation given directly and a Quest self-delegation', () => {
+  it('accepts a delegation given directly', () => {
     expect(shape([aToB], B.address)).toMatchObject({ ok: true, owner: A.address })
-    expect(shape([ownC])).toMatchObject({ ok: true, owner: C.address })
+  })
+
+  it('refuses a self-delegation: the wallet votes its own voice directly (ADR 0019)', () => {
+    expect(shape([ownC])).toEqual({ ok: false, fault: { kind: 'self-delegation' } })
   })
 
   it('refuses an empty chain', () => {
@@ -151,13 +164,13 @@ describe('checkChainShape (ADR 0013)', () => {
 
   it('refuses any link other than QuestVoteEnforcer, optionally followed by TimestampEnforcer', () => {
     const [enforcer, expiry] = aToB.caveats
-    const legacy = buildSelfDelegation({ chainId: CHAIN, votingAccount: VA_A, wallet: A.address, multivault: CONFIG.multivault })
+    const other = { enforcer: '0x7777777777777777777777777777777777777777' as Address, terms: '0x' as Hex, args: '0x' as Hex }
     const variants: Delegation['caveats'][] = [
       [],
       [expiry],
       [expiry, enforcer],
       [enforcer, expiry, expiry],
-      [enforcer, legacy.caveats[0]],
+      [enforcer, other],
       [{ ...enforcer, enforcer: '0x6666666666666666666666666666666666666666' }],
       [{ ...enforcer, terms: '0x1234' }],
       [enforcer, { ...expiryCaveat(5n), terms: '0x00' }],
@@ -167,17 +180,12 @@ describe('checkChainShape (ADR 0013)', () => {
     }
   })
 
-  it('refuses a step 1 self-delegation: it carries no QuestVoteEnforcer', () => {
-    const legacy = { ...buildSelfDelegation({ chainId: CHAIN, votingAccount: VA_C, wallet: C.address, multivault: CONFIG.multivault }) }
-    expect(shape([legacy])).toEqual({ ok: false, fault: { kind: 'caveats', index: 0 } })
-  })
-
   it('refuses a relay that names another owner than its root', () => {
     const otherOwner = { ...bToC, caveats: [questVoteCaveat(CONFIG, { wallet: B.address, domainId: QUEST, capPerQuest: 1n })] }
     expect(shape([otherOwner, aToB])).toEqual({ ok: false, fault: { kind: 'mixed-owners', index: 0 } })
   })
 
-  it('refuses a relay of a self-delegation: the app never relays one (ADR 0008)', () => {
+  it('refuses a relay of a self-delegation', () => {
     const relaysSelf = {
       ...bToC,
       delegator: C.address,
@@ -185,7 +193,7 @@ describe('checkChainShape (ADR 0013)', () => {
       delegate: B.address,
       caveats: [questVoteCaveat(CONFIG, { wallet: C.address, domainId: QUEST, capPerQuest: 1n })],
     }
-    expect(shape([relaysSelf, ownC], B.address)).toEqual({ ok: false, fault: { kind: 'relays-self-delegation' } })
+    expect(shape([relaysSelf, ownC], B.address)).toEqual({ ok: false, fault: { kind: 'self-delegation' } })
   })
 })
 

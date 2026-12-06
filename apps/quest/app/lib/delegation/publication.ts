@@ -17,7 +17,7 @@ import { z } from 'zod'
 import { multivaultV2Abi } from '../intuition/abi'
 import { GET_ATOMS_BY_LABEL } from '../intuition/queries'
 import type { GraphqlRequest } from '../quest/schedule'
-import type { SignedDelegation } from './self-delegation'
+import type { SignedDelegation } from './signing'
 import type { WalletCall } from './voting-account'
 
 /**

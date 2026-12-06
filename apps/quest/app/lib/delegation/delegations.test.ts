@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest'
 import { buildDelegation, buildRelay, delegationTerms, expiryCaveat, expiryOf, threeMonthsAfter, validAfterOf } from './delegations'
 import { FRAMEWORK } from './framework'
 import { decodeQuestVoteTerms, type QuestVoteEnforcerConfig } from './quest-vote-enforcer'
-import { buildQuestSelfDelegation, delegationTypedData, signDelegation } from './self-delegation'
+import { delegationTypedData, signDelegation } from './signing'
 
 const CHAIN = 13579
 // Placeholders: QuestVoteEnforcer is deployed nowhere yet; never real ids.
@@ -67,29 +67,6 @@ const walletOf = (account: typeof A) =>
     transport: custom({ request: async () => { throw new Error('no network in this test') } }),
   })
 
-describe('buildQuestSelfDelegation (ADRs 0003, 0008, 0013)', () => {
-  const self = () => buildQuestSelfDelegation({ config: CONFIG, votingAccount: VA_A, wallet: A.address })
-
-  it('goes from the voting account to its own wallet, at the root, unsigned', () => {
-    const d = self()
-    expect([d.delegator, d.delegate, d.authority, d.signature]).toEqual([VA_A, A.address, ROOT_AUTHORITY, '0x'])
-  })
-
-  it('carries QuestVoteEnforcer alone: wallet = owner, domain = the collection, cap = type(uint256).max', () => {
-    const d = self()
-    expect(d.caveats.map((c) => c.enforcer)).toEqual([CONFIG.enforcer])
-    expect(decodeQuestVoteTerms(d.caveats[0].terms)).toEqual({
-      wallet: A.address,
-      domainId: CONFIG.collectionId,
-      capPerQuest: 2n ** 256n - 1n,
-    })
-  })
-
-  it('gives every self-delegation its own salt', () => {
-    expect(new Set(Array.from({ length: 10 }, () => self().salt)).size).toBe(10)
-  })
-})
-
 describe('buildDelegation: owner’s voting account to a delegate’s wallet (ADR 0004)', () => {
   it('goes from the owner’s voting account to the delegate’s wallet, at the root', () => {
     const d = delegation()
@@ -107,7 +84,7 @@ describe('buildDelegation: owner’s voting account to a delegate’s wallet (AD
     // TimestampEnforcer terms: uint128 after, uint128 before (delegation-framework v1.3.0)
     expect(d.caveats[1].terms).toBe(encodePacked(['uint128', 'uint128'], [0n, SIGNED + 60n]))
     expect(expiryOf(d)).toBe(SIGNED + 60n)
-    expect(expiryOf(buildQuestSelfDelegation({ config: CONFIG, votingAccount: VA_A, wallet: A.address }))).toBeNull()
+    expect(expiryOf({ ...d, caveats: [d.caveats[0]] })).toBeNull()
   })
 
   it('reads a TimestampEnforcer start bound when a delegation carries one', () => {
@@ -224,8 +201,8 @@ describe('buildRelay: a delegate passes a voice on (ADR 0004)', () => {
     }
   })
 
-  it('never relays a self-delegation: the owner delegates with a delegation', () => {
-    const self = buildQuestSelfDelegation({ config: CONFIG, votingAccount: VA_A, wallet: A.address })
+  it('never relays a voice back from its owner: a step 1 self-delegation stored on testnet is not a delegation', () => {
+    const self = { ...delegation(), delegate: A.address }
     expect(() => buildRelay({ config: CONFIG, parent: self, carrierWallet: A.address, nextWallet: C, signedAt: SIGNED })).toThrow(/self/)
   })
 

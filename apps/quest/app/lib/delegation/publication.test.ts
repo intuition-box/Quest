@@ -26,7 +26,7 @@ import {
 import type { GraphqlRequest } from '../quest/schedule'
 import { buildDelegation, buildRelay } from './delegations'
 import type { QuestVoteEnforcerConfig } from './quest-vote-enforcer'
-import { signDelegation, type SignedDelegation } from './self-delegation'
+import { signDelegation, type SignedDelegation } from './signing'
 import { deriveVotingAccount } from './voting-account'
 
 const CHAIN = 13579

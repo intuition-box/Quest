@@ -7,25 +7,19 @@ import { windowStatus, type DelegationWindow } from './delegation-window'
 import { delegationTerms, expiryOf, validAfterOf } from './delegations'
 import { FRAMEWORK } from './framework'
 import { readUsedFlags, type QuestVoteEnforcerConfig } from './quest-vote-enforcer'
-import {
-  buildVotesCall,
-  chainCap,
-  resolveVoteLines,
-  type DepositLine,
-  type RedeemLine,
-  type VoiceVote,
-} from './vote'
+import { buildVotesCall, chainCap, type DepositLine, type VoiceVote } from './vote'
 import type { WalletCall } from './voting-account'
 
 /**
- * A delegate's vote (spec/plan/quest-delegation.md "The delegate's vote in
- * the app", ADR 0006, ADR 0014): its own voice and every delegation it
- * carries that is still usable on the quest, in one `redeemDelegations`, each
- * carried vote with the delegate's own split scaled down, keeping the
- * percentages, to its chain's cap and to its voting account's balance. The
- * delegate cannot leave a usable delegation out; every other one comes back
- * with the reason. No voice deposits on the side of an entry opposite its
- * owner's position: the vault would revert the whole call (ADR 0017).
+ * A delegate's vote for the voices it carries (spec/plan/quest-delegation.md
+ * "The delegate's vote in the app", ADRs 0006, 0014, 0019): every delegation
+ * still usable on the quest, in one `redeemDelegations`, each with the
+ * delegate's own split scaled down, keeping the percentages, to its chain's
+ * cap and to its voting account's balance. The delegate's own vote is a
+ * separate transaction from its wallet, as every owner's is. The delegate
+ * cannot leave a usable delegation out; every other one comes back with the
+ * reason. No voice deposits on the side of an entry opposite its owner's
+ * position: the vault would revert the whole call (ADR 0017).
  */
 
 /** One line of a split: TRUST staked on a term. */
@@ -91,11 +85,7 @@ export type DelegateVoteInput = {
   config: QuestVoteEnforcerConfig
   /** The delegate's wallet: the redeemer of every chain. */
   wallet: Address
-  /** The delegate's own self-delegation, either form (ADR 0013). */
-  selfDelegation: Delegation
   slippageBps: bigint
-  /** The delegate's own withdrawals; carried votes never withdraw (ADR 0004). */
-  redeems: Array<{ termId: Hex; shares: bigint | 'max' }>
   /** The delegate's own split, repeated on each carried vote. */
   deposits: SplitLine[]
   questId: Hex
@@ -108,14 +98,13 @@ export type DelegateVoteInput = {
 }
 
 export type DelegateVote = {
-  /** Null when there is nothing to vote at all. */
+  /** Null when no carried voice is cast. */
   call: (WalletCall & { data: Hex }) | null
   /** The vault's default curve, read live: every line of the vote uses it. */
   curveId: bigint
-  own: { redeems: RedeemLine[]; deposits: DepositLine[] }
   casts: CarriedCast[]
   notCast: NotCast[]
-  /** Every deposit left out for a position on the other side, the delegate's own included. */
+  /** Every carried deposit left out for a position on the other side. */
   dropped: CounterStake[]
 }
 
@@ -175,19 +164,15 @@ async function sidesOf(client: Reads, input: DelegateVoteInput): Promise<Map<str
   return sides
 }
 
-/**
- * The split terms `owner` holds the other side of on the default curve,
- * after the withdrawals the same call makes first (the delegate's own).
- */
+/** The split terms `owner` holds the other side of, on the default curve. */
 async function counterStakes(
   client: Reads,
-  { multivault, curveId, sides, owner, terms, withdrawn = [] }: {
+  { multivault, curveId, sides, owner, terms }: {
     multivault: Address
     curveId: bigint
     sides: Map<string, Side>
     owner: Address
     terms: readonly Hex[]
-    withdrawn?: readonly RedeemLine[]
   },
 ): Promise<CounterStake[]> {
   const out: CounterStake[] = []
@@ -195,10 +180,7 @@ async function counterStakes(
     const side = sides.get(termId.toLowerCase())
     if (!side) continue
     const shares = await client.readContract({ address: multivault, abi: multivaultV2Abi, functionName: 'getShares', args: [owner, side.opposite, curveId] })
-    const cleared = withdrawn
-      .filter((r) => r.termId.toLowerCase() === side.opposite.toLowerCase())
-      .reduce((sum, r) => sum + r.shares, 0n)
-    if (shares > cleared) out.push({ owner, termId, entryId: side.entryId, holds: side.holds })
+    if (shares > 0n) out.push({ owner, termId, entryId: side.entryId, holds: side.holds })
   }
   return out
 }
@@ -241,11 +223,12 @@ async function chainState(
 }
 
 /**
- * Plans the delegate's vote: reads the default curve and each carried chain's
- * state, sizes the delegate's own lines, gives each usable chain the
+ * Plans the delegate's vote for the voices it carries: reads the default
+ * curve and each carried chain's state, gives each usable chain the
  * delegate's split scaled to its cap and to what its voting account holds
  * (shared between two delegations of one owner), and builds the one call that
- * votes them all.
+ * votes them all. Plan it after the delegate's own direct vote has landed:
+ * the previews then include it.
  *
  * Every voice deposits on the same terms in one call, one after the other, so
  * a carried line's slippage floor is the shares it gets after the deposits
@@ -255,16 +238,13 @@ async function chainState(
  * `(den - protocol) / (den - entry - protocol)` per deposit.
  */
 export async function planDelegateVote(client: Reads, input: DelegateVoteInput): Promise<DelegateVote> {
-  const { config, wallet, selfDelegation, slippageBps, redeems, deposits, questId, entryOf, window, now, carried } = input
+  const { config, wallet, slippageBps, deposits, questId, entryOf, window, now, carried } = input
   const multivault = config.multivault
   const vault = { address: multivault, abi: multivaultV2Abi } as const
   const { defaultCurveId: curveId } = await client.readContract({ ...vault, functionName: 'getBondingCurveConfig' })
-  const resolved = await resolveVoteLines(client, { multivault, wallet, curveId, slippageBps, redeems, deposits })
   const sides = deposits.length > 0 ? await sidesOf(client, input) : new Map<string, Side>()
   const splitTerms = deposits.map((d) => d.termId)
-  // the delegate's own voice: its withdrawals run first in the call and may clear the other side
-  const dropped = await counterStakes(client, { multivault, curveId, sides, owner: getAddress(wallet), terms: splitTerms, withdrawn: resolved.redeems })
-  const own = { redeems: resolved.redeems, deposits: resolved.deposits.filter((d) => !isDropped(dropped, d.termId)) }
+  const dropped: CounterStake[] = []
   const stakesOf = new Map<Address, CounterStake[]>()
 
   const status = windowStatus(window, now)
@@ -321,7 +301,7 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
       const [shares] = await client.readContract({ ...vault, functionName: 'previewDeposit', args: [termId, curveId, assets] })
       return shares
     }
-    // TRUST deposited on each term earlier in the call, and by how many deposits: the delegate's own first
+    // TRUST deposited on each term earlier in the call, and by how many deposits
     const landed = new Map<string, { assets: bigint; deposits: number }>()
     const land = (termId: Hex, assets: bigint) => {
       const key = termId.toLowerCase()
@@ -329,7 +309,6 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
       landed.set(key, { assets: prior.assets + assets, deposits: prior.deposits + 1 })
       return prior
     }
-    for (const d of own.deposits) land(d.termId, d.assets)
 
     // what each voting account still holds for this vote, shared by its owner's delegations
     const left = new Map<Address, bigint>()
@@ -357,19 +336,20 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
     }
   }
 
-  const voices: VoiceVote[] = [
-    { chain: [selfDelegation], wallet, ...own },
-    ...casts.map((c) => ({ chain: c.chain, wallet: c.owner, redeems: [], deposits: c.deposits })),
-  ]
-  const hasWork = voices.some((v) => v.redeems.length > 0 || v.deposits.length > 0)
-  const quest =
-    window.kind === 'scheduled'
-      ? { config, questId, entryOf, startsOn: window.startsOn, endsOn: window.endsOn }
-      : { config, questId, entryOf }
+  const voices: VoiceVote[] = casts.map((c) => ({ chain: c.chain, wallet: c.owner, deposits: c.deposits }))
+  // casts exist only inside an open window, so the window is scheduled whenever there is a call
+  const call =
+    voices.length > 0 && window.kind === 'scheduled'
+      ? buildVotesCall({
+          multivault,
+          curveId,
+          voices,
+          quest: { config, questId, entryOf, startsOn: window.startsOn, endsOn: window.endsOn },
+        })
+      : null
   return {
-    call: hasWork ? buildVotesCall({ multivault, curveId, voices, quest }) : null,
+    call,
     curveId,
-    own,
     casts,
     notCast,
     dropped,
