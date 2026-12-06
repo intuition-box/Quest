@@ -89,3 +89,21 @@ describe('questSchedule, IPFS dates (quests scheduled before ADR 0002)', () => {
     expect(questSchedule([ipfsDate('starts_on', 'next monday')], start).status).toBe('proposed')
   })
 })
+
+describe('questSchedule, timestamp atoms (ADR 0002)', () => {
+  const stamp = (predicate: string, seconds: number): SubjectTriple => ({
+    term_id: `0x${'2'.repeat(64)}`,
+    creator_id: STRANGER,
+    predicate: atom(predicate),
+    object: atom(String(seconds), { data: String(seconds), type: 'TextObject' }),
+    positions: [{ account_id: '0xD9EF903B26Ab22e7FCf113bE92f9444a8A49FB18', shares: '990000000000000', curve_id: '1' }],
+  })
+
+  it('reads the UTC instants an admin holds shares on', () => {
+    const meta = [stamp('starts_on', 1796688000), stamp('ends_on', 1797292799)]
+    const s = questSchedule(meta, new Date('2026-12-10T12:00:00Z'))
+    expect(s.status).toBe('ongoing')
+    expect(s.start?.toISOString()).toBe('2026-12-08T00:00:00.000Z')
+    expect(s.end?.toISOString()).toBe('2026-12-14T23:59:59.999Z')
+  })
+})
