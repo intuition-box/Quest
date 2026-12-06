@@ -1,0 +1,37 @@
+# The delegate's vote (phase 2)
+
+Status: brainstorm. Decisions in ADRs 0005, 0013. Owner of the UI: Maxime.
+
+## Goal
+
+During a quest's delegation window, a delegate casts every voice it carries in one transaction,
+with the same split as its own vote. This happens in its own place and moment, after the personal
+vote (phase 1).
+
+## What exists
+
+| Piece | Where |
+| --- | --- |
+| The window, read from admin-held timestamp atoms | `delegation-window.ts` `readDelegationWindow`, `windowStatus` |
+| Chains the delegate carries, usable or not and why | `published-delegations.ts` `findCarried`, `delegate-vote.ts` |
+| Plan: scale the split to each cap and balance, drop lines on the owner's opposite side | `delegate-vote.ts` `planDelegateVote` |
+| One `redeemDelegations` for every voice, preflight, readable revert | `vote.ts` `buildVotesCall`, `preflightCall`, `revert-messages.ts` |
+
+## Flow
+
+1. Phase indicator on the quest: personal vote (from start), delegates (start + 3 days to
+   end - 1 day), last day owners only.
+2. In the window, the delegate's quest page shows "You carry N voices" with their owners, caps
+   and budgets.
+3. The delegate's own vote is its personal vote (phase 1, direct). Its split is reused for the
+   carried voices.
+4. "Cast for my delegators": the plan lists each owner, the TRUST it will deposit per entry,
+   and the skipped voices with their reason (budget empty, holds the other side, already used).
+5. One transaction; the result shows what was cast for whom.
+
+## Open points [DRAFT - input wanted]
+
+1. If the delegate has not voted personally, can it cast carried voices with a split set on the
+   spot?
+2. Is "cast for my delegators" one button for all, as ADR 0013 requires, with no deselect?
+3. Notify owners when their voice was cast (in-app only for now)?
