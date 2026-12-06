@@ -1,0 +1,27 @@
+# Specs
+
+| Folder | What goes there |
+|---|---|
+| `brainstorm/` | ideas being explored, open points not settled |
+| `plan/` | decided, ready to build, being built or done |
+| `adr/` | one decision per file: context, decision, alternatives, consequences |
+
+A brainstorm moves to `plan/` once its open points are settled. Done plans stay in `plan/`:
+they explain why the code looks the way it does.
+
+## Index
+
+| Document | Status |
+|---|---|
+| [CONTEXT.md](CONTEXT.md) | glossary |
+| [plan/quest-rework.md](plan/quest-rework.md) | done: BuildProof re-themed and re-branded as Quest |
+| [plan/quest-ontology.md](plan/quest-ontology.md) | done: "best of" ontology, proposals, schedule, member split |
+| [plan/quest-delegation.md](plan/quest-delegation.md) | plan, being built: delegated voting with ERC-7710 delegations (was `brainstorm/quest-delegation.md`, which ADRs 0001-0002 cite) |
+| [quest-ontology.png](quest-ontology.png) | schema of the ontology and of delegation domains, used by the delegation plan |
+| [adr/0001-delegations-spend-trust-with-a-cap-per-quest.md](adr/0001-delegations-spend-trust-with-a-cap-per-quest.md) | accepted, amended by 0003, 0004 and 0006 |
+| [adr/0002-quest-dates-are-timestamp-atoms.md](adr/0002-quest-dates-are-timestamp-atoms.md) | accepted |
+| [adr/0003-each-wallet-votes-through-its-own-voting-account.md](adr/0003-each-wallet-votes-through-its-own-voting-account.md) | accepted |
+| [adr/0004-delegation-domain-cap-once-per-quest-deposit-only.md](adr/0004-delegation-domain-cap-once-per-quest-deposit-only.md) | accepted |
+| [adr/0005-quest-vote-enforcer.md](adr/0005-quest-vote-enforcer.md) | accepted |
+| [adr/0006-a-delegate-votes-every-carried-voice-with-their-split.md](adr/0006-a-delegate-votes-every-carried-voice-with-their-split.md) | accepted |
+| [adr/0007-results-are-snapshots-of-member-votes.md](adr/0007-results-are-snapshots-of-member-votes.md) | accepted |

@@ -1,4 +1,4 @@
-# plan — rework BuildProof into Intuition.box Quest
+# Rework BuildProof into Intuition.box Quest
 
 Repo: `intuition-box/Quest` (fork of `intuition-box/BuildProof`), branch `rework/quest`.
 Target: deployed by Coolify (Dockerfile build pack) at https://quest.dao.intuition.box.
@@ -38,7 +38,7 @@ re-branded with the intuition.box identity, and the monorepo trimmed to what the
 
 ## Open points
 
-- ~~Admin list~~: done in `plan-quest-ontology.md` (`VITE_QUEST_ADMINS`).
+- ~~Admin list~~: done in `quest-ontology.md` (`VITE_QUEST_ADMINS`).
 - **Voting model**: still stake-based. Liquid democracy (one member, one vote, delegation,
   see the explainer's step 1) is not built yet.
 - Internal package name `@0xintuition/buildproof_ui` kept (not visitor-facing).

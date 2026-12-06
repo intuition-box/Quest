@@ -1,0 +1,174 @@
+# Delegated voting for Quest
+
+Status: plan, being built. Merges the brainstorm of 2026-12-05 (Jérémy) with the liquid-voting
+work (Maxime), after the 2026-12-05 call. Decisions: `spec/adr/0001` to `0007`. Glossary:
+[`spec/CONTEXT.md`](../CONTEXT.md). Deadline: a testable version on 2026-12-09, everything
+delivered before 2026-12-10.
+
+Ontology and delegation schema: [`spec/quest-ontology.png`](../quest-ontology.png).
+
+## Summary
+
+- Voting stays staking TRUST FOR / AGAINST a quest's entries; only members' votes pick the
+  winners (`apps/quest/app/lib/quest/standings.ts`, unchanged).
+- Each wallet votes through its own **voting account**, a smart account it owns, which holds its
+  TRUST and deposits in the wallet's name (ADR 0003).
+- A wallet may **delegate** to several people. Each delegation has a **domain** (every quest of
+  Intuition.box Quest, or one quest), a **cap per quest**, an optional expiry, and is used **once
+  per quest**. A delegate only deposits; the owner keeps the last word (ADRs 0001, 0004).
+- One custom enforcer, `QuestVoteEnforcer`, checks every vote: which entries, to whose credit,
+  in which window, how much, and that a delegation is used once per quest (ADR 0005).
+- Delegates vote from the quest's start + 3 days to its end − 1 day, read on-chain from
+  timestamp atoms that an admin attests (ADR 0002).
+- At the end a script snapshots the positions; members then meet and the funds are sent
+  (ADR 0007).
+
+## Facts this rests on
+
+Chain state read 2026-12-04 to 2026-12-06.
+
+| Fact | Source |
+| --- | --- |
+| Quests and entries are `best of` claims: `(entry, best of, quest)`, `(quest, best of, Intuition.box Quest)` | `apps/quest/app/consts/general.ts` |
+| An account's stakes on a quest are normalised to 1 (AGAINST subtracts); the top 3 entries share the reward pro rata; only members count | `apps/quest/app/lib/quest/standings.ts` |
+| Members are `(account, is member of, intuition.box)` claims backed by a FOR stake from a quest admin | `lib/quest/members.ts`, `standings.ts` (`useQuestMembers`) |
+| Quest admins are the wallets in `VITE_QUEST_ADMINS` (comma-separated, build-time); they schedule quests and approve members | `apps/quest/app/consts/general.ts:64`, `lib/quest/ontology.ts` |
+| Testnet 13579 uses MultiVault `0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91`, the one `testnet.intuition.sh` indexes; mainnet 1155 uses `0x6E35cF57A41fA15eA0EaE9C33e751b01A784Fe7e` | `lib/intuition/network.ts`, `.agents/skills/intuition/` |
+| Both vaults support `approve(sender, BOTH)` and `depositBatch`; a deposit or redemption by an approved sender with `receiver` = the approving wallet pays the wallet | `cast` probes and anvil forks, 2026-12-04/05 |
+| A deposit to a receiver that has not approved the sender reverts `MultiVault_SenderNotApproved` (checked on testnet; to check on mainnet before deploying there) | fork test, 2026-12-06 |
+| Delegation Framework v1.3.0 at its canonical addresses on both chains: DelegationManager `0xdb9B…7dB3`, HybridDeleGator impl `0x48dB…FEC4`, SimpleFactory `0x69Aa…c77c`, EntryPoint v0.7 `0x0000…a032`, TimestampEnforcer `0x1046…c069` | `cast code`, 2026-12-05 |
+| `redeemDelegations` is callable by any delegate, an EOA included, executes on the root delegator, takes several chains at once, and runs every caveat of every link; the leaf's delegate is `msg.sender` | `DelegationManager.sol` (v1.3.0) |
+| Every redemption emits `RedeemedDelegation(rootDelegator, redeemer, delegation)` | `IDelegationManager.sol` (v1.3.0) |
+| Intuition is an Arbitrum Nitro chain: `block.number` is the parent chain's height; time is `block.timestamp` | Liquid-Voting ADR 0026 |
+| Mission 10 signs one delegation per voice; a relay carries its parent's hash as `authority`, so revoking a voice leaves the others standing; `GraphDomainScope` checks a domain path hop by hop | `intuition-box/Liquid-Voting` |
+
+## Model
+
+### Voting account (ADR 0003)
+
+At first login the app derives the wallet's `HybridDeleGator` (Smart Accounts Kit 0.3.0), owned
+by the wallet. The wallet funds it, approves it on the MultiVault (`approve(votingAccount, BOTH)`)
+and signs one **self-delegation** from the voting account to the wallet: deposit and redeem, no
+cap, no time limit. To vote, the wallet calls
+`redeemDelegations`: one popup per quest, no bundler, no extra key. Every deposit has
+`receiver = wallet`, so positions and identity stay on the wallet; a redemption pays the wallet.
+Any EOA works.
+
+### Delegations (ADRs 0001, 0004)
+
+| Term | Meaning |
+| --- | --- |
+| Domain | the collection (every quest) or one quest; checked on the graph like `GraphDomainScope` |
+| Cap per quest | the most TRUST the delegation deposits on one quest |
+| Expiry | optional, the standard `TimestampEnforcer` |
+
+- A wallet may sign several delegations, each to one delegate's **wallet**, each with its own
+  domain and cap. Example: Max gives Zet every quest with a 2 TRUST cap and Saulo quest 5 with
+  1 TRUST.
+- A delegate re-delegates with a **relay**, signed by its wallet, one per voice it carries, the
+  parent's hash as `authority`; a relay may narrow the domain (every quest → one quest) and
+  lower the cap. Every link's checks apply.
+- A delegation is used **once per quest**: the first redemption through it on a quest, by the
+  delegate or a sub-delegate, uses it up for that quest.
+- A delegate only **deposits**. The owner deposits, withdraws and re-splits at any time,
+  including what a delegate placed. Nothing checks on-chain whether the owner already voted.
+- Signed delegations are pinned to IPFS and published as
+  `(delegation, <delegates to>, delegate)`, where the delegate finds them and verifies them
+  before use. Revocation is `disableDelegation`. Cycles are prevented in the UI.
+
+### Quest window (ADR 0002)
+
+Scheduling writes `starts_on` and `ends_on` as timestamp atoms; a schedule triple counts if an
+admin listed in the enforcer holds shares on it.
+
+| Time | Owners | Delegates |
+| --- | --- | --- |
+| start → start + 3 days | vote | no (entries are still coming in) |
+| start + 3 days → end − 1 day | vote | vote |
+| last 24 h | vote and adjust | no |
+| after end | the script snapshots the result | no |
+
+The two offsets are fixed at deployment: 3 days and 1 day on mainnet, minutes on testnet so a
+whole quest can be run in a test session.
+
+### `QuestVoteEnforcer` (ADR 0005)
+
+Terms, signed: the owner's `wallet`, the `domainId` (collection or quest), `capPerQuest`.
+Args, from the redeemer: the quest id, the entry behind each term id, the quest's two schedule
+triples with their timestamp atoms and the admin holding each.
+
+Per execution:
+
+1. A single MultiVault `deposit`, `depositBatch`, `redeem` or `redeemBatch` with
+   `receiver = wallet`.
+2. Each term id is `(entry, best of, quest)` or its counter-triple.
+3. The quest is in the domain: equal to it, or `(quest, best of, domain)` exists.
+4. Owner (redeemer = `wallet`): nothing more.
+5. Delegated: deposits only, on the vault's default curve; total value ≤ `capPerQuest`; the
+   schedule triples exist, are positive, are held by a listed admin, and
+   `start + 3 days ≤ now ≤ end − 1 day`; this delegation has not been used on this quest. The
+   use is recorded per `(DelegationManager, delegation hash, quest)` and emits
+   `DelegationUsed`.
+
+Admins are a list kept by the enforcer's owner (`Ownable2Step`, never renounced): the quest
+admin wallets. The collection, `best of`, `starts_on` and `ends_on` atom ids and the offsets are
+fixed at deployment. Not upgradeable.
+
+### The delegate's vote in the app (ADR 0006)
+
+A delegate votes for themselves and, in the same transaction, for every delegation they carry
+that is still usable on the quest, with their own split: they cannot leave one out. Each carried
+vote is scaled down, keeping the percentages, to its cap and to the voting account's balance,
+so it always passes; the app shows the amounts before signing. Delegate suggestions list
+approved members first, then other accounts by participation (quests matched by term id); any
+address can be searched. Naming a delegate at onboarding is optional.
+
+### Results (ADR 0007)
+
+`apps/quest/scripts/resolve-quest.ts` shares its logic with `standings.ts` and writes, with
+block numbers:
+
+- the **community prediction**: every wallet's voice when delegations open (start + 3 days);
+- the **result**: members' voices at the end, with the `standings.ts` formula;
+- the **community signal**: every wallet's voice at the end;
+- each delegated vote and who cast it, from `RedeemedDelegation` and `DelegationUsed`.
+
+Members then meet off-app and the funds are sent.
+
+## Where the code goes
+
+| Piece | Location |
+| --- | --- |
+| `QuestVoteEnforcer`, tests, deploy script | `contracts/` (Foundry, solc 0.8.23) |
+| Voting account, delegations, relays, publication, revocation, vote planning | `apps/quest/app/lib/delegation/`, hooks in `lib/hooks/` |
+| Timestamp atoms in scheduling; reading both date formats | `apps/quest/app/lib/quest/ontology.ts`, `lib/hooks/useQuests.ts` |
+| Onboarding tutorial, Delegation page, delegate picker (`AccountPicker`), window indicator | `apps/quest/app/components/`, `routes/` |
+| Resolution script | `apps/quest/scripts/resolve-quest.ts` |
+| User guide | `/app/guide` |
+
+## Status and steps
+
+| Step | Content | State |
+| --- | --- | --- |
+| 1 | Voting account, approval, self-delegation, vote through it | built (PR #12) |
+| 2 | `QuestVoteEnforcer` to ADR 0005, Foundry tests, deployed on testnet | to rework from `QuestScope` (PR #16) |
+| 3 | Timestamp atoms in scheduling (ADR 0002) | to build |
+| 4 | Delegation services to ADRs 0004-0006 | to rework (PR #17) |
+| 5 | UI: onboarding, Delegation page, delegate's vote, window indicator | to build |
+| 6 | Resolution script | to build |
+| 7 | Tutorial and guide | to build |
+
+PRs #12-#17 cite the ADR numbers of the earlier liquid-voting series; steps 2 and 4 replace those
+references with ADRs 0001-0007.
+
+Tests run on testnet with ten accounts from one seed phrase (`trust-testing-account1`-`10` in
+OWS); account 1 deploys and is a listed admin.
+
+## Open points
+
+1. Name of the predicate that publishes a signed delegation, `(delegation, <delegates to>,
+   delegate)`. Jérémy.
+2. Members may vote before delegations open; the chain cannot stop it. Should the app hide
+   members' vote button until then? Jérémy.
+3. Snapshots at a past block need an archive RPC or an indexer query by block on 13579 and 1155;
+   otherwise the script runs at the instant itself. Maxime.
