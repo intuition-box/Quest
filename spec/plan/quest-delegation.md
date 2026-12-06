@@ -188,5 +188,8 @@ OWS); account 1 deploys and is a listed admin.
    create it on 1155 with the mainnet deployment.
 2. Members may vote before delegations open; the chain cannot stop it. Should the app hide
    members' vote button until then? Jérémy.
-3. Snapshots at a past block need an archive RPC or an indexer query by block on 13579 and 1155;
-   otherwise the script runs at the instant itself. Maxime.
+3. ~~Snapshots at a past block need an archive RPC on 13579 and 1155.~~ Closed 2026-12-06: both
+   public RPCs serve historical state (13579 read at block 9,000,000; 1155
+   `https://rpc.intuition.systems/http` read at blocks 1,000, 100,000 and head − 100,000). We do
+   not run these RPCs: if one stops serving old blocks, the script runs at the end itself
+   (`--snapshot-now`) or takes `--rpc` to another archive node.
