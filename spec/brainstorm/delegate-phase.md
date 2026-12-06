@@ -27,6 +27,10 @@ vote (phase 1).
    carried voices.
 4. "Cast for my delegators": the plan lists each owner, the TRUST it will deposit per entry,
    and the skipped voices with their reason (budget empty, holds the other side, already used).
+   A revoked or expired delegation (`revoked`, `expired`, `not-yet-valid`) is not shown at all:
+   the delegate simply no longer sees that owner, with no "you are no longer a delegate" notice
+   (decided 2026-12-06). A delegation whose domain does not hold this quest (`out-of-domain`) is
+   not carried for it and is not shown either.
 5. One transaction; the result shows what was cast for whom.
 
 ## Open points [DRAFT - input wanted]
