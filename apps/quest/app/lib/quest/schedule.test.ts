@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { getAddress, stringToHex, type Address, type Hex, type PublicClient } from 'viem'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
+  findHeldScheduleTriples,
   parseTimestampAtomText,
+  planDateSchedule,
   resolveQuestSchedule,
   timestampAtomText,
   type ScheduleTriple,
@@ -176,5 +179,170 @@ describe('resolveQuestSchedule', () => {
     const s = resolveQuestSchedule(meta, { ...opts, now: new Date() })
     expect(s.start?.toISOString()).toBe('2026-12-15T00:00:00.000Z')
     expect(s.end?.toISOString()).toBe('2026-12-21T23:59:59.999Z')
+  })
+})
+
+// ------------------------------------------------------------------ writes
+
+const MULTIVAULT: Address = '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91'
+const SCHEDULER: Address = '0xD9EF903B26Ab22e7FCf113bE92f9444a8A49FB18'
+const QUEST: Hex = `0x${'71'.repeat(32)}`
+const OTHER_QUEST: Hex = `0x${'72'.repeat(32)}`
+const STARTS_ON: Hex = '0x2cb1ffb607e726d6e4b375acc63c114b6b9f84d8eae1a2da64cfa6d5de308d5c'
+const ENDS_ON: Hex = '0xe8fc2097d0de4dbc436cd0a1a3e89e9e7da875cf9d86c99a5ced86b15f5477d6'
+const MIN_DEPOSIT = 10n ** 15n
+const CURVE = 1n
+
+/** Fake ids the vault would derive: atom = "a:<text>", triple = "t:<s>,<p>,<o>", hashed to 32 bytes. */
+const fakeId = (key: string): Hex => `0x${[...key].reduce((h, c) => (h * 31n + BigInt(c.charCodeAt(0))) % 2n ** 256n, 7n).toString(16).padStart(64, '0')}`
+const atomIdOf = (text: string) => fakeId(`a:${text}`)
+const tripleIdOf = (s: Hex, p: Hex, o: Hex) => fakeId(`t:${s},${p},${o}`)
+
+/**
+ * A MultiVault behind a mocked PublicClient (the network boundary): `created`
+ * terms exist, `shares` maps a term to the scheduler's shares on the default
+ * curve, `triples` maps an existing triple id to its (s, p, o).
+ */
+function vault(state: { created?: Hex[]; shares?: Record<Hex, bigint>; triples?: Record<Hex, [Hex, Hex, Hex]> } = {}) {
+  const created = new Set(state.created ?? [])
+  const readContract = vi.fn(async ({ address, functionName, args }: { address: Address; functionName: string; args?: readonly unknown[] }) => {
+    expect(address).toBe(MULTIVAULT)
+    switch (functionName) {
+      case 'calculateAtomId':
+        return atomIdOf(Buffer.from((args![0] as Hex).slice(2), 'hex').toString('utf8'))
+      case 'calculateTripleId':
+        return tripleIdOf(...(args as [Hex, Hex, Hex]))
+      case 'isTermCreated':
+        return created.has(args![0] as Hex)
+      case 'getShares':
+        expect(args![0]).toBe(SCHEDULER)
+        expect(args![2]).toBe(CURVE)
+        return state.shares?.[args![1] as Hex] ?? 0n
+      case 'triple':
+        return state.triples?.[args![0] as Hex] ?? [`0x${'0'.repeat(64)}`, `0x${'0'.repeat(64)}`, `0x${'0'.repeat(64)}`]
+      case 'getGeneralConfig':
+        return { minDeposit: MIN_DEPOSIT }
+      case 'getBondingCurveConfig':
+        return { registry: MULTIVAULT, defaultCurveId: CURVE }
+      default:
+        throw new Error(`unexpected read ${functionName}`)
+    }
+  })
+  // only readContract is used: the plan never writes
+  return { client: { readContract } as unknown as PublicClient, readContract }
+}
+
+const START_TEXT = '1796688000' // 2026-12-08T00:00:00Z
+const END_TEXT = '1797292799' // 2026-12-14T23:59:59Z
+const START_TRIPLE = tripleIdOf(QUEST, STARTS_ON, atomIdOf(START_TEXT))
+const END_TRIPLE = tripleIdOf(QUEST, ENDS_ON, atomIdOf(END_TEXT))
+
+const request = (previous: Hex[] = []) => ({
+  multivault: MULTIVAULT,
+  questId: QUEST,
+  admin: SCHEDULER,
+  startsOnId: STARTS_ON,
+  endsOnId: ENDS_ON,
+  startDay: '2026-12-08',
+  endDay: '2026-12-14',
+  previous,
+})
+
+describe('planDateSchedule (ADRs 0009-0011)', () => {
+  it('writes both dates as plain-text timestamp atoms, derived from their UTF-8 bytes', async () => {
+    const { client, readContract } = vault()
+    const plan = await planDateSchedule(client, request())
+    expect(plan.atoms).toEqual([START_TEXT, END_TEXT])
+    const atomReads = readContract.mock.calls.filter(([c]) => c.functionName === 'calculateAtomId').map(([c]) => c.args?.[0])
+    expect(atomReads).toEqual([stringToHex(START_TEXT), stringToHex(END_TEXT)])
+  })
+
+  it('on a fresh quest creates both schedule triples and stakes the minimum deposit on each', async () => {
+    const plan = await planDateSchedule(vault().client, request())
+    expect(plan.create).toEqual([
+      { subjectId: QUEST, predicateId: STARTS_ON, objectId: atomIdOf(START_TEXT) },
+      { subjectId: QUEST, predicateId: ENDS_ON, objectId: atomIdOf(END_TEXT) },
+    ])
+    expect(plan.startTripleId).toBe(START_TRIPLE)
+    expect(plan.endTripleId).toBe(END_TRIPLE)
+    expect(plan.stake).toBe(MIN_DEPOSIT)
+    expect(plan.stakes).toEqual([START_TRIPLE, END_TRIPLE])
+    expect(plan.redeem).toEqual([])
+  })
+
+  it('reuses existing atoms and triples, and stakes only where the admin holds no shares', async () => {
+    const { client } = vault({
+      created: [atomIdOf(START_TEXT), atomIdOf(END_TEXT), START_TRIPLE, END_TRIPLE],
+      shares: { [END_TRIPLE]: 5n },
+    })
+    const plan = await planDateSchedule(client, request())
+    expect(plan.atoms).toEqual([])
+    expect(plan.create).toEqual([])
+    expect(plan.stakes).toEqual([START_TRIPLE])
+  })
+
+  it('creates one atom when start and end share a timestamp atom already there', async () => {
+    const { client } = vault({ created: [atomIdOf(START_TEXT)] })
+    const plan = await planDateSchedule(client, request())
+    expect(plan.atoms).toEqual([END_TEXT])
+  })
+
+  it('accepts a one-day quest, refuses an end before the start', async () => {
+    const oneDay = await planDateSchedule(vault().client, { ...request(), endDay: '2026-12-08' })
+    expect(oneDay.atoms).toEqual([START_TEXT, String(1796688000 + 86_399)])
+    await expect(planDateSchedule(vault().client, { ...request(), endDay: '2026-12-07' })).rejects.toThrow(RangeError)
+  })
+
+  it('on a reschedule redeems the admin\'s earlier schedule triples of this quest, nothing else', async () => {
+    const OLD_START = tripleIdOf(QUEST, STARTS_ON, atomIdOf('1796083200'))
+    const OLD_END = tripleIdOf(QUEST, ENDS_ON, atomIdOf('1796687999'))
+    const EMPTY = tripleIdOf(QUEST, STARTS_ON, atomIdOf('1795478400'))
+    const FOREIGN = tripleIdOf(OTHER_QUEST, STARTS_ON, atomIdOf('1796083200'))
+    const OFF_PREDICATE = tripleIdOf(QUEST, `0x${'99'.repeat(32)}`, atomIdOf('1796083200'))
+    const { client } = vault({
+      created: [START_TRIPLE, OLD_START, OLD_END, EMPTY, FOREIGN, OFF_PREDICATE],
+      shares: { [START_TRIPLE]: 7n, [OLD_START]: 3n, [OLD_END]: 4n, [FOREIGN]: 1n, [OFF_PREDICATE]: 1n },
+      triples: {
+        [START_TRIPLE]: [QUEST, STARTS_ON, atomIdOf(START_TEXT)],
+        [OLD_START]: [QUEST, STARTS_ON, atomIdOf('1796083200')],
+        [OLD_END]: [QUEST, ENDS_ON, atomIdOf('1796687999')],
+        [EMPTY]: [QUEST, STARTS_ON, atomIdOf('1795478400')],
+        [FOREIGN]: [OTHER_QUEST, STARTS_ON, atomIdOf('1796083200')],
+        [OFF_PREDICATE]: [QUEST, `0x${'99'.repeat(32)}`, atomIdOf('1796083200')],
+      },
+    })
+    const plan = await planDateSchedule(client, request([START_TRIPLE, OLD_START, OLD_END, EMPTY, FOREIGN, OFF_PREDICATE]))
+    expect(plan.redeem).toEqual([OLD_START, OLD_END])
+    // the new start is kept, and already held
+    expect(plan.stakes).toEqual([END_TRIPLE])
+  })
+})
+
+describe('findHeldScheduleTriples', () => {
+  const T1: Hex = `0x${'a1'.repeat(32)}`
+
+  it('asks the indexer for this quest\'s schedule triples the admin holds shares on', async () => {
+    const gql = vi.fn(async () => ({ triples: [{ term_id: T1 }] }))
+    const ids = await findHeldScheduleTriples(gql, {
+      questId: QUEST,
+      predicateIds: [STARTS_ON, ENDS_ON],
+      admin: SCHEDULER.toLowerCase() as Address,
+    })
+    expect(ids).toEqual([T1])
+    const [, vars] = gql.mock.calls[0] as unknown as [string, Record<string, unknown>]
+    expect(vars).toEqual({ questId: QUEST, predicates: [STARTS_ON, ENDS_ON], admin: getAddress(SCHEDULER) })
+  })
+
+  it('refuses a malformed indexer answer', async () => {
+    await expect(findHeldScheduleTriples(async () => ({ triples: [{ term_id: 'nope' }] }), {
+      questId: QUEST,
+      predicateIds: [STARTS_ON],
+      admin: SCHEDULER,
+    })).rejects.toThrow()
+    await expect(findHeldScheduleTriples(async () => null, {
+      questId: QUEST,
+      predicateIds: [STARTS_ON],
+      admin: SCHEDULER,
+    })).rejects.toThrow()
   })
 })

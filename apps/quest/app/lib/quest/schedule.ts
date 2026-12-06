@@ -1,4 +1,7 @@
+import { getAddress, stringToHex, type Address, type Hex, type PublicClient } from 'viem'
 import { z } from 'zod'
+
+import { multivaultV2Abi } from '../intuition/abi'
 
 /**
  * Quest dates as timestamp atoms (ADR 0002): the atom data is the unix time in
@@ -142,4 +145,148 @@ export function resolveQuestSchedule(
     new Date(start.getFullYear(), start.getMonth(), start.getDate() + durationDays - 1)
   const end = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate() + 1, 0, 0, 0, -1)
   return { status: statusAt(now, start, end), start, end }
+}
+
+// ------------------------------------------------------------------ writing a schedule
+
+type Triple = { subjectId: Hex; predicateId: Hex; objectId: Hex }
+
+export type DateScheduleRequest = {
+  multivault: Address
+  questId: Hex
+  /** the scheduling admin: deposits on the new schedule, redeems the old one */
+  admin: Address
+  /** `starts_on` / `ends_on` predicate atom ids (they may still be uncreated) */
+  startsOnId: Hex
+  endsOnId: Hex
+  /** calendar days, "YYYY-MM-DD", the end day inclusive */
+  startDay: string
+  endDay: string
+  /** schedule triples of this quest the admin may still hold (`findHeldScheduleTriples`) */
+  previous: Hex[]
+}
+
+export type DateSchedulePlan = {
+  startTripleId: Hex
+  endTripleId: Hex
+  /** timestamp atom data to create: plain text, not pinned (ADR 0009) */
+  atoms: string[]
+  /** schedule triples to create, at the bare triple cost */
+  create: Triple[]
+  /** what the admin deposits FOR on each of `stakes`: the vault's minimum deposit (ADR 0011) */
+  stake: bigint
+  /** schedule triples the admin holds no shares on yet */
+  stakes: Hex[]
+  /** earlier schedule triples of this quest the admin still holds shares on (ADR 0011) */
+  redeem: Hex[]
+}
+
+/**
+ * The calls that schedule a quest's dates (ADRs 0002, 0009-0011): the timestamp
+ * atoms and schedule triples to create, the FOR deposits that make the admin a
+ * holder of both, and the earlier schedule to redeem so only one stays valid.
+ * Reads the vault only: ids, existence, shares and the minimum deposit.
+ */
+export async function planDateSchedule(
+  client: PublicClient,
+  req: DateScheduleRequest,
+): Promise<DateSchedulePlan> {
+  const startSec = utcDayStart(req.startDay)
+  const endSec = utcDayEnd(req.endDay)
+  if (endSec < startSec) {
+    throw new RangeError(`The end day ${req.endDay} is before the start day ${req.startDay}`)
+  }
+  const mv = { address: req.multivault, abi: multivaultV2Abi } as const
+  const texts = [timestampAtomText(startSec), timestampAtomText(endSec)]
+
+  const [atomIds, general, curve] = await Promise.all([
+    Promise.all(texts.map((t) => client.readContract({ ...mv, functionName: 'calculateAtomId', args: [stringToHex(t)] }))),
+    client.readContract({ ...mv, functionName: 'getGeneralConfig' }),
+    client.readContract({ ...mv, functionName: 'getBondingCurveConfig' }),
+  ])
+  const curveId = curve.defaultCurveId
+  const atomExists = await Promise.all(atomIds.map((id) => client.readContract({ ...mv, functionName: 'isTermCreated', args: [id] })))
+
+  const wanted: Triple[] = [
+    { subjectId: req.questId, predicateId: req.startsOnId, objectId: atomIds[0] },
+    { subjectId: req.questId, predicateId: req.endsOnId, objectId: atomIds[1] },
+  ]
+  const tripleIds = await Promise.all(
+    wanted.map((t) => client.readContract({ ...mv, functionName: 'calculateTripleId', args: [t.subjectId, t.predicateId, t.objectId] })),
+  )
+  const tripleExists = await Promise.all(tripleIds.map((id) => client.readContract({ ...mv, functionName: 'isTermCreated', args: [id] })))
+  const sharesOn = (termId: Hex) => client.readContract({ ...mv, functionName: 'getShares', args: [req.admin, termId, curveId] })
+  const held = await Promise.all(tripleIds.map((id, i) => (tripleExists[i] ? sharesOn(id) : Promise.resolve(0n))))
+
+  // An earlier schedule counts only if it is this quest's, on a schedule
+  // predicate, and the admin still holds shares on it: checked on chain, not
+  // taken from the indexer.
+  const predicates = [req.startsOnId, req.endsOnId].map((p) => p.toLowerCase())
+  // lowercasing hex keeps it hex
+  const earlier = [...new Set(req.previous.map((id) => id.toLowerCase() as Hex))].filter(
+    (id) => !tripleIds.some((t) => t.toLowerCase() === id),
+  )
+  const redeem = (
+    await Promise.all(
+      earlier.map(async (id) => {
+        const [[subject, predicate], shares] = await Promise.all([
+          client.readContract({ ...mv, functionName: 'triple', args: [id] }),
+          sharesOn(id),
+        ])
+        const ours = subject.toLowerCase() === req.questId.toLowerCase() && predicates.includes(predicate.toLowerCase())
+        return ours && shares > 0n ? id : null
+      }),
+    )
+  ).filter((id): id is Hex => id !== null)
+
+  return {
+    startTripleId: tripleIds[0],
+    endTripleId: tripleIds[1],
+    atoms: texts.filter((t, i) => !atomExists[i] && texts.indexOf(t) === i),
+    create: wanted.filter((_, i) => !tripleExists[i]),
+    stake: general.minDeposit,
+    stakes: tripleIds.filter((_, i) => held[i] === 0n),
+    redeem,
+  }
+}
+
+/** A GraphQL request to the Intuition indexer (the app's `gqlRequest`, or the seed's fetch). */
+export type GraphqlRequest = (query: string, variables: Record<string, unknown>) => Promise<unknown>
+
+const HELD_SCHEDULE_TRIPLES = /* GraphQL */ `
+  query HeldScheduleTriples($questId: String!, $predicates: [String!]!, $admin: String!) {
+    triples(
+      where: {
+        subject_id: { _eq: $questId }
+        predicate_id: { _in: $predicates }
+        positions: { account_id: { _eq: $admin }, shares: { _gt: "0" } }
+      }
+    ) {
+      term_id
+    }
+  }
+`
+
+const heldScheduleTriples = z.object({
+  triples: z.array(z.object({ term_id: z.string().regex(/^0x[0-9a-fA-F]{64}$/) })),
+})
+
+/**
+ * Schedule triples of a quest the admin holds shares on, as the indexer sees
+ * them: the candidates a reschedule redeems. `planDateSchedule` checks each on chain.
+ */
+export async function findHeldScheduleTriples(
+  request: GraphqlRequest,
+  { questId, predicateIds, admin }: { questId: Hex; predicateIds: Hex[]; admin: Address },
+): Promise<Hex[]> {
+  const data = heldScheduleTriples.parse(
+    await request(HELD_SCHEDULE_TRIPLES, {
+      questId,
+      predicates: predicateIds,
+      // the indexer's account ids are checksummed
+      admin: getAddress(admin),
+    }),
+  )
+  // the regex above admits only 32-byte hex
+  return data.triples.map((t) => t.term_id as Hex)
 }

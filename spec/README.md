@@ -27,3 +27,4 @@ they explain why the code looks the way it does.
 | [adr/0007-results-are-snapshots-of-member-votes.md](adr/0007-results-are-snapshots-of-member-votes.md) | accepted |
 | [adr/0009-timestamp-atoms-are-plain-text-an-exception-to-pinning.md](adr/0009-timestamp-atoms-are-plain-text-an-exception-to-pinning.md) | accepted |
 | [adr/0010-quest-dates-start-and-end-in-utc.md](adr/0010-quest-dates-start-and-end-in-utc.md) | accepted |
+| [adr/0011-the-scheduling-admin-stakes-the-minimum-and-redeems-the-old-schedule.md](adr/0011-the-scheduling-admin-stakes-the-minimum-and-redeems-the-old-schedule.md) | accepted |
