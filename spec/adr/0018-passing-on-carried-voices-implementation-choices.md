@@ -44,8 +44,8 @@ does with an outdated relay.
   shares): it appears when a delegate of B has no matching relay, signs the missing ones and first
   revokes that voice's outdated relays, e.g. those left by a "Revoke" on one delegate. A loop is
   shown on the row instead of the button.
-- **The reads.** "My delegates" reads B's carried voices and live relays in its own query, beside
-  "Voices I carry", so a save plans from one snapshot.
+- **The reads.** "My delegates" reads B's live relays with its delegations, and takes the carried
+  voices from "Voices I carry"'s query (ADR 0019), so a save plans from what the page shows.
 
 ## Alternatives considered
 
