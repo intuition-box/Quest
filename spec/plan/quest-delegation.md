@@ -14,7 +14,7 @@ Ontology and delegation schema: [`spec/quest-ontology.png`](../quest-ontology.pn
 - Each wallet votes through its own **voting account**, a smart account it owns, which holds its
   TRUST and deposits in the wallet's name (ADR 0003).
 - A wallet may **delegate** to several people. Each delegation has a **domain** (every quest of
-  Intuition.box Quest, or one quest), a **cap per quest**, an optional expiry, and is used **once
+  Intuition.box Quest, or one quest), a **cap per quest**, an expiry, and is used **once
   per quest**. A delegate only deposits; the owner keeps the last word (ADRs 0001, 0004).
 - One custom enforcer, `QuestVoteEnforcer`, checks every vote: which entries, to whose credit,
   in which window, how much, and that a delegation is used once per quest (ADR 0005).
@@ -60,16 +60,21 @@ Any EOA works.
 | --- | --- |
 | Domain | the collection (every quest) or one quest; checked on the graph like `GraphDomainScope` |
 | Cap per quest | the most TRUST the delegation deposits on one quest |
-| Expiry | optional, the standard `TimestampEnforcer` |
+| Expiry | the standard `TimestampEnforcer`: three calendar months after signing for every quest, the quest's end for one quest (ADR 0018) |
 
 - A wallet may sign several delegations, each to one delegate's **wallet**, each with its own
   domain and cap. Example: Max gives Zet every quest with a 2 TRUST cap and Saulo quest 5 with
   1 TRUST.
+- Two types, both revocable: **general** (every quest) and **per-quest** (one quest); no
+  per-quest opt-out of a general one. Overlapping delegations **add up**: on quest 5 both Zet
+  and Saulo cast, each within its own cap. A general delegation expires three months after
+  signing and is renewed by signing a new one; a per-quest one at the quest's end (ADR 0018).
 - A delegate re-delegates with a **relay**, signed by its wallet, one per voice it carries, the
   parent's hash as `authority`; a relay may narrow the domain (every quest → one quest) and
   lower the cap. Every link's checks apply.
 - A delegation is used **once per quest**: the first redemption through it on a quest, by the
-  delegate or a sub-delegate, uses it up for that quest.
+  delegate or a sub-delegate, uses it up for that quest. A sub-delegate who casts before its
+  intermediary takes the voice for that quest; accepted, as the window opens three days in.
 - A delegate only **deposits**. The owner deposits, withdraws and re-splits at any time,
   including what a delegate placed. Nothing checks on-chain whether the owner already voted.
 - Signed delegations are pinned to IPFS and published as

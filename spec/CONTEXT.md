@@ -66,7 +66,7 @@ _Avoid_: smart wallet, agent wallet, session account.
 vote.
 
 **Delegation**: a signed permission from a voting account to a delegate's wallet, with a domain,
-a cap per quest and an optional expiry.
+a cap per quest and an expiry (ADR 0018).
 _Avoid_: proxy, mandate.
 
 **Relay**: a delegation a delegate signs with its wallet to pass on a voice it carries.

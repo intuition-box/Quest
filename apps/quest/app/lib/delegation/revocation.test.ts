@@ -40,6 +40,8 @@ import { signDelegation, type SignedDelegation } from './self-delegation'
 import { deriveVotingAccount } from './voting-account'
 
 const CHAIN = 13579
+/** 2026-12-05T00:00:00Z: when the test delegations are signed. */
+const SIGNED = 1_796_428_800n
 // Placeholders: QuestVoteEnforcer is deployed nowhere yet; never real ids.
 const CONFIG: QuestVoteEnforcerConfig = {
   chainId: CHAIN,
@@ -80,6 +82,7 @@ const voice = (to: Address) =>
       delegateWallet: to,
       domainId: CONFIG.collectionId,
       capPerQuest: 10n ** 18n,
+      signedAt: SIGNED,
     }),
     CHAIN,
   )
@@ -87,7 +90,7 @@ const aToB: SignedDelegation = await voice(B.address)
 const aToC: SignedDelegation = await voice(C.address)
 const bToC: SignedDelegation = await signDelegation(
   walletOf(B),
-  buildRelay({ config: CONFIG, parent: aToB, carrierWallet: B.address, nextWallet: C.address }),
+  buildRelay({ config: CONFIG, parent: aToB, carrierWallet: B.address, nextWallet: C.address, signedAt: SIGNED }),
   CHAIN,
 )
 
