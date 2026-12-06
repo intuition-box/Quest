@@ -80,8 +80,10 @@ describe('useActivityFeed: a delegate’s History lists the votes it cast for ot
   it('reads the transactions the wallet redeemed from the deployment block, then subscribes once with their deposits', async () => {
     // one transaction redeeming two chains: two logs, one hash
     net.redeemedLogs = [{ transactionHash: REDEEMED }, { transactionHash: REDEEMED }]
-    renderHook(() => useActivityFeed({ account: WALLET }), { wrapper: wrapper() })
+    const { result } = renderHook(() => useActivityFeed({ account: WALLET }), { wrapper: wrapper() })
     await waitFor(() => expect(opened).toHaveLength(2))
+    // the History's "Cast for others" chip reads them too (ADR 0024)
+    expect(result.current.redeemedTxs).toEqual([REDEEMED])
     expect(net.logQueries).toHaveLength(1)
     expect(net.logQueries[0]).toMatchObject({ args: { redeemer: CHECKSUMMED }, fromBlock: DEPLOY_BLOCK })
     expect(signalSubs()).toHaveLength(1)

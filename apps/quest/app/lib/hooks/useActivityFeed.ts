@@ -322,5 +322,7 @@ export function useActivityFeed({
     status,
     error,
     freshIds,
+    /** the transactions the wallet redeemed as a delegate (ADR 0023), for the History's chips (ADR 0024) */
+    redeemedTxs: redeemed.hashes,
   }
 }
