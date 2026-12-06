@@ -95,6 +95,9 @@ describe('revertMessage: every revert a vote or a revocation meets has a cause t
     expect(revertMessage(framework('error MultiVault_SlippageExceeded()', 'MultiVault_SlippageExceeded'))).toBe(
       'Prices moved since the vote was prepared: review the amounts and retry.',
     )
+    expect(revertMessage(framework('error MultiVault_HasCounterStake()', 'MultiVault_HasCounterStake'))).toBe(
+      'The voice’s owner holds the other side of this entry: it is withdrawn before this side is staked.',
+    )
   })
 
   it('returns null when the revert speaks for itself or is unknown', () => {
