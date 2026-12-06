@@ -1,0 +1,235 @@
+import type { ReactNode } from 'react'
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  concat,
+  createWalletClient,
+  custom,
+  getAddress,
+  isAddressEqual,
+  keccak256,
+  recoverAddress,
+  stringToHex,
+  type Address,
+  type Hex,
+  type Log,
+  type PublicClient,
+} from 'viem'
+import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts'
+
+import { buildDelegation } from '@lib/delegation/delegations'
+import { FRAMEWORK } from '@lib/delegation/framework'
+import { encodePublication } from '@lib/delegation/publication'
+import type { QuestVoteEnforcerConfig } from '@lib/delegation/quest-vote-enforcer'
+import { signDelegation, type SignedDelegation } from '@lib/delegation/signing'
+import { deriveVotingAccount } from '@lib/delegation/voting-account'
+
+/**
+ * The network boundary of the delegation hooks, faked for their tests: the
+ * wallet connection (wagmi), the chain (a public client answering by
+ * function name), the indexer (GraphQL) and the IPFS pin. Each test file
+ * mocks those modules with the objects below and sets `net` per test.
+ */
+
+export const CHAIN = 13579
+export const PREDICATE: Hex = `0x${'d7'.repeat(32)}`
+
+// Throwaway keys, used only to sign typed data offline in these tests.
+export const OWNER = privateKeyToAccount('0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d')
+export const DELEGATE = privateKeyToAccount('0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a')
+export const OTHER = privateKeyToAccount('0x7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6')
+
+/** A call the hooks sent through the wallet. */
+export type Sent = { to: Address; data?: Hex; value?: bigint; gas?: bigint }
+
+type ReadArgs = { address: Address; functionName: string; args?: readonly unknown[] }
+
+/** What the faked network holds; each test sets the parts it needs. */
+export const net = {
+  wallet: undefined as Address | undefined,
+  signer: OWNER as PrivateKeyAccount,
+  /** Voting account → its owner, for ERC-1271 and `getCode`. */
+  owners: {} as Record<Address, Address>,
+  balances: {} as Record<Address, bigint>,
+  disabled: new Set<string>(),
+  /** Indexer rows: one `(delegation, delegates to, account)` triple each. */
+  rows: [] as Array<{ tripleId: Hex; createdAt: string; creator: Address; account: Address; description: string }>,
+  predicateExists: true,
+  /** Extra contract reads a test answers, by function name. */
+  reads: {} as Record<string, (r: ReadArgs) => unknown>,
+  approvalLogs: [] as unknown[],
+  redeemedLogs: [] as unknown[],
+  receiptLogs: [] as Log[],
+  /** A revert the preflight `eth_call` reports, if any. */
+  callError: null as Error | null,
+  sent: [] as Sent[],
+  pinned: [] as unknown[],
+  block: 1_800_000_000n,
+}
+
+export function resetNet(wallet: Address | undefined) {
+  Object.assign(net, {
+    wallet,
+    signer: OWNER,
+    owners: {},
+    balances: {},
+    disabled: new Set<string>(),
+    rows: [],
+    predicateExists: true,
+    reads: {},
+    approvalLogs: [],
+    redeemedLogs: [],
+    receiptLogs: [],
+    callError: null,
+    sent: [],
+    pinned: [],
+  })
+}
+
+export const atomOf = (data: Hex) => keccak256(data)
+export const accountAtom = (wallet: Address) => atomOf(stringToHex(getAddress(wallet)))
+export const tripleOf = (s: Hex, p: Hex, o: Hex) => keccak256(concat([s, p, o]))
+
+const ownerOf = (account: Address) =>
+  Object.entries(net.owners).find(([va]) => isAddressEqual(va as Address, account))?.[1] // keys are addresses
+
+/** The chain: answers the reads the delegation services make, by function name. */
+export const fakeClient = {
+  getCode: async ({ address }: { address: Address }) => (ownerOf(address) ? '0x60806040' : undefined),
+  getBalance: async ({ address }: { address: Address }) =>
+    Object.entries(net.balances).find(([a]) => isAddressEqual(a as Address, address))?.[1] ?? 0n,
+  getLogs: async ({ address }: { address: Address }) =>
+    isAddressEqual(address, FRAMEWORK.delegationManager) ? net.redeemedLogs : net.approvalLogs,
+  getBlock: async () => ({ timestamp: net.block }),
+  call: async () => {
+    if (net.callError) throw net.callError
+    return { data: '0x' }
+  },
+  waitForTransactionReceipt: async () => ({ status: 'success', logs: net.receiptLogs }),
+  readContract: async (r: ReadArgs) => {
+    const args = r.args ?? []
+    if (net.reads[r.functionName]) return net.reads[r.functionName](r)
+    switch (r.functionName) {
+      case 'calculateAtomId':
+        return atomOf(args[0] as Hex) // the atom data
+      case 'calculateTripleId':
+        return tripleOf(args[0] as Hex, args[1] as Hex, args[2] as Hex) // three term ids
+      case 'isValidSignature': {
+        const [hash, signature] = args as [Hex, Hex] // the ERC-1271 call's two arguments
+        const signer = await recoverAddress({ hash, signature }).catch(() => null)
+        const owner = ownerOf(r.address)
+        return owner && signer && isAddressEqual(owner, signer) ? '0x1626ba7e' : '0xffffffff'
+      }
+      case 'disabledDelegations':
+        return net.disabled.has((args[0] as Hex).toLowerCase()) // the hash argument
+      case 'getNonce':
+        return 0n
+      case 'isTermCreated':
+        return true
+      case 'getAtomCost':
+      case 'getTripleCost':
+        return 10n ** 15n
+      case 'previewAtomCreate':
+      case 'previewTripleCreate':
+        return [1n, 1n, 1n]
+      default:
+        throw new Error(`unexpected read ${r.functionName}`)
+    }
+  },
+} as unknown as PublicClient // only the reads the delegation services make are answered
+
+/** The indexer: the `delegates to` predicate and the published triples, filtered as the queries ask. */
+export async function fakeGql(query: string, variables: Record<string, unknown>): Promise<unknown> {
+  if (query.includes('GetAtomsByLabel')) {
+    return { atoms: net.predicateExists ? [{ term_id: PREDICATE, type: 'Thing' }] : [] }
+  }
+  if (query.includes('QuestDelegations')) {
+    const where = variables.where as { object_id?: { _eq: string }; creator_id?: { _eq: string } } // the documents' only filters
+    const triples = net.rows
+      .filter((row) => !where.object_id || accountAtom(row.account) === where.object_id._eq)
+      .filter((row) => !where.creator_id || isAddressEqual(row.creator, where.creator_id._eq as Address)) // an address filter
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((row) => ({
+        term_id: row.tripleId,
+        created_at: row.createdAt,
+        creator_id: row.creator,
+        subject: { value: { thing: { description: row.description } } },
+        object: { data: row.account },
+      }))
+    return { triples }
+  }
+  throw new Error(`unexpected query ${query.slice(0, 40)}`)
+}
+
+/** The connected wallet: signs offline with `account`, records what it sends instead of sending it. */
+export const walletClientFor = (account: PrivateKeyAccount) =>
+  Object.assign(
+    createWalletClient({
+      account,
+      transport: custom({
+        request: async () => {
+          throw new Error('no network in this test')
+        },
+      }),
+    }),
+    {
+      sendTransaction: async (tx: Sent) => {
+        net.sent.push({ to: tx.to, data: tx.data, value: tx.value, gas: tx.gas })
+        return `0x${net.sent.length.toString(16).padStart(64, '0')}` as Hex // a transaction hash
+      },
+    },
+  )
+
+/** Module mocks: `vi.mock('wagmi', async () => (await import('…/delegation-harness')).wagmiMock)`. */
+export const wagmiMock = {
+  useAccount: () => ({ address: net.wallet }),
+  usePublicClient: () => fakeClient,
+  useConfig: () => ({}),
+}
+export const wagmiActionsMock = { getWalletClient: async () => walletClientFor(net.signer) }
+export const multivaultMock = {
+  useMultivault: () => ({ requireAccount: async () => net.wallet }),
+  DEFAULT_SLIPPAGE_BPS: 100n,
+}
+export const graphqlMock = { gqlRequest: (query: string, variables: Record<string, unknown>) => fakeGql(query, variables) }
+export const indexerMock = { refreshAfterTx: async () => {} }
+export const ipfsMock = {
+  hashDataToIPFS: async (thing: unknown) => {
+    net.pinned.push(thing)
+    return { value: thing, ipfsHash: 'ipfs://bafkreidelegation' }
+  },
+}
+
+/** A fresh react-query cache per test, no retries: a failed read shows at once. */
+export function wrapper() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return function Wrapper({ children }: { children: ReactNode }) {
+    return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  }
+}
+
+let rowCount = 0
+
+/** A delegation from `owner`'s voting account to `delegate`, signed and published as the app does. */
+export async function publishDelegation(
+  config: QuestVoteEnforcerConfig,
+  owner: PrivateKeyAccount,
+  delegate: Address,
+  { cap = 10n ** 18n, domainId = config.collectionId, expiresAt }: { cap?: bigint; domainId?: Hex; expiresAt?: bigint } = {},
+): Promise<SignedDelegation> {
+  const va = (await deriveVotingAccount(CHAIN, owner.address)).address
+  net.owners[va] = owner.address
+  const delegation = await signDelegation(
+    walletClientFor(owner),
+    buildDelegation({ config, ownerVotingAccount: va, ownerWallet: owner.address, delegateWallet: delegate, domainId, capPerQuest: cap, expiresAt }),
+    CHAIN,
+  )
+  net.rows.push({
+    tripleId: `0x${(++rowCount).toString(16).padStart(64, '0')}`,
+    createdAt: new Date(1_800_000_000_000 + rowCount).toISOString(),
+    creator: owner.address,
+    account: delegate,
+    description: encodePublication({ chainId: CHAIN, delegation }).description,
+  })
+  return delegation
+}

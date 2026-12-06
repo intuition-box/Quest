@@ -1,0 +1,179 @@
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { encodeAbiParameters, encodeEventTopics, parseEther, zeroAddress, type Log } from 'viem'
+import { entryPoint07Abi } from 'viem/account-abstraction'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { accountUserOpHash } from '@lib/delegation/account-operation'
+import { buildRelay } from '@lib/delegation/delegations'
+import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
+import { FRAMEWORK } from '@lib/delegation/framework'
+import { encodePublication } from '@lib/delegation/publication'
+import type { QuestVoteEnforcerConfig } from '@lib/delegation/quest-vote-enforcer'
+import { buildRevocationUserOp } from '@lib/delegation/revocation'
+import { signDelegation, type SignedDelegation } from '@lib/delegation/signing'
+import { deriveVotingAccount } from '@lib/delegation/voting-account'
+import { INTUITION } from '@lib/intuition/network'
+
+import {
+  CHAIN,
+  DELEGATE,
+  fakeClient,
+  net,
+  OTHER,
+  OWNER,
+  publishDelegation,
+  resetNet,
+  walletClientFor,
+  wrapper,
+} from '../../../tests/delegation-harness'
+import { useMyDelegations } from './useMyDelegations'
+
+vi.mock('wagmi', async () => (await import('../../../tests/delegation-harness')).wagmiMock)
+vi.mock('wagmi/actions', async () => (await import('../../../tests/delegation-harness')).wagmiActionsMock)
+vi.mock('@lib/intuition/multivault', async () => (await import('../../../tests/delegation-harness')).multivaultMock)
+vi.mock('@lib/intuition/graphql', async () => (await import('../../../tests/delegation-harness')).graphqlMock)
+vi.mock('@lib/intuition/indexer', async () => (await import('../../../tests/delegation-harness')).indexerMock)
+vi.mock('@lib/utils/ipfs-utils', async () => (await import('../../../tests/delegation-harness')).ipfsMock)
+
+const deployment = loadQuestVoteEnforcer(CHAIN, INTUITION.multivault)
+if (deployment.kind !== 'deployed') throw new Error('the testnet manifest ships with the app')
+const config: QuestVoteEnforcerConfig = deployment.config
+const QUEST = `0x${'0a'.repeat(32)}` as const
+
+let va: `0x${string}`
+beforeEach(async () => {
+  resetNet(OWNER.address)
+  va = (await deriveVotingAccount(CHAIN, OWNER.address)).address
+})
+
+/** The voting account set up and funded: approved for deposits, holding a budget. */
+const funded = () => {
+  net.owners[va] = OWNER.address
+  net.approvalLogs = [{ blockNumber: 1n, logIndex: 0, args: { approvalType: 1 } }]
+  net.balances[va] = parseEther('5')
+}
+
+const opSucceeded = async (delegations: SignedDelegation[]) => {
+  const op = await buildRevocationUserOp(fakeClient, { chainId: CHAIN, votingAccount: va, delegations })
+  const userOpHash = accountUserOpHash(CHAIN, op)
+  net.receiptLogs = [
+    // a receipt log: only address, topics and data are read
+    {
+      address: FRAMEWORK.entryPoint,
+      topics: encodeEventTopics({ abi: entryPoint07Abi, eventName: 'UserOperationEvent', args: { userOpHash, sender: va, paymaster: zeroAddress } }),
+      data: encodeAbiParameters([{ type: 'uint256' }, { type: 'bool' }, { type: 'uint256' }, { type: 'uint256' }], [0n, true, 0n, 0n]),
+    } as unknown as Log,
+  ]
+}
+
+const loaded = async () => {
+  const hook = renderHook(() => useMyDelegations(), { wrapper: wrapper() })
+  await waitFor(() => expect(hook.result.current.data).toBeDefined())
+  return hook
+}
+
+describe('useMyDelegations: the delegations a wallet gives (spec/plan/profile.md)', () => {
+  it('lists the live ones with domain and cap, their sum as the total per quest, and the relays under each', async () => {
+    const toDelegate = await publishDelegation(config, OWNER, DELEGATE.address, { cap: parseEther('6') })
+    await publishDelegation(config, OWNER, OTHER.address, { cap: parseEther('4'), domainId: QUEST })
+    const revoked = await publishDelegation(config, OWNER, OTHER.address, { cap: parseEther('9') })
+    net.disabled.add(revoked.hash.toLowerCase())
+    // DELEGATE relays OWNER's voice to OTHER, narrowed to one quest with a lower cap
+    const relay = await signDelegation(
+      walletClientFor(DELEGATE),
+      buildRelay({ config, parent: toDelegate, carrierWallet: DELEGATE.address, nextWallet: OTHER.address, domainId: QUEST, capPerQuest: parseEther('2') }),
+      CHAIN,
+    )
+    net.rows.push({
+      tripleId: `0x${'ff'.repeat(32)}`,
+      createdAt: '2027-01-01T00:00:00.000Z',
+      creator: DELEGATE.address,
+      account: OTHER.address,
+      description: encodePublication({ chainId: CHAIN, delegation: relay }).description,
+    })
+
+    const { result } = await loaded()
+    const data = result.current.data
+    if (data?.kind !== 'found') throw new Error('not found')
+    expect(data.totalPerQuest).toBe(parseEther('10'))
+    expect(data.delegations.map((d) => [d.delegate, d.domainId, d.cap])).toEqual([
+      [OTHER.address, QUEST, parseEther('4')],
+      [DELEGATE.address, config.collectionId, parseEther('6')],
+    ])
+    expect(data.delegations[1].relays).toEqual([
+      { carrier: DELEGATE.address, delegate: OTHER.address, domainId: QUEST, cap: parseEther('2') },
+    ])
+    expect(result.current.collectionId).toBe(config.collectionId)
+  })
+
+  it('reports a missing “delegates to” predicate rather than inventing one (ADR 0014)', async () => {
+    net.predicateExists = false
+    const { result } = await loaded()
+    expect(result.current.data).toEqual({ kind: 'predicate-missing', label: 'delegates to' })
+  })
+
+  it('refuses to sign before the voting account is funded', async () => {
+    const { result } = await loaded()
+    await expect(
+      result.current.save({ total: parseEther('1'), rows: [{ delegate: DELEGATE.address, percent: 100, domainId: config.collectionId }] }),
+    ).rejects.toThrow('Set up and fund your voting account before you sign a delegation.')
+    expect(net.sent).toEqual([])
+  })
+
+  it('refuses shares that do not add up to 100 %', async () => {
+    funded()
+    const { result } = await loaded()
+    await expect(
+      result.current.save({ total: parseEther('1'), rows: [{ delegate: DELEGATE.address, percent: 60, domainId: config.collectionId }] }),
+    ).rejects.toThrow('The shares add up to 60 %')
+  })
+
+  it('signs a new delegation from the voting account and publishes it: pin, atoms, then the triple', async () => {
+    funded()
+    net.reads.isTermCreated = () => false
+    const { result } = await loaded()
+    await act(() =>
+      result.current.save({ total: parseEther('2'), rows: [{ delegate: DELEGATE.address, percent: 100, domainId: config.collectionId }] }),
+    )
+    expect(net.pinned).toHaveLength(1)
+    const pinned = net.pinned[0] as { description: string }
+    const payload = JSON.parse(pinned.description) as { delegation: { delegator: string; delegate: string } }
+    expect(payload.delegation).toMatchObject({ delegator: va, delegate: DELEGATE.address })
+    expect(net.sent.map((s) => s.to)).toEqual([INTUITION.multivault, INTUITION.multivault])
+  })
+
+  it('edits a cap by revoking the old delegation in one user operation, then signing a new one', async () => {
+    funded()
+    const old = await publishDelegation(config, OWNER, DELEGATE.address, { cap: parseEther('1') })
+    await opSucceeded([old])
+    const { result } = await loaded()
+    await act(() =>
+      result.current.save({
+        total: parseEther('3'),
+        rows: [{ delegate: DELEGATE.address, percent: 100, domainId: config.collectionId, current: old.hash }],
+      }),
+    )
+    expect(net.sent[0].to).toBe(FRAMEWORK.entryPoint)
+    expect(net.pinned).toHaveLength(1)
+  })
+
+  it('refuses a delegation that would close a loop', async () => {
+    funded()
+    await publishDelegation(config, OTHER, OWNER.address)
+    const { result } = await loaded()
+    await expect(
+      result.current.save({ total: parseEther('1'), rows: [{ delegate: OTHER.address, percent: 100, domainId: config.collectionId }] }),
+    ).rejects.toThrow(`This delegation would close a loop: ${OWNER.address} → ${OTHER.address} → ${OWNER.address}.`)
+  })
+
+  it('revokes one delegation by the account’s user operation', async () => {
+    funded()
+    const given = await publishDelegation(config, OWNER, DELEGATE.address)
+    await opSucceeded([given])
+    const { result } = await loaded()
+    const data = result.current.data
+    if (data?.kind !== 'found') throw new Error('not found')
+    await act(() => result.current.revoke(data.delegations[0]))
+    expect(net.sent.map((s) => s.to)).toEqual([FRAMEWORK.entryPoint])
+  })
+})

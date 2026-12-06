@@ -12,6 +12,7 @@ import {
   type ActivityTriplesData,
   type ActivityVars,
 } from '@lib/intuition'
+import { getAddress, isAddress } from 'viem'
 
 export type ActivityKind = 'submitted' | 'voted' | 'withdrew' | 'flipped'
 
@@ -177,16 +178,21 @@ function groupFlips(events: ActivityEvent[]): ActivityEvent[] {
 
 /**
  * Live activity for one quest (`questId`) or all
- * quests: submissions, votes and withdrawals, newest first.
+ * quests: submissions, votes and withdrawals, newest first. `account` keeps
+ * one wallet's own: its votes (the deposits a delegate cast for it included,
+ * since they land on the wallet) and its submissions.
  * Uses GraphQL subscriptions over websocket (Hasura live queries re-send the
  * result on every change); falls back to polling if the socket fails.
  * `freshIds` = events that arrived after the first load (for highlighting).
  */
 export function useActivityFeed({
   questId,
+  account,
   limit = 50,
 }: {
   questId?: string
+  /** a wallet address: only its activity (spec/plan/profile.md "Decided" 7) */
+  account?: string
   limit?: number
 }) {
   const [signals, setSignals] = useState<ActivitySignal[] | null>(null)
@@ -202,8 +208,13 @@ export function useActivityFeed({
     setTriples(null)
     setStatus('connecting')
     // Over-fetch each source a little: the merge folds and re-slices.
-    const sigVars: ActivityVars = { where: { term: { triple: claim } }, limit: limit * 2 }
-    const triVars: ActivityVars = { where: claim, limit }
+    // the indexer's account ids are checksummed
+    const who = account && isAddress(account) ? getAddress(account) : null
+    const sigVars: ActivityVars = {
+      where: { term: { triple: claim }, ...(who ? { account_id: { _eq: who } } : {}) },
+      limit: limit * 2,
+    }
+    const triVars: ActivityVars = { where: who ? { ...claim, creator_id: { _eq: who } } : claim, limit }
 
     let pollTimer: ReturnType<typeof setInterval> | null = null
     let disposed = false
@@ -258,7 +269,7 @@ export function useActivityFeed({
       unsubs.forEach((u) => u())
       if (pollTimer) clearInterval(pollTimer)
     }
-  }, [claim, limit])
+  }, [claim, account, limit])
 
   const events = useMemo(
     () => (signals && triples ? merge(signals, triples, limit) : null),
