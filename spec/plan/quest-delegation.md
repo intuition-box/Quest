@@ -156,7 +156,7 @@ Members then meet off-app and the funds are sent.
 | --- | --- | --- |
 | 1 | Voting account, approval, self-delegation, vote through it | built (PR #12) |
 | 2 | `QuestVoteEnforcer` to ADR 0005, Foundry tests, deployed on testnet | built and fork-tested (ADR 0008); testnet deployment pending |
-| 3 | Timestamp atoms in scheduling (ADR 0002) | built on `feat/timestamp-atoms` (ADRs 0009-0011); testnet seed not run |
+| 3 | Timestamp atoms in scheduling (ADR 0002) | built (PR #23, ADRs 0009-0011); testnet seed not run |
 | 4 | Delegation services to ADRs 0004-0006 | to rework (PR #17) |
 | 5 | UI: onboarding, Delegation page, delegate's vote, window indicator | to build |
 | 6 | Resolution script | to build |
