@@ -15,8 +15,10 @@ import { describe, expect, it } from 'vitest'
 import { FRAMEWORK } from './framework'
 import {
   VOTE_SELECTORS,
+  buildQuestSelfDelegation,
   buildSelfDelegation,
   delegationTypedData,
+  questSelfDelegationFits,
   selfDelegationFits,
   signSelfDelegation,
 } from './self-delegation'
@@ -118,5 +120,38 @@ describe('signSelfDelegation', () => {
       chainId: CHAIN,
       verifyingContract: FRAMEWORK.delegationManager,
     })
+  })
+})
+
+describe('questSelfDelegationFits (ADR 0013)', () => {
+  // Placeholders: QuestVoteEnforcer is deployed nowhere yet; never real ids.
+  const config = {
+    chainId: CHAIN,
+    multivault: MULTIVAULT,
+    enforcer: '0x5555555555555555555555555555555555555555' as Address,
+    collectionId: `0x${'c0'.repeat(32)}` as Hex,
+    bestOfId: `0x${'b0'.repeat(32)}` as Hex,
+    startsOnId: `0x${'51'.repeat(32)}` as Hex,
+    endsOnId: `0x${'e0'.repeat(32)}` as Hex,
+  }
+  const quest = () => buildQuestSelfDelegation({ config, votingAccount: VA, wallet: OWNER.address })
+
+  it('accepts the Quest form of this voting account and this deployment', () => {
+    expect(questSelfDelegationFits(quest(), { votingAccount: VA, config })).toBe(true)
+  })
+
+  it('rejects the step 1 form, stored by wallets before the enforcer: they sign again', () => {
+    const legacy = buildSelfDelegation({ chainId: CHAIN, votingAccount: VA, wallet: OWNER.address, multivault: MULTIVAULT })
+    expect(questSelfDelegationFits(legacy, { votingAccount: VA, config })).toBe(false)
+  })
+
+  it('rejects one signed for another enforcer deployment or another voting account', () => {
+    expect(
+      questSelfDelegationFits(quest(), {
+        votingAccount: VA,
+        config: { ...config, enforcer: '0x6666666666666666666666666666666666666666' },
+      }),
+    ).toBe(false)
+    expect(questSelfDelegationFits(quest(), { votingAccount: OWNER.address, config })).toBe(false)
   })
 })

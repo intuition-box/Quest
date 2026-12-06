@@ -1,4 +1,4 @@
-import { ROOT_AUTHORITY, type Delegation } from '@metamask/smart-accounts-kit'
+import { ROOT_AUTHORITY, type Caveat, type Delegation } from '@metamask/smart-accounts-kit'
 import {
   createCaveatBuilder,
   getDelegationHashOffchain,
@@ -7,6 +7,7 @@ import {
 } from '@metamask/smart-accounts-kit/utils'
 import {
   bytesToHex,
+  isAddressEqual,
   toFunctionSelector,
   type Account,
   type Address,
@@ -17,14 +18,17 @@ import {
 } from 'viem'
 
 import { FRAMEWORK, votingEnvironment } from './framework'
+import { UNLIMITED_CAP, questVoteCaveat, type QuestVoteEnforcerConfig } from './quest-vote-enforcer'
 
 /**
  * The self-delegation: the voting account hands its wallet the right to vote
  * with it (spec/plan/quest-delegation.md, ADR 0003).
  *
- * Its caveats are the voice-delegation set of spec/plan/quest-delegation.md without the
- * spending cap (the wallet votes with its own TRUST, ADR 0003) and without
- * `QuestScope`, which does not exist yet; the wallet re-signs once it lands.
+ * Two forms (ADR 0013): the step 1 form, `AllowedTargets` and
+ * `AllowedMethods`, signed while `QuestVoteEnforcer` is not deployed and still
+ * the one the app builds; and the Quest form, `QuestVoteEnforcer` alone with
+ * the collection domain and no cap (ADR 0008), for once it is deployed. How
+ * wallets holding the first move to the second is an open question.
  */
 
 /** The only MultiVault functions a vote may call (spec/plan/quest-delegation.md). */
@@ -38,7 +42,7 @@ export const VOTE_SELECTORS: Hex[] = [
 export type SignedDelegation = Delegation & { hash: Hex }
 
 /** A fresh 256-bit salt: `disableDelegation` blacklists a hash forever. */
-function freshSalt(): Hex {
+export function freshSalt(): Hex {
   return bytesToHex(globalThis.crypto.getRandomValues(new Uint8Array(32)))
 }
 
@@ -73,6 +77,57 @@ export function buildSelfDelegation({
   }
 }
 
+/** Whether two caveat lists sign the same enforcers and terms, in order; args are the redeemer's. */
+export function sameCaveats(actual: readonly Caveat[], expected: readonly Caveat[]): boolean {
+  return (
+    actual.length === expected.length &&
+    actual.every(
+      (c, i) =>
+        isAddressEqual(c.enforcer, expected[i].enforcer) && c.terms.toLowerCase() === expected[i].terms.toLowerCase(),
+    )
+  )
+}
+
+/** The Quest self-delegation's one caveat: the wallet, the collection, no cap (ADR 0008). */
+export function questSelfDelegationCaveats(config: QuestVoteEnforcerConfig, wallet: Address): Caveat[] {
+  return [questVoteCaveat(config, { wallet, domainId: config.collectionId, capPerQuest: UNLIMITED_CAP })]
+}
+
+/**
+ * The unsigned self-delegation of the Quest form (ADR 0013): every check of
+ * the vote, target and methods included, is `QuestVoteEnforcer`'s (ADR 0005).
+ */
+export function buildQuestSelfDelegation({
+  config,
+  votingAccount,
+  wallet,
+}: {
+  config: QuestVoteEnforcerConfig
+  votingAccount: Address
+  wallet: Address
+}): Delegation {
+  return {
+    delegate: wallet,
+    delegator: votingAccount,
+    authority: ROOT_AUTHORITY,
+    caveats: questSelfDelegationCaveats(config, wallet),
+    salt: freshSalt(),
+    signature: '0x',
+  }
+}
+
+/** Whether a stored self-delegation is the Quest form for this voting account and this enforcer deployment. */
+export function questSelfDelegationFits(
+  delegation: Delegation,
+  { votingAccount, config }: { votingAccount: Address; config: QuestVoteEnforcerConfig },
+): boolean {
+  return (
+    isAddressEqual(delegation.delegator, votingAccount) &&
+    delegation.authority.toLowerCase() === ROOT_AUTHORITY.toLowerCase() &&
+    sameCaveats(delegation.caveats, questSelfDelegationCaveats(config, delegation.delegate))
+  )
+}
+
 /**
  * Whether a stored self-delegation still applies: signed by this voting
  * account and scoped to this vault. One signed for another vault (the testnet
@@ -105,10 +160,12 @@ export function delegationTypedData(delegation: Delegation, chainId: number) {
 }
 
 /**
- * The wallet signs for its voting account: a HybridDeleGator accepts its EOA
- * owner's ECDSA signature (ERC-1271), so the wallet popup is the only signer.
+ * The wallet signs a delegation's EIP-712 payload. For its voting account's
+ * delegations (the self-delegation and the ones it gives) a HybridDeleGator
+ * accepts its EOA owner's ECDSA signature (ERC-1271); for a relay the wallet
+ * is the delegator itself. Either way the wallet popup is the only signer.
  */
-export async function signSelfDelegation(
+export async function signDelegation(
   wallet: WalletClient<Transport, Chain | undefined, Account>,
   delegation: Delegation,
   chainId: number,
@@ -119,3 +176,6 @@ export async function signSelfDelegation(
   })
   return { ...delegation, signature, hash: getDelegationHashOffchain(delegation) }
 }
+
+/** The wallet signs its voting account's self-delegation. */
+export const signSelfDelegation = signDelegation
