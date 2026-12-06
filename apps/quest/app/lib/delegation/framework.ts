@@ -40,7 +40,13 @@ export const FRAMEWORK: {
   hybridDeleGatorImpl: Address
   simpleFactory: Address
   entryPoint: Address
-  enforcers: { allowedTargets: Address; allowedMethods: Address; nativeTokenTransferAmount: Address }
+  enforcers: {
+    allowedTargets: Address
+    allowedMethods: Address
+    nativeTokenTransferAmount: Address
+    /** A delegation's optional expiry (ADR 0004). */
+    timestamp: Address
+  }
 } = {
   delegationManager: canonical.DelegationManager,
   hybridDeleGatorImpl: canonical.implementations.HybridDeleGatorImpl,
@@ -50,5 +56,6 @@ export const FRAMEWORK: {
     allowedTargets: canonical.caveatEnforcers.AllowedTargetsEnforcer,
     allowedMethods: canonical.caveatEnforcers.AllowedMethodsEnforcer,
     nativeTokenTransferAmount: canonical.caveatEnforcers.NativeTokenTransferAmountEnforcer,
+    timestamp: canonical.caveatEnforcers.TimestampEnforcer,
   },
 }

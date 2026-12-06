@@ -12,6 +12,8 @@ const CANONICAL = {
   hybridDeleGatorImpl: '0x48dBe696A4D990079e039489bA2053B36E8FFEC4',
   simpleFactory: '0x69Aa2f9fe1572F1B640E1bbc512f5c3a734fc77c',
   entryPoint: '0x0000000071727De22E5E9d8BAf0edAc6f37da032',
+  /** `cast code` on 13579 and 1155 shows the v1.3.0 TimestampEnforcer, 2026-12-06. */
+  timestamp: '0x1046bb45C8d673d4ea75321280DB34899413c069',
 }
 
 describe('framework', () => {
@@ -27,6 +29,10 @@ describe('framework', () => {
     expect(FRAMEWORK.enforcers.allowedTargets).toMatch(/^0x[0-9a-fA-F]{40}$/)
     expect(FRAMEWORK.enforcers.allowedMethods).toMatch(/^0x[0-9a-fA-F]{40}$/)
     expect(FRAMEWORK.enforcers.nativeTokenTransferAmount).toMatch(/^0x[0-9a-fA-F]{40}$/)
+  })
+
+  it('names the TimestampEnforcer an expiry uses at its canonical address (ADR 0004)', () => {
+    expect(FRAMEWORK.enforcers.timestamp).toBe(CANONICAL.timestamp)
   })
 
   it.each([13579, 1155])('serves the v1.3.0 environment on Intuition chain %i', (chainId) => {
