@@ -1,7 +1,7 @@
 import { getAddress, type Address, type Hex } from 'viem'
 import { describe, expect, it } from 'vitest'
 
-import { computeStandings, type StandingsTriple } from './standings-formula'
+import { scoreStandings, type StandingsTriple } from './score-standings'
 import {
   buildResolution,
   firstBlockAtOrAfter,
@@ -125,7 +125,7 @@ describe('buildResolution', () => {
       { term_id: entries[1].tripleId, subject: { term_id: entries[1].entryId, label: 'Entry 2' }, term: price(), counter_term: price(), positions: [pos(A, 10n)], counter_positions: [] },
       { term_id: entries[2].tripleId, subject: { term_id: entries[2].entryId, label: 'Entry 3' }, term: price(), counter_term: price(), positions: [], counter_positions: [pos(A, 20n)] },
     ]
-    const app = computeStandings(rows)
+    const app = scoreStandings(rows)
     expect(out.standings.map((s) => [s.tripleId, s.rank, s.score, s.net, s.split, s.voters])).toEqual(
       app.standings.map((s) => [s.tripleId, s.rank, s.score, s.net, s.split, s.voters]),
     )

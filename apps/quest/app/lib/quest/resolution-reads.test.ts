@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   readAdminBacking,
+  membersOfClaims,
   readEntries,
   readMembershipClaims,
   readQuest,
@@ -137,5 +138,18 @@ describe('indexer reads', () => {
     const quest = await readQuest(respond({ atom: { label: 'Q', as_subject_triples: [] } }), { questId: id(9), admins: [], curveId: 1n })
     expect(quest).toEqual({ label: 'Q', schedule: [] })
     await expect(readQuest(respond({ atom: null }), { questId: id(9), admins: [], curveId: 1n })).rejects.toThrow(/No atom/)
+  })
+})
+
+describe('membersOfClaims (the app member rule)', () => {
+  const claim = (data: string | null, backers: number) => ({
+    subject: data === null ? null : { data },
+    positions: Array.from({ length: backers }, () => ({ account_id: '0xadmin' })),
+  })
+
+  it('keeps accounts an admin backs, once, checksummed', () => {
+    const a = addr(0xa1)
+    const b = addr(0xb2)
+    expect(membersOfClaims([claim(a.toLowerCase(), 1), claim(a, 2), claim(b, 0), claim(null, 1), claim('not an address', 1)])).toEqual([a])
   })
 })

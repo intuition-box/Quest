@@ -9,6 +9,7 @@
     "dev": "remix vite:dev",
     "start": "PORT=8080 remix-serve ./build/server/index.js",
     "typecheck": "tsc --noEmit",
+    "resolve": "bun scripts/resolve-quest.ts",
     "test": "vitest run"
   },
   "repository": {

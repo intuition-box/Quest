@@ -1,25 +1,14 @@
-import { getAddress, isAddress } from 'viem'
-
 /**
- * The winner split of a quest, as pure functions of its members' positions
- * (spec/plan/resolution.md): shared by the app's live standings
- * (`standings.ts`) and the resolution script, so both compute one formula.
- *
- * - Members: accounts with an (account, "is member of", "intuition.box") claim
- *   that a quest admin backs with a FOR stake.
- * - One member, 100% of the vote: each member's stakes on the quest's entries
- *   (FOR and AGAINST) are normalised to sum to 1, whatever the amounts. 1 TRUST
- *   over ten entries weighs the same as 1000 TRUST on one.
- * - Entry score = Σ over members of (FOR share − AGAINST share), floored at 0.
- * - The top 3 entries share the reward in proportion to their scores.
+ * The pure part of the live winner split (see `standings.ts` for the rules):
+ * the score of a quest's entries from its triples and the members' positions
+ * on them. Shared by the standings hook and the delegate signal
+ * (lib/delegation/delegate-signal.ts), with no React.
  */
 
-export const WINNERS = 3
+const WINNERS = 3
 
 export type Price = { vaults: Array<{ current_share_price: string }> } | null
 export type Pos = Array<{ account_id: string; shares: string }>
-
-/** One entry's "best of" triple, with the members' positions on each side and each side's share price. */
 export type StandingsTriple = {
   term_id: string
   subject: { term_id: string; label: string | null } | null
@@ -58,29 +47,14 @@ export const wei = (shares: string, price: Price) => {
 /** Same, in TRUST as a float. */
 const value = (shares: string, price: Price) => Number(wei(shares, price)) / 1e18
 
-/** A membership claim as the indexer returns it: its subject account and the admins' positions on it. */
-export type MembershipClaim = {
-  subject: { data: string | null } | null
-  positions: Array<{ account_id: string }>
-}
-
-/** Members: the subjects of claims an admin backs, once each, checksummed. */
-export function membersOfClaims(claims: readonly MembershipClaim[]): string[] {
-  return [
-    ...new Set(
-      claims
-        .filter((t) => t.positions.length > 0 && t.subject?.data && isAddress(t.subject.data))
-        // the filter above keeps only claims whose subject data is an address
-        .map((t) => getAddress(t.subject!.data!)),
-    ),
-  ]
-}
-
-/** The split of a quest from its entries' member positions; `memberVoters` counts members with a stake. */
-export function computeStandings(triples: readonly StandingsTriple[]): {
-  standings: Standing[]
-  memberVoters: number
-} {
+/**
+ * The winner split of a quest from the triples of its entries, whose positions
+ * are the members' only (see the rules above): each member's stakes are
+ * normalised to 1, an entry scores its FOR shares minus its AGAINST shares,
+ * floored at 0, and the top 3 share the reward. `totals` is each member's
+ * stake on the quest.
+ */
+export function scoreStandings(triples: StandingsTriple[]): { standings: Standing[]; totals: Map<string, number> } {
   // each member's total stake on this quest (FOR + AGAINST): their 100%
   const totals = new Map<string, number>()
   const add = (a: string, v: number) => totals.set(a, (totals.get(a) ?? 0) + v)
@@ -120,8 +94,5 @@ export function computeStandings(triples: readonly StandingsTriple[]): {
     split: i < winners.length && winnersScore > 0 ? s.score / winnersScore : 0,
   }))
 
-  return {
-    standings,
-    memberVoters: [...totals.entries()].filter(([, v]) => v > 0).length,
-  }
+  return { standings, totals }
 }

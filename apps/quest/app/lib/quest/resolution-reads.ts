@@ -299,3 +299,21 @@ export async function readMembershipClaims(request: GraphqlRequest): Promise<Arr
       : [],
   )
 }
+
+/** A membership claim and the admins' positions on it, as the app's member query returns them. */
+export type MembershipClaim = {
+  subject: { data: string | null } | null
+  positions: Array<{ account_id: string }>
+}
+
+/** The app's member rule (`useQuestMembers`): subjects of claims an admin backs, once each, checksummed. */
+export function membersOfClaims(claims: readonly MembershipClaim[]): Address[] {
+  return [
+    ...new Set(
+      claims
+        .filter((t) => t.positions.length > 0 && t.subject?.data && isAddress(t.subject.data))
+        // the filter above keeps only claims whose subject data is an address
+        .map((t) => getAddress(t.subject!.data!)),
+    ),
+  ]
+}

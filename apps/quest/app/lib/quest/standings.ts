@@ -1,15 +1,21 @@
 import { BEST_OF, QUEST_ADMINS } from '@consts/general'
 import { MEMBERSHIP_WHERE } from '@lib/quest/members'
 import { useCurveId, useIntuitionQuery } from '@lib/intuition'
+import { scoreStandings, type StandingsTriple } from '@lib/quest/score-standings'
 import { getAddress, isAddress } from 'viem'
 
-import { computeStandings, membersOfClaims, type StandingsTriple } from './standings-formula'
-
-export type { Standing } from './standings-formula'
+export type { Standing } from '@lib/quest/score-standings'
 
 /**
- * Live winner split of a quest, from member votes only. The formula lives in
- * `standings-formula.ts`, shared with the resolution script.
+ * Live winner split of a quest, from member votes only.
+ *
+ * - Members: accounts with an (account, "is member of", "intuition.box") claim
+ *   that a quest admin backs with a FOR stake.
+ * - One member, 100% of the vote: each member's stakes on the quest's entries
+ *   (FOR and AGAINST) are normalised to sum to 1, whatever the amounts. 1 TRUST
+ *   over ten entries weighs the same as 1000 TRUST on one.
+ * - Entry score = Σ over members of (FOR share − AGAINST share), floored at 0.
+ * - The top 3 entries share the reward in proportion to their scores.
  */
 
 const MEMBERS = /* GraphQL */ `
@@ -73,7 +79,13 @@ export function useQuestMembers() {
     },
     { enabled: admins.length > 0, live: true },
   )
-  const members = membersOfClaims(q.data?.triples ?? [])
+  const members = [
+    ...new Set(
+      (q.data?.triples ?? [])
+        .filter((t) => t.positions.length > 0 && t.subject?.data && isAddress(t.subject.data))
+        .map((t) => getAddress(t.subject!.data!)),
+    ),
+  ]
   return { members, isLoading: admins.length > 0 && q.isLoading, error: q.error }
 }
 
@@ -88,13 +100,13 @@ export function useQuestStandings(questId: string | undefined) {
     { enabled: !!questId && !loadingMembers, live: true },
   )
 
-  const { standings, memberVoters } = computeStandings(q.data?.triples ?? [])
+  const { standings, totals } = scoreStandings(q.data?.triples ?? [])
 
   return {
     standings,
     members,
     /** members who voted on at least one entry of this quest */
-    memberVoters,
+    memberVoters: [...totals.values()].filter((v) => v > 0).length,
     isLoading: loadingMembers || (!!questId && q.isLoading),
     error: membersError || q.error,
   }

@@ -1,13 +1,13 @@
 import { getAddress, isAddressEqual, type Address, type Hex } from 'viem'
 import { z } from 'zod'
 
-import { computeStandings, wei, type Standing, type StandingsTriple } from './standings-formula'
+import { scoreStandings, wei, type Standing, type StandingsTriple } from './score-standings'
 
 /**
  * The resolution of a quest (spec/plan/resolution.md, ADRs 0007, 0015, 0021):
  * which block to read, which deposits a delegate cast, and the JSON the
  * script writes. Pure, no network: `scripts/resolve-quest.ts` reads the chain
- * and feeds it, and the winner split is `standings-formula.ts`, the app's own.
+ * and feeds it, and the winner split is `score-standings.ts`, the app's own.
  */
 
 // ------------------------------------------------------------------ the snapshot block
@@ -231,7 +231,8 @@ export function buildResolution(input: SnapshotInput): Resolution {
     positions: positionsOn(e.tripleId),
     counter_positions: positionsOn(e.counterId),
   }))
-  const { standings, memberVoters } = computeStandings(rows)
+  const { standings, totals } = scoreStandings(rows)
+  const memberVoters = [...totals.values()].filter((v) => v > 0).length
 
   const memberRows = members.map((m) => ({
     address: getAddress(m.address),
