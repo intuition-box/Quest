@@ -63,6 +63,9 @@ export const net = {
   txSenders: {} as Record<string, Address>,
   txReads: [] as string[],
   receiptLogs: [] as Log[],
+  /** The `best of` triples the signal query answers, and the variables it was asked with. */
+  signalTriples: [] as unknown[],
+  signalQueries: [] as Array<Record<string, unknown>>,
   /** A revert the preflight `eth_call` reports, if any. */
   callError: null as Error | null,
   sent: [] as Sent[],
@@ -85,6 +88,8 @@ export function resetNet(wallet: Address | undefined) {
     txSenders: {},
     txReads: [],
     receiptLogs: [],
+    signalTriples: [],
+    signalQueries: [],
     callError: null,
     sent: [],
     pinned: [],
@@ -168,6 +173,10 @@ export async function fakeGql(query: string, variables: Record<string, unknown>)
         object: { data: row.account },
       }))
     return { triples }
+  }
+  if (query.includes('DelegateSignals')) {
+    net.signalQueries.push(variables)
+    return { triples: net.signalTriples }
   }
   throw new Error(`unexpected query ${query.slice(0, 40)}`)
 }

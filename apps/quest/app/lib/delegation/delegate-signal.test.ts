@@ -1,3 +1,4 @@
+import type { Address } from 'viem'
 import { describe, expect, it, vi } from 'vitest'
 
 import { delegateSignals, lastEndedQuests, readDelegateSignals, type SignalTriple } from './delegate-signal'
@@ -6,9 +7,9 @@ const ONE = (10n ** 18n).toString()
 const price = { vaults: [{ current_share_price: ONE }] }
 const wei = (n: number) => (BigInt(n) * 10n ** 18n).toString()
 
-const M1 = '0x1111111111111111111111111111111111111111' // a member, also a delegate
-const M2 = '0x2222222222222222222222222222222222222222' // a member
-const D2 = '0x3333333333333333333333333333333333333333' // a delegate who is not a member
+const M1: Address = '0x1111111111111111111111111111111111111111' // a member, also a delegate
+const M2: Address = '0x2222222222222222222222222222222222222222' // a member
+const D2: Address = '0x3333333333333333333333333333333333333333' // a delegate who is not a member
 
 type Stake = Record<string, number>
 /** A "best of" triple of quest `quest` for entry `entry`: FOR and AGAINST stakes by account, at a price of 1. */
@@ -71,7 +72,7 @@ describe('delegateSignals: the signal on a delegate (ADR 0021)', () => {
   })
 
   it('matches accounts whatever their case', () => {
-    const [s] = delegateSignals({ quests: [quests[0]], delegates: [M1.toUpperCase().replace('0X', '0x')], members: [M1, M2], triples })
+    const [s] = delegateSignals({ quests: [quests[0]], delegates: [M1.toUpperCase().replace('0X', '0x') as Address /* test input: the same address in upper case */], members: [M1, M2], triples })
     expect(s.votes[0].choice?.entryId).toBe('A')
   })
 })
