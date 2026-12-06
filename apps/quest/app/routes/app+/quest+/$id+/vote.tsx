@@ -4,9 +4,7 @@ import { sharesOf } from '@lib/intuition'
 import { useAuth } from '@lib/hooks/useAuth'
 
 import { StakeDistribution, type RowStats } from '@components/vote/StakeDistribution'
-import { VotingAccountSetup } from '@components/vote/VotingAccountSetup'
 import { useQuestTriples } from '@lib/hooks/useQuestTriples'
-import { useVotingAccount } from '@lib/hooks/useVotingAccount'
 import { useQuestStandings } from '@lib/quest/standings'
 import { json, LoaderFunctionArgs } from '@remix-run/node'
 import { Link, useLoaderData, useParams, useSearchParams } from '@remix-run/react'
@@ -33,7 +31,6 @@ export default function VotePage() {
   })
   const members = useQuestStandings(id)
   const { authenticated } = useAuth()
-  const votingAccount = useVotingAccount()
   const hasVoted = (triplesData?.triples ?? []).some(
     (t) => sharesOf(t.positions) > 0n || sharesOf(t.counter_positions) > 0n,
   )
@@ -132,7 +129,6 @@ export default function VotePage() {
 
   return (
     <div className="mt-2 flex flex-col gap-4">
-      {authenticated && <VotingAccountSetup hook={votingAccount} />}
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-white/55">
           {perspective === 'mine' ? (
@@ -167,7 +163,6 @@ export default function VotePage() {
         triplesData={triplesData}
         userAddress={userAddress}
         ranking={ranking}
-        votingAccount={votingAccount}
       />
     </div>
   )

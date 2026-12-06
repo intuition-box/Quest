@@ -513,7 +513,7 @@ export function useMultivault() {
 
   return {
     isPending,
-    // re-authorizes and switches the wallet to the Intuition chain (voting account hook)
+    // re-authorizes and switches the wallet to the Intuition chain (scheduling, lib/quest/ontology.ts)
     requireAccount,
     redeemBatch,
     getConfig,

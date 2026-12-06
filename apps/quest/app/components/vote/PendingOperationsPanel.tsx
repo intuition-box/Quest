@@ -21,8 +21,7 @@ export interface OpLine {
 }
 
 export interface OpStep {
-  /** `vote`: the whole split in one transaction, through the voting account */
-  key: 'withdraw' | 'deposit' | 'vote'
+  key: 'withdraw' | 'deposit'
   title: string
   lines: OpLine[]
   status: OpStatus

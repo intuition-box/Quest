@@ -71,11 +71,14 @@ export type ScheduleOptions = {
 /** Indexer share counts are wei strings. */
 const shareCount = z.string().regex(/^\d+$/).transform(BigInt)
 
-const heldByAdmin = (t: ScheduleTriple, admins: Set<string>) =>
-  (t.positions ?? []).some((p) => {
-    const shares = shareCount.safeParse(p.shares)
-    return admins.has(p.account_id.toLowerCase()) && shares.success && shares.data > 0n
-  })
+type Position = NonNullable<ScheduleTriple['positions']>[number]
+
+const adminHolds = (p: Position, admins: Set<string>) => {
+  const shares = shareCount.safeParse(p.shares)
+  return admins.has(p.account_id.toLowerCase()) && shares.success && shares.data > 0n
+}
+
+const heldByAdmin = (t: ScheduleTriple, admins: Set<string>) => (t.positions ?? []).some((p) => adminHolds(p, admins))
 
 /**
  * Latest timestamp among this predicate's schedule triples that an admin holds
@@ -89,6 +92,43 @@ function heldTimestamp(meta: ScheduleTriple[], predicate: string, admins: Set<st
     .map((t) => parseTimestampAtomText(t.object?.data))
     .filter((s): s is number => s !== null)
   return times.length ? Math.max(...times) : null
+}
+
+/** An admin holding shares on a timestamp schedule triple: what the enforcer's args witness (ADR 0008). */
+export type ScheduleCandidate = {
+  /** the atom's data, verbatim: its id is computed from these exact bytes */
+  timestamp: string
+  admin: Address
+  seconds: number
+}
+
+function candidatesOf(meta: ScheduleTriple[], predicate: string, admins: Set<string>): ScheduleCandidate[] {
+  return meta
+    .filter((t) => t.predicate?.label === predicate)
+    .flatMap((t) => {
+      const timestamp = t.object?.data
+      const seconds = parseTimestampAtomText(timestamp)
+      if (seconds === null || !timestamp) return []
+      return (t.positions ?? [])
+        .filter((p) => adminHolds(p, admins))
+        .map((p) => ({ timestamp, admin: getAddress(p.account_id), seconds }))
+    })
+    .sort((a, b) => b.seconds - a.seconds)
+}
+
+/**
+ * Every admin holding shares on one of the quest's timestamp schedule
+ * triples, per predicate, latest instant first, as the indexer reports them:
+ * the candidates for the enforcer's schedule witnesses. The delegation layer
+ * checks each on chain before it uses one.
+ */
+export function scheduleWitnessCandidates(
+  triples: ScheduleTriple[] | null | undefined,
+  { admins, startsOn, endsOn }: Pick<ScheduleOptions, 'admins' | 'startsOn' | 'endsOn'>,
+): { startsOn: ScheduleCandidate[]; endsOn: ScheduleCandidate[] } {
+  const meta = triples ?? []
+  const adminSet = new Set(admins.map((a) => a.toLowerCase()))
+  return { startsOn: candidatesOf(meta, startsOn, adminSet), endsOn: candidatesOf(meta, endsOn, adminSet) }
 }
 
 /** "2026-11-30" → that day at local midnight (not UTC); other formats as Date parses them. */

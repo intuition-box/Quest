@@ -2,189 +2,181 @@ import { ExecutionMode, type Delegation } from '@metamask/smart-accounts-kit'
 import {
   encodePermissionContexts,
   encodeSingleExecution,
+  getDelegationHashOffchain,
 } from '@metamask/smart-accounts-kit/utils'
 import {
   BaseError,
-  decodeErrorResult,
   encodeFunctionData,
+  isAddressEqual,
   isHex,
   parseAbi,
   type Address,
   type Hex,
   type PublicClient,
+  zeroAddress,
 } from 'viem'
 
 import { multivaultV2Abi } from '../intuition/abi'
 import { FRAMEWORK } from './framework'
+import { decodeQuestVoteTerms, encodeQuestVoteArgs, type QuestVoteEnforcerConfig, type ScheduleWitness } from './quest-vote-enforcer'
+import { decodeRevert, revertMessage } from './revert-messages'
 import type { WalletCall } from './voting-account'
 
 /**
- * The vote through the voting account: one `redeemDelegations` transaction
- * from the wallet moves the whole split (spec/plan/quest-delegation.md, ADR 0003).
+ * A delegate's vote for the voices it carries: one `redeemDelegations`
+ * transaction from its wallet (spec/plan/quest-delegation.md, ADRs 0012, 0013).
  */
 
 const delegationManagerAbi = parseAbi([
   'function redeemDelegations(bytes[] permissionContexts, bytes32[] modes, bytes[] executionCallDatas)',
 ])
 
-export type RedeemLine = { termId: Hex; shares: bigint; minAssets: bigint }
 export type DepositLine = { termId: Hex; assets: bigint; minShares: bigint }
 
-export type VotePlan = {
-  /** The wallet's own signed self-delegation: its voice is the chain [self-delegation]. */
-  selfDelegation: Delegation
-  multivault: Address
-  /** Receiver of every deposit and redemption: the voice's owner. */
-  wallet: Address
-  curveId: bigint
-  redeems: RedeemLine[]
-  deposits: DepositLine[]
-}
-
-/**
- * Turns the vote screen's plan into exact lines, read from the vault: a
- * withdrawal of `'max'` (or more than held) takes the wallet's whole position,
- * and every line gets a slippage floor from the vault's own preview, as the
- * app's wallet transactions do (`lib/intuition/multivault.ts`).
- */
-export async function resolveVoteLines(
-  client: PublicClient,
-  {
-    multivault,
-    wallet,
-    curveId,
-    slippageBps,
-    redeems,
-    deposits,
-  }: {
-    multivault: Address
-    wallet: Address
-    curveId: bigint
-    slippageBps: bigint
-    redeems: Array<{ termId: Hex; shares: bigint | 'max' }>
-    deposits: Array<{ termId: Hex; assets: bigint }>
-  },
-): Promise<{ redeems: RedeemLine[]; deposits: DepositLine[] }> {
-  const vault = { address: multivault, abi: multivaultV2Abi } as const
-  const floor = (amount: bigint) => (amount * (10_000n - slippageBps)) / 10_000n
-
-  const sized = await Promise.all(
-    redeems.map(async (r) => {
-      const max = await client.readContract({ ...vault, functionName: 'maxRedeem', args: [wallet, r.termId, curveId] })
-      return { termId: r.termId, shares: r.shares === 'max' || r.shares > max ? max : r.shares }
-    }),
-  )
-  const resolvedRedeems = await Promise.all(
-    sized
-      .filter((r) => r.shares > 0n)
-      .map(async (r) => {
-        const [assets] = await client.readContract({
-          ...vault,
-          functionName: 'previewRedeem',
-          args: [r.termId, curveId, r.shares],
-        })
-        return { ...r, minAssets: floor(assets) }
-      }),
-  )
-  const resolvedDeposits = await Promise.all(
-    deposits.map(async (d) => {
-      const [shares] = await client.readContract({
-        ...vault,
-        functionName: 'previewDeposit',
-        args: [d.termId, curveId, d.assets],
-      })
-      return { ...d, minShares: floor(shares) }
-    }),
-  )
-  return { redeems: resolvedRedeems, deposits: resolvedDeposits }
-}
-
-/** TRUST the voting account spends on a vote. */
 export const stakeOf = (deposits: DepositLine[]) =>
   deposits.reduce((sum, d) => sum + d.assets, 0n)
 
+/** A carried voice's stakes: one `depositBatch` credited to its owner's wallet. */
+function depositExecution(
+  { multivault, curveId }: { multivault: Address; curveId: bigint },
+  { wallet, deposits }: { wallet: Address; deposits: DepositLine[] },
+): Hex {
+  return encodeSingleExecution({
+    target: multivault,
+    value: stakeOf(deposits),
+    callData: encodeFunctionData({
+      abi: multivaultV2Abi,
+      functionName: 'depositBatch',
+      args: [
+        wallet,
+        deposits.map((d) => d.termId),
+        deposits.map(() => curveId),
+        deposits.map((d) => d.assets),
+        deposits.map((d) => d.minShares),
+      ],
+    }),
+  })
+}
+
+/** One voice a delegate carries: its chain and the stakes cast for its owner. */
+export type VoiceVote = {
+  /** Leaf to root: `[A → B]` for a delegation to the wallet, `[B → C relay, A → B]` for a relayed one. */
+  chain: Delegation[]
+  /** The voice's owner, the chain's root wallet: receiver of every deposit. */
+  wallet: Address
+  deposits: DepositLine[]
+}
+
+/** What `QuestVoteEnforcer` needs from the redeemer (ADR 0008). */
+export type QuestVoteArgs = {
+  config: QuestVoteEnforcerConfig
+  questId: Hex
+  entryOf: (termId: Hex) => Hex | undefined
+  startsOn: ScheduleWitness
+  endsOn: ScheduleWitness
+}
+
+export type VotesPlan = {
+  multivault: Address
+  curveId: bigint
+  voices: VoiceVote[]
+  quest: QuestVoteArgs
+}
+
 /**
- * Builds the vote. `AllowedTargets` and `AllowedMethods` accept single-call
- * executions only, so the withdrawals and the stakes are two single executions, each redeeming the
- * same chain, in one `redeemDelegations` call: withdrawals first, as the
- * app's wallet transactions do, so a flip clears its old side before staking the new one.
+ * Every caveat of a chain with the args this execution needs: the quest, the
+ * entries and the schedule witnesses on each `QuestVoteEnforcer` link,
+ * nothing on an expiry. Args are not signed, so the delegations stay valid.
  */
-export function buildVoteCall(plan: VotePlan): WalletCall & { data: Hex } {
-  const { selfDelegation, multivault, wallet, curveId, redeems, deposits } = plan
-  const executions: Hex[] = []
-  if (redeems.length > 0) {
-    executions.push(
-      encodeSingleExecution({
-        target: multivault,
-        value: 0n,
-        callData: encodeFunctionData({
-          abi: multivaultV2Abi,
-          functionName: 'redeemBatch',
-          args: [
-            wallet,
-            redeems.map((r) => r.termId),
-            redeems.map(() => curveId),
-            redeems.map((r) => r.shares),
-            redeems.map((r) => r.minAssets),
-          ],
-        }),
-      }),
-    )
+function withArgs(chain: Delegation[], wallet: Address, termIds: Hex[], quest: QuestVoteArgs) {
+  return chain.map((link) => ({
+    ...link,
+    caveats: link.caveats.map((caveat) => {
+      if (isAddressEqual(caveat.enforcer, FRAMEWORK.enforcers.timestamp)) return { ...caveat, args: '0x' as Hex }
+      if (!isAddressEqual(quest.config.enforcer, caveat.enforcer)) {
+        throw new Error(`Caveat ${caveat.enforcer} needs args this vote cannot give: pass the quest of a QuestVoteEnforcer deployment`)
+      }
+      if (!isAddressEqual(decodeQuestVoteTerms(caveat.terms)?.wallet ?? zeroAddress, wallet)) {
+        throw new Error(`The chain's QuestVoteEnforcer does not name the voice's wallet ${wallet}`)
+      }
+      const entryIds = termIds.map((termId) => {
+        const entryId = quest.entryOf(termId)
+        if (!entryId) throw new Error(`No entry known behind term ${termId}`)
+        return entryId
+      })
+      return {
+        ...caveat,
+        args: encodeQuestVoteArgs({ questId: quest.questId, entryIds, startsOn: quest.startsOn, endsOn: quest.endsOn }),
+      }
+    }),
+  }))
+}
+
+/** The lowest `capPerQuest` the chain's links sign; null when none carries `QuestVoteEnforcer`. */
+export function chainCap(chain: readonly Delegation[], config: QuestVoteEnforcerConfig): bigint | null {
+  const caps = chain.flatMap((link) =>
+    link.caveats
+      .filter((c) => isAddressEqual(c.enforcer, config.enforcer))
+      .map((c) => decodeQuestVoteTerms(c.terms)?.capPerQuest ?? 0n),
+  )
+  return caps.length === 0 ? null : caps.reduce((low, cap) => (cap < low ? cap : low))
+}
+
+/**
+ * A carried voice is one deposit execution, at most the lowest cap of its
+ * chain (ADRs 0004, 0005), and shares no delegation with another voice of the
+ * call: the use flag of the first would refuse the second.
+ */
+function assertCarried(voice: VoiceVote, quest: QuestVoteArgs, used: Set<string>): void {
+  const cap = chainCap(voice.chain, quest.config)
+  if (cap !== null && stakeOf(voice.deposits) > cap) {
+    throw new Error(`A carried vote stays within its chain's cap per quest: voice of ${voice.wallet}`)
   }
-  if (deposits.length > 0) {
-    executions.push(
-      encodeSingleExecution({
-        target: multivault,
-        value: stakeOf(deposits),
-        callData: encodeFunctionData({
-          abi: multivaultV2Abi,
-          functionName: 'depositBatch',
-          args: [
-            wallet,
-            deposits.map((d) => d.termId),
-            deposits.map(() => curveId),
-            deposits.map((d) => d.assets),
-            deposits.map((d) => d.minShares),
-          ],
-        }),
-      }),
-    )
+  for (const link of voice.chain) {
+    const hash = getDelegationHashOffchain(link).toLowerCase()
+    if (used.has(hash)) throw new Error(`A delegation is used once per quest: ${hash} appears in two chains`)
+    used.add(hash)
+  }
+}
+
+/**
+ * Builds the delegate's vote for every voice it carries: one
+ * `redeemDelegations`, one chain per voice, each executing on its root voting
+ * account and crediting its root wallet. The delegate's own vote is not here:
+ * it goes from its wallet directly, as every owner's does (ADR 0012).
+ */
+export function buildVotesCall(plan: VotesPlan): WalletCall & { data: Hex } {
+  const { multivault, curveId, voices, quest } = plan
+  const redeemer = voices[0]?.chain[0]?.delegate
+  const contexts: Delegation[][] = []
+  const executions: Hex[] = []
+  const used = new Set<string>()
+  for (const voice of voices) {
+    if (voice.chain.length === 0) throw new Error('A voice needs a delegation chain')
+    if (!redeemer || !isAddressEqual(voice.chain[0].delegate, redeemer)) {
+      throw new Error('Every chain of one vote must be redeemed by the same wallet')
+    }
+    if (isAddressEqual(voice.wallet, redeemer)) {
+      throw new Error('A wallet votes its own voice directly, not through its voting account (ADR 0012)')
+    }
+    if (voice.deposits.length === 0) continue
+    assertCarried(voice, quest, used)
+    const termIds = voice.deposits.map((d) => d.termId)
+    contexts.push(withArgs(voice.chain, voice.wallet, termIds, quest))
+    executions.push(depositExecution({ multivault, curveId }, voice))
   }
   if (executions.length === 0) throw new Error('Nothing to vote')
 
-  const contexts = encodePermissionContexts(executions.map(() => [selfDelegation]))
   return {
     to: FRAMEWORK.delegationManager,
     value: 0n,
     data: encodeFunctionData({
       abi: delegationManagerAbi,
       functionName: 'redeemDelegations',
-      args: [contexts, executions.map(() => ExecutionMode.SingleDefault), executions],
+      args: [encodePermissionContexts(contexts), executions.map(() => ExecutionMode.SingleDefault), executions],
     }),
   }
 }
-
-/**
- * Revert reasons a vote can meet: enforcers revert with `Error(string)`, the
- * DelegationManager and the voting account with custom errors (v1.3.0), the
- * MultiVault with `MultiVault_SenderNotApproved` when the approval is missing
- * (selector 0xd76f6ff8, seen on the fork).
- */
-const revertAbi = parseAbi([
-  'error MultiVault_SenderNotApproved()',
-  'error Error(string reason)',
-  'error CannotUseADisabledDelegation()',
-  'error InvalidAuthority()',
-  'error InvalidDelegate()',
-  'error InvalidDelegator()',
-  'error InvalidEOASignature()',
-  'error InvalidERC1271Signature()',
-  'error EmptySignature()',
-  'error BatchDataLengthMismatch()',
-  'error NotDelegationManager()',
-  'error UnsupportedCallType(bytes1 callType)',
-  'error UnsupportedExecType(bytes1 execType)',
-])
 
 /** First revert payload in a viem error chain. */
 function revertData(error: unknown): Hex | null {
@@ -197,44 +189,38 @@ function revertData(error: unknown): Hex | null {
   return null
 }
 
-/** A readable reason for a failed call: the decoded revert, else viem's message. */
-function revertReason(error: unknown): string {
-  const data = revertData(error)
-  if (data) {
-    try {
-      const decoded = decodeErrorResult({ abi: revertAbi, data })
-      if (decoded.errorName === 'Error') return String(decoded.args?.[0] ?? '')
-      return decoded.args?.length ? `${decoded.errorName}(${decoded.args.join(', ')})` : decoded.errorName
-    } catch {
-      return `Reverted with ${data.slice(0, 10)}`
-    }
-  }
-  if (error instanceof BaseError) return error.shortMessage
-  return error instanceof Error ? error.message.split('\n')[0] : String(error)
+/**
+ * A refusal: `reason` is the decoded revert, for logs and tests; `message`
+ * the cause the user reads (`revert-messages.ts`), the reason itself when it
+ * speaks for itself.
+ */
+export type Preflight = { ok: true } | { ok: false; reason: string; message: string }
+
+/** The refusal a revert payload stands for. */
+export function refusal(data: Hex): Preflight & { ok: false } {
+  const reason = decodeRevert(data)
+  return { ok: false, reason, message: revertMessage(data) ?? reason }
 }
 
-export type Preflight = { ok: true } | { ok: false; reason: string }
+/** The refusal of a failed call: its decoded revert, else viem's message. */
+function failedCall(error: unknown): Preflight & { ok: false } {
+  const data = revertData(error)
+  if (data) return refusal(data)
+  const reason =
+    error instanceof BaseError ? error.shortMessage : error instanceof Error ? error.message.split('\n')[0] : String(error)
+  return { ok: false, reason, message: reason }
+}
 
 /**
- * Simulates the vote with `eth_call` from the wallet: signature checks and
+ * Simulates a call with `eth_call` from the wallet: signature checks and
  * every enforcer run, nothing is spent, and a revert comes back with its
  * reason before the wallet is asked to sign.
  */
-export async function preflightCall(client: PublicClient, wallet: Address, call: WalletCall): Promise<Preflight> {
+export async function preflightCall(client: Pick<PublicClient, 'call'>, wallet: Address, call: WalletCall): Promise<Preflight> {
   try {
     await client.call({ account: wallet, to: call.to, data: call.data, value: call.value })
     return { ok: true }
   } catch (error) {
-    return { ok: false, reason: revertReason(error) }
+    return failedCall(error)
   }
-}
-
-export type FundsCheck = { ok: true } | { ok: false; missing: bigint }
-
-/**
- * Whether the voting account holds `stake`. The self-delegation carries no
- * spending cap (ADR 0003), so its balance is the only bound.
- */
-export function checkVoteFunds({ balance, stake }: { balance: bigint; stake: bigint }): FundsCheck {
-  return stake > balance ? { ok: false, missing: stake - balance } : { ok: true }
 }

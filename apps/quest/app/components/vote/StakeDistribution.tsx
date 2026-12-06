@@ -4,10 +4,7 @@ import { ClaimPosition, toast } from '@0xintuition/buildproof_ui'
 
 import { CURRENCY_SYMBOL } from '@consts/general'
 import { useAuth } from '@lib/hooks/useAuth'
-import { questVoteGate } from '@lib/delegation/voting-account'
-import type { useVotingAccount } from '@lib/hooks/useVotingAccount'
 import {
-  INTUITION,
   sharesOf,
   useMultivault,
   useProtocolConfig,
@@ -35,7 +32,6 @@ import {
 } from './PendingOperationsPanel'
 import { sortItems } from './sortItems'
 import type { VoteItem } from './types'
-import { VOTING_ACCOUNT_SETUP_ID } from './VotingAccountSetup'
 import { VotingPageView } from './VotingPageView'
 
 /** Per-claim figures shown instead of the global ones (e.g. members only). */
@@ -67,13 +63,6 @@ interface VotingPageProps {
   }
   /** shared-claim line above the list (default: quest entries) */
   claimHint?: { noun: string; stakes: string }
-  /**
-   * The wallet's voting account (quest votes, spec/plan/quest-delegation.md). When given, it is
-   * the only way to vote: the whole split goes through it in one transaction,
-   * and until it is ready the button sends the user to its setup (ADR 0003).
-   * Without it, the screen votes directly from the wallet as before.
-   */
-  votingAccount?: ReturnType<typeof useVotingAccount>
 }
 
 /** User's position on a triple, valued in assets (wei) via the share price. */
@@ -103,7 +92,6 @@ export const StakeDistribution = ({
   userAddress,
   ranking,
   claimHint,
-  votingAccount,
 }: VotingPageProps) => {
   const [selectedTab, setSelectedTab] = useState('voting')
   const [currentPage, setCurrentPage] = useState(1)
@@ -476,36 +464,15 @@ export const StakeDistribution = ({
   const [syncing, setSyncing] = useState(false)
   const hasChangesRef = useRef(hasChanges)
   hasChangesRef.current = hasChanges
-  // Quest votes: no vote without a ready voting account (ADR 0003). The gate
-  // reads the voting account's own wallet and status, not the app login's.
-  const gate = votingAccount ? questVoteGate(votingAccount.status) : null
   // Not connected: the button opens the wallet modal instead of submitting.
-  const needsWallet = !authenticated || !userAddress || gate?.kind === 'connect'
-  // a retry of the voting account read is running
-  const [retrying, setRetrying] = useState(false)
-  const canSubmit = needsWallet || gate?.kind === 'setup' || (gate?.kind === 'unavailable' && gate.canRetry && !retrying)
+  const needsWallet = !authenticated || !userAddress
+  const canSubmit = needsWallet
     ? true
-    : gate?.kind === 'unavailable'
-      ? false
-    : gate?.kind === 'loading'
-      ? false
-      : hasChanges && totalAbsoluteValue <= 100 && !isPending && !running && !syncing
+    : hasChanges && totalAbsoluteValue <= 100 && !isPending && !running && !syncing
   const hasPositions = data.some((item) => !!item.userShares)
-
-  // after a retry that failed again, focus the error line so it is announced again
-  const [retried, setRetried] = useState(false)
-  useEffect(() => {
-    if (!retried) return
-    setRetried(false)
-    if (gate?.kind === 'unavailable') document.getElementById(VOTING_ACCOUNT_SETUP_ID)?.focus()
-  }, [retried, gate?.kind])
 
   const submitLabel = (() => {
     if (needsWallet) return 'Connect wallet to vote'
-    if (gate?.kind === 'loading') return 'Loading your voting account…'
-    if (gate?.kind === 'unavailable' && !gate.canRetry) return `No connection to ${INTUITION.chain.name}`
-    if (gate?.kind === 'unavailable') return retrying ? 'Reading your voting account…' : 'Voting account unreadable: retry'
-    if (gate?.kind === 'setup') return 'Set up your voting account to vote'
     if (syncing) return 'Syncing your new positions…'
     if (totalAbsoluteValue > 100) return `${totalAbsoluteValue}% allocated (max 100%)`
     if (!hasChanges) return 'No changes to submit'
@@ -528,24 +495,6 @@ export const StakeDistribution = ({
       login()
       return
     }
-    if (gate?.kind === 'unavailable') {
-      if (!gate.canRetry || !votingAccount || retrying) return
-      setRetrying(true)
-      try {
-        await votingAccount.refresh()
-      } finally {
-        setRetrying(false)
-        setRetried(true)
-      }
-      return
-    }
-    if (gate && gate.kind !== 'vote') {
-      // send the user to the setup card above the list
-      const setup = document.getElementById(VOTING_ACCOUNT_SETUP_ID)
-      setup?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      setup?.focus({ preventScroll: true })
-      return
-    }
     if (!userAddress || !hasChanges || running) return
     if (plan.skipped.length > 0) {
       toast.warning(`Skipped: ${plan.skipped.join(', ')}`)
@@ -553,21 +502,8 @@ export const StakeDistribution = ({
 
     // Snapshot the plan: positions refetch while this runs.
     const snapshot = plan
-    // Quest vote: one transaction through the voting account (ADR 0003).
-    const viaVotingAccount = gate?.kind === 'vote'
     const steps: OpStep[] = []
-    if (viaVotingAccount) {
-      steps.push({
-        key: 'vote',
-        title: 'Vote through your voting account (one transaction)',
-        lines: [
-          ...snapshot.redeems.map((r) => ({ label: r.label, ...r.line })),
-          ...snapshot.deposits.map((d) => ({ label: d.label, ...d.line })),
-        ],
-        status: 'queued',
-      })
-    }
-    if (!viaVotingAccount && snapshot.redeems.length > 0) {
+    if (snapshot.redeems.length > 0) {
       steps.push({
         key: 'withdraw',
         title: `Withdraw from ${snapshot.redeems.length} claim${snapshot.redeems.length > 1 ? 's' : ''}`,
@@ -575,7 +511,7 @@ export const StakeDistribution = ({
         status: 'queued',
       })
     }
-    if (!viaVotingAccount && snapshot.deposits.length > 0) {
+    if (snapshot.deposits.length > 0) {
       steps.push({
         key: 'deposit',
         title: `Stake on ${snapshot.deposits.length} claim${snapshot.deposits.length > 1 ? 's' : ''}`,
@@ -595,22 +531,8 @@ export const StakeDistribution = ({
     let current: OpStep['key'] | null = null
     const hashes: string[] = []
     try {
-      if (viaVotingAccount && votingAccount) {
-        // withdrawals and stakes together, withdrawals first, in one redeemDelegations
-        current = 'vote'
-        patch('vote', { status: 'signing' })
-        const { hash } = await votingAccount.vote(
-          {
-            redeems: snapshot.redeems.map(({ termId, shares }) => ({ termId, shares })),
-            deposits: snapshot.deposits.map(({ termId, assets }) => ({ termId, assets })),
-          },
-          { onSubmitted: (h) => patch('vote', { status: 'confirming', hash: h }) },
-        )
-        patch('vote', { status: 'done', hash })
-        hashes.push(hash)
-      }
       // 1) withdrawals first: frees funds and clears the old side of a flip
-      if (!viaVotingAccount && snapshot.redeems.length > 0) {
+      if (snapshot.redeems.length > 0) {
         current = 'withdraw'
         patch('withdraw', { status: 'signing' })
         const { hash } = await redeemBatch(
@@ -622,7 +544,7 @@ export const StakeDistribution = ({
         hashes.push(hash)
       }
       // 2) then the new / increased votes
-      if (!viaVotingAccount && snapshot.deposits.length > 0) {
+      if (snapshot.deposits.length > 0) {
         current = 'deposit'
         patch('deposit', { status: 'signing' })
         const { hash } = await depositBatch(

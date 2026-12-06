@@ -6,6 +6,7 @@ import {
   parseTimestampAtomText,
   planDateSchedule,
   resolveQuestSchedule,
+  scheduleWitnessCandidates,
   timestampAtomText,
   type ScheduleTriple,
   utcDayEnd,
@@ -353,5 +354,54 @@ describe('findHeldScheduleTriples', () => {
       predicateIds: [STARTS_ON],
       admin: SCHEDULER,
     })).rejects.toThrow()
+  })
+})
+
+describe('scheduleWitnessCandidates: who holds which timestamp, for the enforcer\'s args (ADRs 0002, 0008)', () => {
+  const ADMIN_1 = '0x1111111111111111111111111111111111111111'
+  const ADMIN_2 = '0x2222222222222222222222222222222222222222'
+  const STRANGER = '0x3333333333333333333333333333333333333333'
+  const opts = { admins: [ADMIN_1, ADMIN_2.toUpperCase().replace('0X', '0x')], startsOn: 'starts_on', endsOn: 'ends_on' }
+  const triple = (predicate: string, data: string | null, positions: Array<[string, string]>): ScheduleTriple => ({
+    creator_id: STRANGER,
+    predicate: { label: predicate },
+    object: { label: data, data },
+    positions: positions.map(([account_id, shares]) => ({ account_id, shares })),
+  })
+
+  it('lists each admin holding shares on a timestamp schedule triple, latest instant first', () => {
+    const candidates = scheduleWitnessCandidates(
+      [
+        triple('starts_on', '1796688000', [[ADMIN_1, '1000']]),
+        triple('starts_on', '1796774400', [[ADMIN_2, '5'], [ADMIN_1, '7']]),
+        triple('ends_on', '1797292799', [[ADMIN_1, '1']]),
+      ],
+      opts,
+    )
+    expect(candidates.startsOn).toEqual([
+      { timestamp: '1796774400', admin: getAddress(ADMIN_2), seconds: 1796774400 },
+      { timestamp: '1796774400', admin: getAddress(ADMIN_1), seconds: 1796774400 },
+      { timestamp: '1796688000', admin: getAddress(ADMIN_1), seconds: 1796688000 },
+    ])
+    expect(candidates.endsOn).toEqual([{ timestamp: '1797292799', admin: getAddress(ADMIN_1), seconds: 1797292799 }])
+  })
+
+  it('keeps the atom text verbatim: a leading zero is another atom on chain', () => {
+    const { startsOn } = scheduleWitnessCandidates([triple('starts_on', '01796688000', [[ADMIN_1, '1']])], opts)
+    expect(startsOn[0].timestamp).toBe('01796688000')
+  })
+
+  it('skips IPFS dates, empty positions, non-admins and other predicates', () => {
+    const candidates = scheduleWitnessCandidates(
+      [
+        triple('starts_on', 'ipfs://bafkreiexample', [[ADMIN_1, '1']]),
+        triple('starts_on', '1796688000', [[ADMIN_1, '0'], [STRANGER, '9']]),
+        triple('total cash prize', '1796688000', [[ADMIN_1, '1']]),
+        triple('ends_on', null, [[ADMIN_1, '1']]),
+      ],
+      opts,
+    )
+    expect(candidates).toEqual({ startsOn: [], endsOn: [] })
+    expect(scheduleWitnessCandidates(null, opts)).toEqual({ startsOn: [], endsOn: [] })
   })
 })

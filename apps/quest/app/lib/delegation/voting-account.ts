@@ -1,37 +1,39 @@
-import { Implementation } from '@metamask/smart-accounts-kit'
-import { getCounterfactualAccountData } from '@metamask/smart-accounts-kit/utils'
-import {
-  encodeFunctionData,
-  parseAbiItem,
-  parseEther,
-  type Address,
-  type Hex,
-  type PublicClient,
-} from 'viem'
+import { ExecutionMode, Implementation } from '@metamask/smart-accounts-kit'
+import { encodeSingleExecution, getCounterfactualAccountData } from '@metamask/smart-accounts-kit/utils'
+import { encodeFunctionData, parseAbiItem, type Address, type Hex, type PublicClient } from 'viem'
+import type { UserOperation } from 'viem/account-abstraction'
 
 import { multivaultV2Abi } from '../intuition/abi'
+import { accountAbi, buildAccountUserOp } from './account-operation'
 import { FRAMEWORK, votingEnvironment } from './framework'
 
 /**
- * The voting account: a HybridDeleGator owned by the wallet, holding the TRUST
- * it votes with and depositing in the wallet's name (spec/plan/quest-delegation.md, ADR 0003).
+ * The voting account: a HybridDeleGator owned by the wallet, for delegations
+ * only (spec/plan/quest-delegation.md, ADR 0012). It holds the TRUST the
+ * wallet budgets for its delegates and deposits it in the wallet's name when a
+ * delegate votes. The wallet votes its own voice directly, as before.
  *
- * Every write here is built as a plain call for the wallet itself to send: no
- * bundler, no user operation, no second key (ADR 0003).
+ * Setup, top-up and approval are plain calls the wallet sends; sending the
+ * budget back is the account's own user operation, signed and sent by the
+ * wallet (`account-operation.ts`).
  */
 
 /** A call the connected wallet sends as an ordinary transaction. */
 export type WalletCall = { to: Address; data?: Hex; value: bigint }
 
-/** MultiVault v1.1.0 approval type: DEPOSIT | REDEMPTION. */
-export const APPROVAL_BOTH = 3
+/**
+ * MultiVault v1.1.0 approval type DEPOSIT (NONE 0, DEPOSIT 1, REDEMPTION 2,
+ * BOTH 3): the account deposits for the wallet and cannot redeem its shares
+ * (`MultiVault_RedeemerNotApproved`), ADR 0012.
+ */
+export const APPROVAL_DEPOSIT = 1
 
-/** Onboarding funds at least this much; below it the app warns (spec/plan/quest-delegation.md step 2). */
-export const LOW_BALANCE = parseEther('1')
+const APPROVAL_NAMES = ['none', 'deposit', 'redemption', 'both'] as const
+export type Approval = (typeof APPROVAL_NAMES)[number]
 
 /**
  * One voting account per wallet: the deploy salt is fixed, so the address
- * follows from the owner alone and can be recomputed anywhere (ADR 0003).
+ * follows from the owner alone and can be recomputed anywhere (ADR 0012).
  */
 const DEPLOY_SALT: Hex = '0x'
 
@@ -61,23 +63,44 @@ export function buildDeployCall(account: VotingAccount): WalletCall & { data: He
   return { to: FRAMEWORK.simpleFactory, data: account.factoryData, value: 0n }
 }
 
-/** Moves TRUST from the wallet to its voting account. */
+/** Funds or tops up the delegation budget: TRUST from the wallet to its voting account. */
 export function buildFundCall(votingAccount: Address, amount: bigint): WalletCall {
   if (amount <= 0n) throw new Error('The funding amount must be positive')
   return { to: votingAccount, value: amount }
 }
 
-/** `approve(votingAccount, BOTH)`, sent by the wallet: the receiver approves its sender. */
+/** `approve(votingAccount, DEPOSIT)`, sent by the wallet: the receiver approves its sender. */
 export function buildApproveCall(multivault: Address, votingAccount: Address): WalletCall & { data: Hex } {
   return {
     to: multivault,
     data: encodeFunctionData({
       abi: multivaultV2Abi,
       functionName: 'approve',
-      args: [votingAccount, APPROVAL_BOTH],
+      args: [votingAccount, APPROVAL_DEPOSIT],
     }),
     value: 0n,
   }
+}
+
+/** Call gas for one native transfer from the account to its owner's wallet. */
+const WITHDRAW_CALL_GAS = 100_000n
+
+/**
+ * The unsigned user operation by which the voting account sends `amount` of
+ * its budget back to the wallet: one `execute` of a plain value transfer. The
+ * wallet signs it (`signAccountUserOp`) and sends it (`buildHandleOpsCall`).
+ */
+export async function buildWithdrawBudgetUserOp(
+  client: Pick<PublicClient, 'readContract'>,
+  { chainId, votingAccount, wallet, amount }: { chainId: number; votingAccount: Address; wallet: Address; amount: bigint },
+): Promise<UserOperation<'0.7'>> {
+  if (amount <= 0n) throw new Error('The amount to withdraw must be positive')
+  const callData = encodeFunctionData({
+    abi: accountAbi,
+    functionName: 'execute',
+    args: [ExecutionMode.SingleDefault, encodeSingleExecution({ target: wallet, value: amount, callData: '0x' })],
+  })
+  return buildAccountUserOp(client, { chainId, votingAccount, callData, callGasLimit: WITHDRAW_CALL_GAS })
 }
 
 const APPROVAL_EVENT = parseAbiItem(
@@ -86,107 +109,24 @@ const APPROVAL_EVENT = parseAbiItem(
 
 export type VotingAccountState = {
   deployed: boolean
+  /** The delegation budget. */
   balance: bigint
-  /** Holds at least 1 TRUST. */
-  funded: boolean
-  /** Below 1 TRUST: the app warns. */
-  lowBalance: boolean
-  /** The wallet's latest approval of the voting account is BOTH. */
-  approved: boolean
+  /** The wallet's latest approval of the voting account. */
+  approval: Approval
 }
 
-export type OnboardingStep = 'deploy' | 'fund' | 'approve' | 'sign' | 'ready'
+export type SetupStep = 'deploy' | 'approve' | 'fund' | 'ready'
 
 /**
- * The next onboarding step (spec/plan/quest-delegation.md steps 1-4). Funding to 1 TRUST is a
- * step only before the self-delegation exists; afterwards a low balance is a
- * warning, since every vote spends from it.
+ * The next step before the wallet can delegate (ADR 0012): deploy, approve
+ * for deposits only (an account approved for BOTH by step 1 approves again),
+ * fund the budget.
  */
-export function onboardingStep(state: VotingAccountState, hasSelfDelegation: boolean): OnboardingStep {
+export function setupStep(state: VotingAccountState): SetupStep {
   if (!state.deployed) return 'deploy'
-  if (!hasSelfDelegation && !state.funded) return 'fund'
-  if (!state.approved) return 'approve'
-  if (!hasSelfDelegation) return 'sign'
+  if (state.approval !== 'deposit') return 'approve'
+  if (state.balance === 0n) return 'fund'
   return 'ready'
-}
-
-/**
- * Where the read of the connected wallet's voting account stands. It is the
- * one source the setup card and the quest vote gate both read, so they agree
- * on the wallet: the wallet connection's account, not the app login's.
- */
-export type VotingAccountStatus =
-  | { kind: 'no-wallet' }
-  | { kind: 'no-client' }
-  | { kind: 'loading' }
-  | { kind: 'failed'; message: string }
-  | { kind: 'read'; step: OnboardingStep }
-
-export function votingAccountStatus({
-  wallet,
-  hasClient,
-  isLoading,
-  error,
-  step,
-}: {
-  /** The wallet connection's account. */
-  wallet: Address | undefined
-  /** A public client for the Intuition chain exists. */
-  hasClient: boolean
-  isLoading: boolean
-  error: unknown
-  /** Set once the read succeeded. */
-  step: OnboardingStep | undefined
-}): VotingAccountStatus {
-  if (!wallet) return { kind: 'no-wallet' }
-  if (!hasClient) return { kind: 'no-client' }
-  if (isLoading) return { kind: 'loading' }
-  if (error) {
-    const text = error instanceof Error ? error.message : String(error)
-    return { kind: 'failed', message: text.split('\n')[0] }
-  }
-  if (!step) return { kind: 'failed', message: 'The read did not complete' }
-  return { kind: 'read', step }
-}
-
-/** The sentence the setup card shows when the voting account cannot be read. */
-export function votingAccountReadError(
-  status: Extract<VotingAccountStatus, { kind: 'failed' | 'no-client' }>,
-  chain: { name: string; id: number },
-): string {
-  const lead = 'Your voting account couldn’t be read:'
-  if (status.kind === 'no-client') return `${lead} no connection to ${chain.name} (chain ${chain.id}).`
-  const cause = status.message.replace(/\.+$/, '')
-  return `${lead} ${cause}. Retry from the vote button.`
-}
-
-export type QuestVoteGate =
-  | { kind: 'connect' }
-  | { kind: 'loading' }
-  /** `canRetry` is false when no client exists: a refetch could not run. */
-  | { kind: 'unavailable'; canRetry: boolean }
-  | { kind: 'setup'; step: Exclude<OnboardingStep, 'ready'> }
-  | { kind: 'vote' }
-
-/**
- * Whether a quest vote may be sent. The voting account is mandatory on a
- * quest (ADR 0003): there is no direct vote from the wallet, so anything short
- * of a ready voting account sends the user to its setup, a retry or the
- * wallet connection.
- */
-export function questVoteGate(status: VotingAccountStatus): QuestVoteGate {
-  switch (status.kind) {
-    case 'no-wallet':
-      return { kind: 'connect' }
-    case 'loading':
-      return { kind: 'loading' }
-    case 'no-client':
-      return { kind: 'unavailable', canRetry: false }
-    case 'failed':
-      return { kind: 'unavailable', canRetry: true }
-    case 'read':
-      return status.step === 'ready' ? { kind: 'vote' } : { kind: 'setup', step: status.step }
-  }
 }
 
 /**
@@ -218,8 +158,6 @@ export async function readVotingAccountState(
   return {
     deployed: !!code && code !== '0x',
     balance,
-    funded: balance >= LOW_BALANCE,
-    lowBalance: balance < LOW_BALANCE,
-    approved: latest?.args.approvalType === APPROVAL_BOTH,
+    approval: APPROVAL_NAMES[latest?.args.approvalType ?? 0] ?? 'none',
   }
 }

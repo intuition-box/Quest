@@ -13,7 +13,7 @@ import { intuitionMainnet, intuitionTestnet } from '../intuition/network'
  * The Smart Accounts Kit ships no deployment map for 13579 or 1155. The
  * framework is CREATE2-deployed, so its chain-1 v1.3.0 environment carries the
  * same addresses; each one used here was checked with `cast code` on both
- * chains (ADR 0003).
+ * chains (ADR 0012).
  */
 const FRAMEWORK_VERSION = '1.3.0'
 const VERIFIED_CHAINS: readonly number[] = [intuitionTestnet.id, intuitionMainnet.id]
@@ -40,15 +40,16 @@ export const FRAMEWORK: {
   hybridDeleGatorImpl: Address
   simpleFactory: Address
   entryPoint: Address
-  enforcers: { allowedTargets: Address; allowedMethods: Address; nativeTokenTransferAmount: Address }
+  enforcers: {
+    /** A delegation's expiry (ADR 0012). */
+    timestamp: Address
+  }
 } = {
   delegationManager: canonical.DelegationManager,
   hybridDeleGatorImpl: canonical.implementations.HybridDeleGatorImpl,
   simpleFactory: canonical.SimpleFactory,
   entryPoint: canonical.EntryPoint,
   enforcers: {
-    allowedTargets: canonical.caveatEnforcers.AllowedTargetsEnforcer,
-    allowedMethods: canonical.caveatEnforcers.AllowedMethodsEnforcer,
-    nativeTokenTransferAmount: canonical.caveatEnforcers.NativeTokenTransferAmountEnforcer,
+    timestamp: canonical.caveatEnforcers.TimestampEnforcer,
   },
 }
