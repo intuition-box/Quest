@@ -29,7 +29,7 @@ function PassOn({ owner, plan, run }: { owner: Address; plan: RelayChanges | nul
         className={pillCls}
         disabled={state.kind === 'busy'}
         onClick={() => start(run)}
-        aria-label={`Pass on ${owner}’s voice to my delegates`}
+        aria-label={state.kind === 'busy' ? undefined : `Pass on to my delegates: ${owner}’s voice`}
       >
         {state.kind === 'busy' ? 'Confirm in your wallet…' : 'Pass on to my delegates'}
       </button>
