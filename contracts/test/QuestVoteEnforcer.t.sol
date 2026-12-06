@@ -443,15 +443,64 @@ contract QuestVoteEnforcerTest is Test {
         enforcer.parseTimestamp(data);
     }
 
-    /// Any byte outside '0'-'9', anywhere in an otherwise valid text, is refused.
-    function testFuzz_RevertWhen_TimestampHasANonDigit(uint8 position, bytes1 bad) public {
-        vm.assume(uint8(bad) < 0x30 || uint8(bad) > 0x39);
+    /// Any byte outside '0'-'9', anywhere in an otherwise valid text, is refused. The bad byte
+    /// is drawn from the 246 non-digits directly (no `assume`).
+    function testFuzz_RevertWhen_TimestampHasANonDigit(uint8 position, uint8 badSeed) public {
+        uint256 index = bound(badSeed, 0, 245);
+        bytes1 bad = bytes1(uint8(index < 0x30 ? index : index + 10));
         bytes memory data = bytes("1765152000");
         data[bound(position, 0, data.length - 1)] = bad;
         vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.InvalidTimestamp.selector, data));
         enforcer.parseTimestamp(data);
     }
 
+    /// Exhaustive: each of the 246 non-digit bytes is refused, alone and after a valid digit.
+    function test_ParseTimestamp_RejectsEachOfThe246NonDigits() public {
+        uint256 rejected;
+        for (uint256 b; b < 256; ++b) {
+            if (b >= 0x30 && b <= 0x39) continue;
+            bytes memory alone = abi.encodePacked(bytes1(uint8(b)));
+            bytes memory trailing = abi.encodePacked("1", bytes1(uint8(b)));
+            vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.InvalidTimestamp.selector, alone));
+            enforcer.parseTimestamp(alone);
+            vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.InvalidTimestamp.selector, trailing));
+            enforcer.parseTimestamp(trailing);
+            ++rejected;
+        }
+        assertEq(rejected, 246);
+    }
+
+    /// Oracle: every string of 1 to 12 digits, leading zeros included, parses to what Foundry's
+    /// independent decimal parser (`vm.parseUint`) reads, and stays below 10^length (the
+    /// overflow bound: at most 10^12 - 1).
+    function testFuzz_ParseTimestamp_MatchesTheDecimalOracle(uint256 lengthSeed, uint256 digitsSeed) public view {
+        uint256 length = bound(lengthSeed, 1, 12);
+        bytes memory data = new bytes(length);
+        for (uint256 i; i < length; ++i) {
+            data[i] = bytes1(uint8(0x30 + uint256(keccak256(abi.encode(digitsSeed, i))) % 10));
+        }
+        uint256 parsed = enforcer.parseTimestamp(data);
+        assertEq(parsed, vm.parseUint(string(data)), "differs from the oracle");
+        assertLt(parsed, 10 ** length, "above the length bound");
+    }
+
+    /// Totality on arbitrary bytes: the parser either returns the oracle's value for a 1-12
+    /// digit text, or reverts with exactly `InvalidTimestamp(data)`; never another error.
+    function testFuzz_ParseTimestamp_IsTotalOnArbitraryBytes(bytes memory data) public view {
+        bool wellFormed = data.length >= 1 && data.length <= 12;
+        for (uint256 i; wellFormed && i < data.length; ++i) {
+            wellFormed = data[i] >= 0x30 && data[i] <= 0x39;
+        }
+        try enforcer.parseTimestamp(data) returns (uint256 parsed) {
+            assertTrue(wellFormed, "accepted a malformed text");
+            assertEq(parsed, vm.parseUint(string(data)));
+        } catch (bytes memory reason) {
+            assertFalse(wellFormed, "refused a well-formed text");
+            assertEq(reason, abi.encodeWithSelector(QuestVoteEnforcer.InvalidTimestamp.selector, data));
+        }
+    }
+
+    /// Any all-digit text longer than 12 bytes is refused: the length bound, not the digit check.
     function testFuzz_RevertWhen_TimestampIsLongerThanTheBound(uint256 extra) public {
         uint256 length = bound(extra, 13, 80);
         bytes memory data = new bytes(length);
@@ -892,6 +941,84 @@ contract QuestVoteEnforcerTest is Test {
         }
         _hook(_terms(), args, exec, delegate);
         assertEq(enforcer.isUsed(manager, HASH, quest), inside);
+    }
+
+    ////////////////////////////// Window properties //////////////////////////////
+
+    /// Distinct delegation hash per probe, so a probe never meets an earlier probe's use flag.
+    uint256 internal _windowCalls;
+
+    /// Schedules a fresh quest of the collection with `[start, end]` held by the admin.
+    function _freshQuest(uint256 start, uint256 end) internal returns (bytes32 q, bytes32 term) {
+        q = keccak256(abi.encode("window quest", start, end));
+        vault.setTermCreated(vault.calculateTripleId(q, bestOf, collection), true);
+        term = vault.calculateTripleId(entryA, bestOf, q);
+        _schedule(q, start, end, admin);
+    }
+
+    /// Runs one delegated deposit at `t` under a fresh delegation hash. True when accepted; any
+    /// refusal must be exactly the window error (never a panic or another check).
+    function _accepts(bytes32 q, bytes32 term, uint256 start, uint256 end, uint256 t) internal returns (bool) {
+        vm.warp(t);
+        bytes memory args = _argsFull(q, _one(entryA), _witness(start, admin), _witness(end, admin));
+        bytes memory exec = _deposit(wallet, term, STAKE);
+        bytes32 hash = keccak256(abi.encode("window hash", ++_windowCalls));
+        vm.prank(manager);
+        try enforcer.beforeHook(_terms(), args, singleMode, exec, hash, address(0), delegate) {
+            return true;
+        } catch (bytes memory reason) {
+            assertEq(
+                reason, abi.encodeWithSelector(QuestVoteEnforcer.OutsideDelegationWindow.selector, q, start, end, t)
+            );
+            return false;
+        }
+    }
+
+    /// For any schedule (empty windows and ends earlier than DELEGATE_CLOSES included) and any
+    /// time, a delegate is accepted exactly when `start + DELEGATE_OPENS <= t <= end - DELEGATE_CLOSES`
+    /// (ADR 0005), written here with the subtraction moved, on purpose, to the other side.
+    function testFuzz_Window_AcceptsExactlyTheSpecInterval(uint256 start, uint256 duration, uint256 t) public {
+        start = bound(start, 0, 99_999_999_999);
+        uint256 end = start + bound(duration, 0, 60 days);
+        t = bound(t, start > 5 days ? start - 5 days : 0, end + 5 days);
+        (bytes32 q, bytes32 term) = _freshQuest(start, end);
+        bool inside = t >= start + OPENS && (end >= CLOSES && t <= end - CLOSES);
+        assertEq(_accepts(q, term, start, end, t), inside);
+    }
+
+    /// No off-by-one at either edge: for any schedule with a non-empty window, the opening and the
+    /// closing second are accepted and the seconds just outside are refused.
+    function testFuzz_Window_BothEdgesAreInclusive(uint256 start, uint256 duration) public {
+        start = bound(start, 1, 99_999_999_999);
+        uint256 end = start + OPENS + CLOSES + bound(duration, 0, 60 days);
+        (bytes32 q, bytes32 term) = _freshQuest(start, end);
+        assertFalse(_accepts(q, term, start, end, start + OPENS - 1), "accepted before the opening");
+        assertTrue(_accepts(q, term, start, end, start + OPENS), "refused the opening second");
+        assertTrue(_accepts(q, term, start, end, end - CLOSES), "refused the closing second");
+        assertFalse(_accepts(q, term, start, end, end - CLOSES + 1), "accepted after the closing");
+    }
+
+    /// The accepted times form one interval: between two accepted times, every time is accepted
+    /// (the edges are monotonic: no hole, no second window).
+    function testFuzz_Window_IsAnInterval(uint256 a, uint256 b, uint256 c) public {
+        (bytes32 q, bytes32 term) = _freshQuest(START, END);
+        uint256 lo = bound(a, START - 1 days, END + 1 days);
+        uint256 hi = bound(b, lo, END + 1 days);
+        uint256 mid = bound(c, lo, hi);
+        bool loIn = _accepts(q, term, START, END, lo);
+        bool hiIn = _accepts(q, term, START, END, hi);
+        bool midIn = _accepts(q, term, START, END, mid);
+        if (loIn && hiIn) assertTrue(midIn, "hole inside the window");
+    }
+
+    /// Translation: moving the whole schedule later by `shift` moves the accepted times by
+    /// exactly `shift` (each edge follows its own date, monotonically).
+    function testFuzz_Window_MovesWithTheSchedule(uint256 shift, uint256 t) public {
+        shift = bound(shift, 1, 10 days);
+        t = bound(t, START - 1 days, END + 1 days);
+        (bytes32 q1, bytes32 term1) = _freshQuest(START, END);
+        (bytes32 q2, bytes32 term2) = _freshQuest(START + shift, END + shift);
+        assertEq(_accepts(q2, term2, START + shift, END + shift, t + shift), _accepts(q1, term1, START, END, t));
     }
 
     ////////////////////////////// Check 5: once per quest (ADR 0004, 0012) //////////////////////////////
