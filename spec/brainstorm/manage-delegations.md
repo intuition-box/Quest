@@ -53,7 +53,7 @@ per delegate, percentage and TRUST per quest).
 5. Delegations to different delegates are independent: one delegate's cast never blocks
    another's. Only a relay chain shares a use: in A → B → C, once C casts A's voice on a quest, B
    cannot, and the reverse. Delegates of one owner share its voting account's balance.
-
-## Open points [DRAFT - input wanted]
-
-1. Can a wallet receive voices without any opt-in, or does it see an inbox of voices it carries?
+6. The page has two sections: "My delegates" (the delegations I give, with their relays) and
+   "Voices I carry" (delegations and relays I received: owner, domain, cap per quest, budget
+   left). Receiving needs no signature and no opt-in; the second section is read-only and is
+   how a delegate knows it has voices to cast in phase 2.
