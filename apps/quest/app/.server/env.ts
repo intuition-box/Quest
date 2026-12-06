@@ -17,6 +17,10 @@ const schema = z.object({
   ALCHEMY_MAINNET_RPC_URL: z.string().optional(),
   ORIGIN_URL: z.string(),
   GTM_TRACKING_ID: z.string().optional(),
+  /** optional: the Quest publisher's OWS wallet, API key and vault (ADR 0027); never sent to the client */
+  QUEST_PUBLISHER_WALLET: z.string().optional(),
+  QUEST_PUBLISHER_OWS_TOKEN: z.string().optional(),
+  OWS_VAULT_PATH: z.string().optional(),
   featureFlagsSchema,
 })
 

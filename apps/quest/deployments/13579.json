@@ -11,5 +11,6 @@
   "owner": "0x0478C3b20204AB3ab93241dFF3a04fA178Ae0F74",
   "admins": ["0x0478C3b20204AB3ab93241dFF3a04fA178Ae0F74"],
   "deployTx": "0x0ecd63223fc1e4c5b019833c1c955f4a7025fa2d56c5aa21ccfccfc675c84a96",
-  "deployBlock": 9564199
+  "deployBlock": 9564199,
+  "publisher": "0x0bCA5Bd498d089e4585c6e2D02dD73AAaE28A234"
 }

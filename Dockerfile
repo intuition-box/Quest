@@ -60,6 +60,9 @@ COPY --from=build /app/apps/quest/build apps/quest/build
 # Server-side settings are runtime environment variables, set in Coolify and
 # never baked into the image. INTUITION_PIN_API_KEY is required to create
 # quests (atoms are pinned to IPFS through the Intuition pin API).
+# The Quest publisher (ADR 0027) is optional: QUEST_PUBLISHER_WALLET and
+# QUEST_PUBLISHER_OWS_TOKEN, with the OWS vault mounted as a volume at
+# OWS_VAULT_PATH (e.g. /data/ows); without them, wallets publish their own.
 USER bun
 WORKDIR /app/apps/quest
 EXPOSE 8080

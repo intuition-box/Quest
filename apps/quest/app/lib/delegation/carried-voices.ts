@@ -1,4 +1,4 @@
-import { getAddress, isAddressEqual, type Address, type PublicClient } from 'viem'
+import { getAddress, isAddressEqual, type Address, type Hex, type PublicClient } from 'viem'
 
 import { delegationTerms, expiryOf } from './delegations'
 import { findCarried, type PublishedContext, type PublishedDelegation } from './published-delegations'
@@ -24,7 +24,11 @@ export type CarriedVoice = RelayableVoice & {
 }
 
 /** A relay the wallet signed, live, with the signed delegation its revocation needs. */
-export type SignedRelay = LiveRelay & { relay: SignedDelegation }
+export type SignedRelay = LiveRelay & {
+  relay: SignedDelegation
+  /** Its published claim: the Quest publisher withdraws from it once the relay is revoked (ADR 0027). */
+  tripleId?: Hex
+}
 
 /**
  * Every voice published to `wallet` that verifies on chain and has not
@@ -78,6 +82,8 @@ export function liveRelaysOf(
     const terms = delegationTerms(relay, config)
     if (!terms || seen.has(relay.hash.toLowerCase())) return []
     seen.add(relay.hash.toLowerCase())
-    return [{ hash: relay.hash, parent: parent.hash, delegate: getAddress(relay.delegate), domainId: terms.domainId, cap: terms.capPerQuest, relay }]
+    return [
+      { hash: relay.hash, parent: parent.hash, delegate: getAddress(relay.delegate), domainId: terms.domainId, cap: terms.capPerQuest, relay, tripleId: p.tripleId },
+    ]
   })
 }

@@ -70,7 +70,7 @@ describe('liveRelaysOf: the relays a wallet signed, live (ADR 0017)', () => {
     await publishDelegation(config, DELEGATE, OTHER.address)
     const relays = liveRelaysOf(await listPublishedBy(ctx, DELEGATE.address), DELEGATE.address, config)
     expect(relays).toEqual([
-      { hash: relay.hash, parent: aToB.hash, delegate: getAddress(OTHER.address), domainId: QUEST, cap: parseEther('1'), relay: expect.objectContaining({ hash: relay.hash }) },
+      { hash: relay.hash, parent: aToB.hash, delegate: getAddress(OTHER.address), domainId: QUEST, cap: parseEther('1'), relay: expect.objectContaining({ hash: relay.hash }), tripleId: expect.any(String) },
     ])
   })
 

@@ -1,13 +1,17 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 
 import { MultiSlider } from '@0xintuition/buildproof_ui'
 
 import { AccountPicker, addressGradient, shortAddress } from '@components/quest/AccountPicker'
 import { DelegateSignal, type SignalView } from '@components/profile/DelegateSignal'
 import { Field, inputCls, SubmitButton, TxError, useTxAction } from '@components/quest/forms'
+import { OpStepBlock, PendingOperationsPanel, type OpLabels, type OpRun, type OpStep, type OpSubstep } from '@components/vote/PendingOperationsPanel'
 import { CURRENCY_SYMBOL } from '@consts/general'
 import { capOf, clampShare, sharesOfCaps, type DelegateRow } from '@lib/delegation/delegate-split'
 import { planSave } from '@lib/delegation/relay-plan'
+import { saveSteps, type SaveProgressEvent, type SaveStep, type SaveStepId } from '@lib/delegation/save-steps'
+import { useProtocolConfig } from '@lib/intuition'
+import { useAccountNames } from '@lib/hooks/useAccountNames'
 import { useDelegateSignals } from '@lib/hooks/useDelegateSignals'
 import type { GivenDelegation, useMyDelegations } from '@lib/hooks/useMyDelegations'
 import { formatEther, getAddress, isAddress, isAddressEqual, parseEther, type Address, type Hex } from 'viem'
@@ -61,13 +65,285 @@ const toWei = (v: string) => {
   }
 }
 
-function Person({ address, member }: { address: Address; member: boolean }) {
+const SAVE_LABELS: OpLabels = {
+  running: 'Saving your delegates…',
+  done: 'Delegates saved',
+  failed: 'Saving stopped',
+  dialog: 'Progress of saving your delegates',
+}
+
+/** What the step views need from the page: names, quest labels, the vault's creation costs, who shares. */
+type StepContext = {
+  nameOf: (address: string) => string
+  domainLabel: (id: Hex) => string
+  costs: { atom: bigint; triple: bigint } | null
+  /** The Quest publisher shares new delegations, at its cost (ADR 0027). */
+  publisher: boolean
+  /** This browser's key signs for the voting account: no signature popup (ADR 0028). */
+  browserKey: boolean
+}
+
+const signedHow = (ctx: StepContext) => (ctx.browserKey ? 'signed by this browser, no popup' : '1 signature, free')
+
+const BY_PUBLISHER = ' · by the Quest publisher, nothing for you to sign or pay'
+const BY_WALLET = ' · up to 2 transactions'
+
+const line = (label: string, text: string, kind: 'add' | 'withdraw' = 'add') => ({ label, text, kind })
+
+/** The rules a signed delegation or relay carries: QuestVoteEnforcer's terms, and nothing else. */
+function rules(s: SaveStep, ctx: StepContext) {
+  return [
+    line('Quests', s.domainId ? ctx.domainLabel(s.domainId) : '—'),
+    line('Only', 'stakes FOR or AGAINST the entries of these quests: deposits, never withdrawals'),
+    line('Cap', s.cap !== undefined ? `${fmt(s.cap)} per quest, used once per quest` : '—'),
+    line('When', 'from a quest’s start + 3 days to its end − 1 day'),
+    line('Credited to', 'your wallet, always: the stakes are yours, you can withdraw or change them any time'),
+    line('Until', 'you revoke it'),
+  ]
+}
+
+/**
+ * The second half of a delegation or relay: sharing it, so the delegate finds
+ * it. Two MultiVault transactions; neither is an approval.
+ */
+function shareSubstep(s: SaveStep, ctx: StepContext, what: 'delegation' | 'relay'): OpSubstep {
+  const name = s.delegate ? ctx.nameOf(s.delegate) : 'your delegate'
+  const cost = (wei: bigint | undefined) => (wei !== undefined ? fmt(wei) : '—')
+  const payer = ctx.publisher ? 'paid by the publisher' : 'plus gas'
+  return {
+    key: 'share',
+    title: `Share it with ${name}${ctx.publisher ? BY_PUBLISHER : BY_WALLET}`,
+    summary: ctx.publisher
+      ? `The Quest publisher checks the signed ${what} on chain, pins it to IPFS and publishes it on Intuition with its own wallet, where ${name} finds it. Not an approval: the ${what} is already valid once created.`
+      : `Pins the signed ${what} to IPFS and publishes it on Intuition, where ${name} finds it. Not an approval: the ${what} is already valid once created.`,
+    status: 'queued',
+    children: [
+      {
+        key: 'atoms',
+        title: `MultiVault createAtoms · ${cost(ctx.costs?.atom)} per atom, ${payer}`,
+        summary: `Stores the signed ${what} as an atom, and ${name}’s account atom if it doesn’t exist yet.`,
+        status: 'queued',
+      },
+      {
+        key: 'triple',
+        title: `MultiVault createTriples · ${cost(ctx.costs?.triple)}, ${payer}`,
+        summary: ctx.publisher
+          ? `The claim (${what}, delegates to, ${name}), with a small position of the publisher’s: it withdraws it once you revoke.`
+          : `The claim (${what}, delegates to, ${name}).`,
+        status: 'queued',
+      },
+    ],
+  }
+}
+
+/** A save step as the panel shows it: a block per delegation, its parts below (create, then share). */
+function stepView(step: SaveStep, ctx: StepContext): OpStep {
+  const who = (a?: Address) => (a ? ctx.nameOf(a) : 'a voice you carry')
+  const base = { key: step.id, status: 'queued' as const, lines: [] }
+  switch (step.kind) {
+    case 'revoke':
+      return {
+        ...base,
+        title: `Revoke ${count(step.revoked?.length ?? 0, 'delegation', 'delegations')}`,
+        lines: (step.revoked ?? []).map((d) =>
+          line(ctx.nameOf(d.delegate), `${ctx.domainLabel(d.domainId)} · ${fmt(d.cap)} per quest`, 'withdraw'),
+        ),
+        substeps: [
+          {
+            key: 'create',
+            title: `Create the revocation · ${signedHow(ctx)}`,
+            summary: 'An operation of your voting account that disables these delegations (DelegationManager disableDelegation).',
+            status: 'queued',
+          },
+          {
+            key: 'handle-ops',
+            title: 'Send it · 1 transaction (EntryPoint handleOps)',
+            summary: 'Your wallet submits the operation and pays its gas: no bundler is involved.',
+            status: 'queued',
+          },
+        ],
+      }
+    case 'sign':
+      return {
+        ...base,
+        title: `Delegation to ${who(step.delegate)}`,
+        substeps: [
+          {
+            key: 'create',
+            title: `Create the delegation · ${signedHow(ctx)}`,
+            summary: `Your voting account → ${who(step.delegate)}: permission to vote with its TRUST, under these rules.`,
+            lines: rules(step, ctx),
+            status: 'queued',
+          },
+          shareSubstep(step, ctx, 'delegation'),
+        ],
+      }
+    case 'revoke-relay':
+      return {
+        ...base,
+        title: `Revoke the relay of ${who(step.owner)}’s voice to ${who(step.delegate)}`,
+        substeps: [
+          {
+            key: 'disable',
+            title: 'Revoke it · 1 transaction (DelegationManager disableDelegation)',
+            summary: `Your wallet revokes the relay it signed: ${who(step.delegate)} can no longer vote with ${who(step.owner)}’s voice.`,
+            lines: [
+              line('Quests', step.domainId ? ctx.domainLabel(step.domainId) : '—', 'withdraw'),
+              line('Cap', step.cap !== undefined ? `${fmt(step.cap)} per quest` : '—', 'withdraw'),
+            ],
+            status: 'queued',
+          },
+        ],
+      }
+    case 'relay':
+      return {
+        ...base,
+        title: `Relay of ${who(step.owner)}’s voice to ${who(step.delegate)}`,
+        substeps: [
+          {
+            key: 'create',
+            title: 'Create the relay · 1 signature, free',
+            summary: `Your wallet → ${who(step.delegate)}: passes on the delegation ${who(step.owner)} gave you, under the same rules and within its cap.`,
+            lines: rules(step, ctx).map((l) =>
+              l.label === 'Credited to' ? line('Credited to', `${who(step.owner)}’s wallet, always`) : l,
+            ),
+            status: 'queued',
+          },
+          shareSubstep(step, ctx, 'relay'),
+        ],
+      }
+  }
+}
+
+const isActive = (s: { status: OpSubstep['status'] }) => s.status === 'signing' || s.status === 'confirming'
+const finished = (s: { status: OpSubstep['status'] }) => s.status === 'done' || s.status === 'skipped'
+
+/** A part with transactions inside takes its status from them. */
+function rollUpPart(part: OpSubstep): OpSubstep {
+  const kids = part.children
+  if (!kids || kids.length === 0) return part
+  const current = kids.find(isActive)
+  if (current) return { ...part, status: current.status, detail: current.detail }
+  if (kids.every((k) => k.status === 'skipped')) return { ...part, status: 'skipped', note: 'Already on Intuition', detail: undefined }
+  if (kids.every(finished)) return { ...part, status: 'done', detail: undefined }
+  // pinning runs before its first transaction: keep the part's own state
+  return part
+}
+
+/** The step's status: from its parts' (the active one, else done when all are finished). */
+function rollUp(step: OpStep): OpStep {
+  const parts = (step.substeps ?? []).map(rollUpPart)
+  const current = parts.find(isActive)
+  if (current) return { ...step, substeps: parts, status: current.status, detail: current.detail }
+  if (parts.length > 0 && parts.every(finished)) return { ...step, substeps: parts, status: 'done', detail: undefined }
+  return { ...step, substeps: parts, detail: undefined }
+}
+
+/** Applies `patch` to the part or transaction named `key`, wherever it sits. */
+function patchKey(parts: OpSubstep[], key: string, patch: (s: OpSubstep) => OpSubstep): OpSubstep[] {
+  return parts.map((p) =>
+    p.key === key ? patch(p) : p.children ? { ...p, children: p.children.map((c) => (c.key === key ? patch(c) : c)) } : p,
+  )
+}
+
+/** Everything still confirming is done once the next wallet action starts. */
+function settle(parts: OpSubstep[]): OpSubstep[] {
+  const done = (s: OpSubstep): OpSubstep => (isActive(s) ? { ...s, status: 'done', detail: undefined } : s)
+  return parts.map((p) => (p.children ? { ...p, children: p.children.map(done) } : done(p)))
+}
+
+/** One progress event applied to its step. */
+function applyEvent(step: OpStep, event: SaveProgressEvent): OpStep {
+  let parts = step.substeps ?? []
+  switch (event.phase) {
+    case 'signature':
+      parts = patchKey(parts, 'create', (s) => ({
+        ...s,
+        status: 'signing',
+        detail: event.by === 'browser' ? 'Signing in this browser…' : 'Sign in your wallet…',
+      }))
+      break
+    case 'publisher':
+      parts = patchKey(settle(parts), 'share', (s) => ({ ...s, status: 'confirming', detail: 'The Quest publisher is publishing it…' }))
+      break
+    case 'self-publish':
+      // the publisher is unavailable: the wallet pays and confirms the transactions
+      parts = patchKey(parts, 'share', (s) => ({
+        ...s,
+        title: s.title.replace(BY_PUBLISHER, BY_WALLET),
+        summary: `${event.reason} ${s.summary ?? ''}`,
+        children: s.children?.map((c) => ({ ...c, title: c.title.replace('paid by the publisher', 'plus gas') })),
+      }))
+      break
+    case 'pin':
+      parts = patchKey(settle(parts), 'share', (s) => ({ ...s, status: 'confirming', detail: 'Pinning to IPFS…' }))
+      break
+    case 'publish-plan':
+      parts = patchKey(parts, 'atoms', (s) =>
+        !event.atoms
+          ? { ...s, status: 'skipped', note: 'Already on Intuition' }
+          : event.atoms.includes('account')
+            ? s
+            : { ...s, summary: s.summary?.replace(/, and .*? if it doesn’t exist yet/, '') },
+      )
+      if (!event.triple) parts = patchKey(parts, 'triple', (s) => ({ ...s, status: 'skipped', note: 'Already on Intuition' }))
+      break
+    case 'transaction':
+      parts = patchKey(settle(parts), event.part, (s) => ({ ...s, status: 'signing', detail: 'Confirm in your wallet…' }))
+      break
+    case 'confirming':
+      parts = patchKey(parts, event.part, (s) => ({ ...s, status: 'confirming', detail: 'Confirming on-chain…', hash: event.hash }))
+      break
+    case 'done': {
+      const done = (s: OpSubstep): OpSubstep => (s.status === 'skipped' ? s : { ...s, status: 'done', detail: undefined })
+      parts = parts.map((p) => ({ ...done(p), children: p.children?.map(done) }))
+      break
+    }
+  }
+  return rollUp({ ...step, substeps: parts })
+}
+
+/** The failure, on the part (and transaction) that was running, or the step's first waiting one. */
+function failStep(step: OpStep, message: string): OpStep {
+  const parts = step.substeps ?? []
+  const at = parts.findIndex(isActive)
+  const failedAt = at >= 0 ? at : parts.findIndex((s) => s.status === 'queued')
+  if (failedAt < 0) return { ...step, status: 'failed', detail: undefined, error: message }
+  const fail = (s: OpSubstep): OpSubstep => {
+    const kid = s.children?.findIndex(isActive) ?? -1
+    return {
+      ...s,
+      status: 'failed',
+      detail: undefined,
+      error: kid >= 0 ? undefined : message,
+      children: s.children?.map((c, i) =>
+        i === kid ? { ...c, status: 'failed', detail: undefined, error: message } : c.status === 'queued' ? { ...c, status: 'skipped' } : c,
+      ),
+    }
+  }
+  return {
+    ...step,
+    status: 'failed',
+    detail: undefined,
+    substeps: parts.map((s, i) =>
+      i === failedAt
+        ? fail(s)
+        : s.status === 'queued'
+          ? { ...s, status: 'skipped', children: s.children?.map((c) => ({ ...c, status: 'skipped' as const })) }
+          : s,
+    ),
+  }
+}
+
+function Person({ address, name, member }: { address: Address; name: string; member: boolean }) {
+  const named = name !== shortAddress(address)
   return (
     <span className="flex min-w-0 items-center gap-3">
       <span aria-hidden className="h-8 w-8 shrink-0 rounded-full" style={{ background: addressGradient(address) }} />
-      <span className="truncate font-mono text-sm text-white" title={address}>
-        {shortAddress(address)}
+      <span className={`truncate text-sm text-white ${named ? 'font-medium' : 'font-mono'}`} title={address}>
+        {name}
       </span>
+      {named && <span className="hidden shrink-0 font-mono text-xs text-white/40 sm:inline">{shortAddress(address)}</span>}
       {member && (
         <span className="shrink-0 rounded-full border border-ib-brand/30 bg-ib-brand/10 px-2 py-0.5 text-[11px] text-ib-brand">
           Member
@@ -112,12 +388,15 @@ export function MyDelegates({
   /** What the signal on a delegate is read from (ADR 0021): every quest with its status and end date, the curve. */
   signalSource: { quests: ReadonlyArray<{ id: string; title: string; status: string; endDate: string }>; curveId: string }
 }) {
-  const { data, collectionId, save, revoke } = hook
+  const { data, collectionId, publisher, browserKey, save, revoke } = hook
   const live = data?.kind === 'found' ? data.delegations : null
   const [total, setTotal] = useState('')
   const [rows, setRows] = useState<EditRow[]>([])
   const [picked, setPicked] = useState('')
   const { state, run, authenticated } = useTxAction()
+  // the live panel of a save: every step, what it signs, where it stands
+  const [opRun, setOpRun] = useState<OpRun | null>(null)
+  const closePanel = useCallback(() => setOpRun(null), [])
   const pickedAddress = isAddress(picked.trim()) ? getAddress(picked.trim()) : null
   // one query covers the delegates listed and the one being picked
   const signals = useDelegateSignals({
@@ -126,6 +405,16 @@ export function MyDelegates({
   })
   const signalView = (address: Address): SignalView =>
     signals.error ? { kind: 'error', message: signals.error.message.split('\n')[0] } : signals.isLoading ? { kind: 'loading' } : { kind: 'ready', signal: signals.signals[getAddress(address)] }
+  // names instead of addresses, everywhere: the delegates, their relays, the owners of carried voices
+  const found = data?.kind === 'found' ? data : null
+  const { nameOf } = useAccountNames([
+    ...rows.map((r) => r.delegate),
+    ...(live ?? []).flatMap((d) => d.relays.flatMap((r) => [r.carrier, r.delegate])),
+    ...(found?.voices ?? []).map((v) => v.owner),
+    ...(found?.relays ?? []).map((r) => r.delegate),
+  ])
+  const protocol = useProtocolConfig()
+  const costs = protocol.data ? { atom: protocol.data.atomCost, triple: protocol.data.tripleCost } : null
 
   // the editor restarts from chain state whenever the live delegations change
   const liveKey = live?.map((d) => d.hash).join(',') ?? ''
@@ -180,9 +469,52 @@ export function MyDelegates({
     setPicked('')
   }
 
+  // the steps saving runs, in order, as the hook reports them
+  const ownerOf = (voiceHash: Hex) => data.voices.find((v) => v.hash.toLowerCase() === voiceHash.toLowerCase())?.owner
+  const steps = plan.kind === 'ok' ? saveSteps(plan, ownerOf, { publisher: !!publisher, browserKey }) : []
+  const stepCtx: StepContext = { nameOf, domainLabel, costs, publisher: !!publisher, browserKey }
+  // what the wallet is asked for: no transaction to share with a Quest publisher, no signature with this browser's key
+  const asked = {
+    signatures: steps.reduce((n, s) => n + s.signatures, 0),
+    transactions: steps.reduce((n, s) => n + s.transactions, 0),
+  }
+
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
-    run(() => save({ total: totalWei ?? 0n, rows }))
+    // nothing to show (or a login first): the button's own error line is enough
+    if (steps.length === 0 || !authenticated) {
+      run(() => save({ total: totalWei ?? 0n, rows }))
+      return
+    }
+    setOpRun({ steps: steps.map((s) => stepView(s, stepCtx)), status: 'running' })
+    const onProgress = (id: SaveStepId, event: SaveProgressEvent) =>
+      setOpRun((prev) => prev && { ...prev, steps: prev.steps.map((s) => (s.key === id ? applyEvent(s, event) : s)) })
+    run(async () => {
+      try {
+        await save({ total: totalWei ?? 0n, rows }, onProgress)
+        setOpRun((prev) => prev && { ...prev, status: 'done' })
+      } catch (error) {
+        const raw = error instanceof Error ? error.message : String(error)
+        const message = /user (rejected|denied)/i.test(raw) ? 'You cancelled it in your wallet.' : raw.split('\n')[0]
+        setOpRun((prev) => {
+          if (!prev) return prev
+          // the step in the wallet failed; one failing before any step (a check) is shown on the first
+          const active = prev.steps.findIndex((s) => s.status === 'signing' || s.status === 'confirming')
+          const failedAt = active >= 0 ? active : prev.steps.findIndex((s) => s.status === 'queued')
+          return {
+            status: 'failed',
+            steps: prev.steps.map((s, i) =>
+              i === failedAt
+                ? failStep(s, message)
+                : s.status === 'queued'
+                  ? { ...s, status: 'skipped', substeps: s.substeps?.map((x) => ({ ...x, status: 'skipped' as const })) }
+                  : s,
+            ),
+          }
+        })
+        throw error
+      }
+    })
   }
 
   return (
@@ -212,7 +544,7 @@ export function MyDelegates({
             return (
               <li key={r.key} className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <Person address={r.delegate} member={isMember(r.delegate)} />
+                  <Person address={r.delegate} name={nameOf(r.delegate)} member={isMember(r.delegate)} />
                   <div className="flex items-center gap-2">
                     {given && !changed(r) && <span className="text-xs text-white/45">Signed</span>}
                     {given && changed(r) && <span className="text-xs text-amber-400">Saving revokes and re-signs it</span>}
@@ -266,8 +598,8 @@ export function MyDelegates({
                   <ul className="mt-2 space-y-1 pl-11 text-xs text-white/55">
                     {given.relays.map((relay) => (
                       <li key={`${relay.carrier}:${relay.delegate}:${relay.domainId}`}>
-                        <span className="font-mono">{shortAddress(relay.carrier)}</span> relayed it to{' '}
-                        <span className="font-mono">{shortAddress(relay.delegate)}</span>, {domainLabel(relay.domainId)}, cap{' '}
+                        <span title={relay.carrier}>{nameOf(relay.carrier)}</span> relayed it to{' '}
+                        <span title={relay.delegate}>{nameOf(relay.delegate)}</span>, {domainLabel(relay.domainId)}, cap{' '}
                         <span className="font-mono">{fmt(relay.cap)}</span>
                       </li>
                     ))}
@@ -318,8 +650,10 @@ export function MyDelegates({
         </p>
         <p className="max-w-[70ch] text-xs leading-relaxed text-white/45">
           A signed delegation cannot be modified. Saving a changed share or quest revokes the old delegation (a signature,
-          then a transaction) and signs a new one. Each new delegation takes one signature, then up to two transactions to
-          publish it on Intuition, where your delegate finds it.
+          then a transaction) and signs a new one.
+          {publisher
+            ? ' Each new delegation takes one signature; the Quest publisher then publishes it on Intuition, at its cost, where your delegate finds it.'
+            : ' Each new delegation takes one signature, then up to two transactions to publish it on Intuition, where your delegate finds it.'}
           {data.voices.length > 0 &&
             ' The voices you carry go to your delegates at the same shares: one relay per voice and delegate, each a signature, published the same way. A changed share revokes its relays, one transaction each.'}
         </p>
@@ -328,20 +662,45 @@ export function MyDelegates({
             {plan.reason}
           </p>
         )}
-        {plan.kind === 'ok' && plan.signatures === 0 && plan.transactions > 0 && (
+        {plan.kind === 'ok' && steps.length > 0 && asked.signatures === 0 && asked.transactions === 0 && (
           <p role="status" className="text-sm text-white/80">
-            Saving asks for no signature, then{' '}
-            <span className="font-mono tabular-nums">{plan.transactions}</span>{' '}
-            {plan.transactions === 1 ? 'transaction' : 'transactions'} to revoke outdated relays.
+            Saving asks your wallet for nothing: this browser signs and the Quest publisher shares.
           </p>
         )}
-        {plan.kind === 'ok' && plan.signatures > 0 && (
+        {plan.kind === 'ok' && asked.signatures === 0 && asked.transactions > 0 && (
           <p role="status" className="text-sm text-white/80">
-            Saving asks for <span className="font-mono tabular-nums">{plan.signatures}</span>{' '}
-            {plan.signatures === 1 ? 'signature' : 'signatures'} ({cost(plan)}), then up to{' '}
-            <span className="font-mono tabular-nums">{plan.transactions}</span>{' '}
-            {plan.transactions === 1 ? 'transaction' : 'transactions'}.
+            Saving asks for no signature, then{' '}
+            <span className="font-mono tabular-nums">{asked.transactions}</span>{' '}
+            {asked.transactions === 1 ? 'transaction' : 'transactions'} to send the revocations.
           </p>
+        )}
+        {plan.kind === 'ok' && asked.signatures > 0 && (
+          <p role="status" className="text-sm text-white/80">
+            Saving asks for <span className="font-mono tabular-nums">{asked.signatures}</span>{' '}
+            {asked.signatures === 1 ? 'signature' : 'signatures'} ({cost(plan)})
+            {asked.transactions > 0 ? (
+              <>
+                , then up to <span className="font-mono tabular-nums">{asked.transactions}</span>{' '}
+                {asked.transactions === 1 ? 'transaction' : 'transactions'}.
+              </>
+            ) : (
+              ', and no transaction: the Quest publisher shares them.'
+            )}
+          </p>
+        )}
+        {steps.length > 0 && (
+          <details className="group rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2">
+            <summary className="cursor-pointer text-sm text-white/70 hover:text-white">
+              Show each step and what you sign
+            </summary>
+            <ol className="mt-3 space-y-3">
+              {steps.map((s, i) => (
+                <li key={s.id}>
+                  <OpStepBlock step={stepView(s, stepCtx)} index={i} live={false} />
+                </li>
+              ))}
+            </ol>
+          </details>
         )}
         {!funded && (
           <p role="status" className="text-sm text-amber-400">
@@ -354,6 +713,7 @@ export function MyDelegates({
         {state.kind === 'error' && <TxError message={state.message} />}
         {state.kind === 'done' && <p className="text-sm text-ib-brand">Saved. Your delegates can find their delegations on Intuition.</p>}
       </div>
+      {opRun && <PendingOperationsPanel run={opRun} onClose={closePanel} labels={SAVE_LABELS} />}
     </form>
   )
 }
