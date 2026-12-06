@@ -59,6 +59,9 @@ export const net = {
   reads: {} as Record<string, (r: ReadArgs) => unknown>,
   approvalLogs: [] as unknown[],
   redeemedLogs: [] as unknown[],
+  /** The `eth_getLogs` requests made, and an error every one of them fails with, if set. */
+  logQueries: [] as Array<{ address: Address; args?: Record<string, unknown>; fromBlock?: bigint }>,
+  logsError: null as Error | null,
   /** Transaction hash (lowercase) → its sender, for `getTransaction`; a hash not listed fails. */
   txSenders: {} as Record<string, Address>,
   txReads: [] as string[],
@@ -91,6 +94,8 @@ export function resetNet(wallet: Address | undefined) {
     reads: {},
     approvalLogs: [],
     redeemedLogs: [],
+    logQueries: [],
+    logsError: null,
     txSenders: {},
     txReads: [],
     receiptLogs: [],
@@ -119,8 +124,11 @@ export const fakeClient = {
   getCode: async ({ address }: { address: Address }) => (ownerOf(address) ? '0x60806040' : undefined),
   getBalance: async ({ address }: { address: Address }) =>
     Object.entries(net.balances).find(([a]) => isAddressEqual(a as Address, address))?.[1] ?? 0n,
-  getLogs: async ({ address }: { address: Address }) =>
-    isAddressEqual(address, FRAMEWORK.delegationManager) ? net.redeemedLogs : net.approvalLogs,
+  getLogs: async (query: { address: Address; args?: Record<string, unknown>; fromBlock?: bigint }) => {
+    net.logQueries.push(query)
+    if (net.logsError) throw net.logsError
+    return isAddressEqual(query.address, FRAMEWORK.delegationManager) ? net.redeemedLogs : net.approvalLogs
+  },
   getBlock: async ({ blockNumber }: { blockNumber?: bigint } = {}) => ({
     timestamp: net.blockTime && blockNumber !== undefined ? net.blockTime(blockNumber) : net.block,
   }),

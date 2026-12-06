@@ -1,7 +1,14 @@
 import { renderHook, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import type { Hex } from 'viem'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { net, resetNet, wrapper } from '../../../tests/delegation-harness'
 import { useActivityFeed } from './useActivityFeed'
+
+vi.mock('wagmi', async () => (await import('../../../tests/delegation-harness')).wagmiMock)
+vi.mock('@lib/delegation/rpc-client', async () => (await import('../../../tests/delegation-harness')).rpcClientMock)
+vi.mock('wagmi/actions', async () => (await import('../../../tests/delegation-harness')).wagmiActionsMock)
+vi.mock('@lib/intuition/multivault', async () => (await import('../../../tests/delegation-harness')).multivaultMock)
 
 /** The indexer's subscriptions: the variables each one was opened with. */
 const opened = vi.hoisted(() => [] as Array<{ where: Record<string, unknown>; limit: number }>)
@@ -21,27 +28,83 @@ vi.mock('@lib/intuition/graphql', () => ({
 }))
 
 const WALLET = '0x0478c3b20204ab3ab93241dff3a04fa178ae0f74'
+const CHECKSUMMED = '0x0478C3b20204AB3ab93241dFF3a04fA178Ae0F74'
+/** The enforcer's deployment block in `deployments/13579.json`. */
+const DEPLOY_BLOCK = 9_564_199n
+const REDEEMED: Hex = '0x0bc44698cfc2a62f8192e70b2ead6960f86946e130daaa64f217d598c3de5189'
+
+beforeEach(() => {
+  resetNet(undefined)
+  opened.length = 0
+})
+
+/** The variables of the signals subscriptions: only theirs filter on `term`. */
+const signalSubs = () => opened.filter((v) => 'term' in v.where)
 
 describe('useActivityFeed: the account filter of the profile’s history (spec/plan/profile.md "Decided" 7)', () => {
-  it('keeps the wallet’s votes, the deposits cast for it included (ADR 0020), and its submissions, by its checksummed address', () => {
-    opened.length = 0
-    renderHook(() => useActivityFeed({ account: WALLET }))
+  it('keeps the wallet’s votes, the deposits cast for it included (ADR 0020), and its submissions, by its checksummed address', async () => {
+    renderHook(() => useActivityFeed({ account: WALLET }), { wrapper: wrapper() })
+    await waitFor(() => expect(opened).toHaveLength(2))
     const [signals, triples] = opened
     expect(signals.where).toMatchObject({
-      _or: [
-        { account_id: { _eq: '0x0478C3b20204AB3ab93241dFF3a04fA178Ae0F74' } },
-        { deposit: { receiver_id: { _eq: '0x0478C3b20204AB3ab93241dFF3a04fA178Ae0F74' } } },
-      ],
+      _or: [{ account_id: { _eq: CHECKSUMMED } }, { deposit: { receiver_id: { _eq: CHECKSUMMED } } }],
     })
-    expect(triples.where).toMatchObject({ creator_id: { _eq: '0x0478C3b20204AB3ab93241dFF3a04fA178Ae0F74' } })
+    expect(triples.where).toMatchObject({ creator_id: { _eq: CHECKSUMMED } })
   })
 
-  it('reads everyone without an account, as before', () => {
-    opened.length = 0
-    renderHook(() => useActivityFeed({}))
+  it('reads everyone without an account, as before, and no log', async () => {
+    renderHook(() => useActivityFeed({}), { wrapper: wrapper() })
+    await waitFor(() => expect(opened).toHaveLength(2))
     const [signals, triples] = opened
     expect(signals.where).not.toHaveProperty('_or')
     expect(triples.where).not.toHaveProperty('creator_id')
+    expect(net.logQueries).toEqual([])
+  })
+})
+
+describe('useActivityFeed: a delegate’s History lists the votes it cast for others (ADR 0023)', () => {
+  it('clears the previous wallet’s rows while the next wallet’s transactions load', async () => {
+    rows.signals = [signal('d-1')]
+    const { result, rerender } = renderHook(({ account }) => useActivityFeed({ account }), {
+      wrapper: wrapper(),
+      initialProps: { account: WALLET },
+    })
+    await waitFor(() => expect(result.current.events).toHaveLength(1))
+    net.logsError = new Error('429 Too Many Requests') // the next wallet's read stays pending through its retry
+    rerender({ account: OWNER })
+    await waitFor(() => expect(result.current.loading).toBe(true))
+    expect(result.current.events).toEqual([])
+    rows.signals = []
+  })
+
+  it('reads the transactions the wallet redeemed from the deployment block, then subscribes once with their deposits', async () => {
+    // one transaction redeeming two chains: two logs, one hash
+    net.redeemedLogs = [{ transactionHash: REDEEMED }, { transactionHash: REDEEMED }]
+    renderHook(() => useActivityFeed({ account: WALLET }), { wrapper: wrapper() })
+    await waitFor(() => expect(opened).toHaveLength(2))
+    expect(net.logQueries).toHaveLength(1)
+    expect(net.logQueries[0]).toMatchObject({ args: { redeemer: CHECKSUMMED }, fromBlock: DEPLOY_BLOCK })
+    expect(signalSubs()).toHaveLength(1)
+    expect(signalSubs()[0].where).toMatchObject({
+      _or: [
+        { account_id: { _eq: CHECKSUMMED } },
+        { deposit: { receiver_id: { _eq: CHECKSUMMED } } },
+        { deposit: { transaction_hash: { _in: [REDEEMED] } } },
+      ],
+    })
+  })
+
+  it('still shows the wallet’s own activity when the log read fails', async () => {
+    net.logsError = new Error('429 Too Many Requests')
+    const { result } = renderHook(() => useActivityFeed({ account: WALLET }), { wrapper: wrapper() })
+    // the failed read is retried once (DELEGATION_QUERY) before the History gives up on it
+    await waitFor(() => expect(opened).toHaveLength(2), { timeout: 4000 })
+    expect(net.logQueries.length).toBeGreaterThan(0)
+    expect(signalSubs()[0].where).toMatchObject({
+      _or: [{ account_id: { _eq: CHECKSUMMED } }, { deposit: { receiver_id: { _eq: CHECKSUMMED } } }],
+    })
+    expect((signalSubs()[0].where._or as unknown[]).length).toBe(2) // the filter is an array of branches
+    await waitFor(() => expect(result.current.loading).toBe(false))
   })
 })
 
@@ -76,7 +139,7 @@ describe('useActivityFeed: a delegated vote reads as the owner’s (ADR 0020)', 
         deposit: { sender_id: OWNER, receiver_id: OWNER, receiver: { id: OWNER, label: 'alice', image: 'a.png' } },
       }),
     ]
-    const { result } = renderHook(() => useActivityFeed({}))
+    const { result } = renderHook(() => useActivityFeed({}), { wrapper: wrapper() })
     await waitFor(() => expect(result.current.events).toHaveLength(2))
     const [delegated, own] = [...result.current.events].sort((a) => (a.id === 'd-1' ? -1 : 1))
     expect(delegated).toMatchObject({ kind: 'voted', account: { id: OWNER, label: 'alice' }, delegated: true, txHash: TX })

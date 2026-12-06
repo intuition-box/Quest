@@ -13,7 +13,10 @@ import {
   type ActivityVars,
 } from '@lib/intuition'
 import { isDelegated, signalAccount } from '@lib/delegation/delegated-votes'
+import { historySignalFilter } from '@lib/delegation/redeemed-votes'
 import { getAddress, isAddress } from 'viem'
+
+import { useRedeemedTxs } from './useRedeemedTxs'
 
 export type ActivityKind = 'submitted' | 'voted' | 'withdrew' | 'flipped'
 
@@ -185,7 +188,8 @@ function groupFlips(events: ActivityEvent[]): ActivityEvent[] {
  * Live activity for one quest (`questId`) or all
  * quests: submissions, votes and withdrawals, newest first. `account` keeps
  * one wallet's own: its votes (the deposits a delegate cast for it included,
- * read as its own, ADR 0020) and its submissions.
+ * read as its own, ADR 0020), the votes it cast for others as a delegate
+ * (ADR 0023) and its submissions.
  * Uses GraphQL subscriptions over websocket (Hasura live queries re-send the
  * result on every change); falls back to polling if the socket fails.
  * `freshIds` = events that arrived after the first load (for highlighting).
@@ -206,21 +210,22 @@ export function useActivityFeed({
   const [error, setError] = useState<unknown>(null)
 
   const claim = useMemo(() => submissionFilter(questId), [questId])
+  // the indexer's account ids are checksummed
+  const who = useMemo(() => (account && isAddress(account) ? getAddress(account) : null), [account])
+  // the History waits for the transactions the wallet redeemed, so their votes come with the first load
+  const redeemed = useRedeemedTxs(who)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
+    // cleared first: another wallet's rows never show while this one's hashes load
     setSignals(null)
     setTriples(null)
     setStatus('connecting')
+    if (!redeemed.settled) return
     // Over-fetch each source a little: the merge folds and re-slices.
-    // the indexer's account ids are checksummed
-    const who = account && isAddress(account) ? getAddress(account) : null
     const sigVars: ActivityVars = {
       // a delegated deposit's signal belongs to the voting account; its receiver is the wallet (ADR 0020)
-      where: {
-        term: { triple: claim },
-        ...(who ? { _or: [{ account_id: { _eq: who } }, { deposit: { receiver_id: { _eq: who } } }] } : {}),
-      },
+      where: { term: { triple: claim }, ...(who ? historySignalFilter(who, redeemed.hashes) : {}) },
       limit: limit * 2,
     }
     const triVars: ActivityVars = { where: who ? { ...claim, creator_id: { _eq: who } } : claim, limit }
@@ -278,7 +283,7 @@ export function useActivityFeed({
       unsubs.forEach((u) => u())
       if (pollTimer) clearInterval(pollTimer)
     }
-  }, [claim, account, limit])
+  }, [claim, who, limit, redeemed.settled, redeemed.hashes])
 
   const events = useMemo(
     () => (signals && triples ? merge(signals, triples, limit) : null),
