@@ -1,4 +1,4 @@
-# 0021 — The resolution script: snapshot block, members, output file
+# 0022 — The resolution script: snapshot block, members, output file
 
 **Status:** Proposed
 **Date:** 2026-12-06

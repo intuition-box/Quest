@@ -1,7 +1,7 @@
 # The resolution script
 
-Status: plan, decided 2026-12-06, built (step 7; choices in ADR 0021, proposed). Part of
-[quest-delegation.md](quest-delegation.md); decisions in ADRs 0007, 0015, 0021.
+Status: plan, decided 2026-12-06, built (step 7; choices in ADR 0022, proposed). Part of
+[quest-delegation.md](quest-delegation.md); decisions in ADRs 0007, 0015, 0022.
 
 ## Goal
 
@@ -29,4 +29,4 @@ sent.
 ## Built
 
 `bun run resolve <questTermId>` in `apps/quest` (`scripts/resolve-quest.ts`), output
-`resolutions/<chainId>/<questTermId>.json`. Details and open choices: ADR 0021.
+`resolutions/<chainId>/<questTermId>.json`. Details and open choices: ADR 0022.

@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { scoreStandings, wei, type Standing, type StandingsTriple } from './score-standings'
 
 /**
- * The resolution of a quest (spec/plan/resolution.md, ADRs 0007, 0015, 0021):
+ * The resolution of a quest (spec/plan/resolution.md, ADRs 0007, 0015, 0022):
  * which block to read, which deposits a delegate cast, and the JSON the
  * script writes. Pure, no network: `scripts/resolve-quest.ts` reads the chain
  * and feeds it, and the winner split is `score-standings.ts`, the app's own.
@@ -162,7 +162,7 @@ const standingSchema = z.object({
   membersAgainst: z.number().int(),
 })
 
-/** One JSON file per quest (ADR 0021). */
+/** One JSON file per quest (ADR 0022). */
 export const resolutionSchema = z.object({
   version: z.literal(1),
   quest: z.object({ id: hex, label: z.string() }),

@@ -5,7 +5,7 @@
  *     [--out <file>] [--rpc <url>] [--snapshot-now]
  *
  * Read only: no key, no transaction. The snapshot block is the first block at
- * or after the quest's end (ADR 0021); positions are read at that block, so the
+ * or after the quest's end (ADR 0022); positions are read at that block, so the
  * RPC must serve historical state (an archive node for a quest long past).
  * `--snapshot-now` reads the latest block of a quest that has not ended and
  * marks the file `provisional`. The quest's dates come from `VITE_QUEST_ADMINS`
