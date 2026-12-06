@@ -19,10 +19,10 @@ import {IMultiVault} from "./interfaces/IMultiVault.sol";
 ///         that wallet) may only deposit, on the vault's default curve, up to the cap, inside the
 ///         quest's delegation window read from admin-held schedule triples, once per quest.
 /// @dev Terms are signed; args are redeemer witnesses, each verified against live MultiVault state
-///      before it is trusted (spec ADR 0010). The use flag is keyed by `msg.sender` (the
+///      before it is trusted (spec ADR 0008). The use flag is keyed by `msg.sender` (the
 ///      DelegationManager), like the framework's stateful enforcers, then by the link's delegation
 ///      hash: a relay chain runs the root link's hook with the root's hash, so a delegate and its
-///      sub-delegates share the root's use (spec ADR 0012). Not upgradeable.
+///      sub-delegates share the root's use (ADR 0004; reasoning in SECURITY_REVIEW.md). Not upgradeable.
 contract QuestVoteEnforcer is CaveatEnforcer, Ownable2Step {
     using ModeLib for ModeCode;
 
@@ -46,7 +46,7 @@ contract QuestVoteEnforcer is CaveatEnforcer, Ownable2Step {
         address admin;
     }
 
-    /// @notice Redeemer args, `abi.encode(Args)` (spec ADR 0010). Untrusted.
+    /// @notice Redeemer args, `abi.encode(Args)` (spec ADR 0008). Untrusted.
     /// @param questId The quest atom id.
     /// @param entryIds The entry atom behind each term id of the execution, in order.
     /// @param startsOn The `starts_on` witness; ignored on the owner's path.
@@ -104,7 +104,7 @@ contract QuestVoteEnforcer is CaveatEnforcer, Ownable2Step {
     error ArgsLengthMismatch(uint256 entries, uint256 termIds);
     /// @notice The term id is neither `(entry, best of, quest)` nor its counter-triple.
     error NotAQuestEntry(bytes32 termId, bytes32 entryId, bytes32 questId);
-    /// @notice `(quest, best of, collection)` does not exist (spec ADR 0013).
+    /// @notice `(quest, best of, collection)` does not exist (spec ADR 0008).
     error QuestNotInCollection(bytes32 questId);
     /// @notice The quest is not the domain and `(quest, best of, domain)` does not exist.
     error QuestNotInDomain(bytes32 questId, bytes32 domainId);
@@ -122,7 +122,7 @@ contract QuestVoteEnforcer is CaveatEnforcer, Ownable2Step {
     error ScheduleAtomMissing(bytes32 atomId);
     /// @notice `(quest, predicate, atom)` does not exist.
     error ScheduleTripleMissing(bytes32 questId, bytes32 predicateId, bytes32 atomId);
-    /// @notice The vault does not report the schedule triple as a positive triple (spec ADR 0011).
+    /// @notice The vault does not report the schedule triple as a positive triple (SECURITY_REVIEW.md, vault facts).
     error ScheduleTripleNotPositive(bytes32 tripleId);
     /// @notice The witnessed schedule holder is not a listed admin.
     error NotAnAdmin(address account);
@@ -317,7 +317,7 @@ contract QuestVoteEnforcer is CaveatEnforcer, Ownable2Step {
         args_ = abi.decode(_args, (Args));
     }
 
-    /// @notice Reads a timestamp atom's data as a unix time (spec ADR 0002, 0010).
+    /// @notice Reads a timestamp atom's data as a unix time (spec ADRs 0002, 0008).
     /// @dev 1 to `MAX_TIMESTAMP_DIGITS` bytes, each '0'-'9'; twelve digits cannot overflow.
     /// @param _data The atom data, decimal text such as "1765152000".
     /// @return timestamp_ The unix time in seconds.
@@ -405,7 +405,7 @@ contract QuestVoteEnforcer is CaveatEnforcer, Ownable2Step {
         }
     }
 
-    /// @dev Check 3: `(quest, best of, collection)` exists (spec ADR 0013), and the quest is the
+    /// @dev Check 3: `(quest, best of, collection)` exists (spec ADR 0008), and the quest is the
     ///      domain or `(quest, best of, domain)` exists (spec ADR 0004). A collection domain needs
     ///      no second read.
     function _validateDomain(bytes32 _questId, bytes32 _domainId) private view {
@@ -424,13 +424,13 @@ contract QuestVoteEnforcer is CaveatEnforcer, Ownable2Step {
     function _validateWindow(Args memory _args, uint256 _defaultCurveId) private view {
         uint256 start_ = _scheduleDate(_args.questId, STARTS_ON_ID, _args.startsOn, _defaultCurveId);
         uint256 end_ = _scheduleDate(_args.questId, ENDS_ON_ID, _args.endsOn, _defaultCurveId);
-        // forge-lint: disable-next-line(block-timestamp) - minute-to-day windows; seconds of drift do not matter
+        // forge-lint: disable-next-line(block-timestamp) - day-scale windows; seconds of drift do not matter
         if (block.timestamp < start_ + DELEGATE_OPENS || block.timestamp + DELEGATE_CLOSES > end_) {
             revert OutsideDelegationWindow(_args.questId, start_, end_, block.timestamp);
         }
     }
 
-    /// @dev One schedule triple (spec ADRs 0002, 0011): the text parses; its atom exists;
+    /// @dev One schedule triple (spec ADR 0002; vault facts in SECURITY_REVIEW.md): the text parses; its atom exists;
     ///      `(quest, predicate, atom)`, recomputed here, exists and is a positive triple; the
     ///      witnessed holder is listed and holds shares on it on the default curve.
     function _scheduleDate(bytes32 _questId, bytes32 _predicateId, ScheduleWitness memory _witness, uint256 _curveId)

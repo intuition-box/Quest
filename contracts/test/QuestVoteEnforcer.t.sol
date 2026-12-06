@@ -21,7 +21,7 @@ import {MockMultiVault} from "./mocks/MockMultiVault.sol";
 /// @notice Unit suite for `QuestVoteEnforcer` against `MockMultiVault`. The test drives the hook
 ///         as the DelegationManager does (`msg.sender` = the manager, `_delegationHash` = the
 ///         link's hash); chain-level behaviour (relays, revocation, expiry, the vault itself) is
-///         in the fork suite. Spec: `spec/plan/quest-delegation.md`, ADRs 0002, 0004, 0005, 0010-0014.
+///         in the fork suite. Spec: `spec/plan/quest-delegation.md`, ADRs 0002, 0004, 0005, 0008.
 contract QuestVoteEnforcerTest is Test {
     MockMultiVault internal vault;
     QuestVoteEnforcer internal enforcer;
@@ -325,7 +325,7 @@ contract QuestVoteEnforcerTest is Test {
         new QuestVoteEnforcer(_config(), enforcerOwner, list);
     }
 
-    ////////////////////////////// Admin list (ADR 0005, 0014) //////////////////////////////
+    ////////////////////////////// Admin list (ADRs 0005, 0008) //////////////////////////////
 
     function test_SetAdmin_AddsAndEmits() public {
         vm.expectEmit(true, true, true, true, address(enforcer));
@@ -407,7 +407,7 @@ contract QuestVoteEnforcerTest is Test {
         assertEq(a.endsOn.admin, admin);
     }
 
-    ////////////////////////////// Timestamp parsing (ADR 0002, 0010) //////////////////////////////
+    ////////////////////////////// Timestamp parsing (ADRs 0002, 0008) //////////////////////////////
 
     function test_ParseTimestamp_ReadsTheAppFormat() public view {
         assertEq(enforcer.parseTimestamp(bytes("1765152000")), 1_765_152_000);
@@ -603,7 +603,7 @@ contract QuestVoteEnforcerTest is Test {
         _hook(_terms(), _ownerArgs(quest, entryA), _deposit(wallet, termId, STAKE), wallet);
     }
 
-    ////////////////////////////// Check 3: collection and domain (ADR 0004, 0013) //////////////////////////////
+    ////////////////////////////// Check 3: collection and domain (ADRs 0004, 0008) //////////////////////////////
 
     function test_RevertWhen_QuestIsNotInTheCollection() public {
         bytes32 term = vault.calculateTripleId(entryA, bestOf, outsideQuest);
@@ -753,7 +753,7 @@ contract QuestVoteEnforcerTest is Test {
         assertTrue(enforcer.isUsed(manager, HASH, quest));
     }
 
-    ////////////////////////////// Check 5: delegated, the schedule (ADR 0002, 0011) //////////////////////////////
+    ////////////////////////////// Check 5: delegated, the schedule (ADR 0002) //////////////////////////////
 
     function test_RevertWhen_StartsOnTimestampIsNotDecimal() public {
         _toWindow();
@@ -821,7 +821,7 @@ contract QuestVoteEnforcerTest is Test {
         _hook(_terms(), args, exec, delegate);
     }
 
-    /// Defense in depth (ADR 0011): a vault reporting the recomputed id as a counter-triple is refused.
+    /// Defense in depth (SECURITY_REVIEW.md): a vault reporting the recomputed id as a counter-triple is refused.
     function test_RevertWhen_ScheduleTripleIsNotPositive() public {
         _toWindow();
         bytes32 atom = vault.calculateAtomId(bytes(vm.toString(START)));
@@ -861,7 +861,7 @@ contract QuestVoteEnforcerTest is Test {
         _hook(_terms(), args, exec, delegate);
     }
 
-    /// Shares on a non-default curve do not count (ADR 0011).
+    /// Shares on a non-default curve do not count (SECURITY_REVIEW.md).
     function test_RevertWhen_AdminHoldsSharesOnAnotherCurveOnly() public {
         _toWindow();
         bytes32 triple = vault.calculateTripleId(quest, startsOn, vault.calculateAtomId(bytes(vm.toString(START))));
@@ -1021,7 +1021,7 @@ contract QuestVoteEnforcerTest is Test {
         assertEq(_accepts(q2, term2, START + shift, END + shift, t + shift), _accepts(q1, term1, START, END, t));
     }
 
-    ////////////////////////////// Check 5: once per quest (ADR 0004, 0012) //////////////////////////////
+    ////////////////////////////// Check 5: once per quest (ADR 0004) //////////////////////////////
 
     function test_RevertWhen_DelegationIsUsedTwiceOnAQuest() public {
         _toWindow();

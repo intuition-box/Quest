@@ -35,3 +35,4 @@ they explain why the code looks the way it does.
 | [adr/0012-relays-share-the-root-delegations-use.md](adr/0012-relays-share-the-root-delegations-use.md) | accepted |
 | [adr/0013-voted-quests-belong-to-the-collection.md](adr/0013-voted-quests-belong-to-the-collection.md) | accepted |
 | [adr/0014-admin-list-and-deployment-parameters.md](adr/0014-admin-list-and-deployment-parameters.md) | accepted |
+| [adr/0008-quest-vote-enforcer-fixed-parameters.md](adr/0008-quest-vote-enforcer-fixed-parameters.md) | accepted |

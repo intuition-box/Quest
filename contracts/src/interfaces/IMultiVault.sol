@@ -7,7 +7,7 @@ pragma solidity >=0.8.23 <0.9.0;
 /// @dev Signatures from the `intuition` skill ABI fragments, checked against the testnet vault
 ///      0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91 (chain 13579, spec ADR 0003): `cast call` on
 ///      its reads on 2026-12-05 and 2026-12-06, and the fork suite exercises every one on a fork
-///      of it. `getVaultType` was probed on 0x2Ece and on mainnet 0x6E35 (spec ADR 0011).
+///      of it. `getVaultType` was probed on 0x2Ece and on mainnet 0x6E35 (facts in SECURITY_REVIEW.md).
 ///      `getBondingCurveConfig` returns a static tuple, ABI-identical to two return values.
 interface IMultiVault {
     /// @notice Deterministic atom id from its data bytes.
