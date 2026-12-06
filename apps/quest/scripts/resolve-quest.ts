@@ -14,6 +14,7 @@
  */
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { getAddress, isAddress, type Address, type Hex } from 'viem'
 
@@ -36,6 +37,7 @@ import {
 } from '../app/lib/quest/resolution-reads'
 import { resolveQuestSchedule } from '../app/lib/quest/schedule'
 
+const HERE = dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
 const flag = (name: string) => args.includes(name)
 const option = (name: string) => {
@@ -52,7 +54,7 @@ if (!questId) fail('usage: bun scripts/resolve-quest.ts <questTermId> [--chain 1
 const chainId = Number(option('--chain') ?? 13579)
 const network = Object.values(INTUITION_NETWORKS).find((n) => n.chain.id === chainId) ?? fail(`unknown chain ${chainId}`)
 
-const manifestPath = resolve(import.meta.dir, `../deployments/${chainId}.json`)
+const manifestPath = resolve(HERE, `../deployments/${chainId}.json`)
 let manifest: unknown
 try {
   manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
@@ -156,7 +158,7 @@ async function main() {
     shares,
     casts,
   })
-  const out = resolve(option('--out') ?? `${import.meta.dir}/../resolutions/${chainId}/${questId}.json`)
+  const out = resolve(option('--out') ?? `${HERE}/../resolutions/${chainId}/${questId}.json`)
   mkdirSync(dirname(out), { recursive: true })
   writeFileSync(out, `${JSON.stringify(resolutionSchema.parse(resolution), null, 2)}\n`)
 
