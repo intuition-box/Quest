@@ -98,8 +98,9 @@ describe('shipped manifests', () => {
     }
   })
 
-  it('include none for 13579 or 1155 until the step 2 deployment writes them', () => {
-    expect(questVoteEnforcerDeployment(13579, ENFORCER_MANIFESTS, { multivault: MULTIVAULT }).kind).toBe('not-deployed')
+  it('include the step 2 testnet deployment and none for mainnet 1155 yet', () => {
+    expect(questVoteEnforcerDeployment(13579, ENFORCER_MANIFESTS, { multivault: MULTIVAULT }).kind).toBe('deployed')
+    expect(questVoteEnforcerDeployment(1155, ENFORCER_MANIFESTS, { multivault: MULTIVAULT }).kind).toBe('not-deployed')
   })
 })
 
