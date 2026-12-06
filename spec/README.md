@@ -18,7 +18,7 @@ they explain why the code looks the way it does.
 | [plan/quest-ontology.md](plan/quest-ontology.md) | done: "best of" ontology, proposals, schedule, member split |
 | [plan/quest-delegation.md](plan/quest-delegation.md) | plan, being built: delegated voting with ERC-7710 delegations (was `brainstorm/quest-delegation.md`, which ADRs 0001-0002 cite) |
 | [brainstorm/voting-account.md](brainstorm/voting-account.md) | brainstorm: creating and funding the voting account (packs) |
-| [brainstorm/manage-delegations.md](brainstorm/manage-delegations.md) | brainstorm: the "Manage my delegations" page |
+| [brainstorm/profile.md](brainstorm/profile.md) | brainstorm: the profile page, voting account, delegations, voices carried and history |
 | [brainstorm/delegate-phase.md](brainstorm/delegate-phase.md) | brainstorm: the delegate's vote in phase 2 |
 | [brainstorm/onboarding.md](brainstorm/onboarding.md) | brainstorm: onboarding tutorial and phase indicator |
 | [brainstorm/resolution.md](brainstorm/resolution.md) | brainstorm: the resolution script |

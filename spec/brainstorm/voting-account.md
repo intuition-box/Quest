@@ -20,7 +20,7 @@ wallet's own votes go directly from the wallet, unchanged.
 
 ## Flow
 
-1. The wallet opens "Manage my delegations" and has no voting account yet.
+1. The wallet opens the profile page and has no voting account yet.
 2. The app shows the address the account will have, what it is for (deposit in your name for
    your delegates, never withdraw), and the budget to put in.
 3. Transactions, in order: deploy, `approve(va, 1)`, fund. Each is one wallet popup.
@@ -46,7 +46,7 @@ wallet's own votes go directly from the wallet, unchanged.
    It reuses step 1's `VotingAccountSetup.tsx` (on dev, PR #12; removed from the vote page by
    ADR 0012): drop its "Sign your voting permission" step, change the approval text to deposits
    only (never withdraw), keep its amount form for funding and top-up, and move the card to
-   "Manage my delegations".
+   the profile page.
 4. Low-balance alert when the balance covers fewer than 3 casts at the current total per quest,
-   on "Manage my delegations" and as a badge in the header, reusing the stepper's existing
+   on the profile page and as a badge in the header, reusing the stepper's existing
    low-balance display (`LOW_BALANCE` in step 1's code).

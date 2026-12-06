@@ -38,6 +38,6 @@ vote (phase 1).
 1. A delegate with no personal vote on the quest first votes for itself on the existing vote
    page (no new split screen); its carried voices then reuse that split.
 2. "Cast for my delegators" is one button for every usable voice, with no deselect (ADR 0013).
-3. Owners are not notified in v0.1: a cast shows in the history of "Manage my delegations".
+3. Owners are not notified in v0.1: a cast shows in the history of the profile page.
 4. Reuse first: the existing vote page, `StakeDistribution` and the transaction forms
    (`useTxAction`, `TxError`); new UI only for the carried-voices list and its button.

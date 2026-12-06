@@ -1,11 +1,12 @@
-# Manage my delegations
+# The profile page
 
 Status: brainstorm. Decisions in ADRs 0004, 0012. Owner of the UI: Maxime.
 
 ## Goal
 
-A dedicated page, separate from the personal vote, where a wallet chooses its delegates, sets
-what each may spend per quest, and revokes. Mock-up: Jérémy's "Choose your delegates" (a slider
+One profile page groups everything a wallet manages, separate from the personal vote: its voting
+account ([voting-account.md](voting-account.md)), its delegates (choose, set what each may spend
+per quest, revoke), the voices it carries, and its history. Mock-up: Jérémy's "Choose your delegates" (a slider
 per delegate, percentage and TRUST per quest).
 
 ## What exists
@@ -53,13 +54,14 @@ per delegate, percentage and TRUST per quest).
 5. Delegations to different delegates are independent: one delegate's cast never blocks
    another's. Only a relay chain shares a use: in A → B → C, once C casts A's voice on a quest, B
    cannot, and the reverse. Delegates of one owner share its voting account's balance.
-6. The page has two sections: "My delegates" (the delegations I give, with their relays) and
+6. Sections of the profile page, in order: "Voting account" (setup stepper, balance, casts
+   covered, top-up, withdraw, low-balance alert), "My delegates" (the delegations I give, with their relays) and
    "Voices I carry" (delegations and relays I received: owner, domain, cap per quest, budget
    left). Receiving needs no signature and no opt-in; the second section is read-only and is
    how a delegate knows it has voices to cast in phase 2.
-7. A third section, "History": the existing `ActivityFeed` / `useActivityFeed` filtered on the
+7. A last section, "History": the existing `ActivityFeed` / `useActivityFeed` filtered on the
    wallet (a small `account` filter added beside `questId`). Delegated deposits land on the
    wallet (`receiver = wallet`), so the feed already holds both the wallet's own votes and those
-   its delegates cast; those get "cast by <delegate>", read from `RedeemedDelegation`. No new
-   account page.
+   its delegates cast; those get "cast by <delegate>", read from `RedeemedDelegation`. It is part of
+   the profile page, not a page of its own.
 
