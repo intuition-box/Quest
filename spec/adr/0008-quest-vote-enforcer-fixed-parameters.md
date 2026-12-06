@@ -66,6 +66,15 @@ the outdated schedule triples. The enforcer relies on this: it has no on-chain g
 admin-held `starts_on` (or `ends_on`) triples for one quest, and the redeemer may then witness
 either one.
 
+**Event consumers.** The resolution script (ADR 0007) keeps only `DelegationUsed` events whose
+indexed `delegationManager` is the canonical DelegationManager
+`0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3`, and pairs each with the `RedeemedDelegation` the
+DelegationManager emitted in the same transaction. The reason: `beforeHook` is public, so anyone
+can call it directly and emit `DelegationUsed` under their own address with values they chose.
+That is harmless on chain, because the use flag is keyed by `msg.sender` and a direct caller
+only writes its own namespace, which nothing reads; but an unfiltered event proves nothing
+about a delegated vote.
+
 ## Alternatives considered
 
 - **Resolve labels in the deploy script or hard-code ids in the contract**: a script cannot run
