@@ -26,8 +26,8 @@ import type { WalletCall } from './voting-account'
 
 /**
  * The voting account's own operations, the ones only it can make: disabling
- * a delegation it gave (ADR 0015) and sending its budget back to the wallet
- * (ADR 0019). A HybridDeleGator executes only for the EntryPoint
+ * a delegation it gave (ADR 0012) and sending its budget back to the wallet
+ * (ADR 0012). A HybridDeleGator executes only for the EntryPoint
  * (`onlyEntryPointOrSelf`); no bundler runs on 13579, so the wallet signs the
  * account's user operation and sends `EntryPoint.handleOps` itself, as its
  * own beneficiary. The operation asks no fee: the voting account prefunds
@@ -40,7 +40,7 @@ export const accountAbi = parseAbi(['function execute(bytes32 mode, bytes execut
 /**
  * Gas limits, set rather than estimated: there is no bundler to estimate them.
  * A one-delegation revocation used 149,222 gas in all (`handleOps` included)
- * on a 13579 fork (ADR 0015); unused gas costs nothing, since the operation
+ * on a 13579 fork (ADR 0012); unused gas costs nothing, since the operation
  * pays no fee.
  */
 const VERIFICATION_GAS = 200_000n

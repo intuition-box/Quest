@@ -103,7 +103,7 @@ beforeAll(async () => {
     buildRelay({ config: CONFIG, parent: aToB, carrierWallet: B.address, nextWallet: C.address, domainId: QUEST, signedAt: SIGNED, questEnd: SIGNED + 86_400n }),
     CHAIN,
   )
-  // a step 1 style self-delegation: C's account to C's own wallet, never built any more (ADR 0019)
+  // a step 1 style self-delegation: C's account to C's own wallet, never built any more (ADR 0012)
   const toSelf = buildDelegation({
     config: CONFIG,
     ownerVotingAccount: VA_C,
@@ -124,7 +124,7 @@ describe('delegationHash', () => {
   })
 })
 
-describe('checkChainShape (ADR 0013)', () => {
+describe('checkChainShape (ADR 0012)', () => {
   const shape = (chain: Delegation[], redeemer: Address = C.address) => checkChainShape(chain, { redeemer, config: CONFIG })
 
   it('accepts a relayed voice, leaf to root, and names its owner from QuestVoteEnforcer’s terms', () => {
@@ -135,7 +135,7 @@ describe('checkChainShape (ADR 0013)', () => {
     expect(shape([aToB], B.address)).toMatchObject({ ok: true, owner: A.address })
   })
 
-  it('refuses a self-delegation: the wallet votes its own voice directly (ADR 0019)', () => {
+  it('refuses a self-delegation: the wallet votes its own voice directly (ADR 0012)', () => {
     expect(shape([ownC])).toEqual({ ok: false, fault: { kind: 'self-delegation' } })
   })
 

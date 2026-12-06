@@ -11,7 +11,7 @@ import type { WalletCall } from './voting-account'
 /**
  * Revocation is native: the delegator calls `DelegationManager.disableDelegation`
  * and every chain holding that delegation is refused from then on
- * (spec/plan/quest-delegation.md "Delegations", ADRs 0004, 0015).
+ * (spec/plan/quest-delegation.md "Delegations", ADRs 0004, 0012).
  *
  * - A relay's delegator is the carrier's wallet: one plain transaction.
  * - A delegation's delegator is the owner's voting account, which moves

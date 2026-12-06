@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { delegateSuggestions, participationOf, participationSuggestions, type QuestTermIds } from './participation'
 import type { GraphqlRequest } from '../quest/schedule'
 
-/** Placeholders, never real ids: the app reads them from the enforcer's manifest (ADR 0012). */
+/** Placeholders, never real ids: the app reads them from the enforcer's manifest (ADR 0014). */
 const IDS: QuestTermIds = { bestOfId: `0x${'B0'.repeat(32)}`, collectionId: `0x${'C0'.repeat(32)}` }
 const A: Address = '0x538b1A49CdA5f9c9090Ffb78e8690843401B3836'
 const B: Address = '0xAD6fF951EEbe2B4b89d47c6979ca3353c6Ac7Bc6'
@@ -96,7 +96,7 @@ describe('participationOf', () => {
   })
 })
 
-describe('delegateSuggestions: approved members first, then participation (ADR 0006)', () => {
+describe('delegateSuggestions: approved members first, then participation (ADR 0013)', () => {
   const D = getAddress('0x00000000000000000000000000000000000000d4')
   const participants = [
     { account: B, label: null, quests: 3 },

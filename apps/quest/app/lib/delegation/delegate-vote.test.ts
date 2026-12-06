@@ -209,7 +209,7 @@ const executionsOf = (data: Hex) => {
   })
 }
 
-describe('scaleSplit: a carried vote keeps the delegate’s percentages under a bound (ADR 0006)', () => {
+describe('scaleSplit: a carried vote keeps the delegate’s percentages under a bound (ADR 0013)', () => {
   const split = [
     { termId: T1, assets: parseEther('0.6') },
     { termId: T2, assets: parseEther('0.4') },
@@ -234,7 +234,7 @@ describe('scaleSplit: a carried vote keeps the delegate’s percentages under a 
   })
 })
 
-describe('planDelegateVote: every usable carried delegation, one call (ADRs 0006, 0019)', () => {
+describe('planDelegateVote: every usable carried delegation, one call (ADRs 0012, 0013)', () => {
   it('votes each usable delegation in one redeemDelegations, each credited to its owner, and not the delegate’s own voice', async () => {
     const plan = await planDelegateVote(chainReads(), input())
     if (!plan.call) throw new Error('expected a call')
@@ -384,7 +384,7 @@ describe('planDelegateVote: every usable carried delegation, one call (ADRs 0006
   })
 })
 
-describe('planDelegateVote: no deposit on the side opposite an owner’s position (ADR 0017)', () => {
+describe('planDelegateVote: no deposit on the side opposite an owner’s position (ADR 0013)', () => {
   const holds = (who: Address, term: Hex, shares = 50n) => ({ [`${who}:${term}`]: shares })
 
   it('drops a carried owner’s deposit on an entry where it holds the other side, keeps the rest unspent, and reports it', async () => {

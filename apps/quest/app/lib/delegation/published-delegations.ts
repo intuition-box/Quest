@@ -14,7 +14,7 @@ import type { SignedDelegation } from './signing'
 
 /**
  * Discovery of the delegations and relays published on the graph
- * (spec/plan/quest-delegation.md "Delegations", ADRs 0004, 0016): the chains
+ * (spec/plan/quest-delegation.md "Delegations", ADRs 0004, 0014): the chains
  * a wallet can carry, what a wallet published, and the edges the cycle
  * warning walks. Nothing published is trusted before `verifyChain`.
  */

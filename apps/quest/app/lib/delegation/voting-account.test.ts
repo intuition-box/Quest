@@ -65,7 +65,7 @@ describe('buildFundCall', () => {
 })
 
 describe('buildApproveCall', () => {
-  it('approves the voting account for deposits only: it never redeems for the wallet (ADR 0019)', () => {
+  it('approves the voting account for deposits only: it never redeems for the wallet (ADR 0012)', () => {
     const call = buildApproveCall(MULTIVAULT, VA)
     expect(call.to).toBe(MULTIVAULT)
     expect(call.value).toBe(0n)

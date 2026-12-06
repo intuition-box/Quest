@@ -21,7 +21,7 @@ import { deriveVotingAccount } from './voting-account'
  * Checks a chain before the app redeems it: what the DelegationManager will
  * check (signatures, links, authority, revocation), plus what only the app
  * knows (the root is the owner's voting account, every link carries the
- * caveat set the app signs, ADR 0013). A published delegation is never
+ * caveat set the app signs, ADR 0012). A published delegation is never
  * trusted unverified (spec/plan/quest-delegation.md "Delegations").
  * Verdicts are values; a failed network read rejects.
  */
@@ -36,7 +36,7 @@ export type ChainFault =
   | { kind: 'caveats'; index: number }
   /** A link names another owner's wallet than the root's. */
   | { kind: 'mixed-owners'; index: number }
-  /** A chain rooted in a delegation from the owner's account to the owner's own wallet: not a delegation (ADR 0019). */
+  /** A chain rooted in a delegation from the owner's account to the owner's own wallet: not a delegation (ADR 0012). */
   | { kind: 'self-delegation' }
   | { kind: 'root-not-voting-account'; delegator: Address; expected: Address }
   | { kind: 'bad-signature'; index: number }

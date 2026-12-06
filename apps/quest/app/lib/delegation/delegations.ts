@@ -20,7 +20,7 @@ import { freshSalt } from './signing'
  * authority. Every link carries `QuestVoteEnforcer` naming the owner's wallet,
  * with its domain and cap per quest, and the standard `TimestampEnforcer` as
  * its expiry: three months after signing for every quest, the quest's end for
- * one quest (ADR 0018). A redemption runs every caveat of every link, so a
+ * one quest (ADR 0012). A redemption runs every caveat of every link, so a
  * relay can narrow what its parent allows, never widen it.
  */
 
@@ -75,7 +75,7 @@ export function delegationTerms(delegation: Delegation, config: QuestVoteEnforce
 /**
  * Three calendar months after `seconds`, at the same UTC time of day: the
  * same day of the month, or the month's last day when it has fewer
- * (Nov 30 → Feb 28, or 29 in a leap year). ADR 0018.
+ * (Nov 30 → Feb 28, or 29 in a leap year). ADR 0012.
  */
 export function threeMonthsAfter(seconds: bigint): bigint {
   const from = new Date(Number(seconds) * 1000)
@@ -97,7 +97,7 @@ export type ExpiryInput = {
   expiresAt?: bigint
 }
 
-/** The link's expiry: explicit, else three months for the collection, else the quest's end (ADR 0018). */
+/** The link's expiry: explicit, else three months for the collection, else the quest's end (ADR 0012). */
 function expiryFor(config: QuestVoteEnforcerConfig, domainId: Hex, { signedAt, questEnd, expiresAt }: ExpiryInput): bigint {
   if (expiresAt !== undefined) return expiresAt
   if (domainId.toLowerCase() === config.collectionId.toLowerCase()) return threeMonthsAfter(signedAt)

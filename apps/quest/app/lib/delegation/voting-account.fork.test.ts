@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * Fork test: the voting account is for delegations only (ADR 0019) on an anvil
+ * Fork test: the voting account is for delegations only (ADR 0012) on an anvil
  * fork of Intuition testnet 13579, against the real MultiVault and the
  * HybridDeleGator. The wallet deploys it, approves it for deposits only and
  * funds it; the account deposits in the wallet's name and cannot redeem its
@@ -49,7 +49,7 @@ const CHAIN = intuitionTestnet.id
 /** Explicit gas: estimation on a forked Nitro chain is not to be trusted. */
 const GAS = 3_000_000n
 
-describe.skipIf(!RPC)('voting account for delegations only, on a 13579 fork (ADR 0019)', { timeout: 600_000 }, () => {
+describe.skipIf(!RPC)('voting account for delegations only, on a 13579 fork (ADR 0012)', { timeout: 600_000 }, () => {
   const owner = privateKeyToAccount(generatePrivateKey())
   let client: PublicClient
   let anvil: ReturnType<typeof createTestClient>

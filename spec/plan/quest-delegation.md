@@ -13,7 +13,7 @@ Ontology and delegation schema: [`spec/quest-ontology.png`](../quest-ontology.pn
   winners (`apps/quest/app/lib/quest/standings.ts`, unchanged).
 - Each wallet votes directly, as before. A wallet that delegates has a **voting account**, a
   smart account it owns, which holds the TRUST budgeted for its delegates and deposits in the
-  wallet's name (ADR 0019).
+  wallet's name (ADR 0012).
 - A wallet may **delegate** to several people. Each delegation has a **domain** (every quest of
   Intuition.box Quest, or one quest), a **cap per quest**, an expiry, and is used **once
   per quest**. A delegate only deposits; the owner keeps the last word (ADRs 0001, 0004).
@@ -45,7 +45,7 @@ Chain state read 2026-12-04 to 2026-12-06.
 
 ## Model
 
-### Voting account (ADR 0019)
+### Voting account (ADR 0012)
 
 Owners vote directly from the wallet. The voting account is for delegations only: when a wallet
 first delegates, the app derives its `HybridDeleGator` (Smart Accounts Kit 0.3.0), owned by the
@@ -62,7 +62,7 @@ works.
 | --- | --- |
 | Domain | the collection (every quest) or one quest; checked on the graph like `GraphDomainScope` |
 | Cap per quest | the most TRUST the delegation deposits on one quest |
-| Expiry | the standard `TimestampEnforcer`: three calendar months after signing for every quest, the quest's end for one quest (ADR 0018) |
+| Expiry | the standard `TimestampEnforcer`: three calendar months after signing for every quest, the quest's end for one quest (ADR 0012) |
 
 - A wallet may sign several delegations, each to one delegate's **wallet**, each with its own
   domain and cap. Example: Max gives Zet every quest with a 2 TRUST cap and Saulo quest 5 with
@@ -70,7 +70,7 @@ works.
 - Two types, both revocable: **general** (every quest) and **per-quest** (one quest); no
   per-quest opt-out of a general one. Overlapping delegations **add up**: on quest 5 both Zet
   and Saulo cast, each within its own cap. A general delegation expires three months after
-  signing and is renewed by signing a new one; a per-quest one at the quest's end (ADR 0018).
+  signing and is renewed by signing a new one; a per-quest one at the quest's end (ADR 0012).
 - A delegate re-delegates with a **relay**, signed by its wallet, one per voice it carries, the
   parent's hash as `authority`; a relay may narrow the domain (every quest → one quest) and
   lower the cap. Every link's checks apply.
@@ -110,7 +110,7 @@ Per execution:
    `receiver = wallet`.
 2. Each term id is `(entry, best of, quest)` or its counter-triple.
 3. The quest is in the domain: equal to it, or `(quest, best of, domain)` exists.
-4. Owner (redeemer = `wallet`): nothing more. Unused since ADR 0019: owners vote directly.
+4. Owner (redeemer = `wallet`): nothing more. Unused since ADR 0012: owners vote directly.
 5. Delegated: deposits only, on the vault's default curve; total value ≤ `capPerQuest`; the
    schedule triples exist, are positive, are held by a listed admin, and
    `start + 3 days ≤ now ≤ end − 1 day`; this delegation has not been used on this quest. The
@@ -121,14 +121,14 @@ Admins are a list kept by the enforcer's owner (`Ownable2Step`, never renounced)
 admin wallets. The collection, `best of`, `starts_on` and `ends_on` atom ids and the offsets are
 fixed at deployment. Not upgradeable.
 
-### The delegate's vote in the app (ADRs 0006, 0019)
+### The delegate's vote in the app (ADRs 0012, 0013)
 
 A delegate votes for themselves directly from the wallet, then, in one transaction, for every
 delegation they carry that is still usable on the quest, with their own split: they cannot leave
-one out. The delegate pays the gas for the voices they carry (ADR 0019). Each carried
+one out. The delegate pays the gas for the voices they carry (ADR 0012). Each carried
 vote is scaled down, keeping the percentages, to its cap and to the voting account's balance,
 so it always passes; the app shows the amounts before signing. No voice deposits on an entry
-whose other side its owner holds: that line is left out and its share unspent (ADR 0017). Delegate suggestions list
+whose other side its owner holds: that line is left out and its share unspent (ADR 0013). Delegate suggestions list
 approved members first, then other accounts by participation (quests matched by term id); any
 address can be searched. Naming a delegate at onboarding is optional.
 
@@ -163,10 +163,10 @@ Members then meet off-app and the funds are sent.
 
 | Step | Content | State |
 | --- | --- | --- |
-| 1 | Voting account for delegations only: deploy, approve DEPOSIT, fund, withdraw the budget; owners vote directly (ADR 0019) | reworked: PR #12's vote path reverted, services built |
+| 1 | Voting account for delegations only: deploy, approve DEPOSIT, fund, withdraw the budget; owners vote directly (ADR 0012) | reworked: PR #12's vote path reverted, services built |
 | 2 | `QuestVoteEnforcer` to ADR 0005, Foundry tests, deployed on testnet | built and fork-tested (ADR 0008); testnet deployment pending |
 | 3 | Timestamp atoms in scheduling (ADR 0002) | built (PR #23, ADRs 0009-0011); testnet seed not run |
-| 4 | Delegation services to ADRs 0004-0006 | built and fork-tested (ADRs 0012-0019); manifest waits for the step 2 testnet deployment |
+| 4 | Delegation services to ADRs 0004, 0005, 0013 | built and fork-tested (ADRs 0012-0014); manifest waits for the step 2 testnet deployment |
 | 5 | UI: onboarding, Delegation page, delegate's vote, window indicator | to build |
 | 6 | Resolution script | to build |
 | 7 | Tutorial and guide | to build |

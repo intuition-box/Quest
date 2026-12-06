@@ -50,7 +50,7 @@ const config: QuestVoteEnforcerConfig = {
   endsOnId: ENDS_ON,
 }
 
-describe('questVoteEnforcerDeployment: the per-chain manifest (ADR 0012)', () => {
+describe('questVoteEnforcerDeployment: the per-chain manifest (ADR 0014)', () => {
   const load = (manifests: Record<number, unknown>, chainId = 13579) =>
     questVoteEnforcerDeployment(chainId, manifests, { multivault: MULTIVAULT })
 

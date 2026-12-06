@@ -22,7 +22,7 @@ import type { WalletCall } from './voting-account'
 
 /**
  * Publication of a signed delegation or relay on the graph
- * (spec/plan/quest-delegation.md "Delegations", ADRs 0004, 0016): a pinned
+ * (spec/plan/quest-delegation.md "Delegations", ADRs 0004, 0014): a pinned
  * Thing whose description carries the delegation, linked to the delegate's
  * account atom by `(delegation, <delegates to>, account)`.
  */
@@ -44,7 +44,7 @@ const PAYLOAD_VERSION = 1
 
 const isRelay = (delegation: Delegation) => delegation.authority.toLowerCase() !== ROOT_AUTHORITY.toLowerCase()
 
-/** The Thing the app pins for a signed delegation; `args` and the hash stay out (ADR 0016). */
+/** The Thing the app pins for a signed delegation; `args` and the hash stay out (ADR 0014). */
 export function encodePublication({ chainId, delegation }: Publication): PinnableDelegation {
   if (delegation.signature === '0x') throw new Error('Only a signed delegation is published')
   const hash = getDelegationHashOffchain(delegation)
@@ -148,7 +148,7 @@ export type PublishPlan =
  * `createAtoms` (the delegation atom and, if missing, the delegate's account
  * atom, its data the checksummed address) and `createTriples`, each at the
  * cost read on chain and previewed first; existing terms are skipped
- * (intuition skill, ADR 0016). A failed pin sends nothing.
+ * (intuition skill, ADR 0014). A failed pin sends nothing.
  */
 export async function preparePublication({
   client,

@@ -24,7 +24,7 @@ import { FRAMEWORK } from './framework'
 /**
  * `QuestVoteEnforcer` (spec/plan/quest-delegation.md, ADRs 0005, 0008), the
  * caveat on every Quest delegation: its per-chain deployment, read from a
- * manifest (ADR 0012), its ABI, and the byte layout of its terms and args.
+ * manifest (ADR 0014), its ABI, and the byte layout of its terms and args.
  */
 
 /** `QuestVoteEnforcer.MAX_TERMS_PER_CALL`: term ids one execution may name. */
@@ -69,7 +69,7 @@ const termId = z
 
 /**
  * The fields the app reads from `apps/quest/deployments/<chainId>.json`
- * (ADR 0012); the deployment may record more (block, owner, admins).
+ * (ADR 0014); the deployment may record more (block, owner, admins).
  */
 export const enforcerManifestSchema = z.object({
   chainId: z.number().int().positive(),
@@ -84,7 +84,7 @@ export const enforcerManifestSchema = z.object({
 /**
  * The `QuestVoteEnforcer` deployment of `chainId`, from the manifests shipped
  * with the app, keyed by chain id. No manifest means not deployed, a value the
- * app shows rather than an address it invents (ADR 0012).
+ * app shows rather than an address it invents (ADR 0014).
  */
 export function questVoteEnforcerDeployment(
   chainId: number,

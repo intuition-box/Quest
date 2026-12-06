@@ -12,14 +12,14 @@ import type { WalletCall } from './voting-account'
 
 /**
  * A delegate's vote for the voices it carries (spec/plan/quest-delegation.md
- * "The delegate's vote in the app", ADRs 0006, 0014, 0019): every delegation
+ * "The delegate's vote in the app", ADRs 0012, 0013): every delegation
  * still usable on the quest, in one `redeemDelegations`, each with the
  * delegate's own split scaled down, keeping the percentages, to its chain's
  * cap and to its voting account's balance. The delegate's own vote is a
  * separate transaction from its wallet, as every owner's is. The delegate
  * cannot leave a usable delegation out; every other one comes back with the
  * reason. No voice deposits on the side of an entry opposite its owner's
- * position: the vault would revert the whole call (ADR 0017).
+ * position: the vault would revert the whole call (ADR 0013).
  */
 
 /** One line of a split: TRUST staked on a term. */
@@ -50,14 +50,14 @@ export type NotCastReason =
   | 'no-split'
   /** The owner's voting account has no TRUST left for this vote. */
   | 'empty-balance'
-  /** The owner holds the other side of every entry the split stakes (ADR 0017). */
+  /** The owner holds the other side of every entry the split stakes (ADR 0013). */
   | 'holds-other-side'
 
 export type NotCast = { owner: Address; delegationHash: Hex; reason: NotCastReason }
 
 /**
  * A deposit left out because its owner already holds the other side of the
- * entry: `MultiVault_HasCounterStake` would revert the call (ADR 0017).
+ * entry: `MultiVault_HasCounterStake` would revert the call (ADR 0013).
  */
 export type CounterStake = {
   owner: Address
@@ -317,7 +317,7 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
       if (!left.has(account)) left.set(account, await client.getBalance({ address: account }))
       const balance = left.get(account) ?? 0n
       const bound = cap < balance ? cap : balance
-      // scaled as the whole split, then the blocked lines left out: their share stays unspent (ADR 0017)
+      // scaled as the whole split, then the blocked lines left out: their share stays unspent (ADR 0013)
       const scaledSplit = scaleSplit(deposits, bound)
       const split = { ...scaledSplit, deposits: scaledSplit.deposits.filter((line) => !isDropped(blocked, line.termId)) }
       if (split.deposits.length === 0) {

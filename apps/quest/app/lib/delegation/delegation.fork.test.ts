@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * Fork test: Quest delegations end to end (spec/plan/quest-delegation.md step 4,
- * ADRs 0004, 0005, 0008, 0013-0015, 0017-0019) on an anvil fork of Intuition testnet 13579,
+ * ADRs 0004, 0005, 0008, 0012-0014) on an anvil fork of Intuition testnet 13579,
  * against the real MultiVault, DelegationManager, EntryPoint, HybridDeleGator and
  * TimestampEnforcer, with `QuestVoteEnforcer` compiled from `contracts/` and
  * deployed on the fork.
@@ -178,7 +178,7 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
     }
   }
 
-  /** ADR 0019: the voting account deployed, approved for deposits only, funded with the delegation budget. */
+  /** ADR 0012: the voting account deployed, approved for deposits only, funded with the delegation budget. */
   const onboard = async (p: Party, fund = parseEther('3')): Promise<Party> => {
     const account = await deriveVotingAccount(CHAIN, p.address)
     await send(p, buildDeployCall(account))
@@ -188,7 +188,7 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
     return p
   }
 
-  /** The wallet's own vote, direct to the vault as the app sends it (ADR 0019). */
+  /** The wallet's own vote, direct to the vault as the app sends it (ADR 0012). */
   const directDeposit = (p: Party, term: Hex, assets: bigint) =>
     send(p, {
       to: MV,
@@ -196,7 +196,7 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
       value: assets,
     })
 
-  /** Signed now, by the fork's clock; a one-quest domain expires at the quest's end (ADR 0018). */
+  /** Signed now, by the fork's clock; a one-quest domain expires at the quest's end (ADR 0012). */
   const timing = async () => ({ signedAt: await now(), questEnd: window.kind === 'scheduled' ? window.end : undefined })
 
   const delegate = async (owner: Party, to: Party, opts: { domainId?: Hex; capPerQuest?: bigint; expiresAt?: bigint } = {}) =>
@@ -224,7 +224,7 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
 
   const entryOf = (t: Hex) => (t === triple1 ? entry1 : t === triple2 ? entry2 : undefined)
 
-  /** The delegate's plan: its own split repeated on every chain it carries (ADR 0014). */
+  /** The delegate's plan: its own split repeated on every chain it carries (ADR 0013). */
   const plan = async (d: Party, carried: CarriedChain[], deposits: DelegateVoteInput['deposits']) =>
     planDelegateVote(client, {
       config,
@@ -355,7 +355,7 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
     // the delegation budget is untouched by the owner's own vote
     expect(await client.getBalance({ address: o.va })).toBe(vaBefore)
 
-    // The owner holds AGAINST entry 2: a delegate's FOR there is left out, the rest of the voice is cast (ADR 0017).
+    // The owner holds AGAINST entry 2: a delegate's FOR there is left out, the rest of the voice is cast (ADR 0013).
     const d = await onboard(await party())
     const oToD = await delegate(o, d)
     const split = [{ termId: triple1, assets: VOTE }, { termId: triple2, assets: VOTE }]
@@ -380,7 +380,7 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
     const [a, b, c] = [await onboard(await party()), await onboard(await party(), parseEther('0.2')), await onboard(await party())]
     const aToC = await delegate(a, c, { domainId: COLLECTION, capPerQuest: parseEther('0.5') })
     const bToC = await delegate(b, c, { domainId: quest, capPerQuest: parseEther('2') })
-    // ADR 0018: the general delegation lasts three months, the quest one until the quest's end
+    // ADR 0012: the general delegation lasts three months, the quest one until the quest's end
     if (window.kind !== 'scheduled') throw new Error('unscheduled fixture')
     expect(expiryOf(bToC)).toBe(window.end)
     expect(expiryOf(aToC)).toBeGreaterThan((await now()) + 88n * DAY)
@@ -389,7 +389,7 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
     }
 
     // the delegate's own vote: its wallet, directly; the carried call, which holds only A's and B's
-    // voices, is planned once it has landed, so its slippage floors start from that state (ADR 0019)
+    // voices, is planned once it has landed, so its slippage floors start from that state (ADR 0013)
     await directDeposit(c, triple1, parseEther('0.6'))
     await directDeposit(c, triple2, parseEther('0.4'))
     const p = await plan(c, [{ chain: [aToC], owner: a.address }, { chain: [bToC], owner: b.address }], [
@@ -458,7 +458,7 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
     const relayed = await plan(c, [{ chain: [bRelaysA, aToB], owner: a.address }], split)
     expect(relayed.notCast).toEqual([{ owner: a.address, delegationHash: bRelaysA.hash, reason: 'revoked' }])
 
-    // The owner's voting account disables its delegation: the wallet signs and sends the user operation (ADR 0015).
+    // The owner's voting account disables its delegation: the wallet signs and sends the user operation (ADR 0012).
     expect(await preflightRevocation(client, { delegator: a.va, delegations: [aToB] })).toEqual({ ok: true })
     const op = await buildRevocationUserOp(client, { chainId: CHAIN, votingAccount: a.va, delegations: [aToB] })
     const signed = await signAccountUserOp(a.wallet, { chainId: CHAIN, userOperation: op })

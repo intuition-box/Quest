@@ -6,14 +6,14 @@ import type { GraphqlRequest } from '../quest/schedule'
 /**
  * Participation (CONTEXT.md): the number of distinct quests an account holds
  * a vote on, FOR or AGAINST an entry `(entry, best of, quest)` of a quest in
- * the collection (spec/CONTEXT.md, ADR 0006). It ranks the delegate
+ * the collection (spec/CONTEXT.md, ADR 0013). It ranks the delegate
  * suggestions after the approved members.
  *
- * Quests are matched by term_id, never by label (ADR 0006): anyone can create
+ * Quests are matched by term_id, never by label (ADR 0013): anyone can create
  * an atom labelled `best of`, so a label filter would count look-alike quests.
  */
 
-/** The term ids a quest is built from, as the enforcer's manifest holds them (ADR 0012). */
+/** The term ids a quest is built from, as the enforcer's manifest holds them (ADR 0014). */
 export type QuestTermIds = { bestOfId: Hex; collectionId: Hex }
 
 export type Participant = { account: Address; label: string | null; quests: number }
@@ -101,7 +101,7 @@ const byParticipation = (a: Participant, b: Participant) =>
   b.quests - a.quests || a.account.toLowerCase().localeCompare(b.account.toLowerCase())
 
 /**
- * The delegates the app suggests (ADR 0006): every
+ * The delegates the app suggests (ADR 0013): every
  * approved member first (`useQuestMembers`), then the other accounts that
  * voted, each group by participation; the owner asking is left out. Search
  * still accepts any address, outside this list.

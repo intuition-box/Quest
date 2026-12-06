@@ -112,7 +112,7 @@ describe('preflightCall', () => {
   })
 })
 
-describe('buildVotesCall: one chain per voice the delegate carries (ADRs 0005, 0006, 0019)', () => {
+describe('buildVotesCall: one chain per voice the delegate carries (ADRs 0005, 0012, 0013)', () => {
   // Placeholders: QuestVoteEnforcer is deployed nowhere yet; never real ids.
   const CONFIG: QuestVoteEnforcerConfig = {
     chainId: 13579,
@@ -243,7 +243,7 @@ describe('buildVotesCall: one chain per voice the delegate carries (ADRs 0005, 0
     expect(() => buildVotesCall({ ...plan, voices: [{ ...plan.voices[0], deposits: [] }] })).toThrow(/Nothing to vote/)
   })
 
-  it('refuses the delegate’s own voice: a wallet votes its own directly (ADR 0019)', () => {
+  it('refuses the delegate’s own voice: a wallet votes its own directly (ADR 0012)', () => {
     const own = signed(
       buildDelegation({
         config: CONFIG,

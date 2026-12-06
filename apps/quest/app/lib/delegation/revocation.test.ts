@@ -136,7 +136,7 @@ describe('buildRevocationUserOp', () => {
     const op = await buildRevocationUserOp(client, { chainId: CHAIN, votingAccount: vaA, delegations: [aToB, aToC] })
     expect(op.sender).toBe(vaA)
     expect(op.nonce).toBe(7n)
-    // No bundler is paid: the wallet pays its own transaction, the voting account no prefund (ADR 0015).
+    // No bundler is paid: the wallet pays its own transaction, the voting account no prefund (ADR 0012).
     expect(op.maxFeePerGas).toBe(0n)
     expect(op.maxPriorityFeePerGas).toBe(0n)
     expect(op.factory).toBeUndefined()

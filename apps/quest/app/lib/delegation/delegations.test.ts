@@ -119,7 +119,7 @@ describe('buildDelegation: owner’s voting account to a delegate’s wallet (AD
   })
 })
 
-describe('default expiry (ADR 0018)', () => {
+describe('default expiry (ADR 0012)', () => {
   it('a general delegation expires three calendar months after signing, at the same UTC time', () => {
     expect(expiryOf(delegation())).toBe(utc('2027-04-15T08:00:00Z'))
   })

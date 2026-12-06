@@ -5,7 +5,7 @@ import { FRAMEWORK, votingEnvironment } from './framework'
 
 /**
  * Delegation Framework v1.3.0 canonical addresses, pinned in the project's
- * CLAUDE.md and checked with `cast code` on 13579 and 1155 (ADR 0019).
+ * CLAUDE.md and checked with `cast code` on 13579 and 1155 (ADR 0012).
  */
 const CANONICAL = {
   delegationManager: '0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3',
@@ -24,7 +24,7 @@ describe('framework', () => {
     expect(FRAMEWORK.entryPoint).toBe(CANONICAL.entryPoint)
   })
 
-  it('names the TimestampEnforcer an expiry uses at its canonical address (ADR 0018)', () => {
+  it('names the TimestampEnforcer an expiry uses at its canonical address (ADR 0012)', () => {
     expect(FRAMEWORK.enforcers.timestamp).toBe(CANONICAL.timestamp)
   })
 

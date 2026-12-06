@@ -9,7 +9,7 @@ import { FRAMEWORK, votingEnvironment } from './framework'
 
 /**
  * The voting account: a HybridDeleGator owned by the wallet, for delegations
- * only (spec/plan/quest-delegation.md, ADR 0019). It holds the TRUST the
+ * only (spec/plan/quest-delegation.md, ADR 0012). It holds the TRUST the
  * wallet budgets for its delegates and deposits it in the wallet's name when a
  * delegate votes. The wallet votes its own voice directly, as before.
  *
@@ -24,7 +24,7 @@ export type WalletCall = { to: Address; data?: Hex; value: bigint }
 /**
  * MultiVault v1.1.0 approval type DEPOSIT (NONE 0, DEPOSIT 1, REDEMPTION 2,
  * BOTH 3): the account deposits for the wallet and cannot redeem its shares
- * (`MultiVault_RedeemerNotApproved`), ADR 0019.
+ * (`MultiVault_RedeemerNotApproved`), ADR 0012.
  */
 export const APPROVAL_DEPOSIT = 1
 
@@ -33,7 +33,7 @@ export type Approval = (typeof APPROVAL_NAMES)[number]
 
 /**
  * One voting account per wallet: the deploy salt is fixed, so the address
- * follows from the owner alone and can be recomputed anywhere (ADR 0019).
+ * follows from the owner alone and can be recomputed anywhere (ADR 0012).
  */
 const DEPLOY_SALT: Hex = '0x'
 
@@ -118,7 +118,7 @@ export type VotingAccountState = {
 export type SetupStep = 'deploy' | 'approve' | 'fund' | 'ready'
 
 /**
- * The next step before the wallet can delegate (ADR 0019): deploy, approve
+ * The next step before the wallet can delegate (ADR 0012): deploy, approve
  * for deposits only (an account approved for BOTH by step 1 approves again),
  * fund the budget.
  */

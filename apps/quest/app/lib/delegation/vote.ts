@@ -24,7 +24,7 @@ import type { WalletCall } from './voting-account'
 
 /**
  * A delegate's vote for the voices it carries: one `redeemDelegations`
- * transaction from its wallet (spec/plan/quest-delegation.md, ADRs 0006, 0019).
+ * transaction from its wallet (spec/plan/quest-delegation.md, ADRs 0012, 0013).
  */
 
 const delegationManagerAbi = parseAbi([
@@ -143,7 +143,7 @@ function assertCarried(voice: VoiceVote, quest: QuestVoteArgs, used: Set<string>
  * Builds the delegate's vote for every voice it carries: one
  * `redeemDelegations`, one chain per voice, each executing on its root voting
  * account and crediting its root wallet. The delegate's own vote is not here:
- * it goes from its wallet directly, as every owner's does (ADR 0019).
+ * it goes from its wallet directly, as every owner's does (ADR 0012).
  */
 export function buildVotesCall(plan: VotesPlan): WalletCall & { data: Hex } {
   const { multivault, curveId, voices, quest } = plan
@@ -157,7 +157,7 @@ export function buildVotesCall(plan: VotesPlan): WalletCall & { data: Hex } {
       throw new Error('Every chain of one vote must be redeemed by the same wallet')
     }
     if (isAddressEqual(voice.wallet, redeemer)) {
-      throw new Error('A wallet votes its own voice directly, not through its voting account (ADR 0019)')
+      throw new Error('A wallet votes its own voice directly, not through its voting account (ADR 0012)')
     }
     if (voice.deposits.length === 0) continue
     assertCarried(voice, quest, used)
