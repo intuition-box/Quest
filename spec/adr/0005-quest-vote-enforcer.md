@@ -44,4 +44,4 @@ live chain state and signed terms; the redeemer's args are witnesses it verifies
 
 - Each delegated vote reads about a dozen vault views; each first use writes one slot.
 - Before mainnet: check that vault 1155 refuses a deposit to a receiver that has not approved
-  the sender, which is what stops a stranger's delegation from using someone's flag.
+  the sender, which is what stops a stranger's voting account depositing in someone else's name.

@@ -48,7 +48,8 @@ Chain state read 2026-12-04 to 2026-12-06.
 
 At first login the app derives the wallet's `HybridDeleGator` (Smart Accounts Kit 0.3.0), owned
 by the wallet. The wallet funds it, approves it on the MultiVault (`approve(votingAccount, BOTH)`)
-and signs one **self-delegation** from the voting account to itself. To vote, the wallet calls
+and signs one **self-delegation** from the voting account to the wallet: deposit and redeem, no
+cap, no time limit. To vote, the wallet calls
 `redeemDelegations`: one popup per quest, no bundler, no extra key. Every deposit has
 `receiver = wallet`, so positions and identity stay on the wallet; a redemption pays the wallet.
 Any EOA works.

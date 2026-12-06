@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-12-06
+**Amends:** 0001 ("a smart account or an EIP-7702 upgraded wallet" becomes a wallet-owned HybridDeleGator)
 **Details:** `spec/plan/quest-delegation.md`
 
 ## Context

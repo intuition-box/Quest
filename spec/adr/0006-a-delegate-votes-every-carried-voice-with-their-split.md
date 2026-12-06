@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-12-06
+**Amends:** 0001 ("the delegate's UI suggests voting only for delegators without a position": a delegate now votes every usable delegation)
 **Details:** `spec/plan/quest-delegation.md`
 
 ## Context

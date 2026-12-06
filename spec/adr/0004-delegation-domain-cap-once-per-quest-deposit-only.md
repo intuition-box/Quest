@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-12-06
-**Amends:** 0001 (the scope term, and what a delegate may do)
+**Amends:** 0001 (the scope becomes a domain; the per-quest spending ledger becomes one use per quest; delegates deposit only)
 **Details:** `spec/plan/quest-delegation.md`
 
 ## Context
