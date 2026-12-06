@@ -1,7 +1,7 @@
 # The voting account
 
-Status: brainstorm. Part of [`plan/quest-delegation.md`](../plan/quest-delegation.md); decisions
-in ADR 0012. Owner of the UI: Maxime.
+Status: plan, decided 2026-12-06, to build. Part of [quest-delegation.md](quest-delegation.md);
+decisions in ADRs 0012, 0015. Owner of the UI: Maxime.
 
 ## Goal
 
@@ -33,7 +33,7 @@ wallet's own votes go directly from the wallet, unchanged.
 - Funding is mandatory: a delegation can be signed only once the account holds a budget.
 - The page shows the balance and how many casts it covers at the current total per quest
   (balance ÷ total per quest), which needs no rhythm.
-- MetaMask auto-refill is [`auto-refill.md`](auto-refill.md).
+- MetaMask auto-refill is [`auto-refill.md`](../brainstorm/auto-refill.md).
 - When the balance cannot cover a cast, the delegate's planner skips that voice (`empty-balance`).
 
 ## Decided (2026-12-06)

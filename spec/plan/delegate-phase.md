@@ -1,6 +1,7 @@
 # The delegate's vote (phase 2)
 
-Status: brainstorm. Decisions in ADRs 0005, 0013. Owner of the UI: Maxime.
+Status: plan, decided 2026-12-06, to build. Part of [quest-delegation.md](quest-delegation.md);
+decisions in ADRs 0005, 0013, 0015. Owner of the UI: Maxime.
 
 ## Goal
 

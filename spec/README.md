@@ -17,11 +17,11 @@ they explain why the code looks the way it does.
 | [plan/quest-rework.md](plan/quest-rework.md) | done: BuildProof re-themed and re-branded as Quest |
 | [plan/quest-ontology.md](plan/quest-ontology.md) | done: "best of" ontology, proposals, schedule, member split |
 | [plan/quest-delegation.md](plan/quest-delegation.md) | plan, being built: delegated voting with ERC-7710 delegations (was `brainstorm/quest-delegation.md`, which ADRs 0001-0002 cite) |
-| [brainstorm/voting-account.md](brainstorm/voting-account.md) | brainstorm: creating and funding the voting account (packs) |
-| [brainstorm/profile.md](brainstorm/profile.md) | brainstorm: the profile page, voting account, delegations, voices carried and history |
-| [brainstorm/delegate-phase.md](brainstorm/delegate-phase.md) | brainstorm: the delegate's vote in phase 2 |
+| [plan/voting-account.md](plan/voting-account.md) | plan, to build: creating and funding the voting account |
+| [plan/profile.md](plan/profile.md) | plan, to build: the profile page, voting account, delegations, voices carried and history |
+| [plan/delegate-phase.md](plan/delegate-phase.md) | plan, to build: the delegate's vote in phase 2 |
 | [brainstorm/onboarding.md](brainstorm/onboarding.md) | brainstorm: onboarding tutorial and phase indicator |
-| [brainstorm/resolution.md](brainstorm/resolution.md) | brainstorm: the resolution script |
+| [plan/resolution.md](plan/resolution.md) | plan, to build: the resolution script |
 | [brainstorm/auto-refill.md](brainstorm/auto-refill.md) | brainstorm, later: MetaMask auto-refill of the voting account |
 | [quest-ontology.png](quest-ontology.png) | schema of the ontology and of delegation domains, used by the delegation plan |
 | [adr/0001-delegations-spend-trust-with-a-cap-per-quest.md](adr/0001-delegations-spend-trust-with-a-cap-per-quest.md) | accepted, amended by 0003, 0004, 0006 and 0013 |
@@ -38,3 +38,4 @@ they explain why the code looks the way it does.
 | [adr/0012-the-voting-account-and-delegation-chains.md](adr/0012-the-voting-account-and-delegation-chains.md) | accepted |
 | [adr/0013-planning-a-delegates-carried-vote.md](adr/0013-planning-a-delegates-carried-vote.md) | accepted |
 | [adr/0014-distribution-and-discovery.md](adr/0014-distribution-and-discovery.md) | accepted |
+| [adr/0015-the-delegation-ui-and-the-resolution-output.md](adr/0015-the-delegation-ui-and-the-resolution-output.md) | accepted |

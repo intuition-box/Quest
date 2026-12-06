@@ -1,6 +1,7 @@
 # The profile page
 
-Status: brainstorm. Decisions in ADRs 0004, 0012. Owner of the UI: Maxime.
+Status: plan, decided 2026-12-06, to build. Part of [quest-delegation.md](quest-delegation.md);
+decisions in ADRs 0004, 0012, 0015. Owner of the UI: Maxime.
 
 ## Goal
 

@@ -1,6 +1,7 @@
 # The resolution script
 
-Status: brainstorm. Decision in ADR 0007.
+Status: plan, decided 2026-12-06, to build. Part of [quest-delegation.md](quest-delegation.md);
+decisions in ADRs 0007, 0015.
 
 ## Goal
 
