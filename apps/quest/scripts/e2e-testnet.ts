@@ -61,6 +61,7 @@ import {
   recoverTypedDataAddress,
   serializeTransaction,
   stringToHex,
+  toFunctionSelector,
   type Account,
   type Address,
   type Chain,
@@ -72,6 +73,7 @@ import {
   type WalletClient,
 } from 'viem'
 import { toAccount } from 'viem/accounts'
+import { formatAbiItem } from 'viem/utils'
 
 import { accountOpOutcome, accountUserOpHash, buildHandleOpsCall, signAccountUserOp } from '../app/lib/delegation/account-operation'
 import { readCarriedVoices, liveRelaysOf, type CarriedVoice, type SignedRelay } from '../app/lib/delegation/carried-voices'
@@ -365,16 +367,33 @@ async function pin(thing: PinnableDelegation): Promise<string> {
 
 // ------------------------------------------------------------------ sending
 
+/**
+ * MultiVault errors the app's revert decoder does not list: the script names
+ * them from the selector `decodeRevert` falls back to ("Reverted with 0x…").
+ */
+const VAULT_ERRORS = parseAbi([
+  'error MultiVault_DepositBelowMinimumDeposit()',
+  'error MultiVault_TermDoesNotExist(bytes32 termId)',
+  'error MultiVault_TermAlreadyExists(bytes32 termId)',
+  'error MultiVault_InsufficientBalance()',
+  'error MultiVault_InsufficientSharesInVault()',
+])
+function explain(reason: string): string {
+  const selector = /^Reverted with (0x[0-9a-fA-F]{8})/.exec(reason)?.[1]?.toLowerCase()
+  const known = selector && VAULT_ERRORS.find((e) => toFunctionSelector(formatAbiItem(e)).toLowerCase() === selector)
+  return known ? `${known.name} (${selector})` : reason
+}
+
 type Sent = { hash: Hex; receipt: TransactionReceipt } | null
 
 /** Simulates the call from the wallet (refused before anything is signed), sends it and waits; null in a dry run. */
 async function send(s: Signer, call: WalletCall & { gas?: bigint }, what: string): Promise<Sent> {
   const check = await preflightCall(client, s.address, call)
   if (DRY) {
-    log(`    [dry-run] ${s.name}: ${what}: simulation ${check.ok ? 'ok' : `refused (${check.reason}), expected when it depends on an earlier step`}`)
+    log(`    [dry-run] ${s.name}: ${what}: simulation ${check.ok ? 'ok' : `refused (${explain(check.reason)}), expected when it depends on an earlier step`}`)
     return null
   }
-  if (!check.ok) throw new Error(`${s.name}: ${what} refused before sending: ${check.message} [${check.reason}]`)
+  if (!check.ok) throw new Error(`${s.name}: ${what} refused before sending: ${check.message} [${explain(check.reason)}]`)
   const gas =
     call.gas ?? ((await client.estimateGas({ account: s.address, to: call.to, data: call.data, value: call.value })) * 13n) / 10n
   const hash = await s.wallet.sendTransaction({ account: s.account, chain: CHAIN, to: call.to, data: call.data, value: call.value, gas })
@@ -1025,7 +1044,7 @@ async function forcedRedeem(delegation: SignedDelegation, owner: Address, quest:
 /** A simulation that must revert with `expected`: the decoded reason is asserted and kept in the report. */
 async function assertRefused(name: string, from: Address, call: WalletCall, expected: string): Promise<void> {
   const check: Preflight = await preflightCall(client, from, call)
-  const reason = check.ok ? 'not refused' : check.reason
+  const reason = check.ok ? 'not refused' : explain(check.reason)
   note(`simulation (eth_call from ${short(from)}): ${name}: ${check.ok ? 'passes' : `reverts ${reason}`}`)
   assert(`${name}: reverts ${expected}`, !check.ok && reason.startsWith(expected), reason)
 }
@@ -1168,7 +1187,6 @@ async function step11({ X, Y }: ControlQuests, windows: Windows): Promise<void> 
   note(`"Voices I carry" (findCarried) still lists A's collection voice for C as usable: ${listed ? 'yes' : 'no'} (usable on quests not yet voted)`)
 }
 
-
 const POSITIONS = /* GraphQL */ `
   query Positions($accounts: [String!]!, $terms: [String!]!) {
     positions(where: { account_id: { _in: $accounts }, term_id: { _in: $terms } }) { account_id term_id shares }
@@ -1178,7 +1196,6 @@ const POSITIONS = /* GraphQL */ `
 async function step12({ X, Y }: ControlQuests): Promise<void> {
   const [b, c] = [W(CTRL.B), W(CTRL.C)]
   const va = await votingAccountOf(W(CTRL.A))
-  const curveId = await read.curveId()
   const terms = [X.entries[0], Y.entries[0]] // the delegates' split: entry A of each quest
   const onA = await sharesOn(ownerA(), terms)
   const onVa = await sharesOn(va, terms)
