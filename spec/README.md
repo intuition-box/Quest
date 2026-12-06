@@ -31,3 +31,4 @@ they explain why the code looks the way it does.
 | [adr/0011-the-scheduling-admin-stakes-the-minimum-and-redeems-the-old-schedule.md](adr/0011-the-scheduling-admin-stakes-the-minimum-and-redeems-the-old-schedule.md) | accepted |
 | [adr/0012-the-app-reads-the-enforcer-from-a-per-chain-manifest.md](adr/0012-the-app-reads-the-enforcer-from-a-per-chain-manifest.md) | accepted |
 | [adr/0013-quest-delegations-carry-the-enforcer-and-an-optional-expiry.md](adr/0013-quest-delegations-carry-the-enforcer-and-an-optional-expiry.md) | accepted |
+| [adr/0014-how-the-app-plans-a-delegates-vote.md](adr/0014-how-the-app-plans-a-delegates-vote.md) | accepted |

@@ -53,7 +53,7 @@ export type VotePlan = {
  * app's wallet transactions do (`lib/intuition/multivault.ts`).
  */
 export async function resolveVoteLines(
-  client: PublicClient,
+  client: Pick<PublicClient, 'readContract'>,
   {
     multivault,
     wallet,
