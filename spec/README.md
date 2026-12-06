@@ -13,8 +13,40 @@ they explain why the code looks the way it does.
 
 | Document | Status |
 |---|---|
+| [CONTEXT.md](CONTEXT.md) | glossary |
 | [plan/quest-rework.md](plan/quest-rework.md) | done: BuildProof re-themed and re-branded as Quest |
 | [plan/quest-ontology.md](plan/quest-ontology.md) | done: "best of" ontology, proposals, schedule, member split |
-| [brainstorm/quest-delegation.md](brainstorm/quest-delegation.md) | brainstorm: delegated voting with ERC-7710 delegations |
-| [adr/0001-delegations-spend-trust-with-a-cap-per-quest.md](adr/0001-delegations-spend-trust-with-a-cap-per-quest.md) | accepted |
+| [plan/quest-delegation.md](plan/quest-delegation.md) | plan, being built: delegated voting with ERC-7710 delegations (was `brainstorm/quest-delegation.md`, which ADRs 0001-0002 cite) |
+| [plan/voting-account.md](plan/voting-account.md) | plan, built (step 5), testnet check pending: creating and funding the voting account |
+| [plan/profile.md](plan/profile.md) | plan, built (step 5), testnet check pending: the profile page, voting account, delegations, voices carried and history |
+| [plan/delegate-phase.md](plan/delegate-phase.md) | plan, built (step 5), testnet check pending: the delegate's vote in phase 2 |
+| [brainstorm/onboarding.md](brainstorm/onboarding.md) | brainstorm: onboarding tutorial and phase indicator |
+| [plan/resolution.md](plan/resolution.md) | plan, built (step 7): the resolution script, run on testnet quest 1 (provisional) |
+| [brainstorm/auto-refill.md](brainstorm/auto-refill.md) | brainstorm, later: MetaMask auto-refill of the voting account |
+| [quest-ontology.png](quest-ontology.png) | schema of the ontology and of delegation domains, used by the delegation plan |
+| [adr/0001-delegations-spend-trust-with-a-cap-per-quest.md](adr/0001-delegations-spend-trust-with-a-cap-per-quest.md) | accepted, amended by 0003, 0004, 0006 and 0013 |
 | [adr/0002-quest-dates-are-timestamp-atoms.md](adr/0002-quest-dates-are-timestamp-atoms.md) | accepted |
+| [adr/0003-each-wallet-votes-through-its-own-voting-account.md](adr/0003-each-wallet-votes-through-its-own-voting-account.md) | superseded by 0012 |
+| [adr/0004-delegation-domain-cap-once-per-quest-deposit-only.md](adr/0004-delegation-domain-cap-once-per-quest-deposit-only.md) | accepted |
+| [adr/0005-quest-vote-enforcer.md](adr/0005-quest-vote-enforcer.md) | accepted |
+| [adr/0006-a-delegate-votes-every-carried-voice-with-their-split.md](adr/0006-a-delegate-votes-every-carried-voice-with-their-split.md) | superseded by 0013 |
+| [adr/0007-results-are-snapshots-of-member-votes.md](adr/0007-results-are-snapshots-of-member-votes.md) | accepted |
+| [adr/0008-quest-vote-enforcer-fixed-parameters.md](adr/0008-quest-vote-enforcer-fixed-parameters.md) | accepted |
+| [adr/0009-timestamp-atoms-are-plain-text-an-exception-to-pinning.md](adr/0009-timestamp-atoms-are-plain-text-an-exception-to-pinning.md) | accepted |
+| [adr/0010-quest-dates-start-and-end-in-utc.md](adr/0010-quest-dates-start-and-end-in-utc.md) | accepted |
+| [adr/0011-the-scheduling-admin-stakes-the-minimum-and-redeems-the-old-schedule.md](adr/0011-the-scheduling-admin-stakes-the-minimum-and-redeems-the-old-schedule.md) | accepted |
+| [adr/0012-the-voting-account-and-delegation-chains.md](adr/0012-the-voting-account-and-delegation-chains.md) | accepted |
+| [adr/0013-planning-a-delegates-carried-vote.md](adr/0013-planning-a-delegates-carried-vote.md) | accepted |
+| [adr/0014-distribution-and-discovery.md](adr/0014-distribution-and-discovery.md) | accepted |
+| [adr/0015-the-delegation-ui-and-the-resolution-output.md](adr/0015-the-delegation-ui-and-the-resolution-output.md) | accepted |
+| [adr/0016-delegation-ui-implementation-choices.md](adr/0016-delegation-ui-implementation-choices.md) | accepted: step 5's implementation choices |
+| [adr/0017-passing-on-carried-voices.md](adr/0017-passing-on-carried-voices.md) | accepted: delegating passes on every carried voice at the same split |
+| [adr/0018-passing-on-carried-voices-implementation-choices.md](adr/0018-passing-on-carried-voices-implementation-choices.md) | accepted: ADR 0017's implementation choices; a voice that would loop or has a zero cap is skipped, not refused |
+| [adr/0019-delegation-reads-batched-and-scanned-from-the-deployment.md](adr/0019-delegation-reads-batched-and-scanned-from-the-deployment.md) | accepted: one batched client for delegation reads, log scans from the deployment block; supersedes in part 0016 |
+| [adr/0020-delegated-votes-in-the-activity-feed.md](adr/0020-delegated-votes-in-the-activity-feed.md) | accepted: a delegated vote reads as the owner's, "cast by" the delegate, in the feed and the History; supersedes in part 0016, 0019 |
+| [adr/0021-signal-on-a-delegate.md](adr/0021-signal-on-a-delegate.md) | accepted (user, 2026-12-06): the signal on a delegate: its whole FOR and AGAINST split on the last 5 ended quests, at each quest's snapshot block, top 3 marked |
+| [adr/0022-resolution-script-snapshot-and-output.md](adr/0022-resolution-script-snapshot-and-output.md) | accepted (user, 2026-12-06): resolution script's snapshot block, members, delegated part and JSON output |
+| [adr/0023-a-delegates-history-shows-the-votes-it-cast-for-others.md](adr/0023-a-delegates-history-shows-the-votes-it-cast-for-others.md) | accepted (user, 2026-12-06): a delegate's History also lists the votes it cast for others, found by its `RedeemedDelegation` logs; extends 0020 |
+| [adr/0024-the-history-groups-a-cast-and-filters-by-role.md](adr/0024-the-history-groups-a-cast-and-filters-by-role.md) | accepted (user, 2026-12-06): the History shows a delegated cast as one expandable block and filters by role (All, My votes, Cast for others, Cast for me); extends 0020, 0023 |
+| [adr/0025-the-activity-feeds-group-a-cast.md](adr/0025-the-activity-feeds-group-a-cast.md) | accepted (user, 2026-12-06): the global Activity and a quest's Activity also show a delegated cast as one expandable block, no chips; extends 0024 |
+| [adr/0026-a-carried-line-under-the-minimum-deposit-skips-the-voice.md](adr/0026-a-carried-line-under-the-minimum-deposit-skips-the-voice.md) | accepted (user, 2026-12-06): a carried voice with a line under the vault's minimum deposit is skipped with its reason, the others cast; extends 0018, 0013 |

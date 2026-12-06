@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 
 import { Skeleton } from '@0xintuition/buildproof_ui'
 
@@ -8,6 +8,14 @@ import {
   type ActivityEvent,
   type FeedStatus,
 } from '@lib/hooks/useActivityFeed'
+import { delegatedTxHashes } from '@lib/delegation/delegated-votes'
+import {
+  filterHistory,
+  groupHistory,
+  type HistoryCast,
+  type HistoryFilter,
+} from '@lib/delegation/history-casts'
+import { useRedeemers } from '@lib/hooks/useRedeemers'
 import { Link } from '@remix-run/react'
 import { formatUnits } from 'viem'
 
@@ -69,6 +77,216 @@ function StatusBadge({ status }: { status: FeedStatus }) {
   )
 }
 
+const sideLabel = (side?: 'for' | 'against') => (
+  <span
+    className={
+      side === 'against' ? 'font-medium text-ib-orange' : 'font-medium text-ib-brand'
+    }
+  >
+    {side === 'against' ? 'AGAINST' : 'FOR'}
+  </span>
+)
+
+const EMPTY =
+  'rounded-lg border border-dashed border-white/10 px-4 py-8 text-center text-sm text-white/55'
+
+const ACCOUNT_LINK = 'font-mono text-white/90 hover:text-white'
+
+function AccountLink({ account }: { account: ActivityEvent['account'] }) {
+  return (
+    <a
+      href={`${BLOCK_EXPLORER_URL}/address/${account.id}`}
+      target="_blank"
+      rel="noreferrer"
+      className={ACCOUNT_LINK}
+    >
+      {accountName(account)}
+    </a>
+  )
+}
+
+/**
+ * One delegated cast (ADR 0024, 0025): every vote of one transaction as one
+ * block, the detail per owner and entry behind a disclosure.
+ */
+function CastRow({
+  cast,
+  now,
+  showQuest,
+  fresh,
+}: {
+  cast: HistoryCast<ActivityEvent>
+  now: number
+  /** false in a quest's feed, whose rows omit their quest */
+  showQuest: boolean
+  fresh: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const detailId = useId()
+  const voices = cast.owners.length
+  const severalQuests = cast.quests.length > 1
+
+  return (
+    <li
+      className={`flex items-start gap-3 rounded-lg px-3 py-3 transition-colors duration-1000 ${
+        fresh ? 'bg-ib-brand/10' : ''
+      }`}
+    >
+      <span
+        aria-hidden
+        className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ib-brand/15 text-sm text-ib-brand"
+      >
+        ↕
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm leading-snug text-white/75">
+          {cast.delegate ? (
+            <a
+              href={`${BLOCK_EXPLORER_URL}/address/${cast.delegate}`}
+              target="_blank"
+              rel="noreferrer"
+              className={ACCOUNT_LINK}
+            >
+              {shortHex(cast.delegate)}
+            </a>
+          ) : (
+            'A delegate'
+          )}{' '}
+          cast {voices} {voices === 1 ? 'voice' : 'voices'}
+          {showQuest && (
+            <>
+              {' '}
+              in{' '}
+              {severalQuests ? (
+                `${cast.quests.length} quests`
+              ) : (
+                <Link
+                  to={`/app/quest/${cast.quests[0].id}/overview`}
+                  className="text-white/90 underline decoration-white/20 underline-offset-2 hover:decoration-white/60"
+                >
+                  {cast.quests[0].label}
+                </Link>
+              )}
+            </>
+          )}
+        </p>
+        <p className="mt-0.5 text-xs text-white/45">
+          for{' '}
+          {cast.owners.map((owner, i) => (
+            <span key={owner.id}>
+              {i > 0 && ', '}
+              <a
+                href={`${BLOCK_EXPLORER_URL}/address/${owner.id}`}
+                target="_blank"
+                rel="noreferrer"
+                className="font-mono text-white/70 hover:text-white"
+              >
+                {accountName(owner)}
+              </a>
+            </span>
+          ))}{' '}
+          ·{' '}
+          <span className="font-mono tabular-nums">{formatAmount(cast.total)}</span> ·{' '}
+          <a
+            href={`${BLOCK_EXPLORER_URL}/tx/${cast.txHash}`}
+            target="_blank"
+            rel="noreferrer"
+            className="hover:text-white/70"
+            title={cast.at.toLocaleString()}
+          >
+            {ago(cast.at, now)} ↗
+          </a>
+        </p>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={detailId}
+          onClick={() => setOpen((o) => !o)}
+          className="mt-2 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+        >
+          {cast.votes.length} {cast.votes.length === 1 ? 'vote' : 'votes'}
+          <span aria-hidden className={`transition-transform ${open ? 'rotate-180' : ''}`}>
+            ▾
+          </span>
+        </button>
+        <ul
+          id={detailId}
+          hidden={!open}
+          className="mt-2 space-y-1 border-l border-white/10 pl-3 text-xs text-white/65"
+        >
+          {cast.votes.map((v) => (
+            <li key={v.id}>
+              <AccountLink account={v.account} /> {sideLabel(v.side)}{' '}
+              <span className="font-medium text-white">{v.submission.label}</span>
+              {severalQuests && <> in {v.quest.label}</>}{' '}
+              <span className="font-mono tabular-nums text-white/55">
+                {formatAmount(v.amount)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </li>
+  )
+}
+
+/** The History's chips (ADR 0024), each with the empty state of its filter. */
+const HISTORY_FILTERS: Array<{ value: HistoryFilter; label: string; empty: string }> = [
+  {
+    value: 'all',
+    label: 'All',
+    empty:
+      'No activity yet. Your votes, the votes you cast for others and the ones cast for you will appear here.',
+  },
+  {
+    value: 'mine',
+    label: 'My votes',
+    empty: 'No votes of your own yet. Your votes, withdrawals and submissions show here.',
+  },
+  {
+    value: 'for-others',
+    label: 'Cast for others',
+    empty: 'No votes cast for others yet. Votes you cast with a delegation show here.',
+  },
+  {
+    value: 'for-me',
+    label: 'Cast for me',
+    empty:
+      'No votes cast for you yet. Votes your delegates cast with your voting account show here.',
+  },
+]
+
+/** The home page's quest filter, as toggle buttons: a click filters the History. */
+function HistoryChips({
+  value,
+  onChange,
+}: {
+  value: HistoryFilter
+  onChange: (f: HistoryFilter) => void
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Filter the History"
+      className="mb-3 flex w-fit max-w-full overflow-x-auto rounded-full border border-white/10 bg-ib-card p-1"
+    >
+      {HISTORY_FILTERS.map((f) => (
+        <button
+          key={f.value}
+          type="button"
+          aria-pressed={value === f.value}
+          onClick={() => onChange(f.value)}
+          className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 sm:px-3.5 sm:text-sm ${
+            value === f.value ? 'bg-white/10 text-white' : 'text-white/55 hover:text-white'
+          }`}
+        >
+          {f.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function ActivityRow({
   event,
   now,
@@ -85,15 +303,6 @@ function ActivityRow({
       ? `${event.kind}-${event.side}`
       : event.kind
   const st = KIND_STYLE[styleKey]
-  const sideLabel = (side?: 'for' | 'against') => (
-    <span
-      className={
-        side === 'against' ? 'font-medium text-ib-orange' : 'font-medium text-ib-brand'
-      }
-    >
-      {side === 'against' ? 'AGAINST' : 'FOR'}
-    </span>
-  )
   const sideText = sideLabel(event.side)
   const submission = (
     <span className="font-medium text-white">{event.submission.label}</span>
@@ -175,26 +384,44 @@ function ActivityRow({
 }
 
 /**
- * Live activity feed (submissions, votes, withdrawals).
+ * Live activity feed (submissions, votes, withdrawals). The delegated votes
+ * of one transaction show as one cast block (ADR 0020, 0024, 0025).
  * - `questId`: only that quest; omit for every quest
+ * - `account`: only that wallet's activity, its History, where chips filter
+ *   the list by role (All, My votes, Cast for others, Cast for me)
  * - `compact`: short recap (no header, fewer rows) for cards
  */
 export function ActivityFeed({
   questId,
+  account,
   limit = 50,
   compact = false,
   title = 'Activity',
 }: {
   questId?: string
+  account?: string
   limit?: number
   compact?: boolean
   title?: string
 }) {
-  const { events, loading, status, freshIds } = useActivityFeed({
+  const { events, loading, status, freshIds, redeemedTxs } = useActivityFeed({
     questId,
+    account,
     limit,
   })
   const now = useNow()
+  const castBy = useRedeemers(delegatedTxHashes(events))
+  const [filter, setFilter] = useState<HistoryFilter>('all')
+  // one block per delegated cast in every feed (ADR 0025); the History alone
+  // has a wallet, hence the redeemed fallback and the role chips (ADR 0024)
+  const items = useMemo(
+    () => groupHistory(events, { castBy, wallet: account ?? null, redeemedTxs }),
+    [account, events, castBy, redeemedTxs],
+  )
+  const shown = useMemo(
+    () => (account ? filterHistory(items, filter, account) : items),
+    [account, items, filter],
+  )
 
   return (
     <section aria-label={title} className="text-white">
@@ -219,8 +446,8 @@ export function ActivityFeed({
             </li>
           ))}
         </ul>
-      ) : events.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-white/10 px-4 py-8 text-center text-sm text-white/55">
+      ) : events.length === 0 && (status === 'error' || !account) ? (
+        <p className={EMPTY}>
           {status === 'error'
             ? 'Activity is unavailable right now. Check your connection and refresh the page.'
             : questId
@@ -228,17 +455,40 @@ export function ActivityFeed({
               : 'No activity yet. Submissions and votes on any quest will appear here as they happen.'}
         </p>
       ) : (
-        <ol className="-mx-3 divide-y divide-white/5" aria-live="polite">
-          {events.map((e) => (
-            <ActivityRow
-              key={e.id}
-              event={e}
-              now={now}
-              showQuest={!questId}
-              fresh={freshIds.has(e.id)}
-            />
-          ))}
-        </ol>
+        <>
+          {account && <HistoryChips value={filter} onChange={setFilter} />}
+          {shown.length === 0 ? (
+            <p className={EMPTY}>
+              {HISTORY_FILTERS.find((f) => f.value === filter)?.empty}
+            </p>
+          ) : (
+            <ol
+              aria-label={`${title} events`}
+              className="-mx-3 divide-y divide-white/5"
+              aria-live="polite"
+            >
+              {shown.map((item) =>
+                item.kind === 'cast' ? (
+                  <CastRow
+                    key={item.id}
+                    cast={item}
+                    now={now}
+                    showQuest={!questId}
+                    fresh={item.votes.some((v) => freshIds.has(v.id))}
+                  />
+                ) : (
+                  <ActivityRow
+                    key={item.event.id}
+                    event={item.event}
+                    now={now}
+                    showQuest={!questId}
+                    fresh={freshIds.has(item.event.id)}
+                  />
+                ),
+              )}
+            </ol>
+          )}
+        </>
       )}
     </section>
   )

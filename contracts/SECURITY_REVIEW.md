@@ -1,0 +1,395 @@
+# QuestVoteEnforcer security review
+
+**Scope:** `src/QuestVoteEnforcer.sol`, `src/interfaces/IMultiVault.sol`,
+`script/DeployQuestVoteEnforcer.s.sol`
+**Date:** 2026-12-06, branch `feat/quest-vote-enforcer` (from `feat/voting-account` `8f67e2f0`)
+**Spec:** `spec/plan/quest-delegation.md`; spec ADRs 0002-0005 and 0008
+**Toolchain:** solc 0.8.23 (Shanghai bytecode), optimizer 200 runs, `via_ir = false`; Delegation
+Framework v1.3.0 (`bfbdf979`, OpenZeppelin 5.0.2 inside it), forge-std 1.11.0
+**Reviewed:** 2026-12-06, commit `9f9157c5` (`d3f2cdd0` after the rebase onto `dev` `b6c7fbde`), by the `contract-reviewer` agent (see "Reviewer pass"
+at the end: Slither triage, entry points, maturity scorecard, property review, verdict)
+
+`QuestVoteEnforcer` is the caveat every Quest delegation carries: the self-delegation, voice
+delegations and relays (see "Shared use across relays"). Its state-changing entry points are `beforeHook`, called
+by a `DelegationManager` before each execution, and `setAdmin`, called by the owner. It holds no
+funds and transfers no value. It replaces the `QuestScope` MVP of closed PR #16 (schedule
+registry, per-wallet cast flag); none of that logic remains.
+
+## Threat model checklist
+
+### Reentrancy
+
+External calls, all on `MULTI_VAULT` (immutable), all `view` or `pure` in the interface and
+therefore compiled to `STATICCALL`:
+
+| Call | Where |
+| --- | --- |
+| `calculateTripleId(s, p, o)` | each entry; the collection triple; the domain triple; each schedule triple |
+| `getCounterIdFromTripleId(t)` | each entry whose term id is not the positive triple |
+| `isTermCreated(t)` | collection and domain triples; each schedule atom and triple |
+| `getBondingCurveConfig()` | delegated executions: the default curve |
+| `calculateAtomId(data)` | each schedule witness |
+| `getVaultType(t)` | each schedule triple (after `isTermCreated`, since it reverts on unknown ids) |
+| `getShares(admin, t, curve)` | each schedule triple |
+
+The only write (the use flag) comes after every read, and nothing is called after it. A
+`STATICCALL` cannot write state, so a hostile vault could not re-enter with effect. The
+execution itself runs after `beforeHook` returns; a redemption (owner path only) pays the
+owner's wallet, which could re-enter `redeemDelegations`, but flags only go from false to true,
+so a nested execution sees the same or stricter state. `setAdmin` makes no external call. No
+`nonReentrant`: clean pass.
+
+### Access control
+
+| Function | Who | Enforcement |
+| --- | --- | --- |
+| `beforeHook` | anyone | writes only under `msg.sender`: a caller other than the canonical `DelegationManager` writes flags in its own namespace, which nobody reads (unit test `test_Delegate_FlagsAreNamespacedByManager`) |
+| `setAdmin` | the owner | `onlyOwner` (OpenZeppelin `Ownable2Step`), `OwnableUnauthorizedAccount` |
+| `transferOwnership` / `acceptOwnership` | owner, then the pending owner | two steps; a typo cannot lose the role |
+| `renounceOwnership` | nobody | overridden to revert `RenounceDisabled()` (spec ADR 0005) |
+
+Owner versus delegate is `_redeemer == terms.wallet`, where `_redeemer` is the
+DelegationManager's `msg.sender` and `wallet` is signed by the delegator. The leaf delegate must
+be `msg.sender` (or `ANY_DELEGATE`), so the owner path is reachable only by the wallet itself.
+
+### Who can set a delegation's use flag (griefing)
+
+The flag is keyed by `(manager, delegationHash, quest)`. Only a successful `redeemDelegations`
+through a chain containing that delegation, by its delegate or a sub-delegate it signed a relay
+to, can set it: a stranger cannot name someone else's delegation hash in a valid chain. A
+failed execution reverts the whole call, flag included (default exec type only). The `QuestScope`
+griefing path (a stranger's voting account setting a victim's per-wallet flag) is gone with the
+per-wallet flag.
+
+`QuestVoteEnforcer` still does not bind `terms.wallet` to the delegator: any voting account can
+sign terms naming someone else's wallet. The vault refuses a deposit whose receiver has not
+approved the depositing account (`MultiVault_SenderNotApproved()`), pinned on 13579 by
+`test_Fork_RevertWhen_StrangerVotingAccountNamesAnotherWallet`; to check on 1155 before the
+mainnet deployment (spec ADR 0005).
+
+### Integer arithmetic
+
+No `unchecked` block, no division. `parseTimestamp` multiplies by 10 at most 12 times: the
+result is below 10^12, far from overflow. `start + DELEGATE_OPENS` and
+`block.timestamp + DELEGATE_CLOSES` add a value below 10^12 to a `uint64`, in `uint256`: no
+overflow. The closing bound is written `now + CLOSES > end`, without subtraction, so an end
+earlier than `DELEGATE_CLOSES` cannot underflow (`test_RevertWhen_EndIsBeforeTheClosingOffset`).
+
+### Input validation
+
+- Terms: exactly 96 bytes (`InvalidTermsLength`), decoded as `(address, bytes32, uint256)`.
+- Args: `abi.decode(Args)`; malformed args revert in the decoder. Entry count equals the term
+  count (`ArgsLengthMismatch`); the term count is 1 to 32 (`TermCountOutOfRange`).
+- Every id is recomputed on chain from the args: entry triples (`NotAQuestEntry`), the
+  collection triple (`QuestNotInCollection`), the domain triple (`QuestNotInDomain`), the
+  timestamp atom (`ScheduleAtomMissing`), the schedule triple (`ScheduleTripleMissing`,
+  `ScheduleTripleNotPositive`). The witness admin must be listed (`NotAnAdmin`) and hold shares
+  on the default curve (`ScheduleNotHeld`).
+- Timestamp text: 1-12 bytes, digits only (`InvalidTimestamp`), fuzzed on round trip, on a
+  non-digit at any position and on lengths 13-80.
+- Mode: single call type, default exec type (`InvalidExecutionMode`). Target: the MultiVault
+  (`InvalidTarget`). Selector: the four vote methods (`InvalidMethod`). Receiver: `wallet`
+  (`InvalidReceiver`).
+- Delegated: deposit only (`DelegateCannotRedeem`), execution value at most `capPerQuest`
+  (`CapExceeded`), every paired curve id is the live default (`CurveNotDefault`,
+  `CurveCountMismatch`).
+- Constructor: zero vault (`ZeroAddress`), any zero atom id (`ZeroTermId`), more than 16 admins
+  (`TooManyAdmins`), a zero or duplicate admin (`ZeroAddress`, `AdminUnchanged`), zero owner
+  (`OwnableInvalidOwner`). The offsets are not range-checked in the contract; the deploy script
+  fixes them at 3 days / 1 day on every chain (spec ADR 0008).
+
+### Front-running / MEV
+
+- Several sub-delegates of one delegation race on a quest: the first in block order uses it, the
+  others revert `DelegationAlreadyUsed` (spec ADR 0004, accepted).
+- Anyone can create `(quest, starts_on | ends_on, <time>)` triples at any time. They count only
+  when a listed admin holds shares on them, read live; creating a competing triple does nothing.
+- If a listed admin holds shares on two `starts_on` (or `ends_on`) triples of one quest, the
+  redeemer may witness either: the window is the most permissive pair. There is no on-chain
+  guard: the enforcer relies on the app (step 3) redeeming the admin's shares from outdated
+  schedule triples when a quest is rescheduled (spec ADR 0008).
+- `block.timestamp` can drift by seconds; the windows are days (3 days / 1 day on both chains).
+- Front-running of carried votes on the same term costs about 1% of shares (spec ADR 0006,
+  accepted).
+
+### Signature replay
+
+The enforcer verifies no signature. Each delegation is EIP-712 signed for the
+`DelegationManager` domain (chain id + verifying contract) with its own salt; the terms are in
+the signed hash and immutable. The args are outside it and fully re-verified on chain.
+
+### Oracles / external data
+
+The MultiVault (immutable) is the only external authority: term ids, existence, vault type,
+default curve and admin shares. The admin list is the trusted input:
+
+- **An admin key compromised**: the attacker can create and hold schedule triples with any dates
+  on any quest of the collection, opening a delegation window there. Delegates still deposit
+  only, only to the owner, only up to their caps, once per quest; owners can withdraw. Removal:
+  the owner delists the admin (`setAdmin(admin, false)`), which withdraws every schedule it
+  holds from the next vote on (`test_Fork_RevertWhen_ScheduleAdminIsDelisted`).
+- **An admin withdraws its shares mid-quest**: the schedule stops counting; delegated votes
+  revert `ScheduleNotHeld` until a listed admin holds it again.
+- **The owner key compromised**: the attacker can list itself as admin (same as above) and
+  delist the real admins (stops delegated voting). No funds are at risk. Ownership cannot be
+  renounced.
+- **Governance changes the default curve**: delegates must use the new one, and schedules held
+  on the old curve stop counting (see "Vault facts relied on").
+
+### DoS via unbounded loops
+
+Loops: entry triples and curve ids, bounded by the term count (at most `MAX_TERMS_PER_CALL =
+32`); timestamp digits, bounded by `MAX_TIMESTAMP_DIGITS = 12`; constructor admins, bounded by
+`MAX_INITIAL_ADMINS = 16`. `getArgsInfo` (pure) returns the decoded input: its size is the
+caller's.
+
+### Upgradeability
+
+None: no proxy, no `delegatecall`, no initializer. Immutables: vault, four atom ids, two
+offsets.
+
+### Events
+
+| State change | Event |
+| --- | --- |
+| `_used[manager][hash][quest]` false to true | `DelegationUsed(manager, hash, quest, wallet, redeemer)` |
+| `_admins[admin]` changed | `AdminSet(admin, listed)`; a no-op change reverts, so every event is a change |
+| owner, pending owner | OpenZeppelin `OwnershipTransferStarted`, `OwnershipTransferred` |
+
+The flag is written only after the check that it was false. No silent write.
+
+`beforeHook` is public: anyone can call it directly and, with args that pass the live checks, emit
+a `DelegationUsed` whose `delegationManager` topic is their own address and whose `wallet`,
+`redeemer` and `delegationHash` they chose. Consumers (the resolution script, ADR 0007) must
+filter on `delegationManager == DelegationManager 0xdb9B…7dB3` (indexed) and pair each event with
+the `RedeemedDelegation` of the same transaction; an unfiltered event proves nothing (finding L-1).
+
+## Gas
+
+Measured on the fork of 13579 (vault 0x2Ece, `forge test -vvvv` traces, 2026-12-06):
+
+| Path | `beforeHook` gas |
+| --- | --- |
+| Owner, one deposit (self-delegation) | 23,012 |
+| Delegated, one deposit, cold vault reads (first hook in the call) | 107,674 |
+| Delegated, one deposit, warm vault reads (later hooks in the same call) | 70,663-70,674 |
+| Relay chain: relay link + root link | 107,663 + 70,674 |
+
+A whole delegated vote (`redeemDelegations`, one deposit) costs about 399,000 gas; a relay chain
+about 516,000; a delegate's own voice plus two carried voices in one call about 1,007,000.
+Deployment: 2,019,708 gas, 10,652 bytes (`forge test --gas-report` on the fork, 2026-12-06). `setAdmin`: 26,268 gas.
+
+## Tests
+
+| Suite | Tests | How it runs |
+| --- | --- | --- |
+| `test/QuestVoteEnforcer.t.sol` | 95 (14 fuzz, 512 runs each) | `forge test` |
+| `test/QuestVoteEnforcer.invariant.t.sol` | 6 invariants (128 runs x 128 calls), `afterInvariant` non-vacuity check, + 1 unit | `forge test` |
+| `test/fork/QuestVoteEnforcer.fork.t.sol` | 33 | `INTUITION_TESTNET_RPC=<anvil>`, one file at a time; skipped otherwise |
+| `test/fork/DeployQuestVoteEnforcer.fork.t.sol` | 9 | same |
+
+Every revert path of the contract has a dedicated `vm.expectRevert` test. `forge coverage`
+(unit and invariant suites): `src/QuestVoteEnforcer.sol` 100% lines (115/115), statements
+(163/163), branches (34/34), functions (17/17). `forge test` compiles with zero warnings.
+
+The fork suite schedules its quests in the past (start 3 days ago, end 2 days ahead), so the
+window is open at the fork's own time; `test_Fork_PastStart_DelegateVotesWithoutWarping` votes
+without any time travel, and the edge tests warp around it.
+
+## Properties pinned (timestamp parser and window)
+
+Reviewed against the Trail of Bits property-based-testing skill: each property states a rule
+over a whole input domain, none restates the implementation, and constraints sit in the input
+generation rather than in `vm.assume`. Each was checked to kill a matching mutant (opening edge
+`<` to `<=`, closing edge `>` to `>=`, 13-digit bound, digit range to `0x3a`, digit value off by
+one), the source restored afterwards.
+
+| Property | Kind | Test |
+| --- | --- | --- |
+| A 1-12 digit text, leading zeros included, parses to `vm.parseUint` of it | oracle (independent parser) | `testFuzz_ParseTimestamp_MatchesTheDecimalOracle` |
+| The result is below 10^length (at most 10^12 - 1: no overflow) | bound | same |
+| `parse(toString(x)) == x` for x up to 10^12 - 1; 0 and 999999999999 pinned | roundtrip | `testFuzz_ParseTimestamp_RoundTripsEveryDecimal`, `test_ParseTimestamp_ReadsTheAppFormat` |
+| On arbitrary bytes: accepted exactly when 1-12 digits, with the oracle's value; otherwise exactly `InvalidTimestamp(data)` | totality | `testFuzz_ParseTimestamp_IsTotalOnArbitraryBytes` |
+| Each of the 246 non-digit bytes is refused, alone and after a digit | exhaustive | `test_ParseTimestamp_RejectsEachOfThe246NonDigits` |
+| A non-digit at any position of a valid text is refused | rejection | `testFuzz_RevertWhen_TimestampHasANonDigit` |
+| An all-digit text of 13-80 bytes is refused | length bound | `testFuzz_RevertWhen_TimestampIsLongerThanTheBound` |
+| Over fuzzed schedules (empty windows, ends before `DELEGATE_CLOSES`), a delegate is accepted exactly on `[start + OPENS, end - CLOSES]`; a refusal is exactly `OutsideDelegationWindow`, never a panic | spec interval | `testFuzz_Window_AcceptsExactlyTheSpecInterval` |
+| Opening and closing seconds accepted, the seconds just outside refused | both edges | `testFuzz_Window_BothEdgesAreInclusive` |
+| Between two accepted times every time is accepted | interval shape | `testFuzz_Window_IsAnInterval` |
+| Shifting the schedule by `d` shifts the accepted times by `d` | translation (monotonic edges) | `testFuzz_Window_MovesWithTheSchedule` |
+| No delegated vote outside the window across random call sequences | invariant | `invariant_NoDelegatedVoteOutsideTheWindow` |
+
+## Vault facts relied on
+
+Probed with `cast call` on 2026-12-06, testnet `0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91` and
+mainnet `0x6E35cF57A41fA15eA0EaE9C33e751b01A784Fe7e` (the `starts_on` triple
+`0x3c8927e7…6391e`, its counter `0x736969e2…7d7a`, the `starts_on` atom):
+
+| Call | Triple | Counter-triple | Atom | Unknown id |
+| --- | --- | --- | --- | --- |
+| `getVaultType(bytes32) returns (uint8)` | 1 | 2 | 0 | reverts `0xbdd4a699` |
+| `isCounterTriple(bytes32)` | false | true | false | false |
+| `isTriple(bytes32)` | true | true | false | false |
+| `isTermCreated(bytes32)` | true | true | true | false |
+
+`calculateTripleId(s, p, o)` returns the positive triple id. The enforcer recomputes each
+schedule triple id itself (positive by construction), checks `isTermCreated`, then requires
+`getVaultType == 1` as defense in depth (after `isTermCreated`, since it reverts on unknown ids).
+"Held" means `getShares(admin, tripleId, defaultCurveId) > 0` on the default curve read live:
+shares on the counter-triple or another curve do not count. The default curve id is 1 on both
+chains.
+
+## Shared use across relays
+
+Delegation Framework v1.3.0 `redeemDelegations` computes each link's hash and calls every caveat
+of every link with that link's own hash as `_delegationHash`, the redeemer being `msg.sender`;
+chains in one call run one after the other (before-hooks, execution, after-hooks). Every Quest
+delegation carries `QuestVoteEnforcer`, so the root link (the owner's voice delegation) always
+flags `(manager, rootHash, quest)`, whoever redeems. The first delegated vote on a quest, by the
+delegate or any sub-delegate, uses the delegation there; every later one reverts
+`DelegationAlreadyUsed` on the root, as ADR 0004 states. Pinned on the fork: delegate then
+sub-delegate, sub-delegate then delegate, and two chains of one root in one call. A relay's own
+flag is set too and binds nothing more.
+
+## Findings and notes
+
+- **Info: scheduling must stake.** A schedule triple created with exactly the triple cost
+  leaves its creator with no shares, so it does not count (pinned by
+  `test_Fork_RevertWhen_AdminCreatedTheScheduleWithoutStaking`). The app's `ensureTriples`
+  sends the bare cost today; step 3 must deposit FOR on each schedule triple.
+- **Info: duplicate schedule triples.** See front-running: the redeemer picks among the
+  admin-held schedule triples of a quest; the app's rescheduling must clear the old ones.
+- **Info: mainnet receiver approval.** The receiver-approval revert of the vault, which stops a
+  stranger's account depositing in someone's name, is checked on 13579 only; check on 1155
+  before deploying there.
+- **Tooling: `forge build` panics** in this worktree (soldeer `hash_folder` cannot walk the
+  symlinked `dependencies/`); `forge test` and `forge coverage` compile and run normally. Not a
+  code issue; a normal checkout with a real `dependencies/` folder does not hit it.
+
+## Reviewer pass (2026-12-06, commit `9f9157c5` (`d3f2cdd0` after the rebase onto `dev` `b6c7fbde`))
+
+### Runs
+
+| Command | Result |
+| --- | --- |
+| `forge test --force` | 101 passed, 0 failed, 2 skipped (the two fork suites without RPC); zero compiler warnings |
+| `forge coverage --report summary --report lcov` | `src/QuestVoteEnforcer.sol` 100% lines (115/115), statements (163/163), branches (34/34), functions (17/17). `script/DeployQuestVoteEnforcer.s.sol` 0% offline: it is covered by the deploy fork suite only |
+| `INTUITION_TESTNET_RPC=<local anvil fork of 13579> forge test --match-path test/fork/QuestVoteEnforcer.fork.t.sol` | 32 passed (anvil forked at block 9,559,020) |
+| same, `test/fork/DeployQuestVoteEnforcer.fork.t.sol` | 9 passed |
+| `forge test --gas-report` (fork suite) | deployment 2,019,708 gas / 10,652 bytes; `setAdmin` 26,268 |
+
+Every custom error of the contract and the deploy script has at least one dedicated
+`vm.expectRevert` test (counted per selector).
+
+### Slither (0.11.5)
+
+Run from `contracts/`: `forge test --force --build-info --match-test none` (since `forge build`
+panics on the symlinked `dependencies/`), then
+`slither . --ignore-compile --filter-paths "dependencies|test|script"`. A fork run rewrites
+`out/build-info` without the `output` key; rebuild before rerunning Slither. 30 results, no high;
+the deploy script alone (`--filter-paths "dependencies|test|src"`) has none.
+
+| Detector | Count | Location | Triage |
+| --- | --- | --- | --- |
+| `uninitialized-local` (medium) | 2 | `_decodeVote` `receiver_` (L369); `beforeHook` `defaultCurveId_` (L285) | False positive. `receiver_` is assigned on both accepted branches and the third reverts. `defaultCurveId_` is read only on the delegated path, which assigns it at L289; the owner path returns at L295 before `_validateWindow` |
+| `unused-return` (medium) | 2 | `getBondingCurveConfig()` registry (L289); `_mode.decode()` selector and payload (L347) | False positive. The registry is not needed; the mode selector and payload are ignored as the framework's own `CaveatEnforcer` modifiers ignore them |
+| `calls-loop` (low) | 2 | `_validateEntries` (L401-402) | Accepted. View calls to the immutable vault, at most `MAX_TERMS_PER_CALL = 32` iterations; a reverting vault reverts the vote, which is the intended outcome |
+| `timestamp` (low) | 1 | `_validateWindow` (L428) | Accepted. Day-scale windows (ADR 0002); seconds of drift do not matter |
+| `solc-version` (info) | 1 | `IMultiVault.sol` `>=0.8.23 <0.9.0` | Accepted. `solidity.md`: only code importing the framework's types is pinned to 0.8.23; the interface compiles with 0.8.23 in this unit |
+| `naming-convention` (info) | 22 | `_`-prefixed parameters, `UPPER_CASE` immutables | Accepted. The Delegation Framework's style, which `solidity.md` asks this contract to follow |
+
+### Entry points (entry-point-analyzer)
+
+State-changing, externally callable:
+
+| Entry point | Access | Writes |
+| --- | --- | --- |
+| `beforeHook` | public, permissionless; meant for the `DelegationManager` | `_used[msg.sender][hash][quest]`, namespaced by caller; `DelegationUsed` |
+| `setAdmin` | `onlyOwner` | `_admins`; `AdminSet` |
+| `transferOwnership` | `onlyOwner` (Ownable2Step) | `_pendingOwner` |
+| `acceptOwnership` | pending owner | `_owner`, `_pendingOwner` |
+| `renounceOwnership` | nobody (`pure`, always reverts) | none |
+| `beforeAllHook`, `afterHook`, `afterAllHook` | public, inherited no-ops | none |
+
+The contract-only intent of `beforeHook` is not enforced by a check but by the storage key: a
+direct caller only writes and emits under its own address (Events, L-1). The deploy script's
+`run`/`deploy` run off chain and broadcast one creation.
+
+### Properties (property-based-testing)
+
+- **Parser: strong.** `MatchesTheDecimalOracle` uses an independent oracle (`vm.parseUint`), not
+  a restatement; `IsTotalOnArbitraryBytes` pins acceptance and the exact error over arbitrary
+  bytes; the 246-byte exhaustive test and the round trip close the domain. No `vm.assume`
+  anywhere: constraints sit in `bound`. Nothing tautological or vacuous.
+- **Window: real.** `AcceptsExactlyTheSpecInterval` writes the spec interval with the
+  subtraction on the other side and guards `end < CLOSES` separately, so it is a spec oracle,
+  not the contract's expression; it also pins that a refusal is exactly
+  `OutsideDelegationWindow`. `BothEdgesAreInclusive` and `MovesWithTheSchedule` (translation)
+  are genuine. `IsAnInterval` is implied by the first and only asserts when both probes land in
+  the window (roughly one run in ten); harmless, not vacuous.
+- **Invariants: real, one gap.** The six ghosts each count an accepted execution that breaks a
+  rule. Non-vacuity is shown by `test_HandlerReachesBothPaths` from `setUp`, not by the campaign
+  itself, and the handler swallows every revert (0 reverts reported): finding L-3.
+
+### Token integration
+
+`token-integration-analyzer` does not apply: TRUST is the chain's native currency, sent as
+`msg.value`; the enforcer holds, transfers and approves no token, and integrates no ERC-20 or
+ERC-721.
+
+### Guidelines (guidelines-advisor, secure-workflow-guide)
+
+Design is minimal: one caveat, no funds, no upgrade path, no assembly of its own (ExecutionLib's
+is the framework's), immutables for every parameter, inheritance limited to the framework's
+`CaveatEnforcer` and OpenZeppelin `Ownable2Step`. Special features: not upgradeable, no ERC to
+conform to, no token. Security properties are written down (threat model, "Properties pinned")
+and tested by fuzz, invariants and a fork suite against the real `DelegationManager`. Gaps are
+operational: no CI job runs `forge test`, coverage or Slither (there is no `.github/workflows`),
+and the owner is a single EOA.
+
+### Code maturity scorecard (Trail of Bits, 0-4)
+
+| Category | Rating | Evidence |
+| --- | --- | --- |
+| Arithmetic | Satisfactory (3) | No `unchecked`, no division; parser bounded to 12 digits; window written without subtraction; fuzzed edges |
+| Auditing | Moderate (2) | `DelegationUsed`, `AdminSet`, OZ ownership events on every write; no monitoring or incident-response plan yet; event consumers must filter the manager (L-1) |
+| Authentication / access controls | Satisfactory (3) | `Ownable2Step`, renounce disabled, owner and admin compromise documented and tested (delisting); one EOA owner, no multisig |
+| Complexity management | Satisfactory (3) | 452 lines, one check per private function, ADR 0005 order documented in NatSpec |
+| Decentralization | Moderate (2) | Immutable contract; but the owner alone curates the admin list and an admin can open any quest's window (bounded by caps, deposit-only, owner keeps the last word); users opt out by `disableDelegation` |
+| Documentation | Satisfactory (3) | ADRs 0002, 0004, 0005, 0008, the plan, full NatSpec, this review with vault facts |
+| Transaction ordering risks | Satisfactory (3) | Only race is first-use among a delegate and its sub-delegates (accepted, ADR 0004); schedules verified live |
+| Low-level manipulation | Strong (4) | No assembly, no low-level call, no `delegatecall`; selector extraction documented |
+| Testing and verification | Satisfactory (3) | 100% coverage, oracle and totality fuzzing, 6 invariants, 41 fork tests, manual mutants; no CI, no automated mutation testing |
+
+Roadmap before mainnet (with `audit-prep-assistant`): a CI job for `forge test`, coverage and
+Slither; the owner as a multisig (a user decision, needs an ADR); the 1155 receiver-approval
+check (ADR 0005); the resolution script's manager filter (L-1).
+
+### Findings of this pass
+
+| ID | Severity | Location | Finding | Recommendation |
+| --- | --- | --- | --- | --- |
+| L-1 | Low | `src/QuestVoteEnforcer.sol:302` | Any caller of `beforeHook` emits a `DelegationUsed` under its own address with values it chose | No contract change. Resolution script (ADR 0007) filters `delegationManager` on the canonical `DelegationManager` and pairs with `RedeemedDelegation`; add one line to the plan's "Results" section |
+| L-2 | Low | `test/mocks/MockMultiVault.sol:183`, `:161-215` | The mock reverts with a `require` string, and its functions have `@notice` without `@param` / `@return` (`solidity.md`: custom errors only, full NatSpec) | Replace the `require` with a custom error (for example the vault's `0xbdd4a699` selector as a named error) and add the missing tags |
+| L-3 | Low | `test/QuestVoteEnforcer.invariant.t.sol:159-267` | The invariant campaign never proves it reached the delegated path: the handler swallows reverts and non-vacuity is checked only from `setUp` | Add `afterInvariant()` asserting `handler.delegatedVotes() > 0` and `handler.ownerExecutions() > 0` |
+| I-1 | Info | repository | No CI runs the contract suite or Slither | Add before mainnet |
+| I-2 | Info | `script/DeployQuestVoteEnforcer.s.sol` | 0% in offline coverage; covered by the 9 deploy fork tests | None |
+
+No critical, high or medium finding. The earlier notes (scheduling must stake, duplicate
+schedules, mainnet receiver approval, `forge build` panic) stand.
+
+### Verdict
+
+**PASS.** L-1 to L-3 should be fixed; none blocks the merge.
+
+### Fixes after the reviewer pass (2026-12-06)
+
+| Finding | Fix | Commit |
+| --- | --- | --- |
+| L-1 | `spec/plan/quest-delegation.md`, "Results": the resolution script keeps only `DelegationUsed` events whose indexed `delegationManager` is the canonical `0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3` and matches each to the `RedeemedDelegation` of the same transaction. No contract change. | `51d4df11` |
+| L-2 | `MockMultiVault.getVaultType` reverts with the custom error `MultiVaultCore_TermDoesNotExist(bytes32)`, selector `0xbdd4a699` (`cast sig`), the vault's own error; every mock function has `@param` / `@return`. Pinned by `test_Mock_GetVaultTypeRevertsLikeTheVaultOnAnUnknownId` (unit) and `test_Fork_VaultGetVaultTypeRevertsOnAnUnknownId` (the real vault 0x2Ece reverts with the same data). | `54cb6d11` |
+| L-3 | `afterInvariant()` asserts every run accepted at least one delegated vote and one owner execution. It failed first (red) with the old handler; the handler now keeps three warps in four inside the window, delists the admin on one call in eight, redeems on one delegated call in eight and draws values up to 1.5 caps (a third above the cap), and `[invariant] depth` is 128. Green on six fuzz seeds (1-6). Note: Foundry replays a persisted invariant counterexample from `cache/invariant/` first; clear it after changing the handler. | `e22b695f` |
+
+After the fixes: `forge test --force` 102 passed, 2 fork suites skipped, 0 warnings; fork suites
+33 and 9 passed on anvil, one file at a time; `src/QuestVoteEnforcer.sol` coverage still 100%
+(115/115 lines, 163/163 statements, 34/34 branches, 17/17 functions).

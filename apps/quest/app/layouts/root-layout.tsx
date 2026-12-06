@@ -17,6 +17,7 @@ import { Link } from '@remix-run/react'
 
 import { Logomark, ProductBadge, Wordmark } from '../components/brand'
 import { AuthButton } from '../components/auth-button'
+import { LowBalanceBadge } from '../components/profile/LowBalanceBadge'
 
 interface RootLayoutProps {
   children: React.ReactNode
@@ -37,7 +38,8 @@ const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
               productLogo={<ProductBadge />}
             />
             {/* mobile: wallet button in the top bar, next to the menu toggle */}
-            <div className="ml-auto mr-1 shrink-0 min-[1100px]:hidden">
+            <div className="ml-auto mr-1 flex shrink-0 items-center gap-2 min-[1100px]:hidden">
+              <LowBalanceBadge />
               <AuthButton compact />
             </div>
           </SidebarLayoutNavHeader>
@@ -53,6 +55,9 @@ const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
             </Link>
             <Link to="/app/members">
               <SidebarNavItem iconName={IconName.people} label="Members" />
+            </Link>
+            <Link to="/app/profile">
+              <SidebarNavItem iconName={IconName.personCircle} label="Profile" />
             </Link>
             <Link to="/app/vote-list">
               <SidebarNavItem iconName={IconName.squareChecklist} label="All claims" />
@@ -72,7 +77,8 @@ const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
           <div className="flex w-full min-w-0 flex-col">
             {/* desktop: wallet button in its own row, so it never covers
                 page content (the shared layout goes mobile < 1100px) */}
-            <div className="hidden justify-end px-4 pt-4 min-[1100px]:flex">
+            <div className="hidden items-center justify-end gap-3 px-4 pt-4 min-[1100px]:flex">
+              <LowBalanceBadge />
               <AuthButton />
             </div>
             {/* one centered container for every page; min-w-0 lets pages

@@ -7,18 +7,22 @@ import {
   QUEST_COLLECTION,
 } from '@consts/general'
 import { findCanonicalAtomByLabel } from '@lib/intuition/atoms'
+import { gqlRequest } from '@lib/intuition/graphql'
 import { useMultivault } from '@lib/intuition/multivault'
+import { INTUITION } from '@lib/intuition/network'
 import type { SubjectTriple } from '@lib/intuition/queries'
+import { findHeldScheduleTriples, planDateSchedule } from '@lib/quest/schedule'
 import { hashDataToIPFS, type PinnableThing } from '@lib/utils/ipfs-utils'
 import { useQuery } from '@tanstack/react-query'
-import type { Hex } from 'viem'
+import type { Hex, PublicClient } from 'viem'
+import { usePublicClient } from 'wagmi'
 
 /**
  * Intuition.box Quest ontology (see spec/plan/quest-ontology.md):
  *
  *   (entry, "best of", quest)                   anyone, while the quest is live
  *   (quest, "best of", "Intuition.box Quest")   anyone: a quest proposal
- *   (quest, starts_on | ends_on, <YYYY-MM-DD>)  admins: the schedule
+ *   (quest, starts_on | ends_on, <unix time>)   admins: the schedule, held (ADR 0002)
  *   (quest, total cash prize, <amount ticker>)  admins: the reward
  *
  * The winner split is not stored: it comes from member votes (standings.ts).
@@ -73,6 +77,8 @@ async function labelUri(label: string): Promise<{ id?: Hex; uri?: string }> {
 
 export function useQuestWrites() {
   const mv = useMultivault()
+  // wagmi's chain-generic client type; the reads are plain eth_calls
+  const client = usePublicClient({ chainId: INTUITION.chain.id }) as PublicClient | undefined
   // last transaction sent, so callers can wait for the indexer to have it
   const lastHash = useRef<Hex | undefined>(undefined)
   const ensureAtoms = useCallback(
@@ -143,30 +149,55 @@ export function useQuestWrites() {
   )
 
   /**
-   * Admins: schedule + reward claims on a quest.
-   * Two transactions at most: the missing atoms, then the missing triples.
+   * Admins: schedule + reward claims on a quest (ADRs 0002, 0009-0011).
+   * The dates are plain-text timestamp atoms; the admin deposits the vault's
+   * minimum FOR on both schedule triples, so they count, and redeems an earlier
+   * schedule of the quest, so only one does. Four transactions at most: the
+   * missing atoms, the missing triples, the FOR deposits, the redemption.
    */
   const scheduleQuest = useCallback(
     async (
       questId: Hex,
       s: { start: string; end: string; total: number; ticker: string },
     ) => {
-      const money = (n: number) => `${n} ${s.ticker}`
-      const pairs: Array<[string, string]> = [
-        [META.startsOn, s.start],
-        [META.endsOn, s.end],
-        [META.reward, money(s.total)],
-      ]
-      const ids = await atomIds(pairs.flatMap(([p, o]) => [{ label: p }, { label: o }]))
-      await ensureTriples(
-        pairs.map((_, i) => ({
-          subjectId: questId,
-          predicateId: ids[2 * i],
-          objectId: ids[2 * i + 1],
-        })),
+      if (!client) throw new Error(`No connection to ${INTUITION.chain.name}`)
+      const admin = await mv.requireAccount()
+      const labels = await Promise.all(
+        [META.startsOn, META.endsOn, META.reward, `${s.total} ${s.ticker}`].map(labelUri),
       )
+      const [startsOnId, endsOnId, rewardId, amountId] = await Promise.all(
+        labels.map((l) => l.id ?? mv.atomIdFromUri(l.uri!)),
+      )
+      const previous = await findHeldScheduleTriples(gqlRequest, {
+        questId,
+        predicateIds: [startsOnId, endsOnId],
+        admin,
+      })
+      const plan = await planDateSchedule(client, {
+        multivault: INTUITION.multivault,
+        questId,
+        admin,
+        startsOnId,
+        endsOnId,
+        startDay: s.start,
+        endDay: s.end,
+        previous,
+      })
+      await ensureAtoms([...labels.flatMap((l) => (l.uri ? [l.uri] : [])), ...plan.atoms])
+      await ensureTriples([
+        ...plan.create,
+        { subjectId: questId, predicateId: rewardId, objectId: amountId },
+      ])
+      if (plan.stakes.length) {
+        const r = await mv.depositBatch(plan.stakes.map((termId) => ({ termId, assets: plan.stake })))
+        lastHash.current = r.hash
+      }
+      if (plan.redeem.length) {
+        const r = await mv.redeemBatch(plan.redeem.map((termId) => ({ termId, shares: 'max' as const })))
+        lastHash.current = r.hash
+      }
     },
-    [atomIds, ensureTriples],
+    [client, mv.requireAccount, mv.atomIdFromUri, mv.depositBatch, mv.redeemBatch, ensureAtoms, ensureTriples],
   )
 
   return { proposeQuest, submitEntry, scheduleQuest, lastHash: () => lastHash.current }

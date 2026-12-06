@@ -11,6 +11,9 @@
 import { createRequire } from 'node:module'
 import { execSync } from 'node:child_process'
 
+import { INTUITION_NETWORKS } from '../app/lib/intuition/network'
+import { findHeldScheduleTriples, planDateSchedule } from '../app/lib/quest/schedule'
+
 import {
   createPublicClient,
   getAddress,
@@ -24,6 +27,7 @@ import {
   stringToHex,
   type Hex,
 } from 'viem'
+import { z } from 'zod'
 
 const require = createRequire(import.meta.url)
 const ows = require(
@@ -38,14 +42,16 @@ const ows = require(
 }
 
 const DRY = process.argv.includes('--dry-run')
-const RPC = 'https://testnet.rpc.intuition.systems/http'
-const CHAIN_ID = 13579
+// Testnet only: chain, RPC, vault and indexer come from the app's network config.
+const NETWORK = INTUITION_NETWORKS.testnet
+const RPC = NETWORK.chain.rpcUrls.default.http[0]
+const CHAIN_ID = NETWORK.chain.id
 const CHAIN = `eip155:${CHAIN_ID}`
-const MV = '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91' as const
+const MV = NETWORK.multivault
 const PIN_API = 'https://pin.intuition.systems/v1/graphql'
 const PREFIX = process.env.OWS_PREFIX ?? 'trust-testing-account'
 const VOTE = parseEther('0.01')
-const GRAPHQL = 'https://testnet.intuition.sh/v1/graphql'
+const GRAPHQL = NETWORK.graphqlUrl
 /** Wallets 1–8 are intuition.box members; 9 and 10 vote without counting. */
 const MEMBERS = [1, 2, 3, 4, 5, 6, 7, 8]
 
@@ -61,6 +67,9 @@ const abi = parseAbi([
   'function createAtoms(bytes[] atomDatas, uint256[] assets) payable returns (bytes32[])',
   'function createTriples(bytes32[] s, bytes32[] p, bytes32[] o, uint256[] assets) payable returns (bytes32[])',
   'function depositBatch(address receiver, bytes32[] termIds, uint256[] curveIds, uint256[] assets, uint256[] minShares) payable returns (uint256[])',
+  'function getShares(address account, bytes32 termId, uint256 curveId) view returns (uint256)',
+  'function previewRedeem(bytes32 termId, uint256 curveId, uint256 shares) view returns (uint256 assetsAfterFees, uint256 sharesUsed)',
+  'function redeemBatch(address receiver, bytes32[] termIds, uint256[] curveIds, uint256[] shares, uint256[] minAssets) returns (uint256[])',
 ])
 const client = createPublicClient({ transport: http(RPC) })
 const read = (functionName: string, args: unknown[] = []) =>
@@ -175,7 +184,9 @@ async function existingAtom(label: string): Promise<Hex | null> {
     }),
   })
   const body: any = await res.json()
-  return (body?.data?.atoms?.[0]?.term_id as Hex) ?? null
+  const id = (body?.data?.atoms?.[0]?.term_id as Hex) ?? null
+  // The indexer may know an atom the configured vault has never created.
+  return id && (await read('isTermCreated', [id])) ? id : null
 }
 
 /** Account atoms (data = checksummed address), created by `wallet` if missing. */
@@ -195,6 +206,43 @@ async function accountAtoms(wallet: string, addresses: Hex[]): Promise<Hex[]> {
   }
   return ids
 }
+
+/** Plain-text atoms (timestamp atoms, ADR 0009), created by `wallet` if missing. */
+async function textAtoms(wallet: string, texts: string[]): Promise<Hex[]> {
+  const datas = texts.map((t) => stringToHex(t))
+  const ids: Hex[] = await Promise.all(datas.map((d) => read('calculateAtomId', [d])))
+  const exists = await Promise.all(ids.map((id) => read('isTermCreated', [id])))
+  const missing = ids.map((_, i) => i).filter((i) => !exists[i])
+  if (missing.length) {
+    const cost: bigint = await read('getAtomCost')
+    await send(
+      wallet,
+      encodeFunctionData({ abi, functionName: 'createAtoms', args: [missing.map((i) => datas[i]), missing.map(() => cost)] }),
+      cost * BigInt(missing.length),
+      `create ${missing.length} timestamp atom(s): ${missing.map((i) => texts[i]).join(', ')}`,
+    )
+  }
+  return ids
+}
+
+const graphqlBody = z.object({
+  data: z.unknown().optional(),
+  errors: z.array(z.object({ message: z.string() })).optional(),
+})
+
+/** The indexer, for the schedule triples a reschedule redeems. */
+async function gql(query: string, variables: Record<string, unknown>): Promise<unknown> {
+  const res = await fetch(GRAPHQL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ query, variables }),
+  })
+  const body = graphqlBody.parse(await res.json())
+  if (body.errors?.length) throw new Error(`GraphQL: ${body.errors.map((e) => e.message).join('; ')}`)
+  return body.data
+}
+
+const spo = (s: Hex, p: Hex, o: Hex): [Hex, Hex, Hex] => [s, p, o]
 
 async function triples(wallet: string, list: Array<[Hex, Hex, Hex]>, label: string): Promise<Hex[]> {
   const ids: Hex[] = await Promise.all(list.map((t) => read('calculateTripleId', t)))
@@ -288,7 +336,6 @@ const votes: Record<number, { entries: number[]; proposals: number[] }> = {
 const w = (n: number) => `${PREFIX}${n}`
 const day = (d: Date) => d.toISOString().slice(0, 10)
 const today = new Date()
-const monday = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - ((today.getUTCDay() + 6) % 7)))
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000)
 
 console.log(`Seeding testnet${DRY ? ' (dry run)' : ''}. Admin: ${addressOf[w(1)]}`)
@@ -299,20 +346,68 @@ const [bestOf, collection] = await atoms(w(1), [{ name: 'best of' }, { name: 'In
 const teamQuestIds = await atoms(w(1), quests.filter((q) => q.by === 1))
 await triples(w(1), teamQuestIds.map((q) => [q, bestOf, collection]), 'quest proposals 1–2')
 
+// Quest 1 is inside its delegation window (start + 3 days .. end - 1 day,
+// ADR 0005) on the day the seed runs; quest 2 follows it. Dates are UTC days
+// written as timestamp atoms (ADRs 0002, 0009, 0010); a re-run on another day
+// reschedules and redeems the earlier schedule (ADR 0011).
+const todayUtc = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()))
 const schedule = [
-  { quest: teamQuestIds[0], start: monday },
-  { quest: teamQuestIds[1], start: addDays(monday, 7) },
+  { quest: teamQuestIds[0], start: addDays(todayUtc, -3), end: addDays(todayUtc, 2) },
+  { quest: teamQuestIds[1], start: addDays(todayUtc, 3), end: addDays(todayUtc, 9) },
 ]
 const PLACES: Array<[string, number]> = [['First Place', 125], ['Second Place', 75], ['Third Place', 50]]
+const admin = addressOf[w(1)]
+const curveId: bigint = (await read('getBondingCurveConfig')).defaultCurveId
+const [startsOn, endsOn] = await atoms(w(1), [{ name: 'starts_on' }, { name: 'ends_on' }])
 for (const [i, s] of schedule.entries()) {
+  const previous = await findHeldScheduleTriples(gql, { questId: s.quest, predicateIds: [startsOn, endsOn], admin })
+  const plan = await planDateSchedule(client, {
+    multivault: MV,
+    questId: s.quest,
+    admin,
+    startsOnId: startsOn,
+    endsOnId: endsOn,
+    startDay: day(s.start),
+    endDay: day(s.end),
+    previous,
+  })
+  console.log(`  quest ${i + 1}: ${day(s.start)} 00:00:00 → ${day(s.end)} 23:59:59 UTC`)
+  await textAtoms(w(1), plan.atoms)
   const pairs: Array<[string, string]> = [
-    ['starts_on', day(s.start)],
-    ['ends_on', day(addDays(s.start, 6))],
     ['total cash prize', '250 USDC'],
     ...PLACES.map(([p, a]) => [p, `${a} USDC`] as [string, string]),
   ]
   const ids = await atoms(w(1), pairs.flatMap(([p, o]) => [{ name: p }, { name: o }]))
-  await triples(w(1), pairs.map((_, k) => [s.quest, ids[2 * k], ids[2 * k + 1]]), `schedule + reward of quest ${i + 1}`)
+  await triples(
+    w(1),
+    [
+      ...plan.create.map((t) => spo(t.subjectId, t.predicateId, t.objectId)),
+      ...pairs.map((_, k) => spo(s.quest, ids[2 * k], ids[2 * k + 1])),
+    ],
+    `schedule + reward of quest ${i + 1}`,
+  )
+  if (plan.stakes.length) {
+    // the triples may not exist yet in a dry run: no preview then
+    const minShares = DRY
+      ? plan.stakes.map(() => 0n)
+      : await Promise.all(plan.stakes.map(async (t) => ((await read('previewDeposit', [t, curveId, plan.stake]))[0] * 99n) / 100n))
+    await send(
+      w(1),
+      encodeFunctionData({ abi, functionName: 'depositBatch', args: [admin, plan.stakes, plan.stakes.map(() => curveId), plan.stakes.map(() => plan.stake), minShares] }),
+      plan.stake * BigInt(plan.stakes.length),
+      `admin holds the schedule of quest ${i + 1} (${plan.stakes.length} FOR deposit(s))`,
+    )
+  }
+  if (plan.redeem.length) {
+    const shares: bigint[] = await Promise.all(plan.redeem.map((t) => read('getShares', [admin, t, curveId])))
+    const minAssets = await Promise.all(plan.redeem.map(async (t, k) => ((await read('previewRedeem', [t, curveId, shares[k]]))[0] * 99n) / 100n))
+    await send(
+      w(1),
+      encodeFunctionData({ abi, functionName: 'redeemBatch', args: [admin, plan.redeem, plan.redeem.map(() => curveId), shares, minAssets] }),
+      0n,
+      `admin redeems the earlier schedule of quest ${i + 1}`,
+    )
+  }
 }
 
 console.log('\n2. Community proposals (wallets 7–10)')
@@ -332,7 +427,6 @@ for (const e of entries) {
 }
 
 console.log('\n4. Votes (all 10 wallets, 0.01 tTRUST each)')
-const curveId: bigint = (await read('getBondingCurveConfig')).defaultCurveId
 const side = async (triple: Hex, n: number) => (n > 0 ? triple : ((await read('getCounterIdFromTripleId', [triple])) as Hex))
 const sharesAbi = parseAbi(['function getShares(address,bytes32,uint256) view returns (uint256)'])
 for (const [n, v] of Object.entries(votes)) {

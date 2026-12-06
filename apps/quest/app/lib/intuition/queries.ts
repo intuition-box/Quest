@@ -36,6 +36,20 @@ const VAULT_FIELDS = /* GraphQL */ `
   market_cap
 `
 
+/**
+ * Quest admins' FOR positions on a quest's own triples: a timestamp schedule
+ * counts while an admin holds shares on it (ADR 0002). `$admins` defaults to none.
+ */
+const ADMIN_POSITIONS = /* GraphQL */ `
+  positions(
+    where: { account_id: { _in: $admins }, curve_id: { _eq: $curveId } }
+  ) {
+    account_id
+    shares
+    curve_id
+  }
+`
+
 // ---------------------------------------------------------------- types
 
 export type AtomLite = {
@@ -68,6 +82,8 @@ export type SubjectTriple = {
   creator_id: string
   predicate: AtomLite | null
   object: AtomLite | null
+  /** the listed admins' FOR positions, default curve (`$admins`) */
+  positions?: PositionLite[]
 }
 
 export type AtomWithTriples = AtomLite & {
@@ -121,6 +137,7 @@ export const GET_TRIPLES_DETAILED = /* GraphQL */ `
     $offset: Int
     $orderBy: [triples_order_by!]
     $curveId: numeric!
+    $admins: [String!] = []
   ) {
     total: triples_aggregate(where: $where) {
       aggregate {
@@ -148,6 +165,7 @@ export const GET_TRIPLES_DETAILED = /* GraphQL */ `
           object {
             ${ATOM_FIELDS}
           }
+          ${ADMIN_POSITIONS}
         }
       }
       predicate {
@@ -169,6 +187,8 @@ export type GetTriplesDetailedVars = {
   offset?: number
   orderBy?: Array<Record<string, unknown>>
   curveId: string
+  /** checksummed admin addresses whose schedule positions to load */
+  admins?: string[]
 }
 
 /** Triples with FOR / AGAINST vault state and the user's positions on both sides. */
@@ -249,7 +269,7 @@ export type GetTriplesWithPositionsVars = {
 
 /** One atom by term_id, with its vault state and outgoing triples. */
 export const GET_ATOM = /* GraphQL */ `
-  query GetAtom($termId: String!, $curveId: numeric!) {
+  query GetAtom($termId: String!, $curveId: numeric!, $admins: [String!] = []) {
     atom(term_id: $termId) {
       ${ATOM_FIELDS}
       creator {
@@ -271,6 +291,7 @@ export const GET_ATOM = /* GraphQL */ `
         object {
           ${ATOM_FIELDS}
         }
+        ${ADMIN_POSITIONS}
       }
     }
   }
@@ -279,7 +300,12 @@ export type AtomFull = AtomWithTriples & {
   creator: { id: string; label: string; image: string | null } | null
 }
 export type GetAtomData = { atom: AtomFull | null }
-export type GetAtomVars = { termId: string; curveId: string }
+export type GetAtomVars = {
+  termId: string
+  curveId: string
+  /** checksummed admin addresses whose schedule positions to load */
+  admins?: string[]
+}
 
 /** Live version of GET_ATOM (websocket). */
 export const SUB_ATOM = GET_ATOM.replace(
@@ -413,6 +439,13 @@ export const SUB_ACTIVITY_SIGNALS = /* GraphQL */ `
       account {
         ${ACCOUNT_LITE}
       }
+      deposit {
+        sender_id
+        receiver_id
+        receiver {
+          ${ACCOUNT_LITE}
+        }
+      }
       term {
         type
         triple {
@@ -439,6 +472,12 @@ export type ActivitySignal = {
   deposit_id: string | null
   redemption_id: string | null
   account: { id: string; label: string; image: string | null } | null
+  /** a delegated deposit has sender (the voting account) != receiver (the owner's wallet), ADR 0020 */
+  deposit: {
+    sender_id: string
+    receiver_id: string
+    receiver: { id: string; label: string; image: string | null } | null
+  } | null
   term: {
     type: string
     triple: {
