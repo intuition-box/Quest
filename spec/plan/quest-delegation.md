@@ -132,6 +132,10 @@ block numbers:
 - the **result**: members' voices at the end, with the `standings.ts` formula;
 - the **community signal**: every wallet's voice at the end;
 - each delegated vote and who cast it, from `RedeemedDelegation` and `DelegationUsed`.
+  The script keeps only `DelegationUsed` events whose indexed `delegationManager` is the
+  canonical DelegationManager `0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3`, and matches each to
+  the `RedeemedDelegation` of the same transaction: anyone can call `beforeHook` directly and
+  emit `DelegationUsed` under their own address.
 
 Members then meet off-app and the funds are sent.
 
