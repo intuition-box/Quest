@@ -47,8 +47,6 @@ wallet's own votes go directly from the wallet, unchanged.
    ADR 0012): drop its "Sign your voting permission" step, change the approval text to deposits
    only (never withdraw), keep its amount form for funding and top-up, and move the card to
    "Manage my delegations".
-
-## Open points [DRAFT - input wanted]
-
-1. A low-balance warning: below how many casts, and where it shows (page only, or a badge in the
-   header)?
+4. Low-balance alert when the balance covers fewer than 3 casts at the current total per quest,
+   on "Manage my delegations" and as a badge in the header, reusing the stepper's existing
+   low-balance display (`LOW_BALANCE` in step 1's code).
