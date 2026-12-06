@@ -15,7 +15,7 @@ import { getDelegationHashOffchain } from '@metamask/smart-accounts-kit/utils'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAddressEqual, type Address, type Hex } from 'viem'
 
-import { DELEGATION_KEY, useDelegationEnv } from './useDelegationEnv'
+import { DELEGATION_KEY, DELEGATION_QUERY, useDelegationEnv } from './useDelegationEnv'
 
 /**
  * The delegate's vote for the voices it carries on one quest
@@ -124,7 +124,7 @@ export function useDelegateVote({
       return { kind: 'open', closesAt: window.closesAt, voices, plan, hasSplit: deposits.length > 0 }
     },
     enabled: !!wallet && !!client && !!questId && deployment.kind === 'deployed',
-    staleTime: 15_000,
+    ...DELEGATION_QUERY,
   })
 
   /** One `redeemDelegations` for every usable voice, simulated first: a revert names its cause. */

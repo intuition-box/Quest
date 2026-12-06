@@ -17,7 +17,7 @@ import { INTUITION } from '@lib/intuition/network'
 import { useQuery } from '@tanstack/react-query'
 import type { Address, PublicClient } from 'viem'
 
-import { DELEGATION_CHAIN_ID, DELEGATION_KEY, useDelegationEnv } from './useDelegationEnv'
+import { DELEGATION_CHAIN_ID, DELEGATION_KEY, DELEGATION_QUERY, useDelegationEnv } from './useDelegationEnv'
 
 /**
  * The connected wallet's voting account (spec/plan/voting-account.md, ADR
@@ -37,27 +37,28 @@ export type VotingAccountStatus =
 
 const votingAccountKey = (wallet: string | undefined) => [...DELEGATION_KEY, 'voting-account', wallet ?? null]
 
-async function readInfo(client: PublicClient, wallet: Address): Promise<VotingAccountInfo> {
+async function readInfo(client: PublicClient, wallet: Address, fromBlock: bigint): Promise<VotingAccountInfo> {
   const account = await deriveVotingAccount(DELEGATION_CHAIN_ID, wallet)
   const state = await readVotingAccountState(client, {
     wallet,
     votingAccount: account.address,
     multivault: INTUITION.multivault,
+    fromBlock,
   })
   return { account, state, step: setupStep(state) }
 }
 
 export function useVotingAccount() {
-  const { wallet, client, ready, send, runAccountOp, refresh } = useDelegationEnv()
+  const { wallet, client, scanFrom, ready, send, runAccountOp, refresh } = useDelegationEnv()
 
   const query = useQuery({
     queryKey: votingAccountKey(wallet),
     queryFn: () => {
-      if (!client || !wallet) throw new Error('Connect a wallet first')
-      return readInfo(client, wallet)
+      if (!client || !wallet || scanFrom === null) throw new Error('Connect a wallet first')
+      return readInfo(client, wallet, scanFrom)
     },
-    enabled: !!client && !!wallet,
-    staleTime: 15_000,
+    enabled: !!client && !!wallet && scanFrom !== null,
+    ...DELEGATION_QUERY,
   })
 
   const info = query.data
@@ -106,7 +107,7 @@ export function useVotingAccount() {
 
   const status: VotingAccountStatus = !wallet
     ? { kind: 'no-wallet' }
-    : !client
+    : !client || scanFrom === null
       ? { kind: 'no-client' }
       : query.error
         ? { kind: 'failed', message: (query.error instanceof Error ? query.error.message : String(query.error)).split('\n')[0] }

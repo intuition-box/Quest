@@ -13,7 +13,10 @@ describe('loadQuestVoteEnforcer', () => {
   it('loads the testnet deployment from apps/quest/deployments/13579.json', () => {
     const d = loadQuestVoteEnforcer(13579, VAULT)
     expect(d.kind).toBe('deployed')
-    if (d.kind === 'deployed') expect(d.config.enforcer).toBe('0xc57Aa2D55c7633BbE3A7AA8596754AF122fda16D')
+    if (d.kind !== 'deployed') return
+    expect(d.config.enforcer).toBe('0xc57Aa2D55c7633BbE3A7AA8596754AF122fda16D')
+    // the enforcer's deployment block, where the delegation log scans start
+    expect(d.deployBlock).toBe(9_564_199n)
   })
 
   it('refuses the testnet manifest against another vault', () => {

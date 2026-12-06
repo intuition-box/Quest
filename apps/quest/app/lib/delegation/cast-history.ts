@@ -16,16 +16,20 @@ const REDEEMED = parseAbiItem([
   'event RedeemedDelegation(address indexed rootDelegator, address indexed redeemer, Delegation delegation)',
 ])
 
-/** Transaction hash (lowercase) → the delegate who cast it, for every redemption rooted at `votingAccount`. */
+/**
+ * Transaction hash (lowercase) → the delegate who cast it, for every
+ * redemption rooted at `votingAccount`, scanned from `fromBlock`: the
+ * enforcer's deployment block, since no redemption of ours predates it.
+ */
 export async function readCastBy(
   client: Pick<PublicClient, 'getLogs'>,
-  { votingAccount }: { votingAccount: Address },
+  { votingAccount, fromBlock }: { votingAccount: Address; fromBlock: bigint },
 ): Promise<Record<string, Address>> {
   const logs = await client.getLogs({
     address: FRAMEWORK.delegationManager,
     event: REDEEMED,
     args: { rootDelegator: votingAccount },
-    fromBlock: 0n,
+    fromBlock,
     toBlock: 'latest',
   })
   const castBy: Record<string, Address> = {}

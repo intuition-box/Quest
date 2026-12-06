@@ -110,14 +110,30 @@ async function readRows(ctx: PublishedContext, filter: Record<string, unknown>, 
   })
 }
 
-/** The account atom's term_id: its data is the checksummed address, as the app's membership claims use. */
+/** Account atom ids already asked for, per read context: `calculateAtomId` is a pure function of the vault and the data. */
+const atomIdsByContext = new WeakMap<PublishedContext, Map<Address, Promise<Hex>>>()
+
+/**
+ * The account atom's term_id: its data is the checksummed address, as the
+ * app's membership claims use. Read once per wallet and read context, since
+ * every chain rebuilt asks again for the same carriers.
+ */
 function accountAtomId(ctx: PublishedContext, wallet: Address): Promise<Hex> {
-  return ctx.client.readContract({
+  const atomIds = atomIdsByContext.get(ctx) ?? new Map<Address, Promise<Hex>>()
+  atomIdsByContext.set(ctx, atomIds)
+  const key = getAddress(wallet)
+  const known = atomIds.get(key)
+  if (known) return known
+  const read = ctx.client.readContract({
     address: ctx.config.multivault,
     abi: multivaultV2Abi,
     functionName: 'calculateAtomId',
     args: [stringToHex(getAddress(wallet))],
   })
+  atomIds.set(key, read)
+  // a failed read is asked again next time
+  read.catch(() => atomIds.delete(key))
+  return read
 }
 
 const isRelay = (delegation: Delegation) => delegation.authority.toLowerCase() !== ROOT_AUTHORITY.toLowerCase()

@@ -10,6 +10,7 @@ import { CHAIN, DELEGATE, net, OTHER, OWNER, publishDelegation, resetNet, wrappe
 import { useDelegationBudget } from './useDelegationBudget'
 
 vi.mock('wagmi', async () => (await import('../../../tests/delegation-harness')).wagmiMock)
+vi.mock('@lib/delegation/rpc-client', async () => (await import('../../../tests/delegation-harness')).rpcClientMock)
 vi.mock('wagmi/actions', async () => (await import('../../../tests/delegation-harness')).wagmiActionsMock)
 vi.mock('@lib/intuition/multivault', async () => (await import('../../../tests/delegation-harness')).multivaultMock)
 vi.mock('@lib/intuition/graphql', async () => (await import('../../../tests/delegation-harness')).graphqlMock)

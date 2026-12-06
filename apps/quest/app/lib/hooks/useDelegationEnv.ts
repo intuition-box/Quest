@@ -4,6 +4,7 @@ import { accountOpOutcome, accountUserOpHash, buildHandleOpsCall, signAccountUse
 import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
 import { resolveDelegatesTo } from '@lib/delegation/publication'
 import type { PublishedContext } from '@lib/delegation/published-delegations'
+import { delegationClient } from '@lib/delegation/rpc-client'
 import { preflightCall } from '@lib/delegation/vote'
 import type { WalletCall } from '@lib/delegation/voting-account'
 import { walletFailure } from '@lib/delegation/wallet-errors'
@@ -14,7 +15,7 @@ import type { GraphqlRequest } from '@lib/quest/schedule'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Hex, PublicClient, TransactionReceipt } from 'viem'
 import type { UserOperation } from 'viem/account-abstraction'
-import { useAccount, useConfig, usePublicClient } from 'wagmi'
+import { useAccount, useConfig } from 'wagmi'
 import { getWalletClient } from 'wagmi/actions'
 
 /**
@@ -29,6 +30,13 @@ export const DELEGATION_CHAIN_ID = INTUITION.chain.id
 
 /** Every delegation query sits under this key: one invalidation refreshes them all after a write. */
 export const DELEGATION_KEY = ['delegation', DELEGATION_CHAIN_ID] as const
+
+/**
+ * Every delegation query's freshness: the RPC limits requests, so a failed
+ * read is retried once, a read stays fresh for 30 s, and focusing the window
+ * does not refetch; a write refetches through `refresh`.
+ */
+export const DELEGATION_QUERY = { retry: 1, staleTime: 30_000, refetchOnWindowFocus: false } as const
 
 /** The app's indexer request, typed as the delegation services take it. */
 export const indexerRequest: GraphqlRequest = (query, variables) => gqlRequest(query, variables)
@@ -46,12 +54,14 @@ export type Published =
 
 export function useDelegationEnv() {
   const { address: wallet } = useAccount()
-  // wagmi types the client per configured chain; the delegation services take viem's PublicClient
-  const client = usePublicClient({ chainId: DELEGATION_CHAIN_ID }) as PublicClient | undefined
+  // one batched client for every delegation read (rpc-client.ts), not wagmi's unbatched transport
+  const client: PublicClient | undefined = useMemo(() => delegationClient(), [])
   const wagmiConfig = useConfig()
   const { requireAccount } = useMultivault()
   const queryClient = useQueryClient()
   const deployment = useMemo(() => loadQuestVoteEnforcer(DELEGATION_CHAIN_ID, INTUITION.multivault), [])
+  /** Where log scans start: the enforcer's deployment block; null where it is not deployed. */
+  const scanFrom = deployment.kind === 'deployed' ? deployment.deployBlock : null
 
   /** The reads of what was published on the graph, or why there are none. */
   const published = useCallback(async (): Promise<Published> => {
@@ -125,6 +135,7 @@ export function useDelegationEnv() {
     wallet,
     client,
     deployment,
+    scanFrom,
     published,
     ready,
     send,

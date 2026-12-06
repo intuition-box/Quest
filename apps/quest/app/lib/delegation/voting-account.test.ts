@@ -31,6 +31,8 @@ const OTHER: Address = '0x2222222222222222222222222222222222222222'
 const MULTIVAULT: Address = '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91'
 const CHAIN = 13579
 const VA: Address = '0x3333333333333333333333333333333333333333'
+/** The enforcer's deployment block: no voting account of ours was approved before it existed. */
+const START = 9_564_199n
 
 describe('deriveVotingAccount', () => {
   it('gives each wallet one deterministic address', async () => {
@@ -153,15 +155,15 @@ describe('setupStep', () => {
 describe('readVotingAccountState', () => {
   it('reports a fresh wallet: nothing deployed, funded or approved', async () => {
     const { client } = mockClient({ code: undefined, balance: 0n, approvals: [] })
-    const state = await readVotingAccountState(client, { wallet: WALLET, votingAccount: VA, multivault: MULTIVAULT })
+    const state = await readVotingAccountState(client, { wallet: WALLET, votingAccount: VA, multivault: MULTIVAULT, fromBlock: START })
     expect(state).toEqual({ deployed: false, balance: 0n, approval: 'none' })
   })
 
   it('reads the approval of this (sender = voting account, receiver = wallet) pair', async () => {
     const { client, getLogs } = mockClient({ code: '0x60806040', balance: parseEther('1'), approvals: [1] })
-    const state = await readVotingAccountState(client, { wallet: WALLET, votingAccount: VA, multivault: MULTIVAULT })
+    const state = await readVotingAccountState(client, { wallet: WALLET, votingAccount: VA, multivault: MULTIVAULT, fromBlock: START })
     expect(state).toEqual({ deployed: true, balance: parseEther('1'), approval: 'deposit' })
-    expect(getLogs).toHaveBeenCalledWith(expect.objectContaining({ address: MULTIVAULT, args: { sender: VA, receiver: WALLET } }))
+    expect(getLogs).toHaveBeenCalledWith(expect.objectContaining({ address: MULTIVAULT, args: { sender: VA, receiver: WALLET }, fromBlock: START }))
   })
 
   it('treats the latest approval as the one in force, and names each type', async () => {
@@ -172,7 +174,7 @@ describe('readVotingAccountState', () => {
       [[1, 3], 'both'],
     ] as const) {
       const { client } = mockClient({ code: '0x60', balance: 0n, approvals: [...approvals] })
-      const state = await readVotingAccountState(client, { wallet: WALLET, votingAccount: VA, multivault: MULTIVAULT })
+      const state = await readVotingAccountState(client, { wallet: WALLET, votingAccount: VA, multivault: MULTIVAULT, fromBlock: START })
       expect(state.approval).toBe(approval)
     }
   })

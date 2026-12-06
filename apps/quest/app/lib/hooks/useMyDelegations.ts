@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 
-import { liveRelaysOf, readCarriedVoices, type CarriedVoice, type SignedRelay } from '@lib/delegation/carried-voices'
+import { liveRelaysOf, type CarriedVoice, type SignedRelay } from '@lib/delegation/carried-voices'
 import { findCycle } from '@lib/delegation/cycles'
 import { planDelegateChanges, type CurrentDelegation, type DelegateRow } from '@lib/delegation/delegate-split'
 import { buildDelegation, buildRelay, delegationTerms } from '@lib/delegation/delegations'
@@ -17,7 +17,8 @@ import type { Delegation } from '@metamask/smart-accounts-kit'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getAddress, isAddressEqual, type Address, type Hex } from 'viem'
 
-import { DELEGATION_CHAIN_ID, DELEGATION_KEY, useDelegationEnv } from './useDelegationEnv'
+import { carriedVoicesQuery } from './useCarriedVoices'
+import { DELEGATION_CHAIN_ID, DELEGATION_KEY, DELEGATION_QUERY, useDelegationEnv } from './useDelegationEnv'
 
 /**
  * The delegations the connected wallet gives (spec/plan/profile.md, ADRs
@@ -97,7 +98,7 @@ async function readGiven(ctx: PublishedContext, wallet: Address, published: Publ
 }
 
 export function useMyDelegations() {
-  const { wallet, client, deployment, published, ready, send, runAccountOp, refresh } = useDelegationEnv()
+  const { wallet, client, deployment, scanFrom, published, ready, send, runAccountOp, refresh } = useDelegationEnv()
   const queryClient = useQueryClient()
 
   const query = useQuery({
@@ -106,12 +107,12 @@ export function useMyDelegations() {
       if (!wallet) throw new Error('Connect a wallet first')
       const reads = await published()
       if (reads.kind === 'predicate-missing') return reads
-      if (!client) throw new Error('Connect a wallet first')
-      const now = BigInt(Math.floor(Date.now() / 1000))
-      const [mine, voices] = await Promise.all([
+      // the carried voices come from "Voices I carry"'s own query: one read for both sections
+      const [mine, carried] = await Promise.all([
         listPublishedBy(reads.ctx, wallet),
-        readCarriedVoices(reads.ctx, client, wallet, now),
+        queryClient.fetchQuery(carriedVoicesQuery({ wallet, client, published })),
       ])
+      const voices = carried.kind === 'found' ? carried.voices : []
       const delegations = await readGiven(reads.ctx, wallet, mine)
       return {
         kind: 'found',
@@ -122,7 +123,7 @@ export function useMyDelegations() {
       }
     },
     enabled: !!wallet && !!client && deployment.kind === 'deployed',
-    staleTime: 30_000,
+    ...DELEGATION_QUERY,
   })
 
   /** One user operation from the voting account disables every listed delegation (ADR 0012). */
@@ -215,7 +216,13 @@ export function useMyDelegations() {
       const account = await deriveVotingAccount(DELEGATION_CHAIN_ID, owner)
 
       if (own.sign.length > 0) {
-        const state = await readVotingAccountState(c, { wallet: owner, votingAccount: account.address, multivault: INTUITION.multivault })
+        if (scanFrom === null) throw new Error('QuestVoteEnforcer is not deployed on this network')
+        const state = await readVotingAccountState(c, {
+          wallet: owner,
+          votingAccount: account.address,
+          multivault: INTUITION.multivault,
+          fromBlock: scanFrom,
+        })
         if (setupStep(state) !== 'ready') throw new Error('Set up and fund your voting account before you sign a delegation.')
         const edges = await delegationEdges(ctx)
         for (const { delegate } of own.sign) {
@@ -245,7 +252,7 @@ export function useMyDelegations() {
       await refreshAfterTx(queryClient, hashes)
       await refresh()
     },
-    [query.data, publishable, ready, revokeAll, signAndPublish, applyRelays, queryClient, refresh],
+    [query.data, publishable, ready, scanFrom, revokeAll, signAndPublish, applyRelays, queryClient, refresh],
   )
 
   /**

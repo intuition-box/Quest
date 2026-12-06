@@ -191,6 +191,8 @@ export const multivaultMock = {
   useMultivault: () => ({ requireAccount: async () => net.wallet }),
   DEFAULT_SLIPPAGE_BPS: 100n,
 }
+/** The delegation client: the fake chain. */
+export const rpcClientMock = { delegationClient: () => fakeClient, MULTICALL3: '0xcA11bde05977b3631167028862bE2a173976CA11' }
 export const graphqlMock = { gqlRequest: (query: string, variables: Record<string, unknown>) => fakeGql(query, variables) }
 export const indexerMock = { refreshAfterTx: async () => {} }
 export const ipfsMock = {
@@ -200,13 +202,18 @@ export const ipfsMock = {
   },
 }
 
-/** A fresh react-query cache per test, no retries: a failed read shows at once. */
-export function wrapper() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+/** A fresh react-query cache, no retries by default: a failed read shows at once. */
+export const newQueryClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+/** The provider of `client`, for `renderHook`. */
+export function wrapperFor(client: QueryClient) {
   return function Wrapper({ children }: { children: ReactNode }) {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>
   }
 }
+
+/** A fresh react-query cache per test. */
+export const wrapper = () => wrapperFor(newQueryClient())
 
 let rowCount = 0
 

@@ -1,7 +1,8 @@
 import { readCarriedVoices, type CarriedVoice } from '@lib/delegation/carried-voices'
 import { useQuery } from '@tanstack/react-query'
+import type { Address, PublicClient } from 'viem'
 
-import { DELEGATION_KEY, useDelegationEnv } from './useDelegationEnv'
+import { DELEGATION_KEY, DELEGATION_QUERY, useDelegationEnv, type Published } from './useDelegationEnv'
 
 /**
  * The voices the connected wallet carries (spec/plan/profile.md "Decided" 6):
@@ -13,9 +14,20 @@ import { DELEGATION_KEY, useDelegationEnv } from './useDelegationEnv'
 
 export type CarriedVoices = { kind: 'predicate-missing'; label: string } | { kind: 'found'; voices: CarriedVoice[] }
 
-export function useCarriedVoices() {
-  const { wallet, client, deployment, published } = useDelegationEnv()
-  const query = useQuery({
+/**
+ * The carried voices' query, shared by "Voices I carry" and "My delegates"
+ * (which passes them on, ADR 0017): one key, one read.
+ */
+export function carriedVoicesQuery({
+  wallet,
+  client,
+  published,
+}: {
+  wallet: Address | undefined
+  client: PublicClient | undefined
+  published: () => Promise<Published>
+}) {
+  return {
     queryKey: [...DELEGATION_KEY, 'carried', wallet ?? null],
     queryFn: async (): Promise<CarriedVoices> => {
       if (!wallet || !client) throw new Error('Connect a wallet first')
@@ -24,8 +36,15 @@ export function useCarriedVoices() {
       const now = BigInt(Math.floor(Date.now() / 1000))
       return { kind: 'found', voices: await readCarriedVoices(reads.ctx, client, wallet, now) }
     },
+    ...DELEGATION_QUERY,
+  }
+}
+
+export function useCarriedVoices() {
+  const { wallet, client, deployment, published } = useDelegationEnv()
+  const query = useQuery({
+    ...carriedVoicesQuery({ wallet, client, published }),
     enabled: !!wallet && !!client && deployment.kind === 'deployed',
-    staleTime: 30_000,
   })
   return { data: query.data, isLoading: query.isLoading, error: query.error }
 }

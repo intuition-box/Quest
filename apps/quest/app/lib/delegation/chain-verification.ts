@@ -105,6 +105,8 @@ export function checkChainShape(
  * Whether the DelegationManager will accept a link's signature: by ECDSA when
  * the delegator has no code (a wallet), by ERC-1271 `isValidSignature` over
  * the typed-data hash otherwise (a voting account). A revert is a refusal.
+ * The code and the ERC-1271 answer are read together, one round trip: the
+ * answer of a code-less delegator is ignored.
  */
 async function checkSignature(
   client: Pick<PublicClient, 'getCode' | 'readContract'>,
@@ -112,23 +114,23 @@ async function checkSignature(
   chainId: number,
 ): Promise<boolean> {
   const typedData = delegationTypedData(delegation, chainId)
-  const code = await client.getCode({ address: delegation.delegator })
+  const [code, erc1271] = await Promise.all([
+    client.getCode({ address: delegation.delegator }),
+    client
+      .readContract({
+        address: delegation.delegator,
+        abi: readAbi,
+        functionName: 'isValidSignature',
+        args: [hashTypedData(typedData), delegation.signature],
+      })
+      // a voting account that reverts on the signature refuses it, as the manager would; a wallet has no answer
+      .catch(() => null),
+  ])
   if (!code || code === '0x') {
     const signer = await recoverTypedDataAddress({ ...typedData, signature: delegation.signature }).catch(() => null)
     return !!signer && isAddressEqual(signer, delegation.delegator)
   }
-  try {
-    const result = await client.readContract({
-      address: delegation.delegator,
-      abi: readAbi,
-      functionName: 'isValidSignature',
-      args: [hashTypedData(typedData), delegation.signature],
-    })
-    return result.toLowerCase() === ERC1271_MAGIC
-  } catch {
-    // a voting account that reverts on the signature refuses it, as the manager would
-    return false
-  }
+  return erc1271?.toLowerCase() === ERC1271_MAGIC
 }
 
 /**
@@ -148,15 +150,17 @@ export async function verifyChain(
   const expected = (await deriveVotingAccount(config.chainId, shape.owner)).address
   if (!isAddressEqual(root.delegator, expected)) return fail({ kind: 'root-not-voting-account', delegator: root.delegator, expected })
 
-  const signatures = await Promise.all(chain.map((link) => checkSignature(client, link, config.chainId)))
+  // signatures and revocations read together: one round trip for the whole chain
+  const [signatures, disabled] = await Promise.all([
+    Promise.all(chain.map((link) => checkSignature(client, link, config.chainId))),
+    Promise.all(
+      shape.hashes.map((hash) =>
+        client.readContract({ address: FRAMEWORK.delegationManager, abi: readAbi, functionName: 'disabledDelegations', args: [hash] }),
+      ),
+    ),
+  ])
   const badSignature = signatures.indexOf(false)
   if (badSignature >= 0) return fail({ kind: 'bad-signature', index: badSignature })
-
-  const disabled = await Promise.all(
-    shape.hashes.map((hash) =>
-      client.readContract({ address: FRAMEWORK.delegationManager, abi: readAbi, functionName: 'disabledDelegations', args: [hash] }),
-    ),
-  )
   const disabledIndex = disabled.indexOf(true)
   if (disabledIndex >= 0) return fail({ kind: 'disabled', index: disabledIndex, hash: shape.hashes[disabledIndex] })
   return shape

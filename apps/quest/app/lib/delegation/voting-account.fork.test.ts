@@ -139,7 +139,7 @@ describe.skipIf(!RPC)('voting account for delegations only, on a 13579 fork (ADR
 
   it('deploys, approves for deposits only and funds the delegation budget, from the wallet', async () => {
     account = await deriveVotingAccount(CHAIN, owner.address)
-    const read = () => readVotingAccountState(client, { wallet: owner.address, votingAccount: account.address, multivault: MV })
+    const read = () => readVotingAccountState(client, { wallet: owner.address, votingAccount: account.address, multivault: MV, fromBlock: 0n })
     expect(setupStep(await read())).toBe('deploy')
     await send(buildDeployCall(account))
     expect(setupStep(await read())).toBe('approve')
@@ -197,7 +197,7 @@ describe.skipIf(!RPC)('voting account for delegations only, on a 13579 fork (ADR
       value: 0n,
       data: encodeFunctionData({ abi: multivaultV2Abi, functionName: 'approve', args: [account.address, 0] }),
     })
-    const state = await readVotingAccountState(client, { wallet: owner.address, votingAccount: account.address, multivault: MV })
+    const state = await readVotingAccountState(client, { wallet: owner.address, votingAccount: account.address, multivault: MV, fromBlock: 0n })
     expect(setupStep(state)).toBe('approve')
     const result = await preflightCall(client, account.address, depositFor(owner.address, forTerm, parseEther('0.05')))
     expect(result).toMatchObject({ ok: false, reason: 'MultiVault_SenderNotApproved' })

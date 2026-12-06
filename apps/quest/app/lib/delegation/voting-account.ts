@@ -133,11 +133,18 @@ export function setupStep(state: VotingAccountState): SetupStep {
  * Reads where a voting account stands, from chain state only.
  *
  * The MultiVault keeps approvals in an internal mapping with no getter, so the
- * approval in force is the last `ApprovalTypeUpdated` for this pair.
+ * approval in force is the last `ApprovalTypeUpdated` for this pair, scanned
+ * from `fromBlock`: the enforcer's deployment block, since a voting account is
+ * approved only in the delegation flow, which needs the enforcer.
  */
 export async function readVotingAccountState(
   client: PublicClient,
-  { wallet, votingAccount, multivault }: { wallet: Address; votingAccount: Address; multivault: Address },
+  {
+    wallet,
+    votingAccount,
+    multivault,
+    fromBlock,
+  }: { wallet: Address; votingAccount: Address; multivault: Address; fromBlock: bigint },
 ): Promise<VotingAccountState> {
   const [code, balance, logs] = await Promise.all([
     client.getCode({ address: votingAccount }),
@@ -146,7 +153,7 @@ export async function readVotingAccountState(
       address: multivault,
       event: APPROVAL_EVENT,
       args: { sender: votingAccount, receiver: wallet },
-      fromBlock: 0n,
+      fromBlock,
       toBlock: 'latest',
     }),
   ])
