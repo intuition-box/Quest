@@ -1,7 +1,7 @@
 import { shortAddress } from '@components/quest/AccountPicker'
 import { SubmitButton, TxError, useTxAction } from '@components/quest/forms'
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from '@consts/general'
-import { stakeOf } from '@lib/delegation/vote'
+import { percentOf, stakeOf } from '@lib/delegation/vote'
 import { useDelegateVote, type ShownReason } from '@lib/hooks/useDelegateVote'
 import { useQuestAtom } from '@lib/hooks/useQuests'
 import type { TripleWithPositions } from '@lib/intuition/queries'
@@ -95,6 +95,11 @@ function CarriedVoicesView({
       <h2 id="carried-voices-title" className="text-xl font-semibold text-white">
         You carry {data.voices.length} {data.voices.length === 1 ? 'voice' : 'voices'}
       </h2>
+      {casting.length > 0 && (
+        <p className="mt-1 text-sm text-white/75">
+          Total to cast <span className="font-mono tabular-nums text-ib-brand">{fmt(total)}</span>
+        </p>
+      )}
       <p className="mt-1 max-w-[65ch] text-[15px] leading-relaxed text-ib-text">
         Delegates vote until <span className="font-mono">{utc(data.closesAt)}</span>. Your split above is repeated for
         each owner, scaled down to their cap and budget, and lands on their wallet. You pay the gas.
@@ -124,7 +129,11 @@ function CarriedVoicesView({
                 <ul className="mt-1 space-y-0.5 text-xs text-white/55">
                   {v.outcome.deposits.map((d) => (
                     <li key={d.termId}>
-                      <span className="font-mono tabular-nums">{fmt(d.assets)}</span> on {entryLabel(d.termId)}
+                      <span className="font-mono tabular-nums">{fmt(d.assets)}</span>{' '}
+                      <span className="font-mono tabular-nums text-white/40">
+                        ({percentOf(d.assets, v.outcome.kind === 'cast' ? stakeOf(v.outcome.deposits) : 0n)})
+                      </span>{' '}
+                      on {entryLabel(d.termId)}
                     </li>
                   ))}
                   {v.outcome.dropped.map((d) => (
