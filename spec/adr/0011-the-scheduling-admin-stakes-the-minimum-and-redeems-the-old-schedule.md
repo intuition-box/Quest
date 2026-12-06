@@ -26,6 +26,9 @@ enforcer accepts either. The user decided on 2026-12-06 that a reschedule remove
   it is redeemed. The new schedule is written first and the old one redeemed last.
 - The app reads a timestamp schedule as the enforcer does: held by an admin of
   `VITE_QUEST_ADMINS`. When admins hold several, it shows the latest instant.
+- Only the scheduling admin's own shares are redeemed. Another admin's earlier schedule may
+  stay valid for the enforcer until that admin redeems it; the app shows the latest instant.
+  User decision, 2026-12-06.
 - The seed script follows the same plan (`planDateSchedule`).
 
 ## Alternatives considered
@@ -42,9 +45,7 @@ enforcer accepts either. The user decided on 2026-12-06 that a reschedule remove
 - Each scheduled quest locks 2 × `minDeposit` of the admin's TRUST until it is rescheduled.
 - A failure between the deposits and the redemption leaves both schedules held; running the
   schedule again redeems the old one.
-- Only the scheduling admin's own shares are redeemed: another admin's earlier schedule stays
-  valid until that admin redeems it.
 - The seed's test data puts quest 1 from three days ago to two days ahead (UTC), inside its
   delegation window on the day it runs, and quest 2 right after it.
-- The schedule form lists proposals only, so the app has no reschedule screen yet; the
-  service handles a reschedule when one is added.
+- The schedule form lists proposals only: the app has no reschedule screen for now. The
+  service and the seed reschedule.

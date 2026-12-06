@@ -42,6 +42,8 @@ export interface Quest {
   imgSrc: string
   startDate: string
   endDate: string
+  /** 'UTC' when the dates are timestamp atoms: show them as UTC days (ADR 0010) */
+  timeZone?: 'UTC'
   /** the brief: the quest atom's `url` */
   briefUrl?: string
   status: QuestStatus
@@ -170,6 +172,7 @@ export function useQuests(options: { enabled?: boolean } = {}) {
         DEFAULT_IMAGE,
       startDate: schedule.start?.toISOString() ?? '',
       endDate: schedule.end?.toISOString() ?? '',
+      timeZone: schedule.timeZone,
       briefUrl: ipfs?.url || undefined,
       status: schedule.status,
       createdAt: triple.created_at,

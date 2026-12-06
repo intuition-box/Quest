@@ -119,6 +119,13 @@ describe('resolveQuestSchedule', () => {
     expect(s.status).toBe('ongoing')
   })
 
+  it('says a timestamp schedule is in UTC days and IPFS dates in local days (ADR 0010)', () => {
+    const now = new Date()
+    expect(resolveQuestSchedule([stamp('starts_on', START), stamp('ends_on', END)], { ...opts, now }).timeZone).toBe('UTC')
+    expect(resolveQuestSchedule([ipfs('starts_on', '2026-11-30')], { ...opts, now }).timeZone).toBeUndefined()
+    expect(resolveQuestSchedule([], { ...opts, now }).timeZone).toBeUndefined()
+  })
+
   it('is upcoming before 00:00:00 UTC, ongoing through 23:59:59 UTC of the last day, past after', () => {
     const meta = [stamp('starts_on', START), stamp('ends_on', END)]
     const at = (ms: number) => resolveQuestSchedule(meta, { ...opts, now: new Date(ms) }).status

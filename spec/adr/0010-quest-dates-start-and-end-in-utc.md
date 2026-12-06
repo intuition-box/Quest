@@ -21,6 +21,9 @@ compares seconds, inclusively: `start + 3 days ≤ now ≤ end − 1 day`.
 - The app reads an `ends_on` timestamp `t` as the instant `t` seconds + 999 ms, the same
   shape as today's end (`…T23:59:59.999Z`), so its `now ≤ end` test and its day counts keep
   working.
+- The app shows the dates of a timestamp-dated quest as UTC days, on the quest cards and the
+  quest details page, so every visitor sees the days the admin picked. Quests with IPFS dates
+  keep their local-day display. User decision, 2026-12-06.
 - With the offsets of ADR 0005, delegates may vote from 00:00:00 UTC on the fourth day to
   23:59:59 UTC on the day before the last.
 
@@ -32,6 +35,7 @@ compares seconds, inclusively: `start + 3 days ≤ now ≤ end − 1 day`.
 
 ## Consequences
 
-- Quests scheduled with IPFS dates keep their local-day reading, unchanged.
-- The app formats instants in the visitor's timezone: away from UTC a day boundary shifts (in
-  Paris the end shows as 00:59:59 the next day).
+- Quests scheduled with IPFS dates keep their local-day reading and display, unchanged.
+- Formatted in local time, a timestamp quest's end would show the next day east of UTC (in
+  Paris, 00:59:59 the next day); formatting in UTC avoids it. The countdowns and the status
+  still compare instants.

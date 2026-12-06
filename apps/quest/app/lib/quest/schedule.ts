@@ -126,7 +126,13 @@ const statusAt = (now: Date, start: Date, end: Date): QuestStatus =>
 export function resolveQuestSchedule(
   triples: ScheduleTriple[] | null | undefined,
   { admins, now, durationDays, startsOn, endsOn }: ScheduleOptions,
-): { status: QuestStatus; start: Date | undefined; end: Date | undefined } {
+): {
+  status: QuestStatus
+  start: Date | undefined
+  end: Date | undefined
+  /** the zone whose calendar days the dates are: 'UTC' for timestamp atoms, else the visitor's (ADR 0010) */
+  timeZone: 'UTC' | undefined
+} {
   const meta = triples ?? []
   const adminSet = new Set(admins.map((a) => a.toLowerCase()))
 
@@ -135,16 +141,16 @@ export function resolveQuestSchedule(
     const endSec = heldTimestamp(meta, endsOn, adminSet) ?? startSec + durationDays * 86_400 - 1
     const start = new Date(startSec * 1000)
     const end = new Date(endSec * 1000 + 999)
-    return { status: statusAt(now, start, end), start, end }
+    return { status: statusAt(now, start, end), start, end, timeZone: 'UTC' }
   }
 
   const start = parseLocalDay(ipfsDateLabel(meta, startsOn, adminSet))
-  if (!start) return { status: 'proposed', start: undefined, end: undefined }
+  if (!start) return { status: 'proposed', start: undefined, end: undefined, timeZone: undefined }
   const lastDay =
     parseLocalDay(ipfsDateLabel(meta, endsOn, adminSet)) ??
     new Date(start.getFullYear(), start.getMonth(), start.getDate() + durationDays - 1)
   const end = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate() + 1, 0, 0, 0, -1)
-  return { status: statusAt(now, start, end), start, end }
+  return { status: statusAt(now, start, end), start, end, timeZone: undefined }
 }
 
 // ------------------------------------------------------------------ writing a schedule
