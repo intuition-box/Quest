@@ -181,8 +181,11 @@ OWS); account 1 deploys and is a listed admin.
 
 ## Open points
 
-1. Name of the predicate that publishes a signed delegation, `(delegation, <delegates to>,
-   delegate)`. Jérémy.
+1. ~~Name of the predicate that publishes a signed delegation.~~ Closed 2026-12-06: the
+   `delegates to` atom exists on 13579 (`0x8a53de18114cfd3e03e7550b92afb221ad4dc8a78b98291bfc7653b3ee3e2f08`,
+   tx `0x7aacc9927dcafdb9001cf2c28ee88f04d2e6412f3b9c4e171c533f84525f36d4`) and carries the
+   published delegations (16 triples on 2026-12-06). The app resolves it by label (ADR 0014);
+   create it on 1155 with the mainnet deployment.
 2. Members may vote before delegations open; the chain cannot stop it. Should the app hide
    members' vote button until then? Jérémy.
 3. Snapshots at a past block need an archive RPC or an indexer query by block on 13579 and 1155;
