@@ -1,7 +1,7 @@
 # The delegate's vote (phase 2)
 
 Status: plan, decided 2026-12-06, built (step 5); testnet check pending. Part of [quest-delegation.md](quest-delegation.md);
-decisions in ADRs 0005, 0013, 0015. Owner of the UI: Maxime.
+decisions in ADRs 0005, 0013, 0015, 0026. Owner of the UI: Maxime.
 
 ## Goal
 
@@ -27,7 +27,8 @@ vote (phase 1).
 3. The delegate's own vote is its personal vote (phase 1, direct). Its split is reused for the
    carried voices.
 4. "Cast for my delegators": the plan lists each owner, the TRUST it will deposit per entry,
-   and the skipped voices with their reason (budget empty, holds the other side, already used).
+   and the skipped voices with their reason (budget empty, holds the other side, already used, a line under the
+   vault's minimum deposit: ADR 0026).
    A revoked or expired delegation (`revoked`, `expired`, `not-yet-valid`) is not shown at all:
    the delegate simply no longer sees that owner, with no "you are no longer a delegate" notice
    (decided 2026-12-06). A delegation whose domain does not hold this quest (`out-of-domain`) is
