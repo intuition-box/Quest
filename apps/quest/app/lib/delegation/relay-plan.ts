@@ -35,10 +35,6 @@ export type RelayToSign = { parent: Hex; delegate: Address; domainId: Hex; cap: 
 
 export type DelegateShare = { delegate: Address; percent: number }
 
-export type RelayChanges<R extends LiveRelay = LiveRelay> =
-  | { kind: 'ok'; revoke: R[]; sign: RelayToSign[] }
-  | { kind: 'invalid'; reason: string }
-
 /** One share per delegate: a delegate listed on two domains gets one relay at the sum of its rows. */
 export function sharesByDelegate(rows: readonly DelegateShare[]): DelegateShare[] {
   const byDelegate = new Map<Address, number>()
@@ -55,13 +51,27 @@ export function currentShares(delegations: readonly { delegate: Address; cap: bi
   return sharesByDelegate(delegations.map((d, i) => ({ delegate: d.delegate, percent: shares[i] })))
 }
 
+/** Why a carried voice is not passed on (ADR 0018): the delegate that would loop it, or whose share rounds to zero. */
+export type SkippedVoice = { hash: Hex; reason: 'loop' | 'zero-cap'; delegate: Address }
+
+/** The one short line a skipped voice shows on its row in "Voices I carry"; `name` shortens an address. */
+export function skippedLine(skipped: SkippedVoice, name: (a: Address) => string = (a) => a): string {
+  return skipped.reason === 'loop'
+    ? `Not passed on: it would loop back to ${name(skipped.delegate)}`
+    : 'Not passed on: its cap rounds to zero at your shares'
+}
+
+export type RelayChanges<R extends LiveRelay = LiveRelay> = {
+  kind: 'ok'
+  revoke: R[]
+  sign: RelayToSign[]
+  /** Voices left out of the plan, each with its reason; their live relays are left alone. */
+  skipped: SkippedVoice[]
+}
+
 /** Why `delegate` may not receive `voice`, or null: never its owner nor anyone already in its chain (ADR 0017). */
-function loopReason(voice: RelayableVoice, delegate: Address): string | null {
-  if (isAddressEqual(voice.owner, delegate)) return `${getAddress(delegate)} owns a voice you carry: passing it back would close a loop.`
-  if (voice.chain.some((w) => isAddressEqual(w, delegate))) {
-    return `${getAddress(delegate)} already carries ${getAddress(voice.owner)}’s voice that you carry: passing it on would close a loop.`
-  }
-  return null
+function loops(voice: RelayableVoice, delegate: Address): boolean {
+  return isAddressEqual(voice.owner, delegate) || voice.chain.some((w) => isAddressEqual(w, delegate))
 }
 
 /**
@@ -69,8 +79,10 @@ function loopReason(voice: RelayableVoice, delegate: Address): string | null {
  * one of these voices is kept when its delegate is still a delegate, its
  * domain is the voice's and its share is within one basis point per delegate
  * of the new one; every other relay of these voices is revoked. Relays of
- * other voices are left alone. A relay to the owner or into the chain, or one
- * whose cap rounds to zero, refuses the whole plan.
+ * other voices are left alone. A voice whose relay would loop back (to its
+ * owner or into its chain) or whose cap rounds to zero at a share is skipped
+ * whole, with its reason (ADR 0018): anyone can publish such a voice, so it
+ * must not block the rest.
  */
 export function planRelayChanges<R extends LiveRelay>({
   voices,
@@ -83,37 +95,50 @@ export function planRelayChanges<R extends LiveRelay>({
 }): RelayChanges<R> {
   const kept = new Set<string>()
   const sign: RelayToSign[] = []
+  const skipped: SkippedVoice[] = []
+  const planned = new Set<string>()
   for (const voice of voices) {
     const parent = voice.hash.toLowerCase()
+    const looping = shares.find(({ delegate }) => loops(voice, delegate))
+    if (looping) {
+      skipped.push({ hash: voice.hash, reason: 'loop', delegate: getAddress(looping.delegate) })
+      continue
+    }
+    const keptHere: string[] = []
+    const signHere: RelayToSign[] = []
+    let tooSmall: Address | null = null
     for (const { delegate, percent } of shares) {
-      const loop = loopReason(voice, delegate)
-      if (loop) return { kind: 'invalid', reason: loop }
       // the shares shown were rounded to the basis point, the last one taking the rest
       const same = live.find(
         (r) =>
           !kept.has(r.hash.toLowerCase()) &&
+          !keptHere.includes(r.hash.toLowerCase()) &&
           r.parent.toLowerCase() === parent &&
           isAddressEqual(r.delegate, delegate) &&
           r.domainId.toLowerCase() === voice.domainId.toLowerCase() &&
           Math.abs(Number((r.cap * BigInt(FULL) + voice.cap / 2n) / voice.cap) - bps(percent)) <= shares.length,
       )
       if (same) {
-        kept.add(same.hash.toLowerCase())
+        keptHere.push(same.hash.toLowerCase())
         continue
       }
       const cap = capOf(voice.cap, percent)
       if (cap === 0n) {
-        return {
-          kind: 'invalid',
-          reason: `${getAddress(voice.owner)}’s voice that you carry is too small to pass on ${getAddress(delegate)}’s share: raise that share.`,
-        }
+        tooSmall = getAddress(delegate)
+        break
       }
-      sign.push({ parent: voice.hash, delegate: getAddress(delegate), domainId: voice.domainId, cap })
+      signHere.push({ parent: voice.hash, delegate: getAddress(delegate), domainId: voice.domainId, cap })
     }
+    if (tooSmall) {
+      skipped.push({ hash: voice.hash, reason: 'zero-cap', delegate: tooSmall })
+      continue
+    }
+    planned.add(parent)
+    keptHere.forEach((h) => kept.add(h))
+    sign.push(...signHere)
   }
-  const planned = new Set(voices.map((v) => v.hash.toLowerCase()))
   const revoke = live.filter((r) => planned.has(r.parent.toLowerCase()) && !kept.has(r.hash.toLowerCase()))
-  return { kind: 'ok', revoke, sign }
+  return { kind: 'ok', revoke, sign, skipped }
 }
 
 /** What passing a voice on asks for: one signature per relay; a transaction per revoked relay and up to two to publish each new one. */
@@ -128,6 +153,8 @@ export type SavePlan<T extends CurrentDelegation = CurrentDelegation, R extends 
       sign: DelegateToSign[]
       revokeRelays: R[]
       signRelays: RelayToSign[]
+      /** Carried voices left out of the relays, each with its reason (ADR 0018). */
+      skipped: SkippedVoice[]
       /** Wallet popups that sign: one per delegation and relay, one for the revocation user operation. */
       signatures: number
       /** At most: the revocation's `handleOps`, one `disableDelegation` per relay, two to publish each new one. */
@@ -157,7 +184,6 @@ export function planSave<T extends CurrentDelegation, R extends LiveRelay>({
   const own = planDelegateChanges({ total, rows, current })
   if (own.kind === 'invalid') return own
   const passed = planRelayChanges({ voices, shares: sharesByDelegate(rows), live: relays })
-  if (passed.kind === 'invalid') return passed
   const revokeOp = own.revoke.length > 0 ? 1 : 0
   const signed = own.sign.length + passed.sign.length
   return {
@@ -166,6 +192,7 @@ export function planSave<T extends CurrentDelegation, R extends LiveRelay>({
     sign: own.sign,
     revokeRelays: passed.revoke,
     signRelays: passed.sign,
+    skipped: passed.skipped,
     signatures: signed + revokeOp,
     transactions: revokeOp + passed.revoke.length + 2 * signed,
   }

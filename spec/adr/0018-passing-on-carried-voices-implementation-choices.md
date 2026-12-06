@@ -1,6 +1,6 @@
 # 0018 — Passing on carried voices: implementation choices
 
-**Status:** Proposed (awaiting the user)
+**Status:** Accepted (user, 2026-12-06)
 **Date:** 2026-12-06
 **Details:** ADR 0017; `apps/quest/app/lib/delegation/relay-plan.ts`, `carried-voices.ts`, `apps/quest/app/lib/hooks/useMyDelegations.ts`, `apps/quest/app/components/profile/MyDelegates.tsx`, `VoicesICarry.tsx`
 
@@ -23,7 +23,7 @@ does with an outdated relay.
   (ADR 0017 "Same split").
 - **The carried cap is the chain's lowest cap**, the cap "Voices I carry" shows: a relay's cap is
   `capOf(lowest cap, share)`, rounded down to the basis point. A relay cap that rounds to zero
-  refuses the save, as a delegation cap does (ADR 0016).
+  skips the voice (below); a delegation cap that rounds to zero still refuses the save (ADR 0016).
 - **Unchanged relay.** A live relay is kept when its parent is the voice, its delegate is still a
   delegate, its domain is the voice's and its share (cap over the carried cap) is within one basis
   point per delegate of the new share, the tolerance ADR 0016 uses. Only relays of voices still
@@ -32,18 +32,21 @@ does with an outdated relay.
 - **Revoking relays is one transaction per relay.** The relay's delegator is B's wallet, an EOA;
   the DelegationManager has no batch `disableDelegation`, so ADR 0017's "one transaction per relay
   batch" becomes one transaction per relay.
-- **Order of a save.** Refusals first (split, funding, the delegations' cycle check, then the
-  relays' loop check), then the voting account's revocation user operation, B's new delegations,
+- **Order of a save.** Refusals first (split, funding, the delegations' cycle check), then the voting account's revocation user operation, B's new delegations,
   the relay revocations, and the new relays. Every refusal comes before the first popup.
-- **Loop refusal.** A relay to the voice's owner or to any wallet of its chain (the owner and each
-  link's delegate) refuses the whole save, naming the delegate and the owner.
+- **Loop and zero cap on a carried voice: skipped, not refused.** A relay to the voice's owner or
+  to any wallet of its chain, or one whose cap rounds to zero at a share, skips that voice whole:
+  no relay of it is signed, its live relays are left alone, the rest of the save goes through, and
+  its row in "Voices I carry" says why ("Not passed on: it would loop back to <delegate>", "Not
+  passed on: its cap rounds to zero at your shares"). A loop the owner creates with their own
+  delegations stays refused (ADR 0016).
 - **The count.** The editor states the signatures (one per delegation and relay, one for the
   revocation user operation) and the most transactions (the revocation's `handleOps`, one per
   revoked relay, two to publish each new delegation or relay) before signing.
 - **"Pass on to my delegates"** plans the voice alone at the current shares (the live caps as
   shares): it appears when a delegate of B has no matching relay, signs the missing ones and first
-  revokes that voice's outdated relays, e.g. those left by a "Revoke" on one delegate. A loop is
-  shown on the row instead of the button.
+  revokes that voice's outdated relays, e.g. those left by a "Revoke" on one delegate. A skipped voice shows its
+  reason on the row instead of the button.
 - **The reads.** "My delegates" reads B's live relays with its delegations, and takes the carried
   voices from "Voices I carry"'s query (ADR 0019), so a save plans from what the page shows.
 
@@ -61,10 +64,9 @@ does with an outdated relay.
 
 ## Consequences
 
-- **Open, for the user:** a received voice needs no opt-in, so anyone can publish to B a voice
-  whose cap rounds to zero at B's shares (e.g. 1 wei) or whose chain holds one of B's delegates;
-  as built, it refuses B's whole save until its sender revokes it. Recommended instead: skip that
-  voice, show its reason on its row in "Voices I carry", and save the rest.
+- **Decided (user, 2026-12-06):** a received voice needs no opt-in, so anyone can publish to B a
+  voice whose cap rounds to zero at B's shares (e.g. 1 wei) or whose chain holds one of B's
+  delegates. Such a voice is skipped and explained on its row; it never blocks B's save.
 
 - A save's popups grow with the voices carried; the count is shown before the first one.
 - "Revoke" on one delegate does not touch B's relays; the carried voices then show "Pass on to my

@@ -8,6 +8,7 @@ import {
   planRelayChanges,
   planSave,
   relayCost,
+  skippedLine,
   sharesByDelegate,
   type LiveRelay,
   type RelayableVoice,
@@ -80,6 +81,7 @@ describe('planRelayChanges: passing on every carried voice at the same split (AD
     expect(planRelayChanges({ voices: [voice(), quest], shares, live: [] })).toEqual({
       kind: 'ok',
       revoke: [],
+      skipped: [],
       sign: [
         { parent: hash('a'), delegate: ZET, domainId: COLLECTION, cap: parseEther('7') },
         { parent: hash('a'), delegate: SAULO, domainId: COLLECTION, cap: parseEther('3') },
@@ -97,7 +99,7 @@ describe('planRelayChanges: passing on every carried voice at the same split (AD
     ]
     const v = voice({ cap: 3n })
     const live = [relay('1', v.hash, ZET, 1n), relay('2', v.hash, SAULO, 1n), relay('3', v.hash, MAX, 1n)]
-    expect(planRelayChanges({ voices: [v], shares: thirds, live })).toEqual({ kind: 'ok', revoke: [], sign: [] })
+    expect(planRelayChanges({ voices: [v], shares: thirds, live })).toEqual({ kind: 'ok', revoke: [], sign: [], skipped: [] })
   })
 
   it('revokes and re-signs the relays whose share changed, keeps the others', () => {
@@ -108,6 +110,7 @@ describe('planRelayChanges: passing on every carried voice at the same split (AD
     expect(plan).toEqual({
       kind: 'ok',
       revoke: [saulo],
+      skipped: [],
       sign: [{ parent: v.hash, delegate: MAX, domainId: COLLECTION, cap: parseEther('5') }],
     })
   })
@@ -115,7 +118,7 @@ describe('planRelayChanges: passing on every carried voice at the same split (AD
   it('revokes every relay when the wallet has no delegate left', () => {
     const v = voice()
     const zet = relay('1', v.hash, ZET, parseEther('10'))
-    expect(planRelayChanges({ voices: [v], shares: [], live: [zet] })).toEqual({ kind: 'ok', revoke: [zet], sign: [] })
+    expect(planRelayChanges({ voices: [v], shares: [], live: [zet] })).toEqual({ kind: 'ok', revoke: [zet], sign: [], skipped: [] })
   })
 
   it('revokes a relay whose domain is not its voice’s, and a second relay to the same delegate', () => {
@@ -127,6 +130,7 @@ describe('planRelayChanges: passing on every carried voice at the same split (AD
     expect(plan).toEqual({
       kind: 'ok',
       revoke: [narrowed, first, twice],
+      skipped: [],
       sign: [
         { parent: v.hash, delegate: ZET, domainId: COLLECTION, cap: parseEther('5') },
         { parent: v.hash, delegate: SAULO, domainId: COLLECTION, cap: parseEther('5') },
@@ -139,36 +143,54 @@ describe('planRelayChanges: passing on every carried voice at the same split (AD
     expect(planRelayChanges({ voices: [voice()], shares: [{ delegate: ZET, percent: 100 }], live: [other] })).toEqual({
       kind: 'ok',
       revoke: [],
+      skipped: [],
       sign: [{ parent: hash('a'), delegate: ZET, domainId: COLLECTION, cap: parseEther('10') }],
     })
   })
 
-  it('refuses a relay to the voice’s owner', () => {
+  it('skips a voice whose owner is a delegate: it would loop back', () => {
     expect(planRelayChanges({ voices: [voice()], shares: [{ delegate: ALICE, percent: 100 }], live: [] })).toEqual({
-      kind: 'invalid',
-      reason: `${ALICE} owns a voice you carry: passing it back would close a loop.`,
+      kind: 'ok',
+      revoke: [],
+      sign: [],
+      skipped: [{ hash: hash('a'), reason: 'loop', delegate: ALICE }],
     })
   })
 
-  it('refuses a relay to anyone already in the voice’s chain', () => {
+  it('skips a voice whose chain holds a delegate, and passes on the others', () => {
     const relayed = voice({ chain: [ALICE, ZET, BOB] })
-    expect(planRelayChanges({ voices: [relayed], shares: [{ delegate: ZET, percent: 100 }], live: [] })).toEqual({
-      kind: 'invalid',
-      reason: `${ZET} already carries ${ALICE}’s voice that you carry: passing it on would close a loop.`,
+    const other = voice({ hash: hash('b') })
+    expect(planRelayChanges({ voices: [relayed, other], shares: [{ delegate: ZET, percent: 100 }], live: [] })).toEqual({
+      kind: 'ok',
+      revoke: [],
+      sign: [{ parent: hash('b'), delegate: ZET, domainId: COLLECTION, cap: parseEther('10') }],
+      skipped: [{ hash: hash('a'), reason: 'loop', delegate: ZET }],
     })
   })
 
-  it('refuses a relay whose cap rounds to nothing', () => {
-    expect(
-      planRelayChanges({
-        voices: [voice({ cap: 10n })],
-        shares: [{ delegate: ZET, percent: 99.99 }, { delegate: SAULO, percent: 0.01 }],
-        live: [],
-      }),
-    ).toEqual({
-      kind: 'invalid',
-      reason: `${ALICE}’s voice that you carry is too small to pass on ${SAULO}’s share: raise that share.`,
+  it('skips a voice whose cap rounds to zero at a share, whole: none of its relays is signed', () => {
+    const trap = voice({ cap: 10n })
+    const plan = planRelayChanges({
+      voices: [trap, voice({ hash: hash('b') })],
+      shares: [{ delegate: ZET, percent: 99.99 }, { delegate: SAULO, percent: 0.01 }],
+      live: [],
     })
+    expect(plan).toMatchObject({ kind: 'ok', revoke: [], skipped: [{ hash: hash('a'), reason: 'zero-cap', delegate: SAULO }] })
+    expect(plan.sign.map((r) => r.parent)).toEqual([hash('b'), hash('b')])
+  })
+
+  it('leaves the live relays of a skipped voice alone', () => {
+    const trap = voice({ cap: 10n })
+    const live = relay('1', trap.hash, ZET, 9n)
+    const plan = planRelayChanges({ voices: [trap], shares: [{ delegate: ZET, percent: 99.99 }, { delegate: SAULO, percent: 0.01 }], live: [live] })
+    expect(plan).toMatchObject({ revoke: [], sign: [] })
+  })
+})
+
+describe('skippedLine: the reason shown on the voice’s row (ADR 0018)', () => {
+  it('names the delegate it would loop back to, or the zero cap', () => {
+    expect(skippedLine({ hash: hash('a'), reason: 'loop', delegate: ZET }, () => 'zet')).toBe('Not passed on: it would loop back to zet')
+    expect(skippedLine({ hash: hash('a'), reason: 'zero-cap', delegate: ZET })).toBe('Not passed on: its cap rounds to zero at your shares')
   })
 })
 
@@ -228,13 +250,13 @@ describe('planSave: what saving "My delegates" asks for (ADR 0017)', () => {
     expect(plan).toMatchObject({ kind: 'ok', revokeRelays: [], signRelays: [], signatures: 2 })
   })
 
-  it('passes on the delegations’ refusal first, then the relays’', () => {
+  it('refuses the delegations’ split, but only skips a voice that would loop (ADR 0018)', () => {
     expect(
       planSave({ total: parseEther('1'), rows: [{ delegate: ZET, percent: 60, domainId: COLLECTION }], current: [], voices: [], relays: [] }),
     ).toEqual({ kind: 'invalid', reason: 'The shares add up to 60 %: make them 100 %.' })
     expect(
       planSave({ total: parseEther('1'), rows: [{ delegate: ALICE, percent: 100, domainId: COLLECTION }], current: [], voices: [voice()], relays: [] }),
-    ).toEqual({ kind: 'invalid', reason: `${ALICE} owns a voice you carry: passing it back would close a loop.` })
+    ).toMatchObject({ kind: 'ok', signRelays: [], skipped: [{ hash: hash('a'), reason: 'loop', delegate: ALICE }] })
   })
 })
 

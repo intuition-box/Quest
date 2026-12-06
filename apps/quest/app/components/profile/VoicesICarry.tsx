@@ -1,7 +1,7 @@
 import { addressGradient, shortAddress } from '@components/quest/AccountPicker'
 import { TxError, useTxAction } from '@components/quest/forms'
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from '@consts/general'
-import { relayCost, type RelayChanges } from '@lib/delegation/relay-plan'
+import { relayCost, skippedLine, type RelayChanges } from '@lib/delegation/relay-plan'
 import type { useCarriedVoices } from '@lib/hooks/useCarriedVoices'
 import { formatEther, type Address, type Hex } from 'viem'
 
@@ -14,12 +14,14 @@ const pillCls =
  * "Pass on to my delegates" on a voice not yet passed on to the wallet's
  * current delegates (ADR 0017): one signature per missing relay. Nothing
  * without a delegate or once every delegate has its relay; a relay that
- * would close a loop is named instead of offered.
+ * would loop back or whose cap rounds to zero is skipped, and the row says why (ADR 0018).
  */
 function PassOn({ owner, plan, run }: { owner: Address; plan: RelayChanges | null; run: () => Promise<void> }) {
   const { state, run: start } = useTxAction()
   if (!plan) return null
-  if (plan.kind === 'invalid') return <p className="mt-3 text-xs text-amber-400">{plan.reason}</p>
+  if (plan.skipped.length > 0) {
+    return <p className="mt-3 text-xs text-amber-400">{skippedLine(plan.skipped[0], shortAddress)}</p>
+  }
   if (plan.sign.length === 0) return null
   const { signatures, transactions } = relayCost(plan)
   return (

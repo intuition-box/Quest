@@ -6,7 +6,7 @@ import { planDelegateChanges, type CurrentDelegation, type DelegateRow } from '@
 import { buildDelegation, buildRelay, delegationTerms } from '@lib/delegation/delegations'
 import { preparePublication } from '@lib/delegation/publication'
 import { delegationEdges, listPublishedBy, type PublishedContext, type PublishedDelegation } from '@lib/delegation/published-delegations'
-import { currentShares, planRelayChanges, planSave, type RelayChanges, type RelayToSign } from '@lib/delegation/relay-plan'
+import { currentShares, planRelayChanges, planSave, skippedLine, type RelayChanges, type RelayToSign } from '@lib/delegation/relay-plan'
 import { buildRevocationUserOp, buildRevokeRelayCall, preflightRevocation } from '@lib/delegation/revocation'
 import { signDelegation, type SignedDelegation } from '@lib/delegation/signing'
 import { deriveVotingAccount, readVotingAccountState, setupStep } from '@lib/delegation/voting-account'
@@ -202,7 +202,7 @@ export function useMyDelegations() {
   /**
    * Saves the edited delegates: refuses an invalid split, a delegation before
    * the budget is funded (spec/plan/voting-account.md "Decided" 1), one that
-   * would close a cycle and a relay into its voice's chain (ADR 0017); then
+   * would close a cycle (ADR 0017); then
    * revokes, signs and publishes the delegations, then the relays.
    */
   const save = useCallback(
@@ -275,7 +275,7 @@ export function useMyDelegations() {
     async (hash: Hex) => {
       const plan = passOnPlan(hash)
       if (!plan) throw new Error('You have no delegate to pass it on to.')
-      if (plan.kind === 'invalid') throw new Error(plan.reason)
+      if (plan.skipped.length > 0) throw new Error(skippedLine(plan.skipped[0]))
       const ctx = await publishable()
       const voices = query.data?.kind === 'found' ? query.data.voices : []
       const hashes = await applyRelays(ctx, voices, plan.revoke, plan.sign)

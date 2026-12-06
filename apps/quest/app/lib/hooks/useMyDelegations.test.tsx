@@ -247,20 +247,37 @@ describe('useMyDelegations: passing on the voices the wallet carries (ADR 0017)'
     ])
   })
 
-  it('refuses before any popup a relay to anyone already in the voice’s chain', async () => {
+  it('skips a voice whose chain holds a delegate and saves the rest (ADR 0018)', async () => {
     funded()
     const given = await publishDelegation(config, OWNER, DELEGATE.address, { cap: parseEther('1') })
     const carried = await publishDelegation(config, OTHER, DELEGATE.address)
     const relayed = await publishRelay(config, DELEGATE, carried, OWNER.address)
     const { result } = await loaded()
-    const reason = `${DELEGATE.address} already carries ${OTHER.address}’s voice that you carry: passing it on would close a loop.`
-    expect(result.current.passOnPlan(relayed.hash)).toEqual({ kind: 'invalid', reason })
-    await expect(result.current.passOn(relayed.hash)).rejects.toThrow(reason)
-    await expect(
-      result.current.save({ total: parseEther('1'), rows: [{ delegate: DELEGATE.address, percent: 100, domainId: config.collectionId, current: given.hash }] }),
-    ).rejects.toThrow(reason)
-    expect(net.sent).toEqual([])
-    expect(net.pinned).toEqual([])
+    expect(result.current.passOnPlan(relayed.hash)).toMatchObject({
+      kind: 'ok',
+      sign: [],
+      skipped: [{ hash: relayed.hash, reason: 'loop', delegate: DELEGATE.address }],
+    })
+    await expect(result.current.passOn(relayed.hash)).rejects.toThrow('Not passed on: it would loop back to')
+  })
+
+  it('a carried voice whose cap rounds to zero at the shares is skipped, and the save goes through (ADR 0018)', async () => {
+    funded()
+    const given = await publishDelegation(config, OWNER, DELEGATE.address, { cap: parseEther('1') })
+    const THIRD = getAddress('0x3333333333333333333333333333333333333333')
+    const trap = await publishDelegation(config, OTHER, OWNER.address, { cap: 1n })
+    const { result } = await loaded()
+    await act(() =>
+      result.current.save({
+        total: parseEther('2'),
+        rows: [
+          { delegate: DELEGATE.address, percent: 50, domainId: config.collectionId, current: given.hash },
+          { delegate: THIRD, percent: 50, domainId: config.collectionId },
+        ],
+      }),
+    )
+    expect(net.pinned).toHaveLength(1) // THIRD's delegation only; the trap voice got no relay
+    expect(pinnedRelays().filter((r) => r.authority === trap.hash)).toEqual([])
   })
 
   it('a voice received later is passed on at the current shares, one signature per delegate', async () => {
@@ -283,7 +300,7 @@ describe('useMyDelegations: passing on the voices the wallet carries (ADR 0017)'
     await publishDelegation(config, OWNER, DELEGATE.address, { cap: parseEther('3') })
     await publishRelay(config, OWNER, carried, DELEGATE.address)
     const { result } = await loaded()
-    expect(result.current.passOnPlan(carried.hash)).toEqual({ kind: 'ok', revoke: [], sign: [] })
+    expect(result.current.passOnPlan(carried.hash)).toEqual({ kind: 'ok', revoke: [], sign: [], skipped: [] })
   })
 })
 
