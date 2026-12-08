@@ -1,31 +1,69 @@
 import { ExecutionMode, ROOT_AUTHORITY, type Delegation } from '@metamask/smart-accounts-kit'
 import { encodeBatchExecution, getDelegationHashOffchain, toDelegationStruct } from '@metamask/smart-accounts-kit/utils'
-import { encodeFunctionData, isAddressEqual, parseAbi, type Address, type Hex, type PublicClient } from 'viem'
+import {
+  encodeFunctionData,
+  isAddressEqual,
+  parseAbi,
+  type Account,
+  type Address,
+  type Chain,
+  type Hex,
+  type LocalAccount,
+  type PublicClient,
+  type Transport,
+  type WalletClient,
+} from 'viem'
 import type { UserOperation } from 'viem/account-abstraction'
 
 import { accountAbi, buildAccountUserOp } from './account-operation'
 import { FRAMEWORK, votingEnvironment } from './framework'
+import {
+  buildUserOp,
+  runUserOp,
+  signUserOpWithKey,
+  signUserOpWithWallet,
+  type PackedUserOp,
+  type Submitter,
+  type UserOpResult,
+} from './user-operation'
 import { preflightCall, type Preflight } from './vote'
-import type { WalletCall } from './voting-account'
+import { deriveVotingAccount, type WalletCall } from './voting-account'
 
 /**
  * Revocation is native: the delegator calls `DelegationManager.disableDelegation`
- * and every chain holding that delegation is refused from then on
- * (spec/plan/quest-delegation.md "Delegations", ADRs 0004, 0012).
+ * and every chain holding that delegation is refused from then on. A disabled
+ * hash is never re-enabled: this module only disables.
  *
- * - A relay's delegator is the carrier's wallet: one plain transaction.
- * - A delegation's delegator is the owner's voting account, which moves
- *   only through the EntryPoint: the wallet signs the account's user
- *   operation and sends `handleOps` itself (`account-operation.ts`).
+ * With the delegation manager (spec/plan/delegation-manager.md "Delegate,
+ * relay, revoke"), both revocations are user operations calling
+ * `DeleGatorCore.disableDelegation` on the delegator account:
+ * - `revokeDelegation`: a DM disables a delegation or relay it signed; the
+ *   browser key signs and sends, no popup.
+ * - `revokeManagerLink` ("revoke everything"): the voting account disables
+ *   its manager link; the wallet signs and sends. Every chain through the link
+ *   stops, and every delegation naming it as `delegateLink` (ADR 0039).
+ *
+ * `buildRevokeRelayCall` and `buildRevocationUserOp` serve the pre-manager
+ * model (spec/plan/quest-delegation.md, ADRs 0004, 0012) until the hooks
+ * switch to the delegation manager.
  */
 
 const managerAbi = parseAbi([
   'struct Caveat { address enforcer; bytes terms; bytes args; }',
   'struct Delegation { address delegate; address delegator; bytes32 authority; Caveat[] caveats; uint256 salt; bytes signature; }',
   'function disableDelegation(Delegation delegation)',
+  'function disabledDelegations(bytes32 hash) view returns (bool)',
+])
+/** `DeleGatorCore.disableDelegation` (v1.3.0): the account forwards to its DelegationManager. */
+const deleGatorAbi = parseAbi([
+  'struct Caveat { address enforcer; bytes terms; bytes args; }',
+  'struct Delegation { address delegate; address delegator; bytes32 authority; Caveat[] caveats; uint256 salt; bytes signature; }',
+  'function disableDelegation(Delegation delegation)',
 ])
 const CALL_GAS_BASE = 50_000n
 const CALL_GAS_PER_DISABLE = 100_000n
+/** The call gas every revocation ran with on 13579 (step 4 stress test, S9 to S14). */
+const DISABLE_CALL_GAS = 300_000n
 
 const disableCalldata = (delegation: Delegation): Hex =>
   encodeFunctionData({
@@ -40,6 +78,110 @@ function assertDelegator(delegation: Delegation, delegator: Address): void {
   }
 }
 
+const isRoot = (delegation: Delegation): boolean => delegation.authority.toLowerCase() === ROOT_AUTHORITY.toLowerCase()
+
+/** The account's own `disableDelegation`, run through the EntryPoint. */
+const accountDisableCalldata = (delegation: Delegation): Hex =>
+  encodeFunctionData({ abi: deleGatorAbi, functionName: 'disableDelegation', args: [toDelegationStruct(delegation)] })
+
+/**
+ * Simulates the manager's disable from `delegator`, then has `sign` sign the
+ * account's user operation and `submitter` send it. A refusal comes back with
+ * its reason, before anything is signed when the simulation catches it.
+ */
+async function disableByUserOp(
+  client: Pick<PublicClient, 'readContract' | 'call'>,
+  {
+    chainId,
+    delegator,
+    delegation,
+    sign,
+    submitter,
+  }: {
+    chainId: number
+    delegator: Address
+    delegation: Delegation
+    sign: (op: PackedUserOp) => Promise<PackedUserOp>
+    submitter: Submitter
+  },
+): Promise<UserOpResult | (Preflight & { ok: false })> {
+  const preflight = await preflightRevocation(client, { delegator, delegations: [delegation] })
+  if (!preflight.ok) return preflight
+  const op = await buildUserOp(client, {
+    chainId,
+    sender: delegator,
+    callData: accountDisableCalldata(delegation),
+    callGasLimit: DISABLE_CALL_GAS,
+  })
+  return runUserOp({ chainId, op, sign, submitter })
+}
+
+/**
+ * A delegation manager revokes a delegation or relay it signed: its user
+ * operation calls `disableDelegation(delegation)`, the browser key signing.
+ * Only that voice stops, with the relays below it.
+ * @returns the operation's outcome and `handleOps` hash, or the preflight's refusal.
+ */
+export async function revokeDelegation(
+  client: Pick<PublicClient, 'readContract' | 'call'>,
+  {
+    chainId,
+    manager,
+    delegation,
+    key,
+    submitter,
+  }: { chainId: number; manager: Address; delegation: Delegation; key: LocalAccount; submitter: Submitter },
+): Promise<UserOpResult | (Preflight & { ok: false })> {
+  votingEnvironment(chainId)
+  assertDelegator(delegation, manager)
+  return disableByUserOp(client, {
+    chainId,
+    delegator: manager,
+    delegation,
+    sign: (op) => signUserOpWithKey(client, key, op),
+    submitter,
+  })
+}
+
+/**
+ * "Revoke everything": the wallet's voting account disables its manager link,
+ * the wallet signing on the HybridDeleGator domain. Every chain through the
+ * link stops, own votes included, and every delegation naming it as
+ * `delegateLink` (ADR 0039). The browser key cannot sign it (ADR 0033).
+ * @returns the operation's outcome and `handleOps` hash, or the preflight's refusal.
+ */
+export async function revokeManagerLink(
+  client: Pick<PublicClient, 'readContract' | 'call'>,
+  {
+    chainId,
+    link,
+    wallet,
+    submitter,
+  }: { chainId: number; link: Delegation; wallet: WalletClient<Transport, Chain | undefined, Account>; submitter: Submitter },
+): Promise<UserOpResult | (Preflight & { ok: false })> {
+  votingEnvironment(chainId)
+  const votingAccount = (await deriveVotingAccount(chainId, wallet.account.address)).address
+  assertDelegator(link, votingAccount)
+  if (!isRoot(link)) throw new Error('This delegation is not a manager link: a manager link is a root delegation')
+  return disableByUserOp(client, {
+    chainId,
+    delegator: votingAccount,
+    delegation: link,
+    sign: (op) => signUserOpWithWallet(wallet, op, { chainId, accountName: 'HybridDeleGator' }),
+    submitter,
+  })
+}
+
+/** Whether the DelegationManager refuses every chain holding the delegation `hash`. */
+export async function isDisabled(client: Pick<PublicClient, 'readContract'>, hash: Hex): Promise<boolean> {
+  return client.readContract({
+    address: FRAMEWORK.delegationManager,
+    abi: managerAbi,
+    functionName: 'disabledDelegations',
+    args: [hash],
+  })
+}
+
 /**
  * The carrier revokes a relay it signed: its wallet calls
  * `disableDelegation` directly. Only that voice leaves the carrier's
@@ -52,7 +194,7 @@ export function buildRevokeRelayCall({
   carrierWallet: Address
   relay: Delegation
 }): WalletCall & { data: Hex } {
-  if (relay.authority.toLowerCase() === ROOT_AUTHORITY.toLowerCase()) {
+  if (isRoot(relay)) {
     throw new Error('This delegation is not a relay: a delegation is revoked by its voting account')
   }
   assertDelegator(relay, carrierWallet)

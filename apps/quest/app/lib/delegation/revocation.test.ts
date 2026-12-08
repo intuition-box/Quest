@@ -1,5 +1,7 @@
 // @vitest-environment node
-import { ExecutionMode } from '@metamask/smart-accounts-kit'
+import { readFileSync } from 'node:fs'
+
+import { ExecutionMode, ROOT_AUTHORITY, type Delegation } from '@metamask/smart-accounts-kit'
 import { toDelegationStruct } from '@metamask/smart-accounts-kit/utils'
 import {
   createWalletClient,
@@ -13,12 +15,15 @@ import {
   encodeEventTopics,
   hexToBigInt,
   parseAbi,
+  recoverAddress,
   recoverTypedDataAddress,
+  toFunctionSelector,
   sliceHex,
   type Address,
   type Hex,
   type Log,
   type PublicClient,
+  type TransactionReceipt,
 } from 'viem'
 import { entryPoint07Abi, toPackedUserOperation, type UserOperation } from 'viem/account-abstraction'
 import { privateKeyToAccount } from 'viem/accounts'
@@ -28,8 +33,16 @@ import { FRAMEWORK } from './framework'
 import { buildDelegation, buildRelay } from './delegations'
 import type { QuestVoteEnforcerConfig } from './quest-vote-enforcer'
 import { accountOpOutcome, accountUserOpHash, buildHandleOpsCall, signAccountUserOp } from './account-operation'
-import { buildRevocationUserOp, buildRevokeRelayCall, preflightRevocation } from './revocation'
+import {
+  buildRevocationUserOp,
+  buildRevokeRelayCall,
+  isDisabled,
+  preflightRevocation,
+  revokeDelegation,
+  revokeManagerLink,
+} from './revocation'
 import { signDelegation, type SignedDelegation } from './signing'
+import { userOpHash, type PackedUserOp, type Submitter } from './user-operation'
 import { deriveVotingAccount } from './voting-account'
 
 const CHAIN = 13579
@@ -321,5 +334,216 @@ describe('accountOpOutcome: whether an account operation landed', () => {
   it('hashes the operation as EntryPoint v0.7 does', () => {
     expect(hexToBigInt(sliceHex(userOpHash, 0, 32))).toBeGreaterThan(0n)
     expect(accountUserOpHash(CHAIN, { ...op, nonce: 1n })).not.toBe(userOpHash)
+  })
+})
+
+// ---- Revocations by user operation (spec/plan/delegation-manager.md "Delegate, relay, revoke") ----
+
+/** `DeleGatorCore.disableDelegation`: what a DM or a VA runs through the EntryPoint. */
+const coreAbi = parseAbi([
+  'struct Caveat { address enforcer; bytes terms; bytes args; }',
+  'struct Delegation { address delegate; address delegator; bytes32 authority; Caveat[] caveats; uint256 salt; bytes signature; }',
+  'function disableDelegation(Delegation delegation)',
+])
+const DIGEST: Hex = `0x${'ab'.repeat(32)}`
+// Placeholder DM addresses: offline signing only, never on chain.
+const DM_A: Address = '0x9FC89E5804E90d7441150485919A6001657fA9d4'
+const DM_B: Address = '0x46235a2Fe2c8c3E4414aDBDe0d5Cf161c624f76f'
+
+const dmDelegation: Delegation = {
+  delegate: DM_B,
+  delegator: DM_A,
+  authority: `0x${'aa'.repeat(32)}`,
+  caveats: [{ enforcer: CONFIG.enforcer, terms: `0x${'01'.repeat(160)}`, args: '0x' }],
+  salt: '0x0b',
+  signature: `0x${'22'.repeat(65)}`,
+}
+const managerLink: Delegation = {
+  delegate: DM_A,
+  delegator: vaA,
+  authority: ROOT_AUTHORITY,
+  caveats: [{ enforcer: CONFIG.enforcer, terms: `0x${'02'.repeat(128)}`, args: '0x' }],
+  salt: '0x01',
+  signature: `0x${'33'.repeat(65)}`,
+}
+const lower = (d: Delegation) => {
+  const s = toDelegationStruct(d)
+  return { ...s, caveats: s.caveats.map((c) => ({ ...c, terms: c.terms.toLowerCase(), args: c.args.toLowerCase() })) }
+}
+
+/** The chain at the network boundary: account reads, and the preflight eth_call. */
+function chain({ revert }: { revert?: Hex } = {}) {
+  const readContract = vi.fn(async ({ functionName }: { functionName: string }) => {
+    if (functionName === 'getNonce') return 4n
+    if (functionName === 'getPackedUserOperationTypedDataHash') return DIGEST
+    throw new Error(`unexpected read ${functionName}`)
+  })
+  const call = vi.fn(async () => {
+    if (revert) throw Object.assign(new Error('execution reverted'), { data: revert })
+    return { data: '0x' as Hex }
+  })
+  // revocation reads only through readContract and call
+  return { client: { readContract, call } as unknown as Pick<PublicClient, 'readContract' | 'call'>, readContract, call }
+}
+
+/** The op the submitter's handleOps carries. */
+const opOf = (data: Hex): PackedUserOp => {
+  const { args } = decodeFunctionData({ abi: entryPoint07Abi, data })
+  // handleOps(ops, beneficiary): the single op this module sends
+  return (args[0] as readonly PackedUserOp[])[0]
+}
+
+/** A submitter whose receipt reports the operation's outcome, inner revert reason included. */
+function submitter(address: Address, outcome: { success: boolean; reason?: Hex } = { success: true }) {
+  const send = vi.fn(async ({ data }: { data: Hex }) => {
+    const op = opOf(data)
+    const hash = userOpHash(CHAIN, op)
+    const logs: Log[] = []
+    if (outcome.reason) {
+      logs.push({
+        address: FRAMEWORK.entryPoint,
+        topics: encodeEventTopics({ abi: entryPoint07Abi, eventName: 'UserOperationRevertReason', args: { userOpHash: hash, sender: op.sender } }),
+        data: encodeAbiParameters([{ type: 'uint256' }, { type: 'bytes' }], [op.nonce, outcome.reason]),
+      } as unknown as Log) // a receipt log: only address, topics and data are read
+    }
+    logs.push({
+      address: FRAMEWORK.entryPoint,
+      topics: encodeEventTopics({ abi: entryPoint07Abi, eventName: 'UserOperationEvent', args: { userOpHash: hash, sender: op.sender, paymaster: zeroAddress } }),
+      data: encodeAbiParameters([{ type: 'uint256' }, { type: 'bool' }, { type: 'uint256' }, { type: 'uint256' }], [op.nonce, outcome.success, 0n, 0n]),
+    } as unknown as Log) // as above
+    // a receipt carries more fields; runUserOp reads status and logs
+    const receipt = { status: 'success', logs } as unknown as TransactionReceipt
+    return { hash: `0x${'77'.repeat(32)}` as Hex, receipt }
+  })
+  const s: Submitter = { address, send }
+  return { submitter: s, send }
+}
+
+const ENABLE = toFunctionSelector('enableDelegation((address,address,bytes32,(address,bytes,bytes)[],uint256,bytes))')
+
+describe('revokeDelegation: a DM disables its delegation or relay, the browser key signing', () => {
+  const key = privateKeyToAccount('0x8b3a350cf5c34c9194ca85829a2df0ec3153be0318b5e2d3348e872092edffba')
+
+  it('sends the DM’s user operation calling disableDelegation(delegation), signed by the key, submitted by the key', async () => {
+    const { client, call } = chain()
+    const { submitter: sub, send } = submitter(key.address)
+    const result = await revokeDelegation(client, { chainId: CHAIN, manager: DM_A, delegation: dmDelegation, key, submitter: sub })
+    expect(result).toEqual({ ok: true, hash: `0x${'77'.repeat(32)}` })
+
+    const [{ to, data }] = send.mock.calls[0]! as unknown as [{ to: Address; data: Hex }] // the handleOps call
+    expect(to).toBe(FRAMEWORK.entryPoint)
+    expect(decodeFunctionData({ abi: entryPoint07Abi, data }).args[1]).toBe(key.address)
+    const op = opOf(data)
+    expect(op.sender).toBe(DM_A)
+    expect(op.nonce).toBe(4n)
+    const inner = decodeFunctionData({ abi: coreAbi, data: op.callData })
+    expect(inner.functionName).toBe('disableDelegation')
+    expect(inner.args[0]).toEqual(lower(dmDelegation))
+    expect(await recoverAddress({ hash: DIGEST, signature: op.signature })).toBe(key.address)
+    // the preflight simulated the manager's disable from the DM first
+    const [request] = call.mock.calls[0] as unknown as [{ account: Address; to: Address; data: Hex }] // the eth_call request
+    expect(request.account).toBe(DM_A)
+    expect(request.to).toBe(FRAMEWORK.delegationManager)
+  })
+
+  it('surfaces the reason when the operation’s call reverts on chain', async () => {
+    const reason = encodeErrorResult({ abi: parseAbi(['error AlreadyDisabled()']), errorName: 'AlreadyDisabled' })
+    const { submitter: sub } = submitter(key.address, { success: false, reason })
+    const result = await revokeDelegation(chain().client, { chainId: CHAIN, manager: DM_A, delegation: dmDelegation, key, submitter: sub })
+    expect(result).toEqual({ ok: false, reason: 'AlreadyDisabled', message: 'This delegation is already revoked.', hash: `0x${'77'.repeat(32)}` })
+  })
+
+  it('stops before signing when the preflight reverts, with its reason', async () => {
+    const revert = encodeErrorResult({ abi: parseAbi(['error AlreadyDisabled()']), errorName: 'AlreadyDisabled' })
+    const { submitter: sub, send } = submitter(key.address)
+    const result = await revokeDelegation(chain({ revert }).client, { chainId: CHAIN, manager: DM_A, delegation: dmDelegation, key, submitter: sub })
+    expect(result).toEqual({ ok: false, reason: 'AlreadyDisabled', message: 'This delegation is already revoked.' })
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('refuses a delegation the DM is not the delegator of, before any read', async () => {
+    const { client, readContract, call } = chain()
+    const { submitter: sub } = submitter(key.address)
+    await expect(
+      revokeDelegation(client, { chainId: CHAIN, manager: DM_B, delegation: dmDelegation, key, submitter: sub }),
+    ).rejects.toThrow(/not the delegator/)
+    expect(readContract).not.toHaveBeenCalled()
+    expect(call).not.toHaveBeenCalled()
+  })
+})
+
+describe('revokeManagerLink: revoke everything, the VA disables the manager link, the wallet signing', () => {
+  it('sends the VA’s user operation calling disableDelegation(link), signed on the HybridDeleGator domain, submitted by the wallet', async () => {
+    const { client } = chain()
+    const { submitter: sub, send } = submitter(A.address)
+    const result = await revokeManagerLink(client, { chainId: CHAIN, link: managerLink, wallet: walletOf(A), submitter: sub })
+    expect(result.ok).toBe(true)
+
+    const [{ data }] = send.mock.calls[0]! as unknown as [{ data: Hex }] // the handleOps call
+    expect(decodeFunctionData({ abi: entryPoint07Abi, data }).args[1]).toBe(A.address)
+    const op = opOf(data)
+    expect(op.sender).toBe(vaA)
+    const inner = decodeFunctionData({ abi: coreAbi, data: op.callData })
+    expect(inner.functionName).toBe('disableDelegation')
+    expect(inner.args[0]).toEqual(lower(managerLink))
+    const { signature, ...fields } = op
+    const signer = await recoverTypedDataAddress({
+      domain: { name: 'HybridDeleGator', version: '1', chainId: CHAIN, verifyingContract: vaA },
+      types: userOpTypes,
+      primaryType: 'PackedUserOperation',
+      message: { ...fields, entryPoint: FRAMEWORK.entryPoint },
+      signature,
+    })
+    expect(signer).toBe(A.address)
+  })
+
+  it('surfaces the reason when the operation’s call reverts on chain', async () => {
+    const reason = encodeErrorResult({ abi: parseAbi(['error AlreadyDisabled()']), errorName: 'AlreadyDisabled' })
+    const { submitter: sub } = submitter(A.address, { success: false, reason })
+    const result = await revokeManagerLink(chain().client, { chainId: CHAIN, link: managerLink, wallet: walletOf(A), submitter: sub })
+    expect(result).toMatchObject({ ok: false, reason: 'AlreadyDisabled', message: 'This delegation is already revoked.' })
+  })
+
+  it('refuses a link that is not the wallet’s voting account’s root delegation', async () => {
+    const { client, readContract } = chain()
+    const { submitter: sub } = submitter(B.address)
+    await expect(
+      revokeManagerLink(client, { chainId: CHAIN, link: managerLink, wallet: walletOf(B), submitter: sub }),
+    ).rejects.toThrow(/not the delegator/)
+    await expect(
+      revokeManagerLink(client, { chainId: CHAIN, link: { ...managerLink, authority: `0x${'aa'.repeat(32)}` }, wallet: walletOf(A), submitter: sub }),
+    ).rejects.toThrow(/not a manager link/)
+    expect(readContract).not.toHaveBeenCalled()
+  })
+})
+
+describe('isDisabled', () => {
+  it('reads disabledDelegations on the DelegationManager', async () => {
+    const hash: Hex = `0x${'cd'.repeat(32)}`
+    const readContract = vi.fn(async () => true)
+    const client = { readContract } as unknown as Pick<PublicClient, 'readContract'> // only readContract is reached
+    expect(await isDisabled(client, hash)).toBe(true)
+    expect(readContract).toHaveBeenCalledWith(
+      expect.objectContaining({ address: FRAMEWORK.delegationManager, functionName: 'disabledDelegations', args: [hash] }),
+    )
+  })
+})
+
+describe('no re-enabling (review item): a disabled hash stays disabled', () => {
+  it('the module neither names nor encodes enableDelegation', () => {
+    const source = readFileSync(new URL('./revocation.ts', import.meta.url), 'utf8')
+    expect(source).not.toMatch(/enableDelegation/)
+  })
+
+  it('no revocation sends the enableDelegation selector', async () => {
+    const key = privateKeyToAccount('0x8b3a350cf5c34c9194ca85829a2df0ec3153be0318b5e2d3348e872092edffba')
+    const dm = submitter(key.address)
+    await revokeDelegation(chain().client, { chainId: CHAIN, manager: DM_A, delegation: dmDelegation, key, submitter: dm.submitter })
+    const va = submitter(A.address)
+    await revokeManagerLink(chain().client, { chainId: CHAIN, link: managerLink, wallet: walletOf(A), submitter: va.submitter })
+    for (const send of [dm.send, va.send]) {
+      const [{ data }] = send.mock.calls[0]! as unknown as [{ data: Hex }] // the handleOps call
+      expect(sliceHex(opOf(data).callData, 0, 4)).not.toBe(ENABLE)
+    }
   })
 })
