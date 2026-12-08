@@ -597,7 +597,9 @@ is the user's to decide before step 4 fixes the DM salt.
 `0x69e4710684ee3fc4527c6161d1c137a3975864bdf71cb2cff4d7720fa2436338` (block 9657783, 2,488,001
 gas), from commit `d7aba0eb`. Read back on chain: `owner()` = `0x0478…0F74`, `isAdmin` true for
 `0x0478…0F74` and `0x868f…Daf0`, `MULTI_VAULT()` = `0x2Ece…AB91`, and `votingAccountOf(0xb466…0c0C)`
-= `0x09de…f9b2`, the live voting account the app deployed.
+= `0x09de…f9b2`, the live voting account the app deployed. Verified on Blockscout (`forge verify-contract`, "Pass - Verified"), confirmed by polling
+`/api/v2/smart-contracts/0x003f…34Af` independently: `is_verified: true`, `QuestVoteEnforcer`, solc
+`v0.8.23+commit.f704f362`.
 
 **Stress test.** The ten OWS test wallets were onboarded on the delegation manager by script: voting
 account at its derived address, `approve(VA, 1)`, a budget, a `MultiSigDeleGator` DM (test salt)
