@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 
 
 import { ShareSlider } from '@components/profile/ShareSlider'
 import { AccountPicker, addressGradient, shortAddress } from '@components/quest/AccountPicker'
+import { DelegateReputation, ReputationChips } from '@components/profile/DelegateReputation'
 import { DelegateSignal, type SignalView } from '@components/profile/DelegateSignal'
 import { Field, inputCls, SubmitButton, TxError, useTxAction } from '@components/quest/forms'
 import { useReorder } from '@components/vote/useReorder'
@@ -13,6 +14,7 @@ import { planSave } from '@lib/delegation/relay-plan'
 import { saveSteps, type SaveProgressEvent, type SaveStep, type SaveStepId } from '@lib/delegation/save-steps'
 import { useProtocolConfig } from '@lib/intuition'
 import { useAccountNames } from '@lib/hooks/useAccountNames'
+import { useDelegateReputation } from '@lib/hooks/useDelegateReputation'
 import { useDelegateSignals } from '@lib/hooks/useDelegateSignals'
 import type { GivenDelegation, SaveLeft, useMyDelegations } from '@lib/hooks/useMyDelegations'
 import { formatEther, getAddress, isAddress, isAddressEqual, parseEther, type Address, type Hex } from 'viem'
@@ -390,6 +392,7 @@ export function MyDelegates({
   funded,
   quests,
   isMember,
+  memberCount,
   signalSource,
 }: {
   hook: MyDelegationsHook
@@ -397,6 +400,8 @@ export function MyDelegates({
   funded: boolean
   quests: DomainQuest[]
   isMember: (address: string) => boolean
+  /** How many members there are: what a delegate's load is compared to. */
+  memberCount: number
   /** What the signal on a delegate is read from (ADR 0021): every quest with its status and end date, the curve. */
   signalSource: { quests: ReadonlyArray<{ id: string; title: string; status: string; endDate: string }>; curveId: string }
 }) {
@@ -421,6 +426,13 @@ export function MyDelegates({
   })
   const signalView = (address: Address): SignalView =>
     signals.error ? { kind: 'error', message: signals.error.message.split('\n')[0] } : signals.isLoading ? { kind: 'loading' } : { kind: 'ready', signal: signals.signals[getAddress(address)] }
+  // what the picker's suggestions show too: voices carried and the graph's attestations
+  const [suggested, setSuggested] = useState<Address[]>([])
+  const reputationOf = useMemo(
+    () => [...rows.map((r) => r.delegate), ...(pickedAddress ? [pickedAddress] : []), ...suggested],
+    [rows, pickedAddress, suggested],
+  )
+  const reputation = useDelegateReputation({ delegates: reputationOf, isMember })
   // names instead of addresses, everywhere: the delegates, their relays, the owners of carried voices
   const found = data?.kind === 'found' ? data : null
   const { nameOf } = useAccountNames([
@@ -722,7 +734,8 @@ export function MyDelegates({
                     {cap !== null ? `${fmt(cap)} per quest` : '—'}
                   </span>
                 </div>
-                <div className="mt-3 pl-11">
+                <div className="mt-3 space-y-2 pl-11">
+                  <DelegateReputation reputation={reputation.of(r.delegate)} memberCount={memberCount} />
                   <DelegateSignal view={signalView(r.delegate)} />
                 </div>
                 {given && given.relays.length > 0 && (
@@ -753,6 +766,9 @@ export function MyDelegates({
           statusOf={(a) => (isMember(a) ? 'member' : undefined)}
           membersFirst
           invalid={picked.trim() !== '' && !pickedAddress}
+          // the signals on each suggestion: picking adds at once, so they are read in the list
+          metaOf={(a) => <ReputationChips reputation={reputation.of(a)} />}
+          onShown={(shown) => setSuggested(shown.filter((a) => isAddress(a)).map((a) => getAddress(a)))}
         />
         {pickedSelf ? (
           <p role="alert" className="mt-2 text-xs text-ib-red">

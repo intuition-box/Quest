@@ -1,3 +1,5 @@
+import { useCallback } from 'react'
+
 import { ActivityFeed } from '@components/activity/ActivityFeed'
 import { MyDelegates } from '@components/profile/MyDelegates'
 import { VoicesICarry } from '@components/profile/VoicesICarry'
@@ -28,7 +30,8 @@ export default function Profile() {
   const { members } = useQuestMembers()
   const curveId = useCurveId()
 
-  const isMember = (a: string) => members.some((m) => m.toLowerCase() === a.toLowerCase())
+  // stable while the member list is: the delegates form derives counts from it
+  const isMember = useCallback((a: string) => members.some((m) => m.toLowerCase() === a.toLowerCase()), [members])
   const openQuests = quests.filter((q) => q.status === 'upcoming' || q.status === 'ongoing').map((q) => ({ id: q.id, title: q.title }))
   const domainLabel = (id: Hex) =>
     delegations.collectionId && id.toLowerCase() === delegations.collectionId.toLowerCase()
@@ -85,6 +88,7 @@ export default function Profile() {
                 funded={funded}
                 quests={openQuests}
                 isMember={isMember}
+                memberCount={members.length}
                 signalSource={{ quests, curveId }}
               />
             )}

@@ -1,6 +1,7 @@
 # Signals in the delegate picker
 
-Status: brainstorm, 2026-12-08. Follows the liquid democracy review of 2026-12-08. Related:
+Status: first version built on `feat/delegate-picker-signals`, 2026-12-08 (see "Built" at the end); the
+open points keep the choice made for each, to confirm. Follows the liquid democracy review of 2026-12-08. Related:
 ADR 0021 (the signal on a delegate), ADR 0015 ("My delegates"), `lib/delegation/participation.ts`
 (delegate suggestions), Atlas (`atlas.box`, `intuition-box` Atlas repo,
 `src/lib/attestations/definitions.ts`, `src/lib/intuition/client.ts`).
@@ -92,3 +93,42 @@ Full ids are in Atlas's `definitions.ts` and `config.ts`. The Governance skill i
    the Atlas profile?
 6. **Request budget.** One indexer query per signal for the delegates shown, cached for the
    session like the delegate signal (ADR 0019, ADR 0021).
+
+## Built (2026-12-08, branch `feat/delegate-picker-signals`)
+
+Shown in three places of "My delegates": one compact line under each suggestion of the picker
+("carries 4 voices · trusted by 3"), and a full line on each delegate already listed. Picking an
+account adds it at once, so there is no separate line under a delegate being picked. Voices carried, trust and the Governance skill each come with the
+members' part.
+
+Code: `lib/delegation/voices-carried.ts`, `lib/delegation/atlas-signals.ts`,
+`delegationLinksThroughManager` in `published-delegations.ts` (the links read through the delegation
+managers, ADR 0047), `lib/hooks/useDelegateReputation.ts`,
+`components/profile/DelegateReputation.tsx`.
+
+Choices made on the open points, each to confirm:
+
+1. **Chain.** Checked on both indexers: Atlas's predicate atoms exist with the same ids on testnet
+   13579 and mainnet 1155. Testnet holds 98 `trusts` triples and no Governance endorsement yet.
+2. **The Governance atom.** Matched by label (`governance`, any case) on the object of
+   `is skilled in`, not by id: several Governance atoms exist (two on testnet, three on mainnet).
+3. **Order.** Unchanged: members first, then named accounts.
+4. **Soft limit.** A note, never a block, under a delegate that already carries more than a
+   quarter of the members' voices (`LOADED_SHARE`).
+5. **Where.** The picker and "My delegates" only. No delegate page, no link to Atlas.
+6. **Requests.** Voices carried: the whole delegation graph once (at most 1000 publications) and
+   one revocation read per publication, batched; kept as the other delegation reads. Atlas
+   signals: one indexer request for the delegates on screen (up to 24 suggestions), kept 5 minutes.
+
+Found while reading the live graph:
+
+- **`(I, trusts, account)` exists too.** Other apps write trust on the shared `I` atom, where each
+  holder is an attester. It is counted: every holder of a `trusts` triple whose subject is not an
+  account counts once. On `(attester, trusts, delegate)` only the attester's own position counts.
+- **Voices carried trusts the publication, not the signatures.** A link counts when its whole
+  chain is published by its signers, not revoked and not expired; signatures are not verified, as
+  for the cycle warning. A relayed voice counts for its carrier and for whom it was relayed to.
+- **Distrust is not shown** for trust (FOR only); AGAINST is shown for the Governance skill.
+
+Not done: follows, "interacted with", "collaborates with", other skills; ordering by load; the
+count on the delegation graph page (PR #29).
