@@ -21,6 +21,8 @@ export type ParticipationDay = {
   voted: number
   /** stakes moved from one side of an entry to the other that day */
   flipped: number
+  /** stakes taken off an entry that day, without moving to its other side */
+  withdrew: number
 }
 
 export type Participation = {
@@ -57,6 +59,7 @@ export function participation(
     submitted: 0,
     voted: 0,
     flipped: 0,
+    withdrew: 0,
   }))
   const applicants = new Set<string>()
   const voters = new Set<string>()
@@ -77,7 +80,7 @@ export function participation(
     } else if (e.kind === 'flipped') {
       voters.add(who)
       bucket.flipped++
-    }
+    } else if (e.kind === 'withdrew') bucket.withdrew++
   }
   return { applications, applicants: applicants.size, voters: voters.size, days }
 }
