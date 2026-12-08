@@ -512,6 +512,26 @@ contract QuestVoteEnforcerTest is Test {
         _hook(_linkedTerms(LINK), _args(quest, entryA), _deposit(wallet, tripleA, STAKE), delegate);
     }
 
+    /// A 160-byte manager link keeps the voting-account check.
+    function test_RevertWhen_LinkedManagerLinkIsNotFromTheVotingAccount() public {
+        _mockLink(LINK, false);
+        bytes memory terms = abi.encode(wallet, collection, CAP, dm, LINK);
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.ManagerLinkNotFromVotingAccount.selector, dm, va));
+        _hookLink(terms, _args(quest, entryA), _deposit(wallet, tripleA, STAKE), dm, dm);
+    }
+
+    /// A 160-byte manager link with a live or a zero delegate link is an own vote as at 128 bytes:
+    /// no window, no cap, no flag.
+    function test_LinkedManagerLink_OwnVotePassesWithALiveOrZeroLink() public {
+        vm.warp(1);
+        _mockLink(LINK, false);
+        bytes memory live = abi.encode(wallet, collection, CAP, dm, LINK);
+        bytes memory zero = abi.encode(wallet, collection, CAP, dm, bytes32(0));
+        _hookLink(live, _args(quest, entryA), _deposit(wallet, tripleA, CAP + 1), va, dm);
+        _hookLink(zero, _args(quest, entryA), _deposit(wallet, tripleA, CAP + 1), va, dm);
+        assertFalse(enforcer.isUsed(manager, HASH, quest));
+    }
+
     /// A manager link may carry a delegate link too; a disabled one stops the own vote.
     function test_RevertWhen_ManagerLinkCarriesADisabledDelegateLink() public {
         _mockLink(LINK, true);

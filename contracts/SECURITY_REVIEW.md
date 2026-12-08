@@ -764,3 +764,9 @@ and `test/fork/DelegationManager.fork.t.sol`, against ADR 0039 with ADRs 0032-00
 PASS for `QuestVoteEnforcer` as changed in `7d236242`: no Critical, High or Medium. L-1 and L-2
 should be fixed before the 13579 redeploy ADR 0039 calls for; I-1 and I-2 belong to the services
 step.
+
+**Fixes after the delegate-link pass (2026-12-08).** Low 1 fixed: `beforeHook`'s `@dev` names the
+delegate-link check and the view call on the caller. Low 2 fixed by tests, keeping 160-byte manager
+links allowed (ADR 0039's terms carry `manager`): `test_RevertWhen_LinkedManagerLinkIsNotFromTheVotingAccount`
+and `test_LinkedManagerLink_OwnVotePassesWithALiveOrZeroLink`. The Info items on a wrong hash and on
+`enableDelegation` go to step 4 (plan, step 4 check).

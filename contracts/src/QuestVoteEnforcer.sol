@@ -315,12 +315,14 @@ contract QuestVoteEnforcer is CaveatEnforcer, Ownable2Step {
     }
 
     /// @notice Checks one execution against the delegation's terms; records a delegated use.
-    /// @dev Checks in spec ADR 0005 order: 1. single default mode, MultiVault target, vote
+    /// @dev First, after the mode and the terms: a non-zero `delegateLink` must not be disabled on the
+    ///      calling DelegationManager (spec ADR 0039, a view call on `msg.sender`). Then the checks in
+    ///      spec ADR 0005 order: 1. single default mode, MultiVault target, vote
     ///      selector, receiver == wallet, 1..32 terms; 5a (delegated). deposit only, cap, default
     ///      curve; 2. each term id is `(entry, best of, quest)` or its counter-triple; 3. the quest
     ///      is in the collection and the domain; 4. the owner stops here; 5b. the schedule and the
     ///      window; 5c. the delegation is unused on the quest, then marked used. External calls are
-    ///      view calls to the immutable MultiVault; the one write follows them.
+    ///      view calls to the immutable MultiVault and to the caller; the one write follows them.
     ///      A manager link (spec ADR 0033) must come from the wallet's voting account. Redeemed by the
     ///      delegation manager it names, it is the owner's own vote: deposits only, no window, cap or
     ///      flag. Redeemed by anyone else, it checks as a delegated link but sets no flag: the
