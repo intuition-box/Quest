@@ -674,3 +674,29 @@ export function managerLinkReader(ctx: PublishedContext): ManagerLinkReader {
     },
   }
 }
+
+/** A delegation or relay `wallet` published, read whatever its signature's standing now. */
+export type SignedPublication = { publication: ManagerPublication; tripleId: Hex; publishedAt: string }
+
+/**
+ * What `wallet` published, delegations and relays, newest first, without
+ * checking the signatures: after a lost or copied key the delegator DM no
+ * longer accepts them, so `listPublishedThroughManager` reports them as
+ * faults and drops their contents. The recovery lists these for the user to
+ * tick (ADR 0057) and `planResign` checks each on chain. Only rows whose
+ * payload names `wallet` as `from` and that it or the Quest publisher
+ * published are kept (ADR 0027).
+ */
+export async function listSignedByThroughManager(ctx: PublishedContext, wallet: Address): Promise<SignedPublication[]> {
+  const signer = getAddress(wallet)
+  const byPublisher = ctx.publisher
+    ? [{ creator_id: { _eq: getAddress(ctx.publisher) }, subject: { value: { thing: { description: { _ilike: `%${signer.slice(2)}%` } } } } }]
+    : []
+  const rows = await readManagerRows(ctx, { _or: [{ creator_id: { _eq: signer } }, ...byPublisher] })
+  return rows.flatMap((r) => {
+    const p = r.managerPublication
+    if (!p || p.kind === 'manager-link' || p.from !== signer || p.chainId !== ctx.config.chainId) return []
+    if (r.publisher !== signer && !isPublisher(ctx, r.publisher)) return []
+    return [{ publication: p, tripleId: r.tripleId, publishedAt: r.publishedAt }]
+  })
+}
