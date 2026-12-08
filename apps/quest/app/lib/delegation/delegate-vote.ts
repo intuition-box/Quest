@@ -230,8 +230,7 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
     status === 'unscheduled' ? 'unscheduled' : status === 'not-open' ? 'window-not-open' : status === 'closed' ? 'window-closed' : null
 
   const notCast: NotCast[] = []
-  const usable: Array<CarriedChain & { cap: bigint; blocked: CounterStake[] }> = []
-  const seen = new Set<Hex>()
+  const usable: Array<CarriedChain & { cap: bigint; blocked: CounterStake[]; hashes: Hex[] }> = []
   for (const carriedChain of carried) {
     const { chain } = carriedChain
     const owner = getAddress(carriedChain.owner)
@@ -240,7 +239,7 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
       ? 'own-voice'
       : (closed ??
         (await chainState(client, input, chain)) ??
-        (hashes.some((hash) => seen.has(hash)) ? 'shares-a-delegation' : deposits.length === 0 ? 'no-split' : null))
+        (deposits.length === 0 ? 'no-split' : null))
     let blocked: CounterStake[] = []
     if (!reason) {
       if (!stakesOf.has(owner)) {
@@ -256,8 +255,7 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
       notCast.push({ owner, delegationHash: getDelegationHashOffchain(chain[0]), reason })
       continue
     }
-    hashes.forEach((hash) => seen.add(hash))
-    usable.push({ chain, owner, cap: chainCap(chain, config) ?? 0n, blocked })
+    usable.push({ chain, owner, cap: chainCap(chain, config) ?? 0n, blocked, hashes })
   }
 
   const casts: CarriedCast[] = []
@@ -291,7 +289,13 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
 
     // what each voting account still holds for this vote, shared by its owner's delegations
     const left = new Map<Address, bigint>()
-    for (const { chain, owner, cap, blocked } of usable) {
+    // the flagged links of the chains cast so far: a chain left out consumes none (PR #21 review, finding 6)
+    const consumed = new Set<Hex>()
+    for (const { chain, owner, cap, blocked, hashes } of usable) {
+      if (hashes.some((hash) => consumed.has(hash))) {
+        notCast.push({ owner, delegationHash: getDelegationHashOffchain(chain[0]), reason: 'shares-a-delegation' })
+        continue
+      }
       const account = getAddress(rootOf(chain).delegator)
       if (!left.has(account)) left.set(account, await client.getBalance({ address: account }))
       const balance = left.get(account) ?? 0n
@@ -318,6 +322,7 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
       }
       const stake = lines.reduce((sum, l) => sum + l.assets, 0n)
       left.set(account, balance - stake)
+      hashes.forEach((hash) => consumed.add(hash))
       casts.push({ owner, chain, deposits: lines, scaled: split.scaled, cap, balance })
     }
   }

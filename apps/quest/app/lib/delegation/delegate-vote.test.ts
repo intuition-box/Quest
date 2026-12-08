@@ -310,6 +310,20 @@ describe('planDelegateVote: every usable carried delegation, one call (ADRs 0012
     expect(plan.notCast).toEqual([{ owner: D, delegationHash: getDelegationHashOffchain(relay2), reason: 'shares-a-delegation' }])
   })
 
+  it('casts a voice sharing a delegation with a chain left out for another reason: only a cast chain consumes it (PR #21 review, finding 6)', async () => {
+    // both relays stand on D → B; the first, cap 0.002, scales the 0.006/0.004 split under the minimum
+    const split = [
+      { termId: T1, assets: parseEther('0.006') },
+      { termId: T2, assets: parseEther('0.004') },
+    ]
+    const low = sign(buildRelay({ config: CONFIG, parent: dToB, carrierWallet: B, nextWallet: C, capPerQuest: parseEther('0.002') }), '0d')
+    const plan = await planDelegateVote(chainReads(), input({ deposits: split, carried: [{ chain: [low, dToB], owner: D }, usable[1]] }))
+    expect(plan.notCast).toEqual([
+      { owner: D, delegationHash: getDelegationHashOffchain(low), reason: 'below-minimum', minDeposit: MIN_DEPOSIT },
+    ])
+    expect(plan.casts.map((c) => c.chain[0])).toEqual([bToC])
+  })
+
   it('reads a use or a revocation on any link of a relayed chain', async () => {
     const usedRoot = await planDelegateVote(chainReads({ used: new Set([hash(dToB)]) }), input({ carried: [usable[1]] }))
     expect(usedRoot.notCast.map((n) => n.reason)).toEqual(['used'])
@@ -586,5 +600,21 @@ describe('planDelegateVote: chains through delegation managers (spec/plan/delega
     )
     expect(all.notCast.map((n) => n.reason)).toEqual(['holds-other-side'])
     expect(all.call).toBeNull()
+  })
+
+  it('casts a relay sharing a delegation with a relay whose voice is empty: only a cast chain consumes it (PR #21 review, finding 6)', async () => {
+    // both relays stand on D → B; D's voting account empties on the first, so the second is the one to cast
+    const bToC2 = linked(D, dToB, B, C, '29', { cap: parseEther('0.1'), delegateLink: cLink })
+    const reads = chainReads({ balances: { [va(D)]: parseEther('0.2') } })
+    const plan = await planDelegateVote(reads, input({ carried: [{ chain: [bToC2, dToB, mlD], owner: D }, { chain: [bToC, dToB, mlD], owner: D }] }))
+    // the first takes 0.1 of 0.2: both fit the balance, but the second shares D → B and cannot run in the same call
+    expect(plan.casts).toHaveLength(1)
+    expect(plan.notCast.map((n) => n.reason)).toEqual(['shares-a-delegation'])
+    const empty = await planDelegateVote(
+      chainReads({ balances: { [va(D)]: 0n } }),
+      input({ carried: [{ chain: [bToC2, dToB, mlD], owner: D }, { chain: [bToC, dToB, mlD], owner: D }] }),
+    )
+    // neither casts: both empty, neither refused for a delegation no cast consumes
+    expect(empty.notCast.map((n) => n.reason)).toEqual(['empty-balance', 'empty-balance'])
   })
 })
