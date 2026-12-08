@@ -27,8 +27,12 @@ describe('firstBlockAtOrAfter', () => {
     expect(await firstBlockAtOrAfter(1051, chain)).toBe(26n)
   })
 
-  it('answers the first block when the target is older than the range', async () => {
-    expect(await firstBlockAtOrAfter(5, { ...chain, from: 10n })).toBe(10n)
+  it('searches below `from` when the target is older than it: a quest that ended before the deployment block (PR #21 review, finding 7)', async () => {
+    // block 3 is at 1006, block 2 at 1004
+    expect(await firstBlockAtOrAfter(1005, { ...chain, from: 10n })).toBe(3n)
+    expect(await firstBlockAtOrAfter(5, { ...chain, from: 10n })).toBe(0n)
+    // a target inside the range still searches from `from`
+    expect(await firstBlockAtOrAfter(1050, { ...chain, from: 10n })).toBe(25n)
   })
 
   it('answers null while the target is after the latest block', async () => {

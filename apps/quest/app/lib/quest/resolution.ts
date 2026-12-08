@@ -17,15 +17,17 @@ import { scoreStandings, wei, type Standing, type StandingsTriple } from './scor
 /**
  * The first block whose timestamp is at or after `target` (unix seconds), by
  * binary search over `timestampOf`, or null while the latest block is older.
- * `from` is the lowest block searched (default 0): the answer when `target`
- * is older than it.
+ * `from` is where the search starts (default 0), the enforcer's deployment
+ * block for a quest: a `target` older than it is searched from block 0, so
+ * a quest that ended before the deployment is read at its own end (PR #21
+ * review, finding 7).
  */
 export async function firstBlockAtOrAfter(
   target: number,
   { latest, timestampOf, from = 0n }: { latest: bigint; timestampOf: (block: bigint) => Promise<number>; from?: bigint },
 ): Promise<bigint | null> {
   if ((await timestampOf(latest)) < target) return null
-  let lo = from
+  let lo = from > 0n && (await timestampOf(from)) >= target ? 0n : from
   let hi = latest
   while (lo < hi) {
     const mid = (lo + hi) / 2n

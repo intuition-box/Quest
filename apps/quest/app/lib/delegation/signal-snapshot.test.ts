@@ -73,6 +73,13 @@ describe('readQuestSnapshot: a quest at the block its end falls in (ADR 0022)', 
     expect(gql.mock.calls.at(-1)?.[1]).toMatchObject({ questId: id(7), before: new Date((T0 + 5000) * 1000).toISOString() })
   })
 
+  it('reads a quest that ended before the deployment block at its own end, not at the deployment block (PR #21 review, finding 7)', async () => {
+    const { client, multicalls } = fakeChain()
+    const snap = await readQuestSnapshot({ ...deps(client), deployBlock: 600n }, { id: id(7), endDate }, claims)
+    expect(snap.block).toBe(500n)
+    expect(multicalls.every((m) => m.blockNumber === 500n)).toBe(true)
+  })
+
   it('reads the members shares and every term price in two rounds', async () => {
     const { client, multicalls } = fakeChain()
     const snap = await readQuestSnapshot(deps(client), { id: id(7), endDate }, claims)

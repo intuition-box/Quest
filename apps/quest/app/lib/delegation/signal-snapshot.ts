@@ -32,7 +32,7 @@ export type SnapshotDeps = {
   admins: readonly Address[]
   /** The default curve id. */
   curveId: bigint
-  /** The enforcer's deployment block: the lowest block the search looks at. */
+  /** The enforcer's deployment block: where the search starts; a quest ended before it is searched from block 0. */
   deployBlock: bigint
 }
 
