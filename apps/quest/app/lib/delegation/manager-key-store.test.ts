@@ -3,7 +3,16 @@ import type { Address } from 'viem'
 import { describe, expect, it } from 'vitest'
 
 import { createManagerKey } from './manager-key'
-import { deleteManagerKey, loadManagerKey, saveManagerKey, type KeyStorage } from './manager-key-store'
+import {
+  clearPendingManagerKey,
+  deleteManagerKey,
+  loadManagerKey,
+  loadPendingManagerKey,
+  promotePendingManagerKey,
+  saveManagerKey,
+  savePendingManagerKey,
+  type KeyStorage,
+} from './manager-key-store'
 
 function memoryStorage(): KeyStorage & { entries: Map<string, string> } {
   const entries = new Map<string, string>()
@@ -49,5 +58,47 @@ describe('the manager key store', () => {
     const storage = memoryStorage()
     storage.entries.set(`13579:${wallet.toLowerCase()}`, raw)
     expect(await loadManagerKey(13579, wallet, storage)).toBeNull()
+  })
+})
+
+describe('the pending key slot', () => {
+  it('keeps a pending key apart from the key in use', async () => {
+    const storage = memoryStorage()
+    const current = createManagerKey()
+    const pending = createManagerKey()
+    await saveManagerKey(13579, wallet, current, storage)
+    await savePendingManagerKey(13579, wallet, pending, storage)
+    expect(await loadManagerKey(13579, wallet, storage)).toEqual(current)
+    expect(await loadPendingManagerKey(13579, wallet, storage)).toEqual(pending)
+    expect(await loadPendingManagerKey(1155, wallet, storage)).toBeNull()
+  })
+
+  it('promotes the pending key to the key in use and empties the slot', async () => {
+    const storage = memoryStorage()
+    const pending = createManagerKey()
+    await saveManagerKey(13579, wallet, createManagerKey(), storage)
+    await savePendingManagerKey(13579, wallet, pending, storage)
+    await promotePendingManagerKey(13579, wallet, pending, storage)
+    expect(await loadManagerKey(13579, wallet, storage)).toEqual(pending)
+    expect(await loadPendingManagerKey(13579, wallet, storage)).toBeNull()
+  })
+
+  it('refuses to promote a key that is not the pending one', async () => {
+    const storage = memoryStorage()
+    const current = createManagerKey()
+    await saveManagerKey(13579, wallet, current, storage)
+    await savePendingManagerKey(13579, wallet, createManagerKey(), storage)
+    await expect(promotePendingManagerKey(13579, wallet, createManagerKey(), storage)).rejects.toThrow(/pending/)
+    expect(await loadManagerKey(13579, wallet, storage)).toEqual(current)
+  })
+
+  it('clears the pending key only', async () => {
+    const storage = memoryStorage()
+    const current = createManagerKey()
+    await saveManagerKey(13579, wallet, current, storage)
+    await savePendingManagerKey(13579, wallet, createManagerKey(), storage)
+    await clearPendingManagerKey(13579, wallet, storage)
+    expect(await loadPendingManagerKey(13579, wallet, storage)).toBeNull()
+    expect(await loadManagerKey(13579, wallet, storage)).toEqual(current)
   })
 })

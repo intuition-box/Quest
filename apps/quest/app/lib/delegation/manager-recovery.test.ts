@@ -29,7 +29,7 @@ import { addSignerCallData, deriveDelegationManager, multiSigDeleGatorAbi, repla
 import { buildDelegation, buildRelay, expiryOf } from './delegations'
 import { FRAMEWORK } from './framework'
 import { createManagerKey, signDelegationWithKey, type ManagerKey } from './manager-key'
-import { loadManagerKey, saveManagerKey, type KeyStorage } from './manager-key-store'
+import { loadManagerKey, loadPendingManagerKey, saveManagerKey, savePendingManagerKey, type KeyStorage } from './manager-key-store'
 import { buildManagerLink, delegateLinkOf, signManagerLink } from './manager-link'
 import {
   buildKeyReplacementUserOp,
@@ -37,6 +37,7 @@ import {
   KEY_REPLACEMENT_GAS,
   planKeyReplacement,
   planResign,
+  prepareNewKey,
   recoverKey,
   runResign,
   type RecoverableState,
@@ -135,9 +136,13 @@ async function signedLink(salt: Hex = '0x01'): Promise<SignedDelegation> {
   return signManagerLink(walletClient, link, CHAIN)
 }
 
-async function detect(chain: ChainState, { key, links, lostKey }: { key?: ManagerKey; links?: SignedDelegation[]; lostKey?: Address } = {}) {
+async function detect(
+  chain: ChainState,
+  { key, pending, links, lostKey }: { key?: ManagerKey; pending?: ManagerKey; links?: SignedDelegation[]; lostKey?: Address } = {},
+) {
   const keys = memoryStorage()
   if (key) await saveManagerKey(CHAIN, OWNER, key, keys)
+  if (pending) await savePendingManagerKey(CHAIN, OWNER, pending, keys)
   const { client } = clientOf(chain)
   return detectRecovery({ config: CONFIG, client, keys, links: readerOf(links ?? [await signedLink()]) }, OWNER, { lostKey })
 }
@@ -179,6 +184,25 @@ describe('detectRecovery', () => {
       kind: 'key-not-signer',
       manager: dm,
       lostKey: { address: OLD_KEY.address, isSigner: false },
+    })
+  })
+
+  it('finds a pending key already a signer, from a recovery whose promotion did not run', async () => {
+    const dm = await dmOf()
+    expect(await detect({ code: [dm.address], signers: [OWNER, NEW_KEY.address] }, { key: OLD_KEY, pending: NEW_KEY })).toEqual({
+      kind: 'pending-key-signer',
+      manager: dm,
+      key: NEW_KEY,
+    })
+    expect(await detect({ code: [dm.address], signers: [OWNER, NEW_KEY.address] }, { pending: NEW_KEY })).toMatchObject({
+      kind: 'pending-key-signer',
+    })
+  })
+
+  it('ignores a pending key that is not a signer yet', async () => {
+    const dm = await dmOf()
+    expect(await detect({ code: [dm.address], signers: [OWNER] }, { key: OLD_KEY, pending: NEW_KEY })).toMatchObject({
+      kind: 'key-not-signer',
     })
   })
 
@@ -273,10 +297,11 @@ function submitterOf(address: Address, success: boolean) {
 }
 
 async function recover(
-  { success = true, submitterAddress = OWNER, float = 0n, keys = memoryStorage() } = {},
+  { success = true, submitterAddress = OWNER, float = 0n, keys = memoryStorage(), pending = true } = {},
   state?: RecoverableState,
 ) {
   const dm = await dmOf()
+  if (pending) await savePendingManagerKey(CHAIN, OWNER, NEW_KEY, keys)
   const { client } = clientOf({ code: [dm.address], signers: [OWNER, OLD_KEY.address], balances: [[NEW_KEY.address, float]] })
   const { submitter, sent } = submitterOf(submitterAddress, success)
   const result = await recoverKey({
@@ -307,20 +332,32 @@ describe('recoverKey', () => {
     const expected = await signUserOpWithWallet(walletClient, { ...op, signature: '0x' }, { chainId: CHAIN, accountName: 'MultiSigDeleGator' })
     expect(op.signature).toBe(expected.signature)
     expect(await loadManagerKey(CHAIN, OWNER, keys)).toEqual(NEW_KEY)
+    expect(await loadPendingManagerKey(CHAIN, OWNER, keys)).toBeNull()
   })
 
-  it('keeps no key when the operation fails', async () => {
+  it('promotes nothing when the operation fails: the old key stays in use, the new one stays pending', async () => {
     const keys = memoryStorage()
     await saveManagerKey(CHAIN, OWNER, OLD_KEY, keys)
     const { result } = await recover({ success: false, keys })
     expect(result).toMatchObject({ ok: false })
     expect(await loadManagerKey(CHAIN, OWNER, keys)).toEqual(OLD_KEY)
+    expect(await loadPendingManagerKey(CHAIN, OWNER, keys)).toEqual(NEW_KEY)
   })
 
-  it('hands the key back when the operation landed but the browser failed to keep it', async () => {
-    const keys: KeyStorage = { ...memoryStorage(), set: async () => Promise.reject(new Error('quota')) }
+  it('refuses a new key that is not the pending one, before anything is signed or sent', async () => {
+    const { result, sent } = await recover({ pending: false })
+    expect(result).toMatchObject({ ok: false, reason: 'key-not-pending' })
+    expect(sent).toHaveLength(0)
+  })
+
+  it('leaves the key pending when the operation landed but the promotion failed', async () => {
+    const base = memoryStorage()
+    // the pending slot writes; the key in use cannot be written
+    const keys: KeyStorage = { ...base, set: async (id, value) => (id.startsWith('pending:') ? base.set(id, value) : Promise.reject(new Error('quota'))) }
     const { result } = await recover({ keys })
     expect(result).toMatchObject({ ok: false, reason: 'key-not-saved', hash: '0xfeed', key: NEW_KEY })
+    expect(await loadPendingManagerKey(CHAIN, OWNER, keys)).toEqual(NEW_KEY)
+    expect(await loadManagerKey(CHAIN, OWNER, keys)).toBeNull()
   })
 
   it('lets the new key submit once its float covers the gas', async () => {
@@ -335,6 +372,15 @@ describe('recoverKey', () => {
     expect(result).toMatchObject({ ok: false, reason: 'float-too-low' })
     expect(sent).toHaveLength(0)
     expect(await loadManagerKey(CHAIN, OWNER, keys)).toBeNull()
+  })
+
+  it('creates the new key in the pending slot, and resumes with it after an interruption', async () => {
+    const keys = memoryStorage()
+    await saveManagerKey(CHAIN, OWNER, OLD_KEY, keys)
+    const key = await prepareNewKey(CHAIN, OWNER, keys)
+    expect(await loadPendingManagerKey(CHAIN, OWNER, keys)).toEqual(key)
+    expect(await loadManagerKey(CHAIN, OWNER, keys)).toEqual(OLD_KEY)
+    expect(await prepareNewKey(CHAIN, OWNER, keys)).toEqual(key)
   })
 
   it('adds the key when the old one is unknown', async () => {
@@ -374,7 +420,7 @@ async function dmRelay(key: ManagerKey): Promise<SignedDelegation> {
 describe('planResign and runResign', () => {
   const resignCtx = (chain: ChainState) => ({ config: CONFIG, client: clientOf(chain).client })
 
-  it('copies each void delegation and relay with the same terms, authority and expiry, and a fresh salt', async () => {
+  it('copies each void delegation and relay whole, salt included: same hash, a new signature by the new key', async () => {
     const dm = await dmOf()
     const delegation = await dmDelegation(OLD_KEY, { expiresAt: 1_900_000_000n })
     const relay = await dmRelay(OLD_KEY)
@@ -388,16 +434,17 @@ describe('planResign and runResign', () => {
       expect(unsigned.authority).toBe(old.authority)
       expect(unsigned.caveats).toEqual(old.caveats)
       expect(expiryOf(unsigned)).toBe(expiryOf(old))
-      expect(unsigned.salt).not.toBe(old.salt)
+      expect(unsigned.salt).toBe(old.salt)
       expect(unsigned.signature).toBe('0x')
-      expect(getDelegationHashOffchain(unsigned)).not.toBe(old.hash)
+      expect(getDelegationHashOffchain(unsigned)).toBe(old.hash)
     }
 
     const resigned = await runResign(NEW_KEY, CHAIN, plan)
     for (const [i, signed] of resigned.entries()) {
       const digest = hashTypedData(delegationTypedData(plan.replacements[i].unsigned, CHAIN))
       expect(await recoverAddress({ hash: digest, signature: signed.signature })).toBe(NEW_KEY.address)
-      expect(signed.hash).toBe(getDelegationHashOffchain(plan.replacements[i].unsigned))
+      expect(signed.hash).toBe(plan.replacements[i].old.hash)
+      expect(signed.signature).not.toBe(plan.replacements[i].old.signature)
     }
   })
 

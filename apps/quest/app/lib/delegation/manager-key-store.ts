@@ -22,6 +22,8 @@ const DB = 'quest-manager-keys'
 const STORE = 'keys'
 
 const entryId = (chainId: number, wallet: Address) => `${chainId}:${wallet.toLowerCase()}`
+/** The slot of a key not yet a signer (ADR 0051 recovery): kept apart so the key in use is never overwritten early. */
+const pendingId = (chainId: number, wallet: Address) => `pending:${entryId(chainId, wallet)}`
 
 const storedKey = z.object({
   address: z.string().refine(isAddress),
@@ -67,7 +69,12 @@ export async function loadManagerKey(
   wallet: Address,
   storage: KeyStorage = indexedDbKeyStorage(),
 ): Promise<ManagerKey | null> {
-  const raw = await storage.get(entryId(chainId, wallet))
+  return readKey(storage, entryId(chainId, wallet))
+}
+
+/** The key stored at `id`, or null when none is kept or the record is unreadable. */
+async function readKey(storage: KeyStorage, id: string): Promise<ManagerKey | null> {
+  const raw = await storage.get(id)
   if (raw === null) return null
   let json: unknown
   try {
@@ -83,6 +90,8 @@ export async function loadManagerKey(
   return isAddressEqual(privateKeyToAccount(key.privateKey).address, key.address) ? key : null
 }
 
+const recordOf = (key: ManagerKey) => JSON.stringify({ address: key.address, privateKey: key.privateKey })
+
 /** Keeps `key` as this browser's key for `wallet` on `chainId`, replacing any other. */
 export async function saveManagerKey(
   chainId: number,
@@ -90,10 +99,55 @@ export async function saveManagerKey(
   key: ManagerKey,
   storage: KeyStorage = indexedDbKeyStorage(),
 ): Promise<void> {
-  await storage.set(entryId(chainId, wallet), JSON.stringify({ address: key.address, privateKey: key.privateKey }))
+  await storage.set(entryId(chainId, wallet), recordOf(key))
 }
 
 /** Forgets this browser's key for `wallet` on `chainId`. */
 export async function deleteManagerKey(chainId: number, wallet: Address, storage: KeyStorage = indexedDbKeyStorage()): Promise<void> {
   await storage.delete(entryId(chainId, wallet))
+}
+
+/**
+ * Keeps a new key that is not a signer yet, beside the key in use. A recovery
+ * creates it before the wallet sends it its float (ADR 0045), so an
+ * interrupted recovery resumes with the same key and its float.
+ */
+export async function savePendingManagerKey(
+  chainId: number,
+  wallet: Address,
+  key: ManagerKey,
+  storage: KeyStorage = indexedDbKeyStorage(),
+): Promise<void> {
+  await storage.set(pendingId(chainId, wallet), recordOf(key))
+}
+
+/** The pending key for `wallet` on `chainId`, or null when none is kept or the record is unreadable. */
+export function loadPendingManagerKey(
+  chainId: number,
+  wallet: Address,
+  storage: KeyStorage = indexedDbKeyStorage(),
+): Promise<ManagerKey | null> {
+  return readKey(storage, pendingId(chainId, wallet))
+}
+
+/**
+ * Makes the pending `key` the key in use, once the DM counts it a signer, and
+ * empties the slot. `key` must be the pending one: a promotion never writes a
+ * key the recovery did not set aside.
+ */
+export async function promotePendingManagerKey(
+  chainId: number,
+  wallet: Address,
+  key: ManagerKey,
+  storage: KeyStorage = indexedDbKeyStorage(),
+): Promise<void> {
+  const pending = await loadPendingManagerKey(chainId, wallet, storage)
+  if (!pending || !isAddressEqual(pending.address, key.address)) throw new Error(`${key.address} is not the pending key`)
+  await saveManagerKey(chainId, wallet, pending, storage)
+  await clearPendingManagerKey(chainId, wallet, storage)
+}
+
+/** Forgets the pending key for `wallet` on `chainId`; the key in use stays. */
+export async function clearPendingManagerKey(chainId: number, wallet: Address, storage: KeyStorage = indexedDbKeyStorage()): Promise<void> {
+  await storage.delete(pendingId(chainId, wallet))
 }
