@@ -8,15 +8,18 @@
  * sends, waits and asserts. It mirrors `delegation-manager.fork.test.ts`.
  *
  *   cd apps/quest && bun --env-file=<path to apps/quest/.env> scripts/e2e-testnet.ts \
- *     --state=<file outside the repo> [--dry-run] [--deposit-quest=<term id> --deposit-entry=<term id>]
+ *     --state=<file outside the repo> [--dry-run] [--only=<step ids>]
+ *     [--own-vote=<quest>:<entry>] [--delegated=<quest>:<entry>[,<quest>:<entry>[,<quest>:<entry>]]]
  *
  * Needs INTUITION_PIN_API_KEY (the manager links' payloads are pinned). The
  * chain, vault and indexer come from the app's network config, the enforcer and
  * the predicate atoms from `deployments/13579.json`.
  *
  * Quests (user's rule, 2026-12-08): the run votes only on a real quest of the
- * collection, named by term id with `--deposit-quest` and the entry triple
- * voted on with `--deposit-entry`. Its delegation window is
+ * collection or on a test quest the user approved, named by term ids:
+ * `--own-vote` for the owners' own votes, `--delegated` for the delegated ones
+ * (one delegation votes once per quest: C's vote through B's relay of A's
+ * delegation needs another quest than B's, or it is refused `DelegationAlreadyUsed`). Its delegation window is
  * read as the enforcer reads it (admin-held `starts_on` / `ends_on`, start + 3
  * days .. end - 1 day). Own votes need no window (ADR 0033). Without a named
  * quest, or outside the window, every vote is an `eth_call` simulation of the
@@ -31,7 +34,7 @@
  *  1. setup of A..F with both popup savers (ADR 0056): the planned popups are the popups opened
  *  2. manager links published (wallet as creator), after the Quest publisher's pure checks;
  *     the indexer's reader makes each DM active
- *  3. A's own vote through its manager link
+ *  3. each party's own vote through its manager link
  *  4. A -> B delegation, B -> C relay (keys sign); the publisher's checks (the relay of an unpublished
  *     delegation is refused parent-missing); B and C vote; attribution
  *  5. B revokes its relay (C refused: CannotUseADisabledDelegation); B disables its manager link
@@ -104,6 +107,7 @@ import {
   checkManagerPublication,
   prepareAccountLinks,
   prepareManagerLinkPublication,
+  prepareManagerPublication,
   resolveDelegatesTo,
   signsForDelegator,
   type ManagerPublication,
@@ -128,8 +132,22 @@ const argv = process.argv.slice(2)
 const flag = (name: string) => argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3)
 const DRY = argv.includes('--dry-run')
 const STATE_FILE = flag('state')
-const DEPOSIT_QUEST = flag('deposit-quest')?.toLowerCase() as Hex | undefined // a 0x term id, checked below
-const DEPOSIT_ENTRY = flag('deposit-entry')?.toLowerCase() as Hex | undefined // a 0x term id, checked below
+const ONLY = flag('only')?.split(',')
+const TERM_ID = /^0x[0-9a-f]{64}$/
+/** `<quest term id>:<entry triple term id>` pairs, comma-separated. */
+function questPairs(name: string): Array<{ id: Hex; entry: Hex }> {
+  const value = flag(name)
+  if (!value) return []
+  return value.split(',').map((pair) => {
+    const [id, entry] = pair.toLowerCase().split(':')
+    if (!TERM_ID.test(id ?? '') || !TERM_ID.test(entry ?? '')) throw new Error(`--${name} takes <quest term id>:<entry term id> pairs`)
+    return { id: id as Hex, entry: entry as Hex } // both checked as 32-byte hex above
+  })
+}
+/** Where the owners' own votes are cast (one per party), when named. */
+const OWN_VOTE = questPairs('own-vote')[0]
+/** Where delegated votes are cast: 1st B's and F's votes, 2nd C's relayed vote, 3rd B v2's after the follow (the last one repeats). */
+const DELEGATED = questPairs('delegated')
 
 const NETWORK = INTUITION_NETWORKS.testnet
 const CHAIN: Chain = NETWORK.chain
@@ -162,9 +180,6 @@ const SIMULATION_QUEST = {
 } as const satisfies { id: Hex; entry: Hex }
 
 if (!DRY && !STATE_FILE) throw new Error('--state=<file> is required for a live run: it keeps the throwaway browser keys, outside the repo')
-const TERM_ID = /^0x[0-9a-f]{64}$/
-if (!!DEPOSIT_QUEST !== !!DEPOSIT_ENTRY) throw new Error('--deposit-quest and --deposit-entry go together')
-if (DEPOSIT_QUEST && !(TERM_ID.test(DEPOSIT_QUEST) && TERM_ID.test(DEPOSIT_ENTRY ?? ''))) throw new Error('--deposit-quest and --deposit-entry take term ids')
 
 // ------------------------------------------------------------------ results and state
 
@@ -219,6 +234,12 @@ async function step(id: string, title: string, body: () => Promise<void>): Promi
   results.push(current)
   log(`\n== ${id}. ${title}${DRY ? ' (dry run)' : ''}`)
   const earlier = state.done[id]
+  if (ONLY && !ONLY.includes(id)) {
+    if (earlier) Object.assign(current, earlier)
+    else current.status = 'skipped'
+    log('   not selected (--only)')
+    return
+  }
   if (!DRY && earlier?.status === 'pass') {
     Object.assign(current, earlier, { notes: [...earlier.notes, 'done in an earlier run'] })
     log('   already done (state file)')
@@ -473,12 +494,13 @@ const now = async () => (await client.getBlock()).timestamp
 const iso = (s: bigint) => new Date(Number(s) * 1000).toISOString().replace('.000Z', 'Z')
 
 let simQuest: Quest
-let depositQuest: Quest | null = null
+let ownQuest: Quest | null = null
+let delegatedQuests: Quest[] = []
 let curveId: bigint
 let minDeposit: bigint
 
-/** The quest the run deposits on, or null when votes are simulated only. */
-const voteQuest = (): Quest => depositQuest ?? simQuest
+/** The `i`th quest of `--delegated` (the last one repeats), null when none is named: votes are then simulated. */
+const delegatedQuest = (i: number): Quest | null => delegatedQuests[Math.min(i, delegatedQuests.length - 1)] ?? null
 const shares = (who: Address, term: Hex) =>
   client.readContract({ address: config.multivault, abi: multivaultV2Abi, functionName: 'getShares', args: [who, term, curveId] })
 
@@ -496,12 +518,12 @@ const forcedCall = (owner: Address, chain: SignedDelegation[], q: Quest, assets:
  * for deposits and its window is open, else simulated and reported blocked
  * with the enforcer's reason. Returns the transaction hash when cast.
  */
-async function delegatedVote(delegate: PartyName, owner: PartyName, chain: SignedDelegation[], what: string): Promise<Hex> {
-  const q = voteQuest()
+async function delegatedVote(delegate: PartyName, owner: PartyName, chain: SignedDelegation[], what: string, named: Quest | null): Promise<Hex> {
+  const q = named ?? simQuest
   const ownerWallet = party(owner).wallet
   const assets = minDeposit
   const status = windowStatus(q.window, await now())
-  if (!depositQuest || status !== 'open') {
+  if (!named || status !== 'open') {
     const simulated = await simulateRedemption(client, forcedCall(ownerWallet, chain, q, assets))
     const reason = simulated.ok ? 'ok' : simulated.reason
     note(`${what}: simulated on ${q.id}: ${reason}`)
@@ -510,9 +532,10 @@ async function delegatedVote(delegate: PartyName, owner: PartyName, chain: Signe
       blocked(`${what} needs an open delegation window: ${q.id} delegates ${iso(q.window.opensAt)} .. ${iso(q.window.closesAt)}`)
     }
     assert(`${what}: the redemption simulates`, simulated.ok, reason)
-    blocked(`${what}: no quest named for deposits (--deposit-quest)`)
+    blocked(`${what}: no quest named for delegated deposits (--delegated)`)
   }
   const before = await shares(ownerWallet, q.entry)
+  const delegateBefore = await shares(party(delegate).wallet, q.entry)
   const plan = await planDelegateVote(client, {
     config,
     wallet: party(delegate).wallet,
@@ -529,7 +552,8 @@ async function delegatedVote(delegate: PartyName, owner: PartyName, chain: Signe
   const key = await keyFor(delegate)
   const hash = expectOk(await redeemThroughManager(client, { chainId: CHAIN_ID, call: plan.call, key: keyAccount(key), submitter: keyOf(key, what) }), what)
   assert(`${what}: shares on ${owner}'s wallet`, (await shares(ownerWallet, q.entry)) > before)
-  assert(`${what}: none on ${delegate}'s wallet`, (await shares(party(delegate).wallet, q.entry)) === 0n)
+  // the delegate may hold its own position on the entry: the vote leaves it as it was
+  assert(`${what}: ${delegate}'s wallet unchanged`, (await shares(party(delegate).wallet, q.entry)) === delegateBefore)
   return hash
 }
 
@@ -644,6 +668,14 @@ async function publishLink(p: PartyName): Promise<void> {
   note(`${p}: triple ${plan.tripleId}`)
 }
 
+/** The signer's wallet publishes its delegation or relay as `(L, delegates to, to)` (ADR 0041), as it does when the Quest publisher is unavailable. */
+async function publishClaim(p: PartyName, publication: ManagerPublication): Promise<void> {
+  const plan = await prepareManagerPublication({ client, pin, multivault: config.multivault, predicateId: published.predicateId, publication })
+  if (plan.kind !== 'ready') throw new Error(`${p}: ${plan.reason}`)
+  for (const [i, call] of plan.calls.entries()) await sendFromWallet(wallets[p], call, `${p}: publish ${publication.kind} (${plan.parts[i].kind})`)
+  note(`${p}: ${publication.kind} triple ${plan.tripleId}`)
+}
+
 // ------------------------------------------------------------------ run
 
 async function main(): Promise<void> {
@@ -653,9 +685,10 @@ async function main(): Promise<void> {
   ;({ minDeposit } = await client.readContract({ address: config.multivault, abi: multivaultV2Abi, functionName: 'getGeneralConfig' }))
   simQuest = await readQuest(SIMULATION_QUEST.id, SIMULATION_QUEST.entry)
   log(`simulation quest ${simQuest.id}: delegates ${iso(simQuest.window.opensAt)} .. ${iso(simQuest.window.closesAt)} (${windowStatus(simQuest.window, await now())})`)
-  if (DEPOSIT_QUEST && DEPOSIT_ENTRY) {
-    depositQuest = await readQuest(DEPOSIT_QUEST, DEPOSIT_ENTRY)
-    log(`deposit quest ${depositQuest.id}: delegates ${iso(depositQuest.window.opensAt)} .. ${iso(depositQuest.window.closesAt)} (${windowStatus(depositQuest.window, await now())})`)
+  if (OWN_VOTE) ownQuest = await readQuest(OWN_VOTE.id, OWN_VOTE.entry)
+  delegatedQuests = await Promise.all(DELEGATED.map((q) => readQuest(q.id, q.entry)))
+  for (const q of [ownQuest, ...delegatedQuests]) {
+    if (q) log(`quest ${q.id} entry ${q.entry}: delegates ${iso(q.window.opensAt)} .. ${iso(q.window.closesAt)} (${windowStatus(q.window, await now())})`)
   }
   const startBlock = await client.getBlockNumber()
 
@@ -666,75 +699,108 @@ async function main(): Promise<void> {
     await step(`2${p}`, `${p}'s manager link published, its DM active`, () => publishLink(p))
   }
 
-  await step('3', 'A’s own vote through its manager link (no window, ADR 0033)', async () => {
-    const a = party('A')
-    const q = voteQuest()
-    const plan = await planOwnVote(
-      { config, client, links, storage: keys },
-      { wallet: a.wallet, questId: q.id, entryOf: q.entryOf, slippageBps: SLIPPAGE_BPS, entries: [{ termId: q.entry, side: 'for', amount: minDeposit }] },
-    )
-    assert('the own vote goes through the DM', plan.kind === 'manager', plan.kind === 'wallet' ? plan.reason : plan.kind)
-    if (plan.kind !== 'manager') return
-    const simulated = await simulateRedemption(client, plan.call)
-    assert('the DM’s redemption simulates', simulated.ok, simulated.ok ? '' : simulated.reason)
-    if (!depositQuest) blocked(`no real quest named for deposits: the own vote was simulated on ${q.id}, not cast`)
-    const before = await shares(a.wallet, q.entry)
-    const budget = await client.getBalance({ address: a.votingAccount })
-    const key = await keyFor('A')
-    const hash = expectOk(await castOwnVote(client, { chainId: CHAIN_ID, plan, submitter: keyOf(key, 'A: own vote') }), 'A’s own vote')
-    assert('shares on A’s wallet', (await shares(a.wallet, q.entry)) > before)
-    assert('paid by A’s voting account', (await client.getBalance({ address: a.votingAccount })) === budget - minDeposit)
-    const cast = signalCast(
-      { deposit: { sender_id: a.votingAccount, receiver_id: a.wallet, receiver: null } },
-      (await readRedemptions(client, [hash]))[hash.toLowerCase()],
-      await deriveManagers(CHAIN_ID, [a.wallet]),
-    )
-    assert('signalCast reads it as own', cast.kind === 'own', cast.kind)
-  })
+  for (const p of Object.keys(PARTIES) as PartyName[]) {
+    await step(`3${p}`, `${p}’s own vote through its manager link (no window, ADR 0033)`, async () => {
+      const o = party(p)
+      const q = ownQuest ?? simQuest
+      const plan = await planOwnVote(
+        { config, client, links, storage: keys },
+        { wallet: o.wallet, questId: q.id, entryOf: q.entryOf, slippageBps: SLIPPAGE_BPS, entries: [{ termId: q.entry, side: 'for', amount: minDeposit }] },
+      )
+      // `blocked` is the counter-stake check: the wallet holds the other side (or the line is below the minimum)
+      assert('the own vote goes through the DM', plan.kind === 'manager', plan.kind === 'blocked' ? json(plan.blocked) : plan.kind === 'wallet' ? plan.reason : plan.kind)
+      if (plan.kind !== 'manager') return
+      const simulated = await simulateRedemption(client, plan.call)
+      assert('the DM’s redemption simulates', simulated.ok, simulated.ok ? '' : simulated.reason)
+      if (!ownQuest) blocked(`no quest named for own votes (--own-vote): simulated on ${q.id}, not cast`)
+      const before = await shares(o.wallet, q.entry)
+      const budget = await client.getBalance({ address: o.votingAccount })
+      const key = await keyFor(p)
+      const hash = expectOk(await castOwnVote(client, { chainId: CHAIN_ID, plan, submitter: keyOf(key, `${p}: own vote`) }), `${p}’s own vote`)
+      assert(`shares on ${p}’s wallet`, (await shares(o.wallet, q.entry)) > before)
+      assert(`paid by ${p}’s voting account`, (await client.getBalance({ address: o.votingAccount })) === budget - minDeposit)
+      assert(`none on ${p}’s voting account`, (await shares(o.votingAccount, q.entry)) === 0n)
+      const cast = signalCast(
+        { deposit: { sender_id: o.votingAccount, receiver_id: o.wallet, receiver: null } },
+        (await readRedemptions(client, [hash]))[hash.toLowerCase()],
+        await deriveManagers(CHAIN_ID, (Object.keys(PARTIES) as PartyName[]).map((x) => wallets[x].account.address)),
+      )
+      assert('signalCast reads it as own', cast.kind === 'own', json(cast))
+    })
+  }
 
-  await step('4a', 'A delegates to B, B relays to C; the publisher’s checks pass', async () => {
+  await step('4a', 'A delegates to B, B relays to C; both published, the publisher’s checks pass', async () => {
     const [a, b, c] = [party('A'), party('B'), party('C')]
     const [ka, kb] = [await keyFor('A'), await keyFor('B')]
-    const aToB =
-      state.delegations.aToB ??
-      (await signDelegationWithKey(
+    // a pair revoked by an earlier run's steps 5 and 7 is replaced by a fresh one to B's active DM
+    const stale = state.delegations.aToB && (await isDisabled(client, getDelegationHashOffchain(state.delegations.aToB)))
+    if (!state.delegations.aToB || stale) {
+      const aToB = await signDelegationWithKey(
         ka,
         buildDelegation({ config, managerLink: a.link, delegateManager: b.manager, delegateLink: await delegateLink('B'), domainId: config.collectionId, capPerQuest: DELEGATION_CAP }),
         CHAIN_ID,
-      ))
-    const bToC =
-      state.delegations.bToC ??
-      (await signDelegationWithKey(
+      )
+      const bToC = await signDelegationWithKey(
         kb,
         buildRelay({ config, parent: aToB, carrierManager: b.manager, nextManager: c.manager, delegateLink: await delegateLink('C'), capPerQuest: RELAY_CAP }),
         CHAIN_ID,
-      ))
-    state.delegations.aToB = aToB
-    state.delegations.bToC = bToC
-    save()
+      )
+      delete state.delegations.aToBPublished
+      delete state.delegations.bToCPublished
+      state.delegations.aToB = aToB
+      state.delegations.bToC = bToC
+      save()
+    }
+    const [aToB, bToC] = [delegation('aToB'), delegation('bToC')]
     const toB: ManagerPublication = { chainId: CHAIN_ID, kind: 'delegation', from: a.wallet, to: b.wallet, delegation: aToB }
+    const toC: ManagerPublication = { chainId: CHAIN_ID, kind: 'relay', from: b.wallet, to: c.wallet, delegation: bToC }
+    assert('A’s key signs for A’s DM', await signsForDelegator(client, toB, keyAccount(ka).address))
+    assert('B’s key signs for B’s DM', await signsForDelegator(client, toC, keyAccount(kb).address))
     const toBVerdict = await checkPublicationThroughManager(published, toB)
     assert('the delegation passes the publisher’s checks', toBVerdict.ok, toBVerdict.ok ? '' : json(toBVerdict.fault))
-    assert('A’s key signs for A’s DM', await signsForDelegator(client, toB, keyAccount(ka).address))
-    // the run publishes no delegation: the publisher refuses a relay whose parent is not on the graph
-    const toC: ManagerPublication = { chainId: CHAIN_ID, kind: 'relay', from: b.wallet, to: c.wallet, delegation: bToC }
-    const toCVerdict = await checkPublicationThroughManager(published, toC)
-    assert('the relay of an unpublished delegation: parent-missing', !toCVerdict.ok && toCVerdict.fault.kind === 'parent-missing', json(toCVerdict))
-    assert('B’s key signs for B’s DM', await signsForDelegator(client, toC, keyAccount(kb).address))
+    if (!state.delegations.aToBPublished) {
+      const early = await checkPublicationThroughManager(published, toC)
+      assert('the relay of an unpublished delegation: parent-missing', !early.ok && early.fault.kind === 'parent-missing', json(early))
+      await publishClaim('A', toB)
+      state.delegations.aToBPublished = aToB
+      save()
+    }
+    const toCVerdict = await waitUntil('the published delegation on the indexer', async () => {
+      const v = await checkPublicationThroughManager(published, toC)
+      return v.ok ? v : null
+    })
+    assert('the relay passes the publisher’s checks once its parent is published', toCVerdict.ok)
+    if (!state.delegations.bToCPublished) {
+      await publishClaim('B', toC)
+      state.delegations.bToCPublished = bToC
+      save()
+    }
   })
 
   await step('4b', 'B votes A’s voice; C votes it through B’s relay; the resolution credits B and C', async () => {
     const [aToB, bToC, aLink] = [delegation('aToB'), delegation('bToC'), party('A').link]
-    const bHash = await delegatedVote('B', 'A', [aToB, aLink], 'B votes A (2 links)')
+    const [q1, q2] = [delegatedQuest(0), delegatedQuest(1)]
+    const bHash = await delegatedVote('B', 'A', [aToB, aLink], 'B votes A (2 links)', q1)
     const cast = signalCast(
       { deposit: { sender_id: party('A').votingAccount, receiver_id: party('A').wallet, receiver: null } },
       (await readRedemptions(client, [bHash]))[bHash.toLowerCase()],
       await deriveManagers(CHAIN_ID, (Object.keys(PARTIES) as PartyName[]).map((p) => wallets[p].account.address)),
     )
     assert('signalCast credits B', cast.kind === 'delegated' && !!cast.delegate && isAddressEqual(cast.delegate, party('B').wallet), json(cast))
-    await delegatedVote('C', 'A', [bToC, aToB, aLink], 'C votes A through B’s relay (3 links)')
-    const casts = await castsOn(voteQuest(), 'A', startBlock)
-    assert('matchDelegatedCasts credits B and C', casts.length === 2, json(casts.map((x) => x.delegate)))
+    if (q1 && q2 && q1.id === q2.id) {
+      // one delegation votes once per quest, whoever redeems it below (spec ADR 0004)
+      const again = await simulateRedemption(client, forcedCall(party('A').wallet, [bToC, aToB, aLink], q2, minDeposit))
+      assert('C through B’s relay on the same quest: DelegationAlreadyUsed', !again.ok && again.reason.startsWith('DelegationAlreadyUsed'), again.ok ? 'ok' : again.reason)
+    } else {
+      await delegatedVote('C', 'A', [bToC, aToB, aLink], 'C votes A through B’s relay (3 links)', q2)
+    }
+    if (!q1 || !q2) return
+    const onQ1 = await castsOn(q1, 'A', startBlock)
+    assert('matchDelegatedCasts credits B on the first quest', onQ1.some((x) => isAddressEqual(x.delegate, party('B').wallet)), json(onQ1))
+    if (q1.id !== q2.id) {
+      const onQ2 = await castsOn(q2, 'A', startBlock)
+      assert('matchDelegatedCasts credits C on the second quest', onQ2.some((x) => isAddressEqual(x.delegate, party('C').wallet)), json(onQ2))
+    }
   })
 
   await step('5', 'B revokes its relay, then disables its manager link', async () => {
@@ -748,7 +814,7 @@ async function main(): Promise<void> {
       )
     }
     assert('the relay is disabled on the DelegationManager', await isDisabled(client, getDelegationHashOffchain(bToC)))
-    const cTry = await simulateRedemption(client, forcedCall(a.wallet, [bToC, aToB, a.link], voteQuest(), minDeposit))
+    const cTry = await simulateRedemption(client, forcedCall(a.wallet, [bToC, aToB, a.link], delegatedQuest(0) ?? simQuest, minDeposit))
     assert('C’s vote through it: CannotUseADisabledDelegation', !cTry.ok && cTry.reason === 'CannotUseADisabledDelegation', cTry.ok ? 'ok' : cTry.reason)
 
     if (!(await isDisabled(client, getDelegationHashOffchain(b.link)))) {
@@ -759,7 +825,7 @@ async function main(): Promise<void> {
     }
     const active = await activeManager({ config, client, links }, b.wallet)
     assert('B’s active manager falls back to the default', active.kind === 'default', active.kind)
-    const bTry = await simulateRedemption(client, forcedCall(a.wallet, [aToB, a.link], voteQuest(), minDeposit))
+    const bTry = await simulateRedemption(client, forcedCall(a.wallet, [aToB, a.link], delegatedQuest(0) ?? simQuest, minDeposit))
     const expected = `DelegateLinkDisabled(${await delegateLink('B')})`
     assert('B’s vote of A: DelegateLinkDisabled', !bTry.ok && bTry.reason === expected, bTry.ok ? 'ok' : bTry.reason)
   })
@@ -796,9 +862,11 @@ async function main(): Promise<void> {
     }
     const otherKey = getAddress(state.keys[`other:${d.wallet}`])
 
-    const oldKey = (await loadManagerKey(CHAIN_ID, d.wallet, keys))?.address ?? (state.keys[`lost:${d.wallet}`] ? getAddress(state.keys[`lost:${d.wallet}`]) : null)
+    const done = !!state.delegations.dToEResigned
+    const lost = state.keys[`lost:${d.wallet}`]
+    const oldKey = lost ? getAddress(lost) : ((await loadManagerKey(CHAIN_ID, d.wallet, keys))?.address ?? null)
     if (!oldKey) throw new Error('No key of D to lose')
-    if ((await detectRecovery(recoveryCtx, d.wallet)).kind === 'healthy' && !(await loadPendingManagerKey(CHAIN_ID, d.wallet, keys))) {
+    if (!done && (await detectRecovery(recoveryCtx, d.wallet)).kind === 'healthy' && !(await loadPendingManagerKey(CHAIN_ID, d.wallet, keys))) {
       state.keys[`lost:${d.wallet}`] = oldKey
       await deleteManagerKey(CHAIN_ID, d.wallet, keys) // the browser storage is cleared
     }
@@ -823,18 +891,21 @@ async function main(): Promise<void> {
     assert('the lost and other keys are no longer signers', after.every((k) => !isAddressEqual(k.address, oldKey) && !isAddressEqual(k.address, otherKey)))
     assert('the new key is this device’s', after.some((k) => k.thisDevice && isAddressEqual(k.address, newKey.address)))
 
-    const q = voteQuest()
+    const q = delegatedQuest(0) ?? simQuest
     const refused = await simulateRedemption(client, forcedCall(d.wallet, [eToF, dToE, d.link], q, minDeposit))
     assert('F’s vote under the old signature: InvalidERC1271Signature', !refused.ok && refused.reason === 'InvalidERC1271Signature', refused.ok ? 'ok' : refused.reason)
 
-    const plan = await planResign({ config, client }, { manager: d.manager, signed: [dToE] })
-    assert('nothing skipped in the re-sign plan', plan.skipped.length === 0, json(plan.skipped))
-    const [resigned] = await runResign(newKey, CHAIN_ID, plan)
+    let resigned = state.delegations.dToEResigned
+    if (!resigned) {
+      const plan = await planResign({ config, client }, { manager: d.manager, signed: [dToE] })
+      assert('nothing skipped in the re-sign plan', plan.skipped.length === 0, json(plan.skipped))
+      ;[resigned] = await runResign(newKey, CHAIN_ID, plan)
+    }
     assert('the re-signed delegation keeps its hash', getDelegationHashOffchain(resigned) === getDelegationHashOffchain(dToE))
     assert('with a new signature', resigned.signature !== dToE.signature)
     state.delegations.dToEResigned = resigned
     save()
-    await delegatedVote('F', 'D', [eToF, resigned, d.link], 'F votes D through E’s relay below the re-signed delegation')
+    await delegatedVote('F', 'D', [eToF, resigned, d.link], 'F votes D through E’s relay below the re-signed delegation', delegatedQuest(0))
   })
 
   await step('7', 'B moves to DM v2 (initCode deploy); A follows: revoked, re-signed to v2, which votes', async () => {
@@ -861,7 +932,7 @@ async function main(): Promise<void> {
     const active = await activeManager({ config, client, links }, b.wallet)
     assert('B’s active manager is v2', active.kind === 'linked' && active.manager.version === 2, active.kind)
 
-    const aToB = delegation('aToB')
+    const aToB = state.delegations.aToBFollowed ?? delegation('aToB')
     const ctx = { config, client, links, managerLink: a.link }
     let followed = state.delegations.aToBv2
     if (!followed) {
@@ -871,11 +942,12 @@ async function main(): Promise<void> {
       if (outcome.kind !== 'followed') throw new Error(`Follow did not run: ${json(outcome)}`)
       followed = outcome.signed
       state.delegations.aToBv2 = followed
+      state.delegations.aToBFollowed = aToB
       save()
     }
     assert('the old delegation is disabled', await isDisabled(client, getDelegationHashOffchain(aToB)))
     assert('the new one names B’s DM v2', isAddressEqual(followed.delegate, v2.address))
-    await delegatedVote('B', 'A', [followed, a.link], 'B v2 votes A (followed delegation)')
+    await delegatedVote('B', 'A', [followed, a.link], 'B v2 votes A (followed delegation)', delegatedQuest(2))
   })
 }
 

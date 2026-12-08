@@ -806,9 +806,9 @@ collection's quests on 13579 (indexer, by the manifest's `best of` and collectio
 test quests of ours (E2E, Y, Z), two by Jérémy's `0x868f…Daf0`, "Give actionable feedback"
 `0x1c60…18f8` (delegation window closed 2026-12-07 23:59:59 UTC) and "Implement a feedback"
 `0xc69e…4538` (window 2026-12-12 00:00:00 .. 2026-12-14 23:59:59 UTC), and four unscheduled
-proposals with no entry. No real quest has an open window, and the two with entries were named
-as excluded, so every vote was an `eth_call` simulation of the DM's redemption on
-`0xc69e…4538`, entry `0x9fa5…c2de`: nothing was deposited.
+proposals with no entry. No real quest has an open window. In the first run below every vote was an
+`eth_call` simulation of the DM's redemption on `0xc69e…4538`, entry `0x9fa5…c2de`: nothing was
+deposited. The second run casts what the user then approved (see "Second run").
 
 | Step | Outcome on 13579 | Transactions (gas) |
 | --- | --- | --- |
@@ -821,8 +821,29 @@ as excluded, so every vote was an `eth_call` simulation of the DM's redemption o
 | 6 D loses its key | pass up to the vote: other device's key added, key store cleared, `detectRecovery` no-key, `listManagerKeys` lists both, new key floated, replaceSigner + removeSigner in one wallet-signed op, healthy, old and other keys gone; F's vote under the old signature `InvalidERC1271Signature`; `runResign` keeps the hash with a new signature. F's vote below it: blocked, `OutsideDelegationWindow` (the signature check passed) | addSigner `0x0591561e…16e719` (125,026); float `0xdedd9d07…179918`; recovery `0x08918407…86b8e6` (124,677) |
 | 7 B moves to DM v2, A follows | pass up to the vote: v2 `0x4E78…B89A` deployed by the `addSigner` op's initCode, v2 link published, `activeManager` = v2; `planFollow` follows, `runFollow` revokes A→B v1 and re-signs to v2. B v2's vote: blocked, `OutsideDelegationWindow` | initCode + addSigner `0x22517f37…af3428` (370,164); v2 link atoms `0xda28e135…c049e1bfd4`, triple `0xb46d7f20…b53446`; follow revoke `0xbf138a2e…832f7e` (120,865) |
 
-12 steps pass, 1 failed on the script's own assertion (fixed), 5 blocked by the delegation
-window. Not yet shown on the real chain: a cast own vote, the delegated and relayed votes, the
-resolution's attribution of them, and a relay voting below a re-signed delegation; they need a
-real quest with an open window (next: "Implement a feedback", from 2026-12-12 00:00:00 UTC) and
-the user's go to deposit on it (`--deposit-quest` and `--deposit-entry`). Step 4 stays open.
+First run: 12 steps pass, 1 failed on the script's own assertion (fixed), 5 blocked by the
+delegation window.
+
+### Second run (2026-12-08, user-approved deposits)
+
+The user approved own votes by wallets 3 to 8 on "Implement a feedback" (`0xc69e…4538`, a real
+quest of Jérémy's; own votes need no window, ADR 0033), and the delegated scenario on our test
+quests, whose windows are open until 2026-12-10 23:59:59 UTC: B's and F's votes on Y
+(`0xa825…66d3`, entry A `0xb7f1…95e9`), C's relayed vote on Z (`0x4824…38c8`, entry A
+`0x04d8…f165`; one delegation votes once per quest, so C's vote through B's relay of A's
+delegation needs another quest than B's), B v2's vote on E2E then Y. Before each deposit the
+planners checked counter stakes; no party held the AGAINST side of any entry voted on (indexer
+and `getShares`). One vote of `minDeposit` (0.001 tTRUST) each.
+
+| Step | Outcome on 13579 | Transactions (gas) |
+| --- | --- | --- |
+| 3A-3F Own votes through the DM, FOR on IMPL entry `0x9fa5…c2de` | pass 6/6: `planOwnVote` = manager, simulated, cast by the key; shares on the wallet, the VA's balance down by exactly the vote, none on the VA, `signalCast` = own | A `0xbeab214e641fba186cd0d2d72194256c2e47e27ece96993cfb0bb14de365a240` (378,010); B `0x1d65f158bcaa7a5c44bd4e67fe6e22ff4f9b6f1c68f32db380f18972cfe16963` (378,046); C `0xbdea39ea431385b84270bff7cd373bfdd16810d134df456fbef6f5c1f0db60f6` (378,034); D `0xdb2ce23169138a4d9f9ffc081c893b85daf826a2826b85ae20a1592658a394b1` (378,046); E `0xb46c3a0f7863406d235a6115bd2ec475f4e2ef4b6b6de6e7b22a04233daaa348` (377,986); F `0x95b3376f0ae2697d1241f8882990d17ea503588055e3c271a2c6d3d44016790c` (378,046) |
+| 4a A→B delegation (to B's DM v2, the first pair being revoked), B→C relay, both published by their signer's wallet under `delegates to` | pass: delegation passes the publisher's checks; the relay is refused `parent-missing` until its parent is on the graph, then passes | A's delegation atoms `0x0b5a0444…15f474`, triple `0xaffe288b…83d1c0c` (triple id `0x9796…6656`); B's relay atoms `0x2521957a…0090b7`, triple `0x38d7c669…259838` (triple id `0x62d7…aef2`) |
+| 4b B votes A's voice on Y; C votes it through B's relay on Z; attribution | pass: shares on A's wallet, none on the delegate's; `signalCast` credits B; `matchDelegatedCasts` credits B on Y and C on Z | B `0x98f6815909fd8d4201bc63bcd369a9794e6b5b022ddcb183c36b9125a79fc7a5` (563,356, 2 links); C `0x31373ccca419e43e490435e81a08cc562bbc268edb92aae58ce8aa39297fcfbd` (725,041, 3 links) |
+| 6 F votes D through E's relay below the re-signed delegation, on Y | pass: the relay still holds after the key replacement; shares on D's wallet | `0x5147ca9385cdffa6d22111bc7cfcf556b9f0061edc257dc43c1ccbc00240b1e5` (725,053) |
+| 7 B v2 votes A through the followed delegation | the vote landed on E2E (`0x22a42eea5304ceb18c67328aa2a0ca6baa974480bd3f367edeb7bd3546acfa4b`, 563,344, A's shares 9,840,600,000,000,000 → 10,830,600,000,000,000) but the script asserted B held none on the entry, and B holds its own E2E position from the stress test (unchanged by the vote, read at the blocks before and after). The assertion now checks the delegate's shares are unchanged; re-run on Y: pass | `0xa150c087f29fd09e419ca5bd7111b310ad5b89c305bf7fed6ce848f5570250e3` (563,356) |
+
+With the first run's steps 1, 2 and 5 and the second run's 3, 4a, 4b, 6 and 7, every step of the
+scenario passes on 13579. The same delegated scenario replays on "Implement a feedback" when its
+window opens (2026-12-12 00:00:00 UTC) with `--delegated`; on a single quest C's relayed vote is
+then expected to be refused `DelegationAlreadyUsed`, which the script asserts.
