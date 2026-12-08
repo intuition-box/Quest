@@ -30,7 +30,8 @@ contract QuestVoteEnforcer is CaveatEnforcer, Ownable2Step {
 
     /// @notice Signed caveat terms, `abi.encode(wallet, domainId, capPerQuest)`.
     /// @param wallet The owner's wallet: the only receiver allowed; a redeemer equal to it is the owner.
-    /// @param domainId The domain atom: the collection (every quest) or one quest (spec ADR 0004).
+    /// @param domainId The domain atom: the collection (depth 0, every quest) or one quest (depth 1,
+    ///        that quest only) (spec ADRs 0004, 0031).
     /// @param capPerQuest The most TRUST, in wei, one delegated execution may deposit on a quest.
     struct Terms {
         address wallet;
@@ -106,7 +107,7 @@ contract QuestVoteEnforcer is CaveatEnforcer, Ownable2Step {
     error NotAQuestEntry(bytes32 termId, bytes32 entryId, bytes32 questId);
     /// @notice `(quest, best of, collection)` does not exist (spec ADR 0008).
     error QuestNotInCollection(bytes32 questId);
-    /// @notice The quest is not the domain and `(quest, best of, domain)` does not exist.
+    /// @notice The domain is neither the collection (depth 0) nor the quest voted on (depth 1).
     error QuestNotInDomain(bytes32 questId, bytes32 domainId);
     /// @notice A delegated execution calls `redeem` or `redeemBatch` (spec ADR 0004).
     error DelegateCannotRedeem(address redeemer, address wallet);
@@ -406,16 +407,15 @@ contract QuestVoteEnforcer is CaveatEnforcer, Ownable2Step {
     }
 
     /// @dev Check 3: `(quest, best of, collection)` exists (spec ADR 0008), and the quest is the
-    ///      domain or `(quest, best of, domain)` exists (spec ADR 0004). A collection domain needs
-    ///      no second read.
+    ///      domain (depth 1) or the domain is the collection (depth 0). No other domain passes, even
+    ///      when `(quest, best of, domain)` exists: anyone can create that triple, so it would let a
+    ///      quest-scoped delegation vote on any quest (spec ADR 0031). Deeper domains wait for an
+    ///      attested path.
     function _validateDomain(bytes32 _questId, bytes32 _domainId) private view {
         if (!MULTI_VAULT.isTermCreated(MULTI_VAULT.calculateTripleId(_questId, BEST_OF_ID, COLLECTION_ID))) {
             revert QuestNotInCollection(_questId);
         }
-        if (_domainId == _questId || _domainId == COLLECTION_ID) return;
-        if (!MULTI_VAULT.isTermCreated(MULTI_VAULT.calculateTripleId(_questId, BEST_OF_ID, _domainId))) {
-            revert QuestNotInDomain(_questId, _domainId);
-        }
+        if (_domainId != COLLECTION_ID && _domainId != _questId) revert QuestNotInDomain(_questId, _domainId);
     }
 
     /// @dev Check 5b: both schedule triples count, and `start + DELEGATE_OPENS <= now <=

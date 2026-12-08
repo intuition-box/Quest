@@ -141,14 +141,14 @@ const rootOf = (chain: readonly Delegation[]) => chain[chain.length - 1]
 /** Every link's hash, leaf to root, lowercased. */
 const hashesOf = (chain: readonly Delegation[]) => chain.map((link) => getDelegationHashOffchain(link).toLowerCase() as Hex) // lowercasing keeps hex
 
-/** Whether `questId` is in the link's domain: the collection, the quest itself, or `(quest, best of, domain)` exists. */
-async function inDomain(client: Reads, config: QuestVoteEnforcerConfig, questId: Hex, link: Delegation): Promise<boolean> {
+/**
+ * Whether `questId` is in the link's domain: the collection (depth 0) or the
+ * quest itself (depth 1). No other domain passes, as in the enforcer: anyone
+ * can create `(quest, best of, domain)` (spec ADR 0031).
+ */
+function inDomain(config: QuestVoteEnforcerConfig, questId: Hex, link: Delegation): boolean {
   const domainId = delegationTerms(link, config)?.domainId.toLowerCase()
-  if (!domainId) return false
-  if (domainId === config.collectionId.toLowerCase() || domainId === questId.toLowerCase()) return true
-  const vault = { address: config.multivault, abi: multivaultV2Abi } as const
-  const tripleId = await client.readContract({ ...vault, functionName: 'calculateTripleId', args: [questId, config.bestOfId, domainId as Hex] }) // lowercased term id
-  return client.readContract({ ...vault, functionName: 'isTermCreated', args: [tripleId] })
+  return domainId === config.collectionId.toLowerCase() || domainId === questId.toLowerCase()
 }
 
 type Side = { entryId: Hex; holds: CounterStake['holds']; opposite: Hex }
@@ -206,14 +206,13 @@ async function chainState(
 ): Promise<PlainReason | null> {
   const { config, questId, now } = input
   const hashes = hashesOf(chain)
-  const [disabled, used, domains] = await Promise.all([
+  const [disabled, used] = await Promise.all([
     Promise.all(
       hashes.map((hash) =>
         client.readContract({ address: FRAMEWORK.delegationManager, abi: managerAbi, functionName: 'disabledDelegations', args: [hash] }),
       ),
     ),
     readUsedFlags(client, { config, questId, hashes }),
-    Promise.all(chain.map((link) => inDomain(client, config, questId, link))),
   ])
   if (disabled.some(Boolean)) return 'revoked'
   // TimestampEnforcer: valid while after < now < before (delegation-framework v1.3.0)
@@ -227,7 +226,7 @@ async function chainState(
   }
   if (chain.some(expired)) return 'expired'
   if (chain.some(early)) return 'not-yet-valid'
-  if (domains.some((ok) => !ok)) return 'out-of-domain'
+  if (!chain.every((link) => inDomain(config, questId, link))) return 'out-of-domain'
   if (hashes.some((hash) => used[hash])) return 'used'
   return null
 }

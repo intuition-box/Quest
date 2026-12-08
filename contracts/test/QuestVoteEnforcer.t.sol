@@ -625,7 +625,10 @@ contract QuestVoteEnforcerTest is Test {
         _hook(_termsWith(quest, CAP), _ownerArgs(quest, entryA), _deposit(wallet, tripleA, STAKE), wallet);
     }
 
-    function test_Owner_DomainHoldingTheQuestPasses() public {
+    /// Depth 2 and below are not open yet (ADR 0031): a domain other than the collection or the
+    /// quest is refused even when `(quest, best of, domain)` exists.
+    function test_RevertWhen_DomainIsATopicHoldingTheQuest() public {
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.QuestNotInDomain.selector, quest, topic));
         _hook(_termsWith(topic, CAP), _ownerArgs(quest, entryA), _deposit(wallet, tripleA, STAKE), wallet);
     }
 
@@ -1084,6 +1087,17 @@ contract QuestVoteEnforcerTest is Test {
 
     function test_RevertWhen_DelegateVotesOutsideTheDomain() public {
         _toWindow();
+        bytes32 term = vault.calculateTripleId(entryA, bestOf, otherQuest);
+        bytes memory exec = _deposit(wallet, term, STAKE);
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.QuestNotInDomain.selector, otherQuest, quest));
+        _hook(_termsWith(quest, CAP), _args(otherQuest, entryA), exec, delegate);
+    }
+
+    /// The domain escape (ADR 0031): anyone can create `(otherQuest, best of, quest)`; a delegation
+    /// scoped to `quest` (depth 1) still refuses a vote on `otherQuest`.
+    function test_RevertWhen_DelegateLinksAnotherQuestUnderTheDomain() public {
+        _toWindow();
+        vault.setTermCreated(vault.calculateTripleId(otherQuest, bestOf, quest), true);
         bytes32 term = vault.calculateTripleId(entryA, bestOf, otherQuest);
         bytes memory exec = _deposit(wallet, term, STAKE);
         vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.QuestNotInDomain.selector, otherQuest, quest));

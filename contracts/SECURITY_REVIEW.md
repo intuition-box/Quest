@@ -24,9 +24,9 @@ therefore compiled to `STATICCALL`:
 
 | Call | Where |
 | --- | --- |
-| `calculateTripleId(s, p, o)` | each entry; the collection triple; the domain triple; each schedule triple |
+| `calculateTripleId(s, p, o)` | each entry; the collection triple; each schedule triple |
 | `getCounterIdFromTripleId(t)` | each entry whose term id is not the positive triple |
-| `isTermCreated(t)` | collection and domain triples; each schedule atom and triple |
+| `isTermCreated(t)` | the collection triple; each schedule atom and triple |
 | `getBondingCurveConfig()` | delegated executions: the default curve |
 | `calculateAtomId(data)` | each schedule witness |
 | `getVaultType(t)` | each schedule triple (after `isTermCreated`, since it reverts on unknown ids) |
@@ -81,7 +81,8 @@ earlier than `DELEGATE_CLOSES` cannot underflow (`test_RevertWhen_EndIsBeforeThe
 - Args: `abi.decode(Args)`; malformed args revert in the decoder. Entry count equals the term
   count (`ArgsLengthMismatch`); the term count is 1 to 32 (`TermCountOutOfRange`).
 - Every id is recomputed on chain from the args: entry triples (`NotAQuestEntry`), the
-  collection triple (`QuestNotInCollection`), the domain triple (`QuestNotInDomain`), the
+  collection triple (`QuestNotInCollection`); the domain is the collection or the quest
+  (`QuestNotInDomain`, ADR 0031, no triple read); the
   timestamp atom (`ScheduleAtomMissing`), the schedule triple (`ScheduleTripleMissing`,
   `ScheduleTripleNotPositive`). The witness admin must be listed (`NotAnAdmin`) and hold shares
   on the default curve (`ScheduleNotHeld`).
@@ -393,3 +394,19 @@ schedules, mainnet receiver approval, `forge build` panic) stand.
 After the fixes: `forge test --force` 102 passed, 2 fork suites skipped, 0 warnings; fork suites
 33 and 9 passed on anvil, one file at a time; `src/QuestVoteEnforcer.sol` coverage still 100%
 (115/115 lines, 163/163 statements, 34/34 branches, 17/17 functions).
+
+## Domain escape fixed (2026-12-08, spec ADR 0031)
+
+- **High, fixed: a quest-scoped delegation could vote on any quest.** `_validateDomain` accepted a
+  domain when `(quest, best of, domain)` existed. Anyone can create that triple: a delegate holding
+  a voice scoped to quest Q created `(Y, best of, Q)` and voted with it on quest Y, inside Y's
+  window and under the cap. Pointed out by Jérémy (PR #27, `spec/brainstorm/popup-free-delegation.md`),
+  reproduced red by `test_RevertWhen_DelegateLinksAnotherQuestUnderTheDomain`. Fix: the domain must
+  be the collection (depth 0) or equal the quest (depth 1); every other domain reverts
+  `QuestNotInDomain`, whatever triples exist (`test_RevertWhen_DomainIsATopicHoldingTheQuest`
+  replaces `test_Owner_DomainHoldingTheQuestPasses`, which pinned the hole as a feature). Deeper
+  domains will need hops attested by stake, as Mission 10's `GraphDomainScope` does.
+- **Deployed code affected.** `0xc57Aa2D55c7633BbE3A7AA8596754AF122fda16D` on 13579 carries the
+  old check; it is replaced by a redeployment and the delegations signed against it are signed
+  again. Nothing is deployed on 1155.
+
