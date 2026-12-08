@@ -23,7 +23,7 @@ they explain why the code looks the way it does.
 | [plan/delegate-phase.md](plan/delegate-phase.md) | plan, built (step 5), testnet check pending: the delegate's vote in phase 2 |
 | [brainstorm/onboarding.md](brainstorm/onboarding.md) | brainstorm: onboarding tutorial and phase indicator |
 | [plan/resolution.md](plan/resolution.md) | plan, built (step 7): the resolution script, run on testnet quest 1 (provisional) |
-| [plan/delegation-manager.md](plan/delegation-manager.md) | plan, decided (user, 2026-12-08), being built (steps 2-3 done, enforcer on 13579): a delegation manager per wallet driven by a browser key, popup-free delegation and own votes (ADRs 0032-0047) |
+| [plan/delegation-manager.md](plan/delegation-manager.md) | plan, decided (user, 2026-12-08), being built (steps 2-3 done, enforcer on 13579): a delegation manager per wallet driven by a browser key, popup-free delegation and own votes (ADRs 0032-0049) |
 | [brainstorm/auto-refill.md](brainstorm/auto-refill.md) | brainstorm, later: MetaMask auto-refill of the voting account |
 | [brainstorm/popup-free-delegation.md](brainstorm/popup-free-delegation.md) | brainstorm: delegating, relaying and revoking without popups, the options and their costs at scale |
 | [brainstorm/discord-notifications.md](brainstorm/discord-notifications.md) | brainstorm: a Discord bot tells owners when a delegate cast for them and when the last day opens |
@@ -75,3 +75,5 @@ they explain why the code looks the way it does.
 | [adr/0045-the-setup-saves-two-popups-when-the-fork-confirms-them.md](adr/0045-the-setup-saves-two-popups-when-the-fork-confirms-them.md) | accepted (user, 2026-12-08): float before addSigner, DM deployed by its first user operation, each kept once the fork confirms it |
 | [adr/0046-a-vote-through-the-delegation-manager-is-simulated-from-it-first.md](adr/0046-a-vote-through-the-delegation-manager-is-simulated-from-it-first.md) | accepted (Claude, 2026-12-08): a DM vote is simulated by eth_call from the DM before signing; fixed call gas from the stress test |
 | [adr/0047-the-app-reads-only-chains-through-the-delegation-manager.md](adr/0047-the-app-reads-only-chains-through-the-delegation-manager.md) | accepted (user, 2026-12-08): no legacy 96-byte path; the old format never reached production; amends 0041 on v1 payloads |
+| [adr/0048-the-setup-stops-on-a-taken-over-or-ambiguous-manager.md](adr/0048-the-setup-stops-on-a-taken-over-or-ambiguous-manager.md) | accepted (Claude, 2026-12-08): setup stops on a taken-over DM or two live links; amounts done above zero; popup counts 8/7/6 |
+| [adr/0049-a-follow-costs-one-revocation-and-runs-only-when-the-float-covers-all.md](adr/0049-a-follow-costs-one-revocation-and-runs-only-when-the-float-covers-all.md) | accepted (Claude, 2026-12-08): one user operation per follow, all or nothing on the float, cases not followed; corrects 0038 |
