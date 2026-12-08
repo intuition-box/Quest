@@ -26,6 +26,7 @@ const REASON: Record<Exclude<ShownReason, 'below-minimum'>, string> = {
   used: 'Already cast on this quest, by you or someone it was relayed to.',
   'shares-a-delegation': 'Shares a delegation with another voice cast here: only one of them can be used.',
   'no-split': 'Nothing to repeat yet: vote for yourself above first.',
+  'not-approved': 'Owner withdrew approval: the vault refuses deposits from their voting account.',
 }
 
 /** The reason of a skipped voice; the minimum deposit is the vault's, read live (ADR 0026). */

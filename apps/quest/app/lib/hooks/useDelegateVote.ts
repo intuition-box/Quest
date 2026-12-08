@@ -26,7 +26,7 @@ import { DELEGATION_KEY, DELEGATION_QUERY, useDelegationEnv } from './useDelegat
  */
 
 /** The reasons a delegate sees; every other one hides the voice. */
-const SHOWN = ['empty-balance', 'holds-other-side', 'below-minimum', 'used', 'shares-a-delegation', 'no-split'] as const
+const SHOWN = ['empty-balance', 'holds-other-side', 'below-minimum', 'used', 'shares-a-delegation', 'no-split', 'not-approved'] as const
 export type ShownReason = (typeof SHOWN)[number]
 // widened to string[] only to call includes: the guard narrows the result back
 const isShown = (reason: NotCastReason): reason is ShownReason => (SHOWN as readonly string[]).includes(reason)

@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { keccak256, parseEther, type Address, type Hex } from 'viem'
+import { encodeErrorResult, keccak256, parseAbi, parseEther, type Address, type Hex } from 'viem'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
@@ -105,6 +105,19 @@ describe('useDelegateVote: the delegate’s carried voices on a quest (spec/plan
     const byOwner = Object.fromEntries(data.voices.map((v) => [v.owner, v.outcome]))
     expect(byOwner[OWNER.address]).toEqual({ kind: 'skipped', reason: 'below-minimum', minDeposit: parseEther('0.001') })
     expect(byOwner[OTHER.address]).toMatchObject({ kind: 'cast', deposits: [{ termId: T1, assets: parseEther('0.5') }] })
+  })
+
+  it('shows a voice whose owner withdrew the voting account’s approval as not cast (ADR 0069)', async () => {
+    quest({ own: 5n })
+    await publishDelegation(config, OWNER, DELEGATE.address)
+    // the vault refuses every deposit from the owner's voting account
+    const data = encodeErrorResult({ abi: parseAbi(['error MultiVault_SenderNotApproved()']), errorName: 'MultiVault_SenderNotApproved' })
+    net.callError = Object.assign(new Error('execution reverted'), { data })
+    const { result } = render(OPEN)
+    await waitFor(() => expect(result.current.data).toBeDefined())
+    const state = result.current.data
+    if (state?.kind !== 'open') throw new Error(`not open: ${JSON.stringify(result.current.error?.message ?? state)}`)
+    expect(state.voices.map((v) => v.outcome)).toEqual([{ kind: 'skipped', reason: 'not-approved' }])
   })
 
   it('asks the delegate to vote first when it has no split: every voice no-split, nothing to send', async () => {
