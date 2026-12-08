@@ -211,7 +211,9 @@ const tripleIdOf = (s: Hex, p: Hex, o: Hex) => fakeId(`t:${s},${p},${o}`)
  * terms exist, `shares` maps a term to the scheduler's shares on the default
  * curve, `triples` maps an existing triple id to its (s, p, o).
  */
-function vault(state: { created?: Hex[]; shares?: Record<Hex, bigint>; triples?: Record<Hex, [Hex, Hex, Hex]> } = {}) {
+function vault(
+  state: { created?: Hex[]; shares?: Record<Hex, bigint>; triples?: Record<Hex, [Hex, Hex, Hex]>; held?: Record<string, bigint> } = {},
+) {
   const created = new Set(state.created ?? [])
   const readContract = vi.fn(async ({ address, functionName, args }: { address: Address; functionName: string; args?: readonly unknown[] }) => {
     expect(address).toBe(MULTIVAULT)
@@ -224,9 +226,9 @@ function vault(state: { created?: Hex[]; shares?: Record<Hex, bigint>; triples?:
       case 'isTermCreated':
         return created.has(args![0] as Hex)
       case 'getShares':
-        expect(args![0]).toBe(SCHEDULER)
         expect(args![2]).toBe(CURVE)
-        return state.shares?.[args![1] as Hex] ?? 0n
+        // `held`: another account's shares, keyed `account:term`
+        return args![0] === SCHEDULER ? (state.shares?.[args![1] as Hex] ?? 0n) : (state.held?.[`${args![0]}:${args![1]}`] ?? 0n)
       case 'triple':
         return state.triples?.[args![0] as Hex] ?? [`0x${'0'.repeat(64)}`, `0x${'0'.repeat(64)}`, `0x${'0'.repeat(64)}`]
       case 'getGeneralConfig':
@@ -324,6 +326,39 @@ describe('planDateSchedule (ADRs 0009-0011)', () => {
     expect(plan.redeem).toEqual([OLD_START, OLD_END])
     // the new start is kept, and already held
     expect(plan.stakes).toEqual([END_TRIPLE])
+  })
+})
+
+describe('planDateSchedule: another admin\'s later schedule (PR #21 review, finding 8)', () => {
+  const OTHER_ADMIN = getAddress('0x868f0000000000000000000000000000000daf00')
+  const LATER_START = '1797292800' // 2026-12-15T00:00:00Z
+  const LATER_END = '1797897599' // 2026-12-21T23:59:59Z
+  const EARLIER_END = '1796687999'
+  const candidate = (timestamp: string, admin: Address) => ({ timestamp, admin, seconds: Number(timestamp) })
+  const others = {
+    startsOn: [candidate(LATER_START, OTHER_ADMIN), candidate(START_TEXT, SCHEDULER)],
+    endsOn: [candidate(LATER_END, OTHER_ADMIN), candidate(EARLIER_END, OTHER_ADMIN)],
+  }
+
+  it('names the admins still holding a later schedule, read on chain: it outlasts the earlier one being set', async () => {
+    const laterStart = tripleIdOf(QUEST, STARTS_ON, atomIdOf(LATER_START))
+    const laterEnd = tripleIdOf(QUEST, ENDS_ON, atomIdOf(LATER_END))
+    const earlierEnd = tripleIdOf(QUEST, ENDS_ON, atomIdOf(EARLIER_END))
+    const { client } = vault({ held: { [`${OTHER_ADMIN}:${laterStart}`]: 1n, [`${OTHER_ADMIN}:${laterEnd}`]: 1n, [`${OTHER_ADMIN}:${earlierEnd}`]: 1n } })
+    const plan = await planDateSchedule(client, { ...request(), others })
+    expect(plan.blockedBy).toEqual([
+      { admin: OTHER_ADMIN, schedule: 'starts-on', seconds: Number(LATER_START), tripleId: laterStart },
+      { admin: OTHER_ADMIN, schedule: 'ends-on', seconds: Number(LATER_END), tripleId: laterEnd },
+    ])
+  })
+
+  it('names nobody when the indexer\'s later schedule is no longer held on chain', async () => {
+    const plan = await planDateSchedule(vault().client, { ...request(), others })
+    expect(plan.blockedBy).toEqual([])
+  })
+
+  it('names nobody without candidates', async () => {
+    expect((await planDateSchedule(vault().client, request())).blockedBy).toEqual([])
   })
 })
 
