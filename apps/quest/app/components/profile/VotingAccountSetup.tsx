@@ -1,6 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 
+import { AmountForm, DEFAULT_FLOAT, fmtTrust, parseAmount } from '@components/profile/AmountForm'
 import { ManagerSecurity, needsRecovery } from '@components/profile/ManagerSecurity'
+import { shortAddress } from '@components/quest/AccountPicker'
 import { Field, inputCls, SubmitButton, TxError, useTxAction } from '@components/quest/forms'
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from '@consts/general'
 import { LOW_BALANCE_CASTS } from '@lib/delegation/delegate-split'
@@ -8,87 +10,26 @@ import { INTUITION } from '@lib/intuition'
 import type { SetupActor, SetupProgressEvent, SetupSequenceStepId, useAccountSetup } from '@lib/hooks/useAccountSetup'
 import type { DelegationBudget } from '@lib/hooks/useDelegationBudget'
 import { useManagerSecurity } from '@lib/hooks/useManagerSecurity'
-import { formatEther, parseEther, type Address } from 'viem'
+import { formatEther } from 'viem'
 
 type AccountSetupHook = ReturnType<typeof useAccountSetup>
 
 /** The card's element id: the header's low-balance badge links here. */
 export const VOTING_ACCOUNT_SETUP_ID = 'voting-account'
 
-const fmt = (wei: bigint) => `${Number(formatEther(wei)).toFixed(4).replace(/\.?0+$/, '')} ${CURRENCY_SYMBOL}`
-
-/** Amount input + submit, shared by the funding step, the top-up and the withdrawal. */
-function AmountForm({
-  id,
-  label,
-  defaultAmount,
-  cta,
-  action,
-}: {
-  id: string
-  label: string
-  defaultAmount: string
-  cta: string
-  action: (wei: bigint) => Promise<void>
-}) {
-  const { state, run, authenticated } = useTxAction()
-  const [amount, setAmount] = useState(defaultAmount)
-  const parsed = (() => {
-    if (!amount.trim()) return { wei: 0n, problem: 'Enter an amount.' }
-    try {
-      const wei = parseEther(amount.trim())
-      return wei > 0n ? { wei, problem: '' } : { wei, problem: 'Enter an amount above 0.' }
-    } catch {
-      return { wei: 0n, problem: `Enter a number of ${CURRENCY_SYMBOL}, such as 1 or 0.5.` }
-    }
-  })()
-  const hintId = `${id}-hint`
-
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault()
-    if (parsed.problem) return
-    run(() => action(parsed.wei))
-  }
-
-  return (
-    <form onSubmit={onSubmit} className="mt-3 flex flex-wrap items-end gap-3">
-      <div className="w-40">
-        <Field id={id} label={label}>
-          <input
-            id={id}
-            inputMode="decimal"
-            className={`${inputCls} font-mono`}
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            aria-invalid={!!parsed.problem}
-            aria-describedby={parsed.problem ? hintId : undefined}
-          />
-        </Field>
-      </div>
-      <SubmitButton busy={state.kind === 'busy'} authenticated={authenticated} disabled={!!parsed.problem}>
-        {cta}
-      </SubmitButton>
-      {parsed.problem && (
-        <p id={hintId} className="basis-full text-xs text-white/50">
-          {parsed.problem}
-        </p>
-      )}
-      {state.kind === 'error' && (
-        <div className="basis-full">
-          <TxError message={state.message} />
-        </div>
-      )}
-    </form>
-  )
-}
+/** What a screen reader hears of a step's state. */
+const STEP_STATUS: Record<'done' | 'current' | 'waiting', string> = { done: 'done', current: 'in progress', waiting: 'to do' }
 
 function StepIcon({ status }: { status: 'done' | 'current' | 'waiting' }) {
   const [glyph, cls] =
     status === 'done' ? ['✓', 'text-ib-brand'] : status === 'current' ? ['●', 'text-white'] : ['○', 'text-white/40']
   return (
-    <span aria-hidden className={`inline-flex h-4 w-4 items-center justify-center text-sm ${cls}`}>
-      {glyph}
-    </span>
+    <>
+      <span aria-hidden className={`inline-flex h-4 w-4 items-center justify-center text-sm ${cls}`}>
+        {glyph}
+      </span>
+      <span className="sr-only">{STEP_STATUS[status]}:</span>
+    </>
   )
 }
 
@@ -126,20 +67,6 @@ const ACTOR: Record<SetupActor, string> = {
 }
 
 type StepRun = { phase: 'waiting' } | SetupProgressEvent
-
-/** Parses a typed amount of TRUST: the wei, or the line saying what is wrong. */
-function parseAmount(value: string): { wei: bigint; problem: string } {
-  if (!value.trim()) return { wei: 0n, problem: 'Enter an amount.' }
-  try {
-    const wei = parseEther(value.trim())
-    return wei > 0n ? { wei, problem: '' } : { wei, problem: 'Enter an amount above 0.' }
-  } catch {
-    return { wei: 0n, problem: `Enter a number of ${CURRENCY_SYMBOL}, such as 1 or 0.5.` }
-  }
-}
-
-/** The float's starting value: 1 TRUST lasts a long time on this chain (ADR 0070); the user may change it. */
-const DEFAULT_FLOAT = '1'
 
 /**
  * The setup in one guided sequence (ADRs 0042, 0065, 0070): the budget and
@@ -198,7 +125,7 @@ function SetupSequence({ hook, steps, popups, needsBudget }: { hook: AccountSetu
         </div>
       </div>
 
-      <ol className="space-y-2">
+      <ol className="space-y-2" aria-live="polite">
         {steps.map((s, i) => {
           const p = progress[s.id] ?? { phase: 'waiting' }
           const icon = p.phase === 'done' ? 'done' : p.phase === 'start' || p.phase === 'confirming' ? 'current' : 'waiting'
@@ -234,8 +161,6 @@ function SetupSequence({ hook, steps, popups, needsBudget }: { hook: AccountSetu
     </form>
   )
 }
-
-const short = (a: Address) => `${a.slice(0, 6)}…${a.slice(-4)}`
 
 /**
  * The voting account and the delegation manager behind it
@@ -295,22 +220,22 @@ export function VotingAccountSetup({ hook, budget }: { hook: AccountSetupHook; b
             {state.votingAccount} <span aria-hidden>↗</span>
           </a>
         </Row>
-        <Row label="Budget">{fmt(state.budget)}</Row>
+        <Row label="Budget">{fmtTrust(state.budget)}</Row>
         {state.key && (
           <Row label="This browser’s key">
-            <span title={state.key}>{short(state.key)}</span> · gas {fmt(state.keyFloat)}
+            <span title={state.key}>{shortAddress(state.key)}</span> · gas {fmtTrust(state.keyFloat)}
           </Row>
         )}
         {accountReady && (
           <Row label="Casts covered">
-            {budget?.casts != null ? `${budget.casts.toString()} at ${fmt(budget.totalPerQuest)} per quest` : 'No delegates yet'}
+            {budget?.casts != null ? `${budget.casts.toString()} at ${fmtTrust(budget.totalPerQuest)} per quest` : 'No delegates yet'}
           </Row>
         )}
       </div>
 
       {accountReady && budget?.low && (
         <p role="status" className="mt-3 text-sm text-amber-400">
-          Covers fewer than {LOW_BALANCE_CASTS.toString()} casts at {fmt(budget.totalPerQuest)} per quest: add funds so
+          Covers fewer than {LOW_BALANCE_CASTS.toString()} casts at {fmtTrust(budget.totalPerQuest)} per quest: add funds so
           your delegates can keep voting for you.
         </p>
       )}

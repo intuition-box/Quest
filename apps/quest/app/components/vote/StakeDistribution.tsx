@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { ClaimPosition, toast } from '@0xintuition/buildproof_ui'
+import { ClaimPosition, Dialog, DialogContent, DialogHeader, DialogTitle, toast } from '@0xintuition/buildproof_ui'
 
+import { AmountForm, DEFAULT_FLOAT, fmtTrust } from '@components/profile/AmountForm'
 import { VotingAccountSetup } from '@components/profile/VotingAccountSetup'
 import { CURRENCY_SYMBOL } from '@consts/general'
 import { useAccountSetup } from '@lib/hooks/useAccountSetup'
@@ -20,7 +21,6 @@ import { refreshAfterTx } from '@lib/intuition/indexer'
 import { useQueryClient } from '@tanstack/react-query'
 import { Subject } from 'rxjs'
 import { distinctUntilChanged } from 'rxjs/operators'
-import { createPortal } from 'react-dom'
 import { formatUnits, parseEther, type Hex } from 'viem'
 
 import { calculateStakeValue } from './CalcuateStakeValue'
@@ -593,7 +593,7 @@ export const StakeDistribution = ({
         if (prep.kind === 'top-up') {
           // the key pays the operation's gas: topped up first, then the same vote goes through it (ADR 0072)
           setTopUp({ need: prep.need, have: prep.have })
-          throw new Error('Browser key low on gas: top it up below, then submit again')
+          throw new Error('Browser key low on gas: close this, top it up, then vote again')
         }
         if (prep.kind === 'blocked') {
           const named = prep.blocked.map((b) => {
@@ -705,8 +705,6 @@ export const StakeDistribution = ({
   )
 }
 
-const fmtTrust = (wei: bigint) => `${Number(formatUnits(wei, 18)).toFixed(4).replace(/\.?0+$/, '')} ${CURRENCY_SYMBOL}`
-
 /**
  * The key's top-up a vote asks for when its gas runs low (ADR 0072): an
  * editable amount, 1 TRUST to start, sent by the wallet in one popup. The
@@ -723,83 +721,37 @@ function KeyTopUp({
   topUp: (amount: bigint) => Promise<Hex>
   onDone: () => void
 }) {
-  const [amount, setAmount] = useState('1')
-  const [state, setState] = useState<{ kind: 'idle' | 'busy' } | { kind: 'error'; message: string }>({ kind: 'idle' })
-  const wei = (() => {
-    try {
-      return amount.trim() ? parseEther(amount.trim()) : 0n
-    } catch {
-      return 0n
-    }
-  })()
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (wei <= 0n) return
-    setState({ kind: 'busy' })
-    try {
-      await topUp(wei)
-      onDone()
-    } catch (error) {
-      const raw = error instanceof Error ? error.message : String(error)
-      setState({ kind: 'error', message: /user (rejected|denied)/i.test(raw) ? 'You cancelled it in your wallet.' : raw.split('\n')[0] })
-    }
-  }
   return (
-    <form onSubmit={submit} className="mx-auto mb-4 max-w-xl rounded-xl border border-amber-400/30 bg-ib-card p-4 text-sm text-white">
+    <div className="mx-auto mb-4 max-w-xl rounded-xl border border-amber-400/30 bg-ib-card p-4 text-sm text-white">
       <p className="text-white/80">
         Browser key low on gas: it holds <span className="font-mono tabular-nums">{fmtTrust(have)}</span>, this vote needs{' '}
         <span className="font-mono tabular-nums">{fmtTrust(need)}</span>. Top it up from your wallet (one popup), then
-        submit again: the key casts the vote with no popup.
+        vote again: the key casts the vote with no popup.
       </p>
-      <div className="mt-3 flex flex-wrap items-end gap-3">
-        <label htmlFor="key-topup-vote" className="flex flex-col gap-1.5 text-sm font-medium text-white">
-          Amount ({CURRENCY_SYMBOL})
-          <input
-            id="key-topup-vote"
-            inputMode="decimal"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            aria-invalid={wei <= 0n}
-            className="w-32 rounded-xl border border-white/10 bg-ib-black px-3.5 py-2 font-mono text-sm text-white focus:border-ib-brand/50 focus:outline-none focus:ring-2 focus:ring-ib-brand/30"
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={wei <= 0n || state.kind === 'busy'}
-          className="rounded-full bg-ib-brand px-5 py-2 text-sm font-medium text-ib-brand-dark hover:bg-ib-brand/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {state.kind === 'busy' ? 'Confirm in your wallet…' : 'Top up key'}
-        </button>
-      </div>
-      {state.kind === 'error' && (
-        <p role="alert" className="mt-2 text-ib-red">
-          {state.message}
-        </p>
-      )}
-    </form>
+      <AmountForm
+        id="key-topup-vote"
+        label={`Key gas (${CURRENCY_SYMBOL})`}
+        defaultAmount={DEFAULT_FLOAT}
+        cta="Top up key"
+        action={async (wei) => {
+          await topUp(wei)
+          onDone()
+        }}
+      />
+    </div>
   )
 }
 
 /** The setup, opened by a first vote (ADRs 0034, 0042): closing it sends nothing (ADR 0072). */
 function SetupDialog({ hook, onClose }: { hook: ReturnType<typeof useAccountSetup>; onClose: () => void }) {
-  if (typeof document === 'undefined') return null
-  return createPortal(
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Set up your account to vote"
-        onClick={(e) => e.stopPropagation()}
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto"
-      >
-        <div className="mb-2 flex justify-end">
-          <button type="button" onClick={onClose} className="text-sm text-white/60 hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40">
-            Close
-          </button>
-        </div>
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Set up your account to vote</DialogTitle>
+        </DialogHeader>
         <VotingAccountSetup hook={hook} budget={null} />
-      </div>
-    </div>,
-    document.body,
+      </DialogContent>
+    </Dialog>
   )
 }

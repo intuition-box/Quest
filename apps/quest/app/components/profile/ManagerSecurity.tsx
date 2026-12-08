@@ -1,23 +1,23 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 
+import { Checkbox } from '@0xintuition/buildproof_ui'
+
+import { DEFAULT_FLOAT, fmtTrust, parseAmount } from '@components/profile/AmountForm'
+import { shortAddress } from '@components/quest/AccountPicker'
 import { Field, inputCls, SubmitButton, TxError, useTxAction } from '@components/quest/forms'
 import { CURRENCY_SYMBOL } from '@consts/general'
 import type { ResignCandidate, RecoveryStep, useManagerSecurity } from '@lib/hooks/useManagerSecurity'
-import { formatEther, maxUint256, parseEther, type Address, type Hex } from 'viem'
+import { maxUint256, type Address, type Hex } from 'viem'
 
 type SecurityHook = ReturnType<typeof useManagerSecurity>
 
-const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`
-const fmt = (wei: bigint) => `${Number(formatEther(wei)).toFixed(4).replace(/\.?0+$/, '')} ${CURRENCY_SYMBOL}`
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
 const pillCls =
   'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-50'
 
-const checkCls = 'mt-0.5 h-4 w-4 shrink-0 accent-ib-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60'
-
-/** The float's starting value, as at setup (ADR 0070). */
-const DEFAULT_FLOAT = '1'
+/** What a screen reader hears of a recovery step's state. */
+const STEP_STATUS = { done: 'done', start: 'in progress', waiting: 'to do' } as const
 
 /** Whether the security read calls for a recovery of this browser's key (ADRs 0051, 0054). */
 export const needsRecovery = (security: SecurityHook) => {
@@ -26,9 +26,14 @@ export const needsRecovery = (security: SecurityHook) => {
 }
 
 /** "Revoke everything" (ADR 0039): says what stops before the one wallet popup. */
-function RevokeEverything({ security }: { security: SecurityHook }) {
+function RevokeEverything({ security, onRevoked }: { security: SecurityHook; onRevoked: () => void }) {
   const { state, run } = useTxAction()
   const [asking, setAsking] = useState(false)
+  const confirm = useRef<HTMLButtonElement>(null)
+  // the button clicked is gone: focus moves to the confirmation that replaced it
+  useEffect(() => {
+    if (asking) confirm.current?.focus()
+  }, [asking])
   return (
     <div className="mt-4 space-y-2">
       <p className="max-w-[62ch] text-sm text-white/70">
@@ -37,10 +42,16 @@ function RevokeEverything({ security }: { security: SecurityHook }) {
       {asking ? (
         <div className="flex flex-wrap items-center gap-2">
           <button
+            ref={confirm}
             type="button"
             className="inline-flex items-center rounded-full border border-ib-red/60 bg-ib-red/10 px-3 py-1 text-xs font-medium text-ib-red transition-colors hover:bg-ib-red/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-red/50 disabled:cursor-not-allowed disabled:opacity-50"
             disabled={state.kind === 'busy'}
-            onClick={() => run(security.revokeEverything)}
+            onClick={() =>
+              run(async () => {
+                await security.revokeEverything()
+                onRevoked()
+              })
+            }
           >
             {state.kind === 'busy' ? 'Confirm in your wallet…' : 'Yes, revoke everything'}
           </button>
@@ -96,16 +107,7 @@ function Recovery({ security }: { security: SecurityHook }) {
     }
   }, [resignCandidates])
 
-  const floatParsed = (() => {
-    if (pending) return { wei: 0n, problem: '' }
-    if (!float.trim()) return { wei: 0n, problem: 'Enter an amount.' }
-    try {
-      const wei = parseEther(float.trim())
-      return wei > 0n ? { wei, problem: '' } : { wei, problem: 'Enter an amount above 0.' }
-    } catch {
-      return { wei: 0n, problem: `Enter a number of ${CURRENCY_SYMBOL}, such as 1 or 0.5.` }
-    }
-  })()
+  const floatParsed = pending ? { wei: 0n, problem: '' } : parseAmount(float)
 
   const toggle = <T,>(set: Set<T>, value: T) => {
     const next = new Set(set)
@@ -143,13 +145,15 @@ function Recovery({ security }: { security: SecurityHook }) {
           <legend className="text-sm font-medium text-white">Keys to remove</legend>
           <p className="text-xs text-white/50">Remove a key you lost or no longer trust: what it signed stops counting.</p>
           {otherKeys.map((k) => (
-            <label key={k.address} className="flex items-start gap-2 text-sm text-white/80">
-              <input type="checkbox" className={checkCls} checked={remove.has(k.address)} onChange={() => setRemove((s) => toggle(s, k.address))} />
-              <span className="font-mono" title={k.address}>
-                {short(k.address)}
-              </span>
-              {k.addedAt !== null && <span className="text-xs text-white/50">added at block <span className="font-mono">{k.addedAt.toString()}</span></span>}
-            </label>
+            <div key={k.address} className="flex items-start gap-2 text-sm text-white/80">
+              <Checkbox id={`remove-${k.address}`} className="mt-0.5" checked={remove.has(k.address)} onCheckedChange={() => setRemove((s) => toggle(s, k.address))} />
+              <label htmlFor={`remove-${k.address}`}>
+                <span className="font-mono" title={k.address}>
+                  {shortAddress(k.address)}
+                </span>
+                {k.addedAt !== null && <span className="text-xs text-white/50"> · added at block <span className="font-mono">{k.addedAt.toString()}</span></span>}
+              </label>
+            </div>
           ))}
         </fieldset>
       )}
@@ -164,8 +168,14 @@ function Recovery({ security }: { security: SecurityHook }) {
               value={float}
               onChange={(e) => setFloat(e.target.value)}
               aria-invalid={!!floatParsed.problem}
+              aria-describedby={floatParsed.problem ? 'recovery-float-hint' : undefined}
             />
           </Field>
+          {floatParsed.problem && (
+            <p id="recovery-float-hint" className="mt-1 text-xs text-white/50">
+              {floatParsed.problem}
+            </p>
+          )}
         </div>
       )}
 
@@ -180,33 +190,34 @@ function Recovery({ security }: { security: SecurityHook }) {
           <p className="text-sm text-white/50">No published delegation from this delegation manager: nothing to re-sign.</p>
         ) : (
           candidates.map((c) => (
-            <label key={c.hash} className="flex items-start gap-2 text-sm text-white/80">
-              <input type="checkbox" className={checkCls} checked={ticked.has(c.hash)} onChange={() => setTicked((s) => toggle(s, c.hash))} />
-              <span>
+            <div key={c.hash} className="flex items-start gap-2 text-sm text-white/80">
+              <Checkbox id={`resign-${c.hash}`} className="mt-0.5" checked={ticked.has(c.hash)} onCheckedChange={() => setTicked((s) => toggle(s, c.hash))} />
+              <label htmlFor={`resign-${c.hash}`}>
                 {c.kind === 'relay' ? 'Relay' : 'Delegation'} to{' '}
                 <span className="font-mono" title={c.delegate}>
-                  {short(c.delegate)}
+                  {shortAddress(c.delegate)}
                 </span>{' '}
-                · {c.quest ? <>quest <span className="font-mono">{short(c.quest)}</span></> : 'all quests'}
+                · {c.quest ? <>quest <span className="font-mono">{shortAddress(c.quest)}</span></> : 'all quests'}
                 {c.cap !== null && (
                   <>
                     {' '}
-                    · <span className="font-mono">{c.cap === maxUint256 ? 'no cap' : fmt(c.cap)}</span> per quest
+                    · <span className="font-mono">{c.cap === maxUint256 ? 'no cap' : fmtTrust(c.cap)}</span> per quest
                   </>
                 )}{' '}
                 · {day(c.publishedAt)}
                 {c.recent && <span className="block text-xs text-amber-400">Created recently: check it</span>}
-              </span>
-            </label>
+              </label>
+            </div>
           ))
         )}
       </fieldset>
 
       {state.kind !== 'idle' && (
-        <ol className="space-y-1 text-sm">
+        <ol className="space-y-1 text-sm" aria-live="polite">
           {steps.map((s) => (
             <li key={s} className={progress[s] === 'done' ? 'text-ib-brand' : progress[s] === 'start' ? 'text-white' : 'text-white/50'}>
               <span aria-hidden>{progress[s] === 'done' ? '✓ ' : progress[s] === 'start' ? '● ' : '○ '}</span>
+              <span className="sr-only">{STEP_STATUS[progress[s] ?? 'waiting']}: </span>
               {STEP_TITLE[s]}
             </li>
           ))}
@@ -216,7 +227,6 @@ function Recovery({ security }: { security: SecurityHook }) {
       <p className="text-sm text-white/70">
         {pending ? 'No wallet popup.' : 'Two wallet popups: the new key’s gas, then a signature adding it.'}
       </p>
-      {floatParsed.problem && <p className="text-xs text-white/50">{floatParsed.problem}</p>}
       <SubmitButton busy={state.kind === 'busy'} authenticated={authenticated} disabled={!!floatParsed.problem || candidates === null}>
         {pending ? 'Finish recovery' : 'Recover'}
       </SubmitButton>
@@ -232,6 +242,15 @@ function Recovery({ security }: { security: SecurityHook }) {
  */
 export function ManagerSecurity({ security }: { security: SecurityHook }) {
   const { data, error } = security
+  // the section leaves once nothing is linked: the confirmation outlives it
+  const [revoked, setRevoked] = useState(false)
+  if (revoked && !data?.revocable) {
+    return (
+      <p role="status" className="mt-6 border-t border-white/10 pt-4 text-sm text-white/80">
+        Revoked: your delegations and the voices entrusted to you no longer count.
+      </p>
+    )
+  }
   if (error) {
     return (
       <p role="alert" className="mt-4 text-sm text-ib-red">
@@ -252,7 +271,7 @@ export function ManagerSecurity({ security }: { security: SecurityHook }) {
             <li key={k.address} className="flex items-baseline justify-between gap-4 py-1.5">
               <span className="text-sm text-white/60">{k.thisDevice ? 'This browser’s key' : 'Another device’s key'}</span>
               <span className="font-mono text-sm text-white/90" title={k.address}>
-                {short(k.address)}
+                {shortAddress(k.address)}
                 {k.addedAt !== null && <span className="text-white/50"> · block {k.addedAt.toString()}</span>}
               </span>
             </li>
@@ -260,7 +279,7 @@ export function ManagerSecurity({ security }: { security: SecurityHook }) {
         </ul>
       )}
       {needsRecovery(security) && <Recovery security={security} />}
-      {data.revocable && <RevokeEverything security={security} />}
+      {data.revocable && <RevokeEverything security={security} onRevoked={() => setRevoked(true)} />}
     </section>
   )
 }

@@ -1,8 +1,8 @@
+import { shortAddress } from '@components/quest/AccountPicker'
 import type { ScheduleBlocker } from '@lib/quest/schedule'
 
-const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`
 const day = (seconds: number) =>
-  new Date(seconds * 1000).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  new Date(seconds * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 
 /**
  * The other admins still holding a later schedule of the quest (ADR 0075):
@@ -15,7 +15,7 @@ export function ScheduleBlockers({ blockers }: { blockers: ScheduleBlocker[] }) 
       {blockers.map((b) => (
         <p key={b.tripleId}>
           <span className="font-mono" title={b.admin}>
-            {short(b.admin)}
+            {shortAddress(b.admin)}
           </span>{' '}
           still holds {b.schedule === 'starts-on' ? 'a start' : 'an end'} on {day(b.seconds)}: ask them to redeem it.
         </p>

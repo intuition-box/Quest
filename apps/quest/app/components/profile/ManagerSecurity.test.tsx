@@ -6,6 +6,12 @@ import type { ResignCandidate } from '@lib/hooks/useManagerSecurity'
 
 import { ManagerSecurity } from './ManagerSecurity'
 
+// the UI package's barrel pulls Remix-only components from outside the app; a native checkbox stands in for the kit's
+vi.mock('@0xintuition/buildproof_ui', () => ({
+  Checkbox: ({ id, checked, onCheckedChange }: { id: string; checked: boolean; onCheckedChange: (v: boolean) => void }) => (
+    <input type="checkbox" id={id} checked={checked} onChange={() => onCheckedChange(!checked)} />
+  ),
+}))
 vi.mock('@lib/hooks/useAuth', () => ({ useAuth: () => ({ authenticated: true, login: () => {} }) }))
 
 const DM: Address = '0xd0d0000000000000000000000000000000000001'
@@ -21,7 +27,7 @@ const candidate = (hash: Hex, delegate: Address, recent: boolean): ResignCandida
   cap: parseEther('1'),
   publishedAt: '2026-12-05T10:00:00Z',
   recent,
-  // the form passes the publication through untouched
+  // the form passes the publication through untouched: never read here
   publication: {} as ResignCandidate['publication'],
 })
 
@@ -59,11 +65,16 @@ describe('ManagerSecurity: the recovery’s tick list (ADR 0057)', () => {
 
   it('asks before revoking everything, and says what stops', async () => {
     const hook = securityHook()
-    render(<ManagerSecurity security={hook} />)
+    const { rerender } = render(<ManagerSecurity security={hook} />)
     expect(screen.getByText(/every delegation you gave and the voices entrusted to you stop\. One wallet popup\./)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Revoke everything' }))
     expect(hook.revokeEverything).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, revoke everything' }))
+    const confirm = screen.getByRole('button', { name: 'Yes, revoke everything' })
+    expect(document.activeElement).toBe(confirm)
+    fireEvent.click(confirm)
     await waitFor(() => expect(hook.revokeEverything).toHaveBeenCalled())
+    // the hook's data refreshed: nothing linked any more
+    rerender(<ManagerSecurity security={{ ...hook, data: hook.data && { ...hook.data, revocable: false } } as typeof hook} />)
+    await screen.findByText('Revoked: your delegations and the voices entrusted to you no longer count.')
   })
 })

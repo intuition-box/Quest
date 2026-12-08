@@ -81,6 +81,7 @@ function ScheduleForm() {
     if (errors.length) return
     setBlockers([])
     run(async () => {
+      // the picker lists the indexer's quest term ids: 32-byte hex
       const blocked = await scheduleQuest(questId as Hex, { start, end, total, ticker }, atom?.as_subject_triples)
       // open the quest once the graph has it (the button stays busy meanwhile)
       await refreshAfterTx(queryClient, [lastHash()])
