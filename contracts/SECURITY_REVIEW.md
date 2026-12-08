@@ -188,14 +188,15 @@ Deployment: 2,019,708 gas, 10,652 bytes (`forge test --gas-report` on the fork, 
 
 | Suite | Tests | How it runs |
 | --- | --- | --- |
-| `test/QuestVoteEnforcer.t.sol` | 95 (14 fuzz, 512 runs each) | `forge test` |
+| `test/QuestVoteEnforcer.t.sol` | 118 (fuzz at 512 runs each) | `forge test` |
 | `test/QuestVoteEnforcer.invariant.t.sol` | 6 invariants (128 runs x 128 calls), `afterInvariant` non-vacuity check, + 1 unit | `forge test` |
-| `test/fork/QuestVoteEnforcer.fork.t.sol` | 33 | `INTUITION_TESTNET_RPC=<anvil>`, one file at a time; skipped otherwise |
+| `test/fork/QuestVoteEnforcer.fork.t.sol` | 35 | `INTUITION_TESTNET_RPC=<anvil>`; skipped otherwise |
 | `test/fork/DeployQuestVoteEnforcer.fork.t.sol` | 9 | same |
+| `test/fork/DelegationManager.fork.t.sol` | 23 | same |
 
 Every revert path of the contract has a dedicated `vm.expectRevert` test. `forge coverage`
-(unit and invariant suites): `src/QuestVoteEnforcer.sol` 100% lines (115/115), statements
-(163/163), branches (34/34), functions (17/17). `forge test` compiles with zero warnings.
+(unit and invariant suites, 2026-12-08): `src/QuestVoteEnforcer.sol` 100% lines (130/130),
+statements (186/186), branches (41/41), functions (19/19). `forge test` compiles with zero warnings.
 
 The fork suite schedules its quests in the past (start 3 days ago, end 2 days ahead), so the
 window is open at the fork's own time; `test_Fork_PastStart_DelegateVotesWithoutWarping` votes
@@ -423,3 +424,62 @@ After the fixes: `forge test --force` 102 passed, 2 fork suites skipped, 0 warni
   quests, and the enforcer refuses any other domain. L-3 fixed (a hook test stub of the old rule
   removed). I-1 fixed (ADR 0031 gas wording). I-2 fixed (Front-running section above).
 
+
+## Manager link and own votes (2026-12-08, spec ADRs 0032-0034)
+
+**Change.** Terms of 128 bytes name a `manager` (the owner's delegation manager, DM). Such a link
+is valid only when its delegator is the wallet's voting account, recomputed on chain
+(`votingAccountOf`: CREATE2 of the SimpleFactory, salt `0x`, the Smart Accounts Kit's
+ERC1967Proxy to the canonical HybridDeleGatorImpl, owner = wallet), else
+`ManagerLinkNotFromVotingAccount`. Redeemed by the DM it names, it is an own vote: deposits only,
+receiver = wallet, entries of the quest, domain; no window, no cap, no use flag. Redeemed through
+a longer chain, it checks a delegated vote (window, default curve, its cap as the owner's total
+per execution) and sets no use flag: the links above it set theirs. 96-byte terms behave as before.
+
+**Checklist deltas.** Reentrancy: no new external call (`votingAccountOf` is `pure`). Access
+control: the manager link binds `terms.wallet` to the delegator for the first time, so a stranger
+cannot root a manager link at someone else's wallet (unit fuzz and
+`test_Fork_RevertWhen_AnotherVASignsAManagerLinkForMax`). Events: an own vote and a manager link
+write nothing, so emit nothing; the flag write and `DelegationUsed` are unchanged. Input
+validation: a 128-byte term with a zero manager reverts `ZeroAddress`; any other length reverts
+`InvalidTermsLength`.
+
+**Fork results (`test/fork/DelegationManager.fork.t.sol`, anvil fork of 13579, 2026-12-08).**
+Voting accounts and DMs (`MultiSigDeleGator`, threshold 1, signers wallet and browser key) are
+deployed by the canonical SimpleFactory at their derived addresses; the live 13579 account
+`0x09defE204eD525D3F2F2dce7e78C9EEDE8bbf9b2` of `0xb4667140BD5DEAbf77348CBddB7C5F8340198c0C`
+matches `votingAccountOf`. The browser key submits its DM's user operations with zero fees: the
+DM pays no prefund and holds nothing. Eight owners delegate to Saulo's DM, Saulo relays each to
+Z's DM, Z casts the eight voices in one user operation: 4,890,699 gas. A delegation to a DM not
+yet deployed works once its owner sets up. Revocation of one delegation by the browser key, of a
+relay by its carrier, and of everything by the wallet (disabling the manager link through the VA)
+each stop the chains they should and no others.
+
+**Findings.**
+
+- **Medium (design, open): a stolen browser key controls the DM.** With threshold 1 every signer
+  acts alone: the key can `removeSigner(wallet)` or `replaceSigner` (pinned by
+  `test_Fork_StolenKeyRemovesTheWallet_WalletStillKillsEverything`). The owner's own TRUST stays
+  safe: the wallet disables the manager link through the VA, which the key cannot touch, and every
+  chain rooted at the owner's VA stops. What the owner cannot take back is the DM itself: its
+  address is derived from the wallet with a fixed salt, so voices other people delegated to that
+  DM stay usable by the thief (within their caps, domains and windows) until each delegator
+  revokes. Mitigations to decide (user): a versioned DM salt so the owner moves to a new DM, and
+  the app warning the owner's delegators.
+- **Low (design): a stolen key spends the budget as own votes.** Own votes have no cap and no
+  window: the key can deposit the whole VA budget on entries of collection quests, always for the
+  wallet (receiver checked; transfers out and redeems refused, pinned by
+  `test_Fork_RevertWhen_OwnVoteSendsTheBudgetElsewhere`). The shares are the wallet's, which can
+  withdraw them; the loss is the vault's fees and the misplaced votes. Bounded by the budget the
+  user chose (ADR 0033).
+- **Info: removing a key voids every delegation it signed.** `MultiSigDeleGator` checks ERC-1271
+  against its signers at redemption time, so `removeSigner(key)` invalidates the key's
+  delegations and relays at once (`test_Fork_RemovingAKeyVoidsTheDelegationsItSigned`). Useful
+  against a copied key, but a key rotation means signing every delegation again with the new key.
+  The manager link, signed by the wallet through the VA, survives key changes
+  (`test_Fork_ANewKeySignsAfterTheWalletAddsIt`).
+- **Info: failed user operations do not revert.** The EntryPoint reports `success = false` in
+  `UserOperationEvent` and the reason in `UserOperationRevertReason`; the app must read both to
+  surface the revert reason (`test_Fork_FailedUserOpIsReportedNotReverted`).
+- **Info: the DM salt is not fixed yet.** The fork suite uses a test-only salt; the services step
+  fixes it, and it decides the DM address of every wallet.

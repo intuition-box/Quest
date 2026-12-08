@@ -1165,6 +1165,15 @@ contract QuestVoteEnforcerTest is Test {
         );
     }
 
+    /// The init code is what the SimpleFactory deploys at `votingAccountOf` with salt `0x`.
+    function testFuzz_VotingAccountInitCode_DeploysAtVotingAccountOf(address owner) public view {
+        bytes32 initCodeHash = keccak256(enforcer.votingAccountInitCode(owner));
+        assertEq(
+            vm.computeCreate2Address(bytes32(0), initCodeHash, 0x69Aa2f9fe1572F1B640E1bbc512f5c3a734fc77c),
+            enforcer.votingAccountOf(owner)
+        );
+    }
+
     ////////////////////////////// The manager link (spec ADR 0033) //////////////////////////////
 
     function test_RevertWhen_ManagerLinkIsNotFromTheVotingAccount() public {
