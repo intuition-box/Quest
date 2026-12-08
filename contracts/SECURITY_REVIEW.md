@@ -776,7 +776,9 @@ and `test_LinkedManagerLink_OwnVotePassesWithALiveOrZeroLink`. The Info items on
 **Deployment.** `0xEF4bf8cD70729BD1121011D25b58830fD52328C6` on 13579, transaction
 `0x1d6dd9eb7ef423675f5c09cc759fba6f3da05564873530083bac028a8267b596` (block 9659862, 2,564,160
 gas), from commit `6c10dda4`; read back: owner `0x0478…0F74`, admins `0x0478…0F74` and
-`0x868f…Daf0`, `LINKED_TERMS_LENGTH()` = 160. It replaces `0x003f…34Af` in the manifest.
+`0x868f…Daf0`, `LINKED_TERMS_LENGTH()` = 160. It replaces `0x003f…34Af` in the manifest. Verified on Blockscout
+("Pass - Verified"), confirmed by polling `/api/v2/smart-contracts/0xEF4b…28C6`: `is_verified: true`,
+solc `v0.8.23+commit.f704f362`.
 
 **Stress test, second run.** The ten OWS wallets re-onboarded on it with DM v1 (salt
 `quest.delegation-manager.v1`, ADR 0036) and new manager links; every delegation and relay names
