@@ -34,6 +34,9 @@ contract QuestVoteEnforcerTest is Test {
     address internal otherManager = makeAddr("otherDelegationManager");
     address internal wallet = makeAddr("ownerWallet");
     address internal delegate = makeAddr("delegateWallet");
+    /// The owner's delegation manager (spec ADR 0032); `va` is the owner's voting account.
+    address internal dm = makeAddr("ownerDelegationManager");
+    address internal va;
 
     uint256 internal constant CURVE_ID = 1;
     uint256 internal constant STAKE = 1e16;
@@ -78,6 +81,7 @@ contract QuestVoteEnforcerTest is Test {
         _schedule(quest, START, END, admin);
         _schedule(otherQuest, START, END, admin);
         singleMode = ModeLib.encodeSimpleSingle();
+        va = enforcer.votingAccountOf(wallet);
     }
 
     ////////////////////////////// Fixtures //////////////////////////////
@@ -121,6 +125,20 @@ contract QuestVoteEnforcerTest is Test {
 
     function _termsWith(bytes32 domainId, uint256 cap) internal view returns (bytes memory) {
         return abi.encode(wallet, domainId, cap);
+    }
+
+    /// A manager link's terms (spec ADR 0033): the wallet, the domain, the cap and the owner's
+    /// delegation manager.
+    function _managerTerms(bytes32 domainId, uint256 cap) internal view returns (bytes memory) {
+        return abi.encode(wallet, domainId, cap, dm);
+    }
+
+    /// Drives the hook as the DelegationManager does for a manager link: its delegator is `delegator`.
+    function _hookLink(bytes memory terms, bytes memory args, bytes memory exec, address delegator, address redeemer)
+        internal
+    {
+        vm.prank(manager);
+        enforcer.beforeHook(terms, args, singleMode, exec, HASH, delegator, redeemer);
     }
 
     function _witness(uint256 timestamp, address holder)
@@ -398,6 +416,33 @@ contract QuestVoteEnforcerTest is Test {
         assertEq(t.wallet, wallet);
         assertEq(t.domainId, collection);
         assertEq(t.capPerQuest, CAP);
+        assertEq(t.manager, address(0), "a 96-byte link is not a manager link");
+    }
+
+    function test_GetTermsInfo_DecodesManagerTerms() public view {
+        QuestVoteEnforcer.Terms memory t = enforcer.getTermsInfo(_managerTerms(collection, CAP));
+        assertEq(t.wallet, wallet);
+        assertEq(t.domainId, collection);
+        assertEq(t.capPerQuest, CAP);
+        assertEq(t.manager, dm);
+    }
+
+    function test_RevertWhen_TermsHaveLengthBetweenTheTwoKinds() public {
+        bytes memory terms = abi.encodePacked(_terms(), bytes31(0));
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.InvalidTermsLength.selector, 127));
+        enforcer.getTermsInfo(terms);
+    }
+
+    function test_RevertWhen_TermsAreLongerThanAManagerLink() public {
+        bytes memory terms = abi.encodePacked(_managerTerms(collection, CAP), bytes32(0));
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.InvalidTermsLength.selector, 160));
+        enforcer.getTermsInfo(terms);
+    }
+
+    function test_RevertWhen_ManagerTermsNameNoManager() public {
+        bytes memory terms = abi.encode(wallet, collection, CAP, address(0));
+        vm.expectRevert(QuestVoteEnforcer.ZeroAddress.selector);
+        enforcer.getTermsInfo(terms);
     }
 
     function test_RevertWhen_TermsHaveTheWrongLength() public {
@@ -1102,5 +1147,152 @@ contract QuestVoteEnforcerTest is Test {
         bytes memory exec = _deposit(wallet, term, STAKE);
         vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.QuestNotInDomain.selector, otherQuest, quest));
         _hook(_termsWith(quest, CAP), _args(otherQuest, entryA), exec, delegate);
+    }
+
+
+    ////////////////////////////// The voting account (spec ADR 0033) //////////////////////////////
+
+    /// The address the Smart Accounts Kit derives (`getCounterfactualAccountData`, Hybrid, salt
+    /// `0x`, the canonical SimpleFactory and HybridDeleGatorImpl), computed by the SDK on 2026-12-08.
+    function test_VotingAccountOf_MatchesTheSmartAccountsKit() public view {
+        assertEq(
+            enforcer.votingAccountOf(0x1111111111111111111111111111111111111111),
+            0x13eFc9C5c3B853C894802Cf71B658ec586D2d909
+        );
+        assertEq(
+            enforcer.votingAccountOf(0x0478C3b20204AB3ab93241dFF3a04fA178Ae0F74),
+            0xb6387Fa120e00122ae0A861D85bdfcE8FF933f96
+        );
+    }
+
+    ////////////////////////////// The manager link (spec ADR 0033) //////////////////////////////
+
+    function test_RevertWhen_ManagerLinkIsNotFromTheVotingAccount() public {
+        _toWindow();
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.ManagerLinkNotFromVotingAccount.selector, dm, va));
+        _hookLink(_managerTerms(collection, CAP), _args(quest, entryA), _deposit(wallet, tripleA, STAKE), dm, delegate);
+    }
+
+    /// A browser key cannot sign a manager link for itself: only the wallet's voting account can.
+    function testFuzz_RevertWhen_ManagerLinkDelegatorIsAnyoneElse(address delegator) public {
+        vm.assume(delegator != va);
+        _toWindow();
+        bytes memory terms = _managerTerms(collection, CAP);
+        bytes memory exec = _deposit(wallet, tripleA, STAKE);
+        vm.expectRevert(
+            abi.encodeWithSelector(QuestVoteEnforcer.ManagerLinkNotFromVotingAccount.selector, delegator, va)
+        );
+        _hookLink(terms, _ownerArgs(quest, entryA), exec, delegator, dm);
+    }
+
+    /// Own vote: the redeemer is the delegation manager the link names. No window, no cap, no flag.
+    function test_OwnVote_PassesBeforeTheWindowAboveTheCapWithNoFlagNorEvent() public {
+        vm.warp(START - 10 days);
+        vm.recordLogs();
+        _hookLink(_managerTerms(collection, CAP), _ownerArgs(quest, entryA), _deposit(wallet, tripleA, CAP * 5), va, dm);
+        assertEq(vm.getRecordedLogs().length, 0, "own vote emitted");
+        assertFalse(enforcer.isUsed(manager, HASH, quest));
+    }
+
+    function test_OwnVote_RepeatsOnTheSameQuest() public {
+        bytes memory terms = _managerTerms(collection, CAP);
+        _hookLink(terms, _ownerArgs(quest, entryA), _deposit(wallet, tripleA, STAKE), va, dm);
+        _hookLink(terms, _ownerArgs(quest, entryB), _deposit(wallet, tripleB, STAKE), va, dm);
+    }
+
+    function test_OwnVote_DepositsAgainstAndOnAnyCurve() public {
+        bytes memory terms = _managerTerms(collection, CAP);
+        _hookLink(terms, _ownerArgs(quest, entryA), _deposit(wallet, counterA, STAKE), va, dm);
+        _hookLink(terms, _ownerArgs(quest, entryA), _depositOn(tripleA, 7), va, dm);
+    }
+
+    function test_RevertWhen_OwnVoteRedeems() public {
+        bytes memory terms = _managerTerms(collection, CAP);
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.DelegateCannotRedeem.selector, dm, wallet));
+        _hookLink(terms, _ownerArgs(quest, entryA), _redeem(wallet, tripleA), va, dm);
+    }
+
+    function test_RevertWhen_OwnVoteCreditsAnotherReceiver() public {
+        bytes memory terms = _managerTerms(collection, CAP);
+        bytes memory exec = _deposit(stranger, tripleA, STAKE);
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.InvalidReceiver.selector, stranger, wallet));
+        _hookLink(terms, _ownerArgs(quest, entryA), exec, va, dm);
+    }
+
+    function test_RevertWhen_OwnVoteIsOutsideTheDomain() public {
+        bytes memory terms = _managerTerms(otherQuest, CAP);
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.QuestNotInDomain.selector, quest, otherQuest));
+        _hookLink(terms, _ownerArgs(quest, entryA), _deposit(wallet, tripleA, STAKE), va, dm);
+    }
+
+    function test_RevertWhen_OwnVoteIsOnATermOutsideTheQuest() public {
+        bytes32 term = keccak256("not an entry");
+        bytes memory terms = _managerTerms(collection, CAP);
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.NotAQuestEntry.selector, term, entryA, quest));
+        _hookLink(terms, _ownerArgs(quest, entryA), _deposit(wallet, term, STAKE), va, dm);
+    }
+
+    /// A delegate's vote through the manager link: every check but the use flag (spec ADR 0033).
+    function test_ManagerLink_DelegatedVotePassesTwiceOnAQuestWithNoFlagNorEvent() public {
+        _toWindow();
+        bytes memory terms = _managerTerms(collection, CAP);
+        vm.recordLogs();
+        _hookLink(terms, _args(quest, entryA), _deposit(wallet, tripleA, STAKE), va, delegate);
+        _hookLink(terms, _args(quest, entryA), _deposit(wallet, tripleA, STAKE), va, stranger);
+        assertEq(vm.getRecordedLogs().length, 0, "manager link emitted");
+        assertFalse(enforcer.isUsed(manager, HASH, quest));
+    }
+
+    function test_RevertWhen_ManagerLinkDelegatedVoteExceedsTheCap() public {
+        _toWindow();
+        bytes memory terms = _managerTerms(collection, CAP);
+        bytes memory exec = _deposit(wallet, tripleA, CAP + 1);
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.CapExceeded.selector, CAP + 1, CAP));
+        _hookLink(terms, _args(quest, entryA), exec, va, delegate);
+    }
+
+    function test_RevertWhen_ManagerLinkDelegatedVoteIsBeforeTheWindow() public {
+        vm.warp(START + OPENS - 1);
+        bytes memory terms = _managerTerms(collection, CAP);
+        bytes memory exec = _deposit(wallet, tripleA, STAKE);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                QuestVoteEnforcer.OutsideDelegationWindow.selector, quest, START, END, START + OPENS - 1
+            )
+        );
+        _hookLink(terms, _args(quest, entryA), exec, va, delegate);
+    }
+
+    function test_RevertWhen_ManagerLinkDelegatedVoteRedeems() public {
+        _toWindow();
+        bytes memory terms = _managerTerms(collection, CAP);
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.DelegateCannotRedeem.selector, delegate, wallet));
+        _hookLink(terms, _args(quest, entryA), _redeem(wallet, tripleA), va, delegate);
+    }
+
+    function test_RevertWhen_ManagerLinkDelegatedVoteIsOnAnotherCurve() public {
+        _toWindow();
+        bytes memory terms = _managerTerms(collection, CAP);
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.CurveNotDefault.selector, 7, CURVE_ID));
+        _hookLink(terms, _args(quest, entryA), _depositOn(tripleA, 7), va, delegate);
+    }
+
+    /// A standard link keeps its flag whoever its delegator is: the delegation manager signs them.
+    function test_Delegation_FromTheManagerKeepsItsFlag() public {
+        _toWindow();
+        _hookLink(_terms(), _args(quest, entryA), _deposit(wallet, tripleA, STAKE), dm, delegate);
+        assertTrue(enforcer.isUsed(manager, HASH, quest));
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.DelegationAlreadyUsed.selector, HASH, quest));
+        _hookLink(_terms(), _args(quest, entryA), _deposit(wallet, tripleA, STAKE), dm, delegate);
+    }
+
+    /// The delegation manager redeeming a standard link is a delegate, not the owner: the window applies.
+    function test_RevertWhen_ManagerRedeemsAStandardLinkBeforeTheWindow() public {
+        vm.warp(START);
+        bytes memory exec = _deposit(wallet, tripleA, STAKE);
+        vm.expectRevert(
+            abi.encodeWithSelector(QuestVoteEnforcer.OutsideDelegationWindow.selector, quest, START, END, START)
+        );
+        _hookLink(_terms(), _args(quest, entryA), exec, dm, dm);
     }
 }
