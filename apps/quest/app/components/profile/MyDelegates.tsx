@@ -91,11 +91,10 @@ type StepContext = {
   costs: { atom: bigint; triple: bigint } | null
   /** The Quest publisher shares new delegations, at its cost (ADR 0027). */
   publisher: boolean
-  /** This browser's key signs for the voting account: no signature popup (ADR 0028). */
-  browserKey: boolean
 }
 
-const signedHow = (ctx: StepContext) => (ctx.browserKey ? 'signed by this browser, no popup' : '1 signature, free')
+/** Every delegation, relay and revocation is signed by this browser's key for the delegation manager (step 5). */
+const SIGNED_HOW = 'signed by this browser’s key, no popup'
 
 const BY_PUBLISHER = ' · by the Quest publisher, nothing for you to sign or pay'
 const BY_WALLET = ' · up to 2 transactions'
@@ -163,14 +162,14 @@ function stepView(step: SaveStep, ctx: StepContext): OpStep {
         substeps: [
           {
             key: 'create',
-            title: `Create the revocation · ${signedHow(ctx)}`,
-            summary: 'An operation of your voting account that disables these delegations (DelegationManager disableDelegation).',
+            title: `Create the revocation · ${SIGNED_HOW}`,
+            summary: 'An operation of your delegation manager per delegation, each disabling it (DelegationManager disableDelegation).',
             status: 'queued',
           },
           {
             key: 'handle-ops',
-            title: 'Send it · 1 transaction (EntryPoint handleOps)',
-            summary: 'Your wallet submits the operation and pays its gas: no bundler is involved.',
+            title: 'Send it · this browser’s key, no popup (EntryPoint handleOps)',
+            summary: 'This browser’s key submits each operation and pays its gas from its own balance: no bundler is involved.',
             status: 'queued',
           },
         ],
@@ -182,8 +181,8 @@ function stepView(step: SaveStep, ctx: StepContext): OpStep {
         substeps: [
           {
             key: 'create',
-            title: `Create the delegation · ${signedHow(ctx)}`,
-            summary: `Your voting account → ${who(step.delegate)}: permission to vote with its TRUST, under these rules.`,
+            title: `Create the delegation · ${SIGNED_HOW}`,
+            summary: `Your delegation manager → ${who(step.delegate)}’s: permission to vote with your voting account’s TRUST, under these rules.`,
             lines: rules(step, ctx),
             status: 'queued',
           },
@@ -196,13 +195,19 @@ function stepView(step: SaveStep, ctx: StepContext): OpStep {
         title: `Revoke the relay of ${who(step.owner)}’s voice to ${who(step.delegate)}`,
         substeps: [
           {
-            key: 'disable',
-            title: 'Revoke it · 1 transaction (DelegationManager disableDelegation)',
-            summary: `Your wallet revokes the relay it signed: ${who(step.delegate)} can no longer vote with ${who(step.owner)}’s voice.`,
+            key: 'create',
+            title: `Create the revocation · ${SIGNED_HOW}`,
+            summary: `Your delegation manager revokes the relay it signed: ${who(step.delegate)} can no longer vote with ${who(step.owner)}’s voice.`,
             lines: [
               line('Quests', step.domainId ? ctx.domainLabel(step.domainId) : '—', 'withdraw'),
               line('Cap', step.cap !== undefined ? `${fmt(step.cap)} per quest` : '—', 'withdraw'),
             ],
+            status: 'queued',
+          },
+          {
+            key: 'handle-ops',
+            title: 'Send it · this browser’s key, no popup (EntryPoint handleOps)',
+            summary: 'This browser’s key submits the operation and pays its gas from its own balance.',
             status: 'queued',
           },
         ],
@@ -214,8 +219,8 @@ function stepView(step: SaveStep, ctx: StepContext): OpStep {
         substeps: [
           {
             key: 'create',
-            title: 'Create the relay · 1 signature, free',
-            summary: `Your wallet → ${who(step.delegate)}: passes on the delegation ${who(step.owner)} gave you, under the same rules and within its cap.`,
+            title: `Create the relay · ${SIGNED_HOW}`,
+            summary: `Your delegation manager → ${who(step.delegate)}’s: passes on the delegation ${who(step.owner)} gave you, under the same rules and within its cap.`,
             lines: rules(step, ctx).map((l) =>
               l.label === 'Credited to' ? line('Credited to', `${who(step.owner)}’s wallet, always`) : l,
             ),
@@ -304,7 +309,8 @@ function applyEvent(step: OpStep, event: SaveProgressEvent): OpStep {
       parts = patchKey(settle(parts), event.part, (s) => ({ ...s, status: 'signing', detail: 'Confirm in your wallet…' }))
       break
     case 'confirming':
-      parts = patchKey(parts, event.part, (s) => ({ ...s, status: 'confirming', detail: 'Confirming on-chain…', hash: event.hash }))
+      // what ran before (a signature in this browser, an earlier transaction) has finished
+      parts = patchKey(settle(parts), event.part, (s) => ({ ...s, status: 'confirming', detail: 'Confirming on-chain…', hash: event.hash }))
       break
     case 'done': {
       const done = (s: OpSubstep): OpSubstep => (s.status === 'skipped' ? s : { ...s, status: 'done', detail: undefined })
@@ -400,7 +406,7 @@ export function MyDelegates({
   /** What the signal on a delegate is read from (ADR 0021): every quest with its status and end date, the curve. */
   signalSource: { quests: ReadonlyArray<{ id: string; title: string; status: string; endDate: string }>; curveId: string }
 }) {
-  const { data, collectionId, publisher, browserKey, save, revoke } = hook
+  const { data, collectionId, publisher, save, revoke } = hook
   const live = data?.kind === 'found' ? data.delegations : null
   const [total, setTotal] = useState('')
   const [rows, setRows] = useState<EditRow[]>([])
@@ -490,9 +496,9 @@ export function MyDelegates({
 
   // the steps saving runs, in order, as the hook reports them
   const ownerOf = (voiceHash: Hex) => data.voices.find((v) => v.hash.toLowerCase() === voiceHash.toLowerCase())?.owner
-  const steps = plan.kind === 'ok' ? saveSteps(plan, ownerOf, { publisher: !!publisher, browserKey }) : []
-  const stepCtx: StepContext = { nameOf, domainLabel, costs, publisher: !!publisher, browserKey }
-  // what the wallet is asked for: no transaction to share with a Quest publisher, no signature with this browser's key
+  const steps = plan.kind === 'ok' ? saveSteps(plan, ownerOf, { publisher: !!publisher, manager: true }) : []
+  const stepCtx: StepContext = { nameOf, domainLabel, costs, publisher: !!publisher }
+  // what the wallet is asked for: only the sharing, when no Quest publisher shares (this browser's key signs and revokes)
   const asked = {
     signatures: steps.reduce((n, s) => n + s.signatures, 0),
     transactions: steps.reduce((n, s) => n + s.transactions, 0),
@@ -679,13 +685,14 @@ export function MyDelegates({
           {rows.length > 0 && sum !== 100 && ' — they must add up to 100 %.'}
         </p>
         <p className="max-w-[70ch] text-xs leading-relaxed text-white/45">
-          A signed delegation cannot be modified. Saving a changed share or quest revokes the old delegation (a signature,
-          then a transaction) and signs a new one.
+          A signed delegation cannot be modified. Saving a changed share or quest revokes the old delegation and signs a
+          new one. This browser’s key signs and revokes for your delegation manager, with no popup; revoking spends a
+          little of its gas.
           {publisher
-            ? ' Each new delegation takes one signature; the Quest publisher then publishes it on Intuition, at its cost, where your delegate finds it.'
-            : ' Each new delegation takes one signature, then up to two transactions to publish it on Intuition, where your delegate finds it.'}
+            ? ' The Quest publisher then publishes each new delegation on Intuition, at its cost, where your delegate finds it.'
+            : ' Each new delegation then takes up to two transactions to publish it on Intuition, where your delegate finds it.'}
           {data.voices.length > 0 &&
-            ' The voices you carry go to your delegates at the same shares: one relay per voice and delegate, each a signature, published the same way. A changed share revokes its relays, one transaction each.'}
+            ' The voices you carry go to your delegates at the same shares: one relay per voice and delegate, signed and published the same way.'}
         </p>
         {plan.kind === 'invalid' && rows.length > 0 && sum === 100 && (
           <p role="status" className="text-sm text-amber-400">

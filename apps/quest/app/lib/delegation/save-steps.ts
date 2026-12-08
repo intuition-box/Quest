@@ -35,7 +35,7 @@ export type SaveStep = {
  * The transactions a step can send:
  * - `atoms`: MultiVault `createAtoms`, the delegation atom (its pinned file) and, if missing, the delegate's account atom;
  * - `triple`: MultiVault `createTriples`, `(delegation, delegates to, delegate)`, which is how the delegate finds it;
- * - `handle-ops`: EntryPoint `handleOps`, the wallet sending its voting account's signed operation;
+ * - `handle-ops`: EntryPoint `handleOps`, sending an account's signed operation: the wallet for its voting account, this browser's key for its delegation manager;
  * - `disable`: DelegationManager `disableDelegation`, the wallet revoking a relay it signed.
  */
 export type TxPart = 'atoms' | 'triple' | 'handle-ops' | 'disable'
@@ -73,10 +73,15 @@ export function saveSteps(
    * A Quest publisher shares new delegations and relays: they ask for no
    * transaction (ADR 0027). This browser's key signs what the voting account
    * signs, the delegations and the revocation: no signature popup (ADR 0028).
+   * Through the delegation manager (`manager`), the DM's browser key signs
+   * every delegation and relay and sends every revocation as a user
+   * operation of its own: only the sharing may ask the wallet (step 5).
    */
-  { publisher = false, browserKey = false }: { publisher?: boolean; browserKey?: boolean } = {},
+  { publisher = false, browserKey = false, manager = false }: { publisher?: boolean; browserKey?: boolean; manager?: boolean } = {},
 ): SaveStep[] {
-  const accountSignature = browserKey ? 0 : 1
+  const accountSignature = browserKey || manager ? 0 : 1
+  const relaySignature = manager ? 0 : 1
+  const revocation = manager ? 0 : 1
   const share = publisher ? 0 : 2
   const steps: SaveStep[] = []
   if (plan.revoke.length > 0) {
@@ -84,9 +89,9 @@ export function saveSteps(
       id: 'revoke',
       kind: 'revoke',
       revoked: plan.revoke.map(({ delegate, domainId, cap }) => ({ delegate, domainId, cap })),
-      // the voting account's user operation, then handleOps
+      // the voting account's user operation, then handleOps; through the DM, the key's own operations
       signatures: accountSignature,
-      transactions: 1,
+      transactions: revocation,
     })
   }
   plan.sign.forEach((d, i) => {
@@ -101,7 +106,7 @@ export function saveSteps(
       domainId: r.domainId,
       cap: r.cap,
       signatures: 0,
-      transactions: 1,
+      transactions: revocation,
     })
   })
   plan.signRelays.forEach((r, i) => {
@@ -112,7 +117,7 @@ export function saveSteps(
       owner: ownerOf(r.parent),
       domainId: r.domainId,
       cap: r.cap,
-      signatures: 1,
+      signatures: relaySignature,
       transactions: share,
     })
   })

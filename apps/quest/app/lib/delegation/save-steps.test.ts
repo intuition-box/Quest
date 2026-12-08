@@ -75,6 +75,24 @@ describe('saveSteps', () => {
     ])
   })
 
+  it('through the delegation manager, asks no wallet popup but the sharing: the browser key signs and sends every step (step 5)', () => {
+    const plan = {
+      revoke: [{ delegate: zet, domainId: every, cap: 2n }],
+      sign: [{ delegate: saulo, domainId: quest5, cap: 1n }],
+      revokeRelays: [{ hash: oldRelay, parent: voice, delegate: zet, domainId: every, cap: 3n }],
+      signRelays: [{ parent: voice, delegate: saulo, domainId: every, cap: 1n }],
+    }
+    const own = saveSteps(plan, () => undefined, { manager: true })
+    expect(own.map((s) => [s.id, s.signatures, s.transactions])).toEqual([
+      ['revoke', 0, 0],
+      ['sign:0', 0, 2],
+      ['revoke-relay:0', 0, 0],
+      ['relay:0', 0, 2],
+    ])
+    const shared = saveSteps(plan, () => undefined, { manager: true, publisher: true })
+    expect(shared.every((s) => s.signatures === 0 && s.transactions === 0)).toBe(true)
+  })
+
   it('leaves the owner unknown when the voice is not carried any more', () => {
     const [step] = saveSteps(
       { revoke: [], sign: [], revokeRelays: [], signRelays: [{ parent: voice, delegate: saulo, domainId: every, cap: 1n }] },

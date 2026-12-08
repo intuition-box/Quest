@@ -29,7 +29,6 @@ const C = '0xc0c0000000000000000000000000000000000003'
 const hook = {
   collectionId: COLLECTION,
   publisher: null,
-  browserKey: false,
   data: { kind: 'found', delegations: [], totalPerQuest: 0n, relays: [], voices: [] },
   isLoading: false,
   error: null,
