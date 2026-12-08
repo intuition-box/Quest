@@ -100,6 +100,42 @@ describe('planDelegateChanges: what saving the delegates signs and revokes (spec
     expect(plan).toEqual({ kind: 'ok', revoke: [], sign: [] })
   })
 
+  it('edits a share moved by a basis point or two: only the shares shown are left alone (PR #21 review, finding 9)', () => {
+    const live = [current('a', ZET, parseEther('1')), current('b', SAULO, parseEther('1')), current('c', MAX, parseEther('1'))]
+    // shown 33.33 / 33.33 / 33.34; the owner moves 0.02 % from SAULO to ZET
+    const plan = planDelegateChanges({
+      total: parseEther('3'),
+      current: live,
+      rows: [
+        { delegate: ZET, percent: 33.35, domainId: COLLECTION, current: live[0].hash },
+        { delegate: SAULO, percent: 33.31, domainId: COLLECTION, current: live[1].hash },
+        { delegate: MAX, percent: 33.34, domainId: COLLECTION, current: live[2].hash },
+      ],
+    })
+    expect(plan).toEqual({
+      kind: 'ok',
+      revoke: [live[0], live[1]],
+      sign: [
+        { delegate: ZET, domainId: COLLECTION, cap: capOf(parseEther('3'), 33.35) },
+        { delegate: SAULO, domainId: COLLECTION, cap: capOf(parseEther('3'), 33.31) },
+      ],
+    })
+  })
+
+  it('leaves alone a delegation whose cap the edited row gives exactly, whatever the total shown', () => {
+    const zet = current('a', ZET, parseEther('5'))
+    const saulo = current('b', SAULO, parseEther('5'))
+    const plan = planDelegateChanges({
+      total: parseEther('20'),
+      current: [zet, saulo],
+      rows: [
+        { delegate: ZET, percent: 25, domainId: COLLECTION, current: zet.hash },
+        { delegate: SAULO, percent: 75, domainId: COLLECTION, current: saulo.hash },
+      ],
+    })
+    expect(plan).toEqual({ kind: 'ok', revoke: [saulo], sign: [{ delegate: SAULO, domainId: COLLECTION, cap: parseEther('15') }] })
+  })
+
   it('edits a changed cap or domain by revoking the old delegation and signing a new one', () => {
     const zet = current('a', ZET, parseEther('5'))
     const saulo = current('b', SAULO, parseEther('5'))

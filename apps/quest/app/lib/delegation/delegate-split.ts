@@ -59,8 +59,9 @@ export type DelegateChanges<T extends CurrentDelegation = CurrentDelegation> =
 
 /**
  * What saving the edited delegates does: revoke every live delegation removed
- * or changed (cap or domain), sign every new or changed one. A row whose share
- * of the total and domain match its live delegation is left alone.
+ * or changed (cap or domain), sign every new or changed one. A row is left
+ * alone when its domain is its live delegation's and it gives that cap
+ * exactly, or shows the share the page derived from the live caps, unedited.
  */
 export function planDelegateChanges<T extends CurrentDelegation>({
   total,
@@ -86,15 +87,19 @@ export function planDelegateChanges<T extends CurrentDelegation>({
   }
 
   const byHash = new Map(current.map((c) => [c.hash.toLowerCase(), c]))
+  // what the page shows for the live delegations (`sharesOfCaps`), at the total they sum to
+  const shown = new Map(sharesOfCaps(current.map((c) => c.cap)).map((share, i) => [current[i].hash.toLowerCase(), bps(share)]))
+  const liveTotal = current.reduce((sum, c) => sum + c.cap, 0n)
   const kept = new Set<string>()
   const sign: DelegateToSign[] = []
   for (const row of rows) {
     const live = row.current ? byHash.get(row.current.toLowerCase()) : undefined
-    // the shares shown were rounded to the basis point, the last one taking the rest
+    // the row gives the live cap exactly, or it is the share shown at the total shown: the
+    // shown shares are rounded, so a tolerance would hide a small edit (PR #21 review, finding 9)
     const unchanged =
       live &&
       live.domainId.toLowerCase() === row.domainId.toLowerCase() &&
-      Math.abs(Number((live.cap * BigInt(FULL) + total / 2n) / total) - bps(row.percent)) <= rows.length
+      (capOf(total, row.percent) === live.cap || (total === liveTotal && shown.get(live.hash.toLowerCase()) === bps(row.percent)))
     if (live && unchanged) {
       kept.add(live.hash.toLowerCase())
       continue
