@@ -11,7 +11,7 @@ import { gqlRequest } from '@lib/intuition/graphql'
 import { useMultivault } from '@lib/intuition/multivault'
 import { INTUITION } from '@lib/intuition/network'
 import type { SubjectTriple } from '@lib/intuition/queries'
-import { findHeldScheduleTriples, planDateSchedule } from '@lib/quest/schedule'
+import { findHeldScheduleTriples, planDateSchedule, scheduleWitnessCandidates, type ScheduleBlocker, type ScheduleTriple } from '@lib/quest/schedule'
 import { hashDataToIPFS, type PinnableThing } from '@lib/utils/ipfs-utils'
 import { useQuery } from '@tanstack/react-query'
 import type { Hex, PublicClient } from 'viem'
@@ -159,7 +159,9 @@ export function useQuestWrites() {
     async (
       questId: Hex,
       s: { start: string; end: string; total: number; ticker: string },
-    ) => {
+      /** The quest atom's outgoing triples with the admins' positions: the other admins' schedules (ADR 0075). */
+      meta?: ScheduleTriple[] | null,
+    ): Promise<ScheduleBlocker[]> => {
       if (!client) throw new Error(`No connection to ${INTUITION.chain.name}`)
       const admin = await mv.requireAccount()
       const labels = await Promise.all(
@@ -182,6 +184,7 @@ export function useQuestWrites() {
         startDay: s.start,
         endDay: s.end,
         previous,
+        others: scheduleWitnessCandidates(meta, { admins: QUEST_ADMINS, startsOn: META.startsOn, endsOn: META.endsOn }),
       })
       await ensureAtoms([...labels.flatMap((l) => (l.uri ? [l.uri] : [])), ...plan.atoms])
       await ensureTriples([
@@ -196,6 +199,7 @@ export function useQuestWrites() {
         const r = await mv.redeemBatch(plan.redeem.map((termId) => ({ termId, shares: 'max' as const })))
         lastHash.current = r.hash
       }
+      return plan.blockedBy
     },
     [client, mv.requireAccount, mv.atomIdFromUri, mv.depositBatch, mv.redeemBatch, ensureAtoms, ensureTriples],
   )
