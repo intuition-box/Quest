@@ -1,6 +1,6 @@
 # Delegation manager
 
-Status: decided (user, 2026-12-08), not built. Decisions: ADRs 0032 (the delegation manager and
+Status: decided (user, 2026-12-08), being built: steps 2-3 done, the enforcer deployed on 13579 ahead of steps 4-5 (ADR 0035). Decisions: ADRs 0032 (the delegation manager and
 its browser key), 0033 (the manager link in `QuestVoteEnforcer`, own votes through it), 0034
 (onboarding and the delegate picker). Source: the user and Jérémy's brief of 2026-12-08 and the
 design session that followed. Builds on [quest-delegation.md](quest-delegation.md); where the two
@@ -124,7 +124,7 @@ label). Creating them on 1155 needs the user's confirmation in the session.
 | 1 | This plan and ADRs 0032-0034 | reviewed by the user |
 | 2 | `QuestVoteEnforcer`: the manager link and the own vote | unit and fuzz tests on every new path and revert; `contract-reviewer` |
 | 3 | Fork test of the brief: Max hands 5 to 10 delegations to Saulo, who relays them to Z; Z and Saulo vote; Max votes his own | passes on an anvil fork of 13579; blockers listed |
-| 4 | Services: DM derivation, setup, key store, signing, user operations sent by the key, attribution | vitest at the network boundary; fork tests |
+| 4 | Services: DM derivation, setup, key store, signing, user operations sent by the key, attribution | vitest at the network boundary; fork tests. Carried from the enforcer review and the stress test (`contracts/SECURITY_REVIEW.md`): the manager link is built in one place with `delegate == terms.manager`, pinned by a vitest; a vitest of `voting-account.ts` pins the two SDK addresses of `votingAccountOf`; the planners skip or explain entries where the wallet holds the opposite side (`MultiVault_HasCounterStake`) |
 | 5 | UI: the onboarding steps, revoke everything and lost key, own vote without popup, picker (ADR 0034) | `ui-reviewer` |
 | 6 | Redeploy on 13579 with admins `0x0478…0F74` and `0x868f…Daf0`, predicate atoms, manifest | Blockscout verified and polled; `scripts/e2e-testnet.ts` passes against it. The enforcer is deployed ahead of steps 4-5 (ADR 0035): `0x003f…34Af`, stress-tested with the ten test wallets |
 

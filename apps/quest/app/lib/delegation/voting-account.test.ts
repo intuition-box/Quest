@@ -31,7 +31,7 @@ const OTHER: Address = '0x2222222222222222222222222222222222222222'
 const MULTIVAULT: Address = '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91'
 const CHAIN = 13579
 const VA: Address = '0x3333333333333333333333333333333333333333'
-/** The enforcer's deployment block: no voting account of ours was approved before it existed. */
+/** A scan start block (the first enforcer's deployment): no voting account of ours was approved before it. */
 const START = 9_564_199n
 
 describe('deriveVotingAccount', () => {
