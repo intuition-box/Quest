@@ -13,16 +13,20 @@ import {IMultiVault} from "./interfaces/IMultiVault.sol";
 
 /// @title QuestVoteEnforcer
 /// @notice ERC-7710 caveat enforcer for Intuition.box Quest votes (`spec/plan/quest-delegation.md`,
-///         spec ADR 0005). Every Quest delegation carries it: the self-delegation and every voice
-///         delegation and relay. It lets a delegation move TRUST only on entries of one quest, in
-///         the delegation's domain, only to the owner's wallet. A delegate (any redeemer other than
-///         that wallet) may only deposit, on the vault's default curve, up to the cap, inside the
-///         quest's delegation window read from admin-held schedule triples, once per quest.
+///         spec ADRs 0005, 0033). Every Quest link carries it: the manager link (voting account to
+///         the owner's delegation manager) and every delegation and relay. It lets a chain move TRUST
+///         only on entries of one quest, in each link's domain, only to the owner's wallet. The
+///         owner's delegation manager redeeming the manager link alone casts an own vote: deposits
+///         only, no window, no cap, no use flag. Any other redeemer that is not the wallet is a
+///         delegate: it may only deposit, on the vault's default curve, up to each link's cap,
+///         inside the quest's delegation window read from admin-held schedule triples, once per
+///         delegation or relay and quest.
 /// @dev Terms are signed; args are redeemer witnesses, each verified against live MultiVault state
 ///      before it is trusted (spec ADR 0008). The use flag is keyed by `msg.sender` (the
 ///      DelegationManager), like the framework's stateful enforcers, then by the link's delegation
-///      hash: a relay chain runs the root link's hook with the root's hash, so a delegate and its
-///      sub-delegates share the root's use (ADR 0004; reasoning in SECURITY_REVIEW.md). Not upgradeable.
+///      hash. The manager link sets no flag; every chain runs the hook of the first link the
+///      owner's delegation manager signed with that link's hash, so a delegate and its
+///      sub-delegates share that link's use (ADR 0004; reasoning in SECURITY_REVIEW.md). Not upgradeable.
 contract QuestVoteEnforcer is CaveatEnforcer, Ownable2Step {
     using ModeLib for ModeCode;
 
@@ -54,8 +58,8 @@ contract QuestVoteEnforcer is CaveatEnforcer, Ownable2Step {
     /// @notice Redeemer args, `abi.encode(Args)` (spec ADR 0008). Untrusted.
     /// @param questId The quest atom id.
     /// @param entryIds The entry atom behind each term id of the execution, in order.
-    /// @param startsOn The `starts_on` witness; ignored on the owner's path.
-    /// @param endsOn The `ends_on` witness; ignored on the owner's path.
+    /// @param startsOn The `starts_on` witness; ignored on the owner's path and on an own vote.
+    /// @param endsOn The `ends_on` witness; ignored on the owner's path and on an own vote.
     struct Args {
         bytes32 questId;
         bytes32[] entryIds;

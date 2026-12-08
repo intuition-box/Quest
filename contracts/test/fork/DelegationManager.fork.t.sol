@@ -294,12 +294,12 @@ contract DelegationManagerForkTest is Test {
         _redeemAs(saulo.dm, _asList(_context(_chain2(toSaulo, _link(max)), _args(quest))), _asList(exec));
 
         bytes[] memory again = _asList(_context(_chain2(toSaulo, _link(max)), _args(quest)));
-        vm.expectPartialRevert(QuestVoteEnforcer.DelegationAlreadyUsed.selector);
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.DelegationAlreadyUsed.selector, _hash(toSaulo), quest));
         _redeemAs(saulo.dm, again, _asList(exec));
 
         Delegation[] memory relayChain = _chain3(toZ, toSaulo, _link(max));
         bytes[] memory viaZ = _asList(_context(relayChain, _args(quest)));
-        vm.expectPartialRevert(QuestVoteEnforcer.DelegationAlreadyUsed.selector);
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.DelegationAlreadyUsed.selector, _hash(toSaulo), quest));
         _redeemAs(z.dm, viaZ, _asList(exec));
 
         _redeemAs(z.dm, _asList(_context(relayChain, _args(quest2))), _asList(_depositExec(max.wallet, quest2Triple, VOTE)));
@@ -374,7 +374,8 @@ contract DelegationManagerForkTest is Test {
             max.keyPk, _delegation(max.dm, saulo.dm, ROOT_AUTHORITY, _only(_qve(max.wallet, COLLECTION, CAP)), 53)
         );
         bytes[] memory ctx = _asList(_context(_chain1(rootless), _args(quest)));
-        vm.expectRevert();
+        // The DM holds nothing: the value call fails before the vault, with empty revert data.
+        vm.expectRevert(bytes(""));
         _redeemAs(saulo.dm, ctx, _asList(_depositExec(max.wallet, triple1, VOTE)));
         assertEq(VAULT.getShares(max.wallet, triple1, curveId), 0);
     }

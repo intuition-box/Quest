@@ -257,6 +257,12 @@ delegate or any sub-delegate, uses the delegation there; every later one reverts
 sub-delegate, sub-delegate then delegate, and two chains of one root in one call. A relay's own
 flag is set too and binds nothing more.
 
+**Since the delegation manager (2026-12-08, ADR 0033).** The root link of a chain is now the
+manager link, which sets no flag. The shared use moves to the first link the owner's DM signs
+(the owner's delegation to a delegate's DM): the delegate and every sub-delegate it relays to run
+that link's hook with its hash, so a voice is still used once per quest across its relay subtree
+(pinned on the fork by `test_Fork_RevertWhen_TheVoiceIsUsedTwiceOnAQuest`).
+
 ## Findings and notes
 
 - **Info: scheduling must stake.** A schedule triple created with exactly the triple cost
