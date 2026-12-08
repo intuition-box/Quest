@@ -85,8 +85,9 @@ for itself.
 3. Send the browser key its gas float, from the wallet.
 4. Sign the manager link.
 
-The budget and the gas float are amounts the user types. The exact count of popups is measured on
-the fork and shown to the user before the screen is fixed.
+The budget and the gas float are amounts the user types. The whole sequence runs at the first
+action (ADR 0042). Two changes save a popup each, kept once the fork confirms them: the float is sent
+before `addSigner`, and the DM is deployed by the `addSigner` user operation's `initCode` (ADR 0045).
 
 ### Delegate, relay, revoke
 
