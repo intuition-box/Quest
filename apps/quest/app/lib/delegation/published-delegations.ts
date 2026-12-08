@@ -4,11 +4,20 @@ import { z } from 'zod'
 
 import { multivaultV2Abi } from '../intuition/abi'
 import type { GraphqlRequest } from '../quest/schedule'
-import { verifyChain, type ChainFault } from './chain-verification'
+import type { ManagerLinkReader } from './active-manager'
+import { verifyChain, type ChainCheck, type ChainFault } from './chain-verification'
 import type { DelegationEdge } from './cycles'
 import { delegationTerms, expiryOf } from './delegations'
 import { FRAMEWORK } from './framework'
-import { decodePublication, type Publication } from './publication'
+import {
+  checkManagerPublication,
+  decodeManagerPublication,
+  decodePublication,
+  type ManagerPublication,
+  type ManagerPublicationFault,
+  type PublicationKind,
+  type Publication,
+} from './publication'
 import type { QuestVoteEnforcerConfig } from './quest-vote-enforcer'
 import type { SignedDelegation } from './signing'
 
@@ -109,6 +118,8 @@ type Row = Published & {
   /** The Quest publisher holds a position on the triple. */
   publisherHolds: boolean
   publication: Publication | null
+  /** The pinned payload, for the version-2 readers. */
+  description: string | null
 }
 
 /** Stands in for "no Quest publisher" in the query: no position is ever held by it. */
@@ -127,6 +138,7 @@ async function readRows(ctx: PublishedContext, filter: Record<string, unknown>, 
       publisherHolds: t.positions.length > 0,
       delegate: data && isAddress(data, { strict: false }) ? getAddress(data) : null,
       publication: decodePublication(t.subject?.value?.thing?.description),
+      description: t.subject?.value?.thing?.description ?? null,
     }
   })
 }
@@ -213,6 +225,7 @@ export type PublicationCheck =
  * A publication's chain, rebuilt from its published parents and verified on
  * chain: what a row needs once its own faults pass, and what the Quest
  * publisher checks before it publishes anything (ADR 0027).
+ * @deprecated TODO(2026-12-08, Wieedze): removed when the hooks switch in step 5 (ADR 0047); use `checkPublicationThroughManager`.
  */
 export async function checkPublication(ctx: PublishedContext, publication: Publication): Promise<PublicationCheck> {
   if (publication.chainId !== ctx.config.chainId) return { ok: false, fault: { kind: 'other-chain', chainId: publication.chainId } }
@@ -223,7 +236,10 @@ export async function checkPublication(ctx: PublishedContext, publication: Publi
   return { ok: true, owner: verdict.owner, chain }
 }
 
-/** The wallet whose signature a publication carries (ADR 0014): the owner for a delegation, the carrier for a relay. */
+/**
+ * The wallet whose signature a publication carries (ADR 0014): the owner for a delegation, the carrier for a relay.
+ * @deprecated TODO(2026-12-08, Wieedze): removed when the hooks switch in step 5 (ADR 0047); use `ManagerPublication.from`.
+ */
 export function publicationSigner(ctx: Pick<PublishedContext, 'config'>, publication: Publication): Address | null {
   return signerOf(ctx as PublishedContext, publication.delegation)
 }
@@ -242,6 +258,7 @@ async function assess(ctx: PublishedContext, row: Row): Promise<PublishedDelegat
  * The chains `wallet` can carry: every publication to its account, each
  * verified, relays with their chain rebuilt; unusable ones come back with
  * their fault. Newest first.
+ * @deprecated TODO(2026-12-08, Wieedze): removed when the hooks switch in step 5 (ADR 0047); use `findCarriedThroughManager`.
  */
 export async function findCarried(ctx: PublishedContext, wallet: Address): Promise<PublishedDelegation[]> {
   const rows = await readRows(ctx, { object_id: { _eq: await accountAtomId(ctx, wallet) } })
@@ -253,6 +270,7 @@ export async function findCarried(ctx: PublishedContext, wallet: Address): Promi
  * delegate to". Its own publications, and the Quest publisher's that carry
  * its address (ADR 0027): a delegation's terms name the owner's wallet, a
  * relay's delegator is the carrier's. Rows another wallet signed are left out.
+ * @deprecated TODO(2026-12-08, Wieedze): removed when the hooks switch in step 5 (ADR 0047); use `listPublishedThroughManager`.
  */
 export async function listPublishedBy(ctx: PublishedContext, wallet: Address): Promise<PublishedDelegation[]> {
   const signer = getAddress(wallet)
@@ -288,11 +306,11 @@ export type DelegationLink = {
 }
 
 /**
-/**
  * Every live publication, newest first: readable, for this chain, published
  * by its signer or the Quest publisher (ADR 0027) and not disabled. Signatures
  * are not checked here: this says who points at whom, it does not carry a
  * vote. Bounded by `GRAPH_LIMIT`.
+ * @deprecated TODO(2026-12-08, Wieedze): removed when the hooks switch in step 5 (ADR 0047); use `delegationLinksThroughManager`.
  */
 export async function delegationLinks(ctx: PublishedContext): Promise<DelegationLink[]> {
   const rows = (await readRows(ctx, {}, GRAPH_LIMIT)).flatMap((r) => {
@@ -332,7 +350,253 @@ const disabledAbi = parseAbi(['function disabledDelegations(bytes32 hash) view r
  * The graph the cycle warning walks (ADR 0004): one edge per live
  * publication (`delegationLinks`), from the wallet that hands the voice on
  * (the owner of a delegation, the carrier of a relay) to the delegate.
+ * @deprecated TODO(2026-12-08, Wieedze): removed when the hooks switch in step 5 (ADR 0047); use `delegationEdgesThroughManager`.
  */
 export async function delegationEdges(ctx: PublishedContext): Promise<DelegationEdge[]> {
   return (await delegationLinks(ctx)).map(({ from, to }) => ({ from, to }))
+}
+
+/*
+ * Readers of chains through the delegation manager (spec/plan/delegation-manager.md
+ * "Reading and attribution", "Ontology"; ADRs 0041, 0047): version-2 payloads
+ * only, every triple naming a wallet, every result keyed by wallet.
+ */
+
+/**
+ * The full check of a chain `[relay…, delegation, manager link]` before use,
+ * injected: `verifyManagerChain` (chain-verification.ts), whose signature this
+ * is. `verifyChain` checks the wallet model's chains, which these readers no
+ * longer read (ADR 0047).
+ */
+export type ChainVerifier = (
+  client: Pick<PublicClient, 'getCode' | 'readContract'>,
+  chain: SignedDelegation[],
+  options: { redeemer: Address; config: QuestVoteEnforcerConfig },
+) => Promise<ChainCheck>
+
+export type ManagerPublishedContext = PublishedContext & { verify: ChainVerifier }
+
+export type ManagerPublishedFault =
+  | PublicationFault
+  /** The payload says what the signed delegation is not (`checkManagerPublication`). */
+  | { kind: 'publication'; fault: ManagerPublicationFault }
+
+export type ManagerPublishedDelegation =
+  | (Published & {
+      usable: true
+      kind: Exclude<PublicationKind, 'manager-link'>
+      /** The wallet that hands the voice on: the owner of a delegation, the carrier of a relay. */
+      from: Address
+      /** The delegate's wallet, the triple's object. */
+      delegate: Address
+      /** The delegate's DM the delegation names: the redeemer. */
+      delegateManager: Address
+      owner: Address
+      /** Leaf to root, the owner's manager link last, as `redeemDelegations` takes it. */
+      chain: SignedDelegation[]
+      /** Every wallet of the chain, root to leaf: the owner, then each link's delegate. */
+      wallets: Address[]
+    })
+  | (Published & { usable: false; fault: ManagerPublishedFault })
+
+type ManagerRow = Row & { managerPublication: ManagerPublication | null }
+
+async function readManagerRows(ctx: PublishedContext, filter: Record<string, unknown>, limit = ROW_LIMIT): Promise<ManagerRow[]> {
+  const rows = await readRows(ctx, filter, limit)
+  return rows.map((r) => ({ ...r, managerPublication: decodeManagerPublication(r.description) }))
+}
+
+/**
+ * A version-2 row's first fault from its payload and publisher alone: readable
+ * (a version-1 payload is not, ADR 0047), for this chain, naming the triple's
+ * wallet as `to`, published by `from` or by the Quest publisher holding a
+ * position (ADR 0027).
+ */
+function managerRowFault(ctx: PublishedContext, row: ManagerRow): PublicationFault | null {
+  const publication = row.managerPublication
+  if (!publication) return { kind: 'unreadable' }
+  if (publication.chainId !== ctx.config.chainId) return { kind: 'other-chain', chainId: publication.chainId }
+  if (!row.delegate || publication.to !== row.delegate) return { kind: 'delegate-mismatch', delegate: publication.to }
+  if (publication.from === row.publisher) return null
+  if (isPublisher(ctx, row.publisher)) return row.publisherHolds ? null : { kind: 'withdrawn' }
+  return { kind: 'not-published-by-signer', publisher: row.publisher, signer: publication.from }
+}
+
+/** A row's publication once it passes its row faults and `checkManagerPublication`, else null. */
+async function trustedPublication(ctx: PublishedContext, row: ManagerRow): Promise<ManagerPublication | null> {
+  if (managerRowFault(ctx, row) || !row.managerPublication) return null
+  const check = await checkManagerPublication(ctx.client, ctx.config, row.managerPublication)
+  return check.ok ? row.managerPublication : null
+}
+
+/**
+ * The chain of a delegation or relay, leaf to root, from its parents'
+ * publications: a relay stands on a delegation or relay published to its
+ * carrier's wallet, a delegation on the manager link its owner published.
+ * Null when a parent is missing.
+ */
+async function managerChainOf(
+  ctx: PublishedContext,
+  leaf: ManagerPublication,
+): Promise<{ chain: SignedDelegation[]; wallets: Address[] } | null> {
+  const chain = [leaf.delegation]
+  const delegates = [leaf.to]
+  let link = leaf
+  while (link.kind !== 'manager-link') {
+    if (chain.length >= MAX_CHAIN_LENGTH) return null
+    const authority = link.delegation.authority.toLowerCase()
+    const wanted = (kind: PublicationKind) => (link.kind === 'delegation' ? kind === 'manager-link' : kind !== 'manager-link')
+    const candidates = (await readManagerRows(ctx, { object_id: { _eq: await accountAtomId(ctx, link.from) } })).filter(
+      (r) => r.managerPublication && wanted(r.managerPublication.kind) && r.managerPublication.delegation.hash.toLowerCase() === authority,
+    )
+    let parent: ManagerPublication | null = null
+    for (const candidate of candidates) {
+      parent = await trustedPublication(ctx, candidate)
+      if (parent) break
+    }
+    if (!parent) return null
+    chain.push(parent.delegation)
+    if (parent.kind !== 'manager-link') delegates.push(parent.to)
+    link = parent
+  }
+  // root to leaf: the owner (the manager link's wallet), then each link's delegate
+  return { chain, wallets: [link.from, ...delegates.reverse()] }
+}
+
+export type ManagerPublicationVerdict =
+  | { ok: true; owner: Address; chain: SignedDelegation[]; wallets: Address[] }
+  | { ok: false; fault: ManagerPublishedFault }
+
+/**
+ * A delegation's or relay's publication checked (`checkManagerPublication`),
+ * its chain rebuilt from its published parents and verified on chain: what a
+ * row needs once its own faults pass, and what the Quest publisher checks
+ * before it publishes (ADR 0027).
+ */
+export async function checkPublicationThroughManager(
+  ctx: ManagerPublishedContext,
+  publication: ManagerPublication,
+): Promise<ManagerPublicationVerdict> {
+  const check = await checkManagerPublication(ctx.client, ctx.config, publication)
+  if (!check.ok) return { ok: false, fault: { kind: 'publication', fault: check.fault } }
+  const rebuilt = await managerChainOf(ctx, publication)
+  if (!rebuilt) return { ok: false, fault: { kind: 'parent-missing' } }
+  const verdict = await ctx.verify(ctx.client, rebuilt.chain, { redeemer: publication.delegation.delegate, config: ctx.config })
+  if (!verdict.ok) return { ok: false, fault: { kind: 'chain', fault: verdict.fault } }
+  return { ok: true, owner: verdict.owner, ...rebuilt }
+}
+
+async function assessThroughManager(ctx: ManagerPublishedContext, row: ManagerRow): Promise<ManagerPublishedDelegation> {
+  const base: Published = { tripleId: row.tripleId, publishedAt: row.publishedAt, delegate: row.delegate }
+  const fault = managerRowFault(ctx, row)
+  const publication = row.managerPublication
+  if (fault || !publication) return { ...base, usable: false, fault: fault ?? { kind: 'unreadable' } }
+  const verdict = await checkPublicationThroughManager(ctx, publication)
+  if (!verdict.ok) return { ...base, usable: false, fault: verdict.fault }
+  return {
+    ...base,
+    usable: true,
+    // a manager link never reaches here: callers leave them out
+    kind: publication.kind === 'relay' ? 'relay' : 'delegation',
+    from: publication.from,
+    delegate: publication.to,
+    delegateManager: getAddress(publication.delegation.delegate),
+    owner: verdict.owner,
+    chain: verdict.chain,
+    wallets: verdict.wallets,
+  }
+}
+
+const isManagerLinkRow = (r: ManagerRow) => r.managerPublication?.kind === 'manager-link'
+
+/**
+ * The voices `wallet` carries: every delegation and relay published to its
+ * wallet, each checked and its chain rebuilt and verified; unusable ones come
+ * back with their fault, the wallet's own manager links are left out. Newest first.
+ */
+export async function findCarriedThroughManager(ctx: ManagerPublishedContext, wallet: Address): Promise<ManagerPublishedDelegation[]> {
+  const rows = await readManagerRows(ctx, { object_id: { _eq: await accountAtomId(ctx, wallet) } })
+  return Promise.all(rows.filter((r) => !isManagerLinkRow(r)).map((r) => assessThroughManager(ctx, r)))
+}
+
+/**
+ * What `wallet` signed, delegations and relays, newest first: its own
+ * publications and the Quest publisher's whose payload names it as `from`
+ * (ADR 0027). Manager links are not listed: they are not a voice handed on.
+ */
+export async function listPublishedThroughManager(ctx: ManagerPublishedContext, wallet: Address): Promise<ManagerPublishedDelegation[]> {
+  const signer = getAddress(wallet)
+  const byPublisher = ctx.publisher
+    ? [
+        {
+          creator_id: { _eq: getAddress(ctx.publisher) },
+          // the address, without 0x and in any case, appears as `from`
+          subject: { value: { thing: { description: { _ilike: `%${signer.slice(2)}%` } } } },
+        },
+      ]
+    : []
+  const rows = await readManagerRows(ctx, { _or: [{ creator_id: { _eq: signer } }, ...byPublisher] })
+  const own = rows.filter((r) => r.managerPublication?.from === signer && !isManagerLinkRow(r))
+  return Promise.all(own.map((r) => assessThroughManager(ctx, r)))
+}
+
+/**
+ * Every live delegation and relay, wallet to wallet, newest first: readable,
+ * for this chain, published by its signer or the Quest publisher, passing
+ * `checkManagerPublication` (the delegate a DM of the named wallet, the
+ * delegator DM's signature) and not disabled. Chains are not rebuilt: this
+ * says who points at whom, it does not carry a vote. Bounded by `GRAPH_LIMIT`.
+ */
+export async function delegationLinksThroughManager(ctx: ManagerPublishedContext): Promise<DelegationLink[]> {
+  const rows = (await readManagerRows(ctx, {}, GRAPH_LIMIT)).filter((r) => !isManagerLinkRow(r))
+  const trusted = (await Promise.all(rows.map(async (r) => ({ row: r, publication: await trustedPublication(ctx, r) })))).flatMap(
+    ({ row, publication }) => (publication ? [{ row, publication }] : []),
+  )
+  const disabled = await Promise.all(
+    trusted.map(({ publication }) =>
+      ctx.client.readContract({
+        address: FRAMEWORK.delegationManager,
+        abi: disabledAbi,
+        functionName: 'disabledDelegations',
+        args: [publication.delegation.hash],
+      }),
+    ),
+  )
+  return trusted
+    .filter((_, i) => !disabled[i])
+    .map(({ row, publication }) => {
+      const terms = delegationTerms(publication.delegation, ctx.config)
+      return {
+        from: publication.from,
+        to: publication.to,
+        kind: publication.kind === 'relay' ? ('relay' as const) : ('delegation' as const),
+        owner: terms ? getAddress(terms.wallet) : null,
+        domainId: terms?.domainId ?? null,
+        capPerQuest: terms?.capPerQuest ?? null,
+        expiresAt: expiryOf(publication.delegation),
+        publishedAt: row.publishedAt,
+      }
+    })
+}
+
+/** The graph the cycle warning walks (ADR 0004), wallet to wallet: one edge per live link (`delegationLinksThroughManager`). */
+export async function delegationEdgesThroughManager(ctx: ManagerPublishedContext): Promise<DelegationEdge[]> {
+  return (await delegationLinksThroughManager(ctx)).map(({ from, to }) => ({ from, to }))
+}
+
+/**
+ * The `ManagerLinkReader` `activeManager` takes (ADR 0036): the manager links
+ * published to a wallet by itself or the Quest publisher, each naming one of
+ * its DMs. `activeManager` checks the wallet's signature and that the link is live.
+ */
+export function managerLinkReader(ctx: PublishedContext): ManagerLinkReader {
+  return {
+    async managerLinksOf(wallet) {
+      const rows = (await readManagerRows(ctx, { object_id: { _eq: await accountAtomId(ctx, wallet) } })).filter(
+        (r) => isManagerLinkRow(r) && r.managerPublication?.from === getAddress(wallet),
+      )
+      const links = await Promise.all(rows.map((r) => trustedPublication(ctx, r)))
+      return links.flatMap((p) => (p ? [p.delegation] : []))
+    },
+  }
 }

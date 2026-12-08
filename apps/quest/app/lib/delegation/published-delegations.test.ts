@@ -10,16 +10,29 @@ import {
   type Address,
   type Hex,
   type PublicClient,
+  verifyTypedData,
 } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { beforeAll, describe, expect, it } from 'vitest'
 
+import * as world from '../../../tests/manager-world'
+import { activeManager } from './active-manager'
 import { findCycle } from './cycles'
 import { FRAMEWORK } from './framework'
 import type { GraphqlRequest } from '../quest/schedule'
 import { buildDelegation, buildRelay } from './delegations'
 import { encodePublication } from './publication'
-import { delegationEdges, findCarried, listPublishedBy } from './published-delegations'
+import {
+  delegationEdges,
+  delegationEdgesThroughManager,
+  delegationLinksThroughManager,
+  findCarried,
+  findCarriedThroughManager,
+  listPublishedBy,
+  listPublishedThroughManager,
+  managerLinkReader,
+  type ManagerPublishedContext,
+} from './published-delegations'
 import type { QuestVoteEnforcerConfig } from './quest-vote-enforcer'
 import { signDelegation, type SignedDelegation } from './signing'
 import { deriveVotingAccount } from './voting-account'
@@ -340,5 +353,151 @@ describe('the Quest publisher (ADR 0027)', () => {
         { from: B.address, to: C.address },
       ]),
     )
+  })
+})
+
+describe('readers of chains through the delegation manager (ADRs 0041, 0047)', () => {
+  let a: world.Member
+  let b: world.Member
+  let c: world.Member
+  let d: world.Member
+  let aToB: SignedDelegation
+  let bToC: SignedDelegation
+  let cToD: SignedDelegation
+
+  beforeAll(async () => {
+    ;[a, b, c, d] = await Promise.all([world.member(0), world.member(1), world.member(2), world.member(3)])
+    aToB = await world.delegate(a, b)
+    bToC = await world.relay(b, aToB, c)
+    cToD = await world.delegate(c, d)
+  })
+
+  const links = () => [
+    world.row(world.publication('manager-link', a, a, a.link), { at: T1 }),
+    world.row(world.publication('manager-link', c, c, c.link), { at: T1 }),
+  ]
+  const managerCtx = (rows: world.Row[], { disabled = [] as Hex[], publisher = null as Address | null } = {}): ManagerPublishedContext => ({
+    gql: world.indexer(rows),
+    client: world.chainReads([a, b, c, d], { disabled }).client,
+    config: world.CONFIG,
+    predicateId: world.PREDICATE,
+    publisher,
+    verify: world.verifierOf(disabled),
+  })
+
+  describe('findCarriedThroughManager', () => {
+    it('finds a delegation to the wallet, its chain rooted in the owner’s published manager link, keyed by wallet', async () => {
+      const r = world.row(world.publication('delegation', a, b, aToB), { at: T2 })
+      expect(await findCarriedThroughManager(managerCtx([...links(), r]), b.wallet)).toEqual([
+        {
+          usable: true,
+          kind: 'delegation',
+          tripleId: r.tripleId,
+          publishedAt: T2,
+          from: a.wallet,
+          delegate: b.wallet,
+          delegateManager: b.manager.address,
+          owner: a.wallet,
+          chain: [aToB, a.link],
+          wallets: [a.wallet, b.wallet],
+        },
+      ])
+    })
+
+    it('rebuilds a relay’s chain through its parent and maps each delegate DM back to its wallet', async () => {
+      const parent = world.row(world.publication('delegation', a, b, aToB), { at: T2 })
+      const r = world.row(world.publication('relay', b, c, bToC), { creator: world.PUBLISHER, holders: [world.PUBLISHER], at: T3 })
+      const [found] = await findCarriedThroughManager(managerCtx([...links(), parent, r], { publisher: world.PUBLISHER }), c.wallet)
+      expect(found).toMatchObject({ usable: true, kind: 'relay', from: b.wallet, delegate: c.wallet, owner: a.wallet })
+      if (!found.usable) throw new Error('expected a usable relay')
+      expect(found.chain).toEqual([bToC, aToB, a.link])
+      expect(found.wallets).toEqual([a.wallet, b.wallet, c.wallet])
+    })
+
+    it('leaves the wallet’s own manager links out of its carried voices', async () => {
+      expect(await findCarriedThroughManager(managerCtx(links()), a.wallet)).toEqual([])
+    })
+
+    it('returns each unusable publication with its fault', async () => {
+      const v1 = { ...world.row(world.publication('delegation', a, b, aToB)), description: encodePublication({ chainId: world.CHAIN, delegation: aToB }).description }
+      const rows = [
+        ...links(),
+        v1,
+        world.row(world.publication('delegation', a, b, aToB), { account: b.wallet, creator: c.wallet }),
+        world.row(world.publication('delegation', a, b, await world.delegate(a, c))),
+        world.row(world.publication('delegation', a, b, { ...aToB, signature: (await world.delegate(c, b)).signature })),
+        world.row(world.publication('relay', a, b, await world.delegate(c, b))),
+        world.row(world.publication('delegation', c, b, await world.delegate(c, b))),
+      ]
+      // the last: C's manager link is published but disabled
+      const ctx = managerCtx(rows, { disabled: [c.link.hash] })
+      const faults = (await findCarriedThroughManager(ctx, b.wallet)).map((p) => (p.usable ? null : p.fault))
+      expect(faults).toEqual([
+        { kind: 'unreadable' },
+        { kind: 'not-published-by-signer', publisher: c.wallet, signer: a.wallet },
+        { kind: 'publication', fault: { kind: 'delegate-not-a-manager', delegate: c.manager.address, wallet: b.wallet } },
+        { kind: 'publication', fault: { kind: 'bad-signature' } },
+        { kind: 'publication', fault: { kind: 'delegator-not-a-manager', delegator: c.manager.address, wallet: a.wallet } },
+        { kind: 'chain', fault: { kind: 'disabled', index: 1, hash: c.link.hash } },
+      ])
+    })
+
+    it('is parent-missing without the owner’s published manager link', async () => {
+      const r = world.row(world.publication('delegation', a, b, aToB))
+      expect(await findCarriedThroughManager(managerCtx([r]), b.wallet)).toMatchObject([{ usable: false, fault: { kind: 'parent-missing' } }])
+    })
+  })
+
+  describe('listPublishedThroughManager', () => {
+    it('lists the delegations and relays a wallet signed, by wallet, not its manager link nor another’s', async () => {
+      const mine = world.row(world.publication('delegation', a, b, aToB), { creator: world.PUBLISHER, holders: [world.PUBLISHER], at: T2 })
+      const relayed = world.row(world.publication('relay', b, c, bToC), { creator: world.PUBLISHER, holders: [world.PUBLISHER], at: T3 })
+      const ctx = managerCtx([...links(), mine, relayed], { publisher: world.PUBLISHER })
+      expect((await listPublishedThroughManager(ctx, a.wallet)).map((p) => p.tripleId)).toEqual([mine.tripleId])
+      expect(await listPublishedThroughManager(ctx, b.wallet)).toMatchObject([
+        { usable: true, tripleId: relayed.tripleId, kind: 'relay', from: b.wallet, delegate: c.wallet },
+      ])
+    })
+  })
+
+  describe('delegationLinksThroughManager / delegationEdgesThroughManager', () => {
+    it('draws live edges wallet to wallet, never to a DM; a revoked link or a bad signature draws none', async () => {
+      const rows = [
+        ...links(),
+        world.row(world.publication('delegation', a, b, aToB), { at: T1 }),
+        world.row(world.publication('relay', b, c, bToC), { at: T2 }),
+        world.row(world.publication('delegation', c, d, cToD), { at: T3 }), // revoked
+        world.row(world.publication('delegation', a, d, { ...(await world.delegate(a, d)), signature: cToD.signature })),
+      ]
+      const ctx = managerCtx(rows, { disabled: [cToD.hash] })
+      expect(await delegationLinksThroughManager(ctx)).toEqual([
+        { from: b.wallet, to: c.wallet, kind: 'relay', owner: a.wallet, domainId: world.CONFIG.collectionId, capPerQuest: 10n ** 18n, expiresAt: null, publishedAt: T2 },
+        { from: a.wallet, to: b.wallet, kind: 'delegation', owner: a.wallet, domainId: world.CONFIG.collectionId, capPerQuest: 10n ** 18n, expiresAt: null, publishedAt: T1 },
+      ])
+      expect(await delegationEdgesThroughManager(ctx)).toEqual([
+        { from: b.wallet, to: c.wallet },
+        { from: a.wallet, to: b.wallet },
+      ])
+    })
+  })
+
+  describe('managerLinkReader: the ManagerLinkReader active-manager.ts takes', () => {
+    it('returns the manager links published for the wallet by itself or the publisher, nothing else', async () => {
+      const own = world.row(world.publication('manager-link', a, a, a.link))
+      const byPublisher = world.row(world.publication('manager-link', c, c, c.link), { creator: world.PUBLISHER, holders: [world.PUBLISHER] })
+      const delegationToA = world.row(world.publication('delegation', c, a, await world.delegate(c, a)))
+      const strangers = world.row(world.publication('manager-link', a, a, a.link), { creator: b.wallet })
+      const reader = managerLinkReader(managerCtx([own, byPublisher, delegationToA, strangers], { publisher: world.PUBLISHER }))
+      expect(await reader.managerLinksOf(a.wallet)).toEqual([a.link])
+      expect(await reader.managerLinksOf(c.wallet)).toEqual([c.link])
+      expect(await reader.managerLinksOf(b.wallet)).toEqual([])
+    })
+
+    it('feeds activeManager, which picks the wallet’s linked DM', async () => {
+      const ctx = managerCtx([world.row(world.publication('manager-link', a, a, a.link))])
+      const client = { ...ctx.client, verifyTypedData }
+      const active = await activeManager({ config: world.CONFIG, client, links: managerLinkReader(ctx) }, a.wallet)
+      expect(active).toMatchObject({ kind: 'linked', manager: { address: a.manager.address }, link: a.link })
+    })
   })
 })
