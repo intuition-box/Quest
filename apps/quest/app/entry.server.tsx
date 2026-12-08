@@ -13,7 +13,12 @@ import { RemixServer } from '@remix-run/react'
 import { isbot } from 'isbot'
 import { renderToPipeableStream } from 'react-dom/server'
 
+import { startNotifier } from './.server/notifier'
+
 const ABORT_DELAY = 5_000
+
+// the Discord notifier runs beside the app server; off unless its webhook is configured
+startNotifier()
 
 export default function handleRequest(
   request: Request,
