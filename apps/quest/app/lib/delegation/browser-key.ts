@@ -51,11 +51,14 @@ export type BrowserKey = {
 }
 
 /**
- * Verification gas of a user operation the key signs: the chain has no P-256
- * precompile (RIP-7212), so the Solidity verifier runs, about 245k gas on
- * 13579 (fork test); the wallet's ECDSA needs far less.
+ * Verification gas of a user operation the key signs. 13579 and 1155 have the
+ * P-256 precompile (RIP-7212, `0x100`) and the framework's verifier uses it: a
+ * whole `isValidSignature` with the key is about 40k gas on a fork with the
+ * precompile (`anvil --odyssey`), so the limit of a wallet-signed operation is
+ * enough. A plain anvil fork lacks the precompile, runs the Solidity verifier
+ * (about 253k) and exceeds this limit: fork tests need `--odyssey`.
  */
-const KEY_VERIFICATION_GAS = 600_000n
+const KEY_VERIFICATION_GAS = 200_000n
 
 /** Call gas for `addKey` (a curve check and three storage writes) and `removeKey`. */
 const KEY_CALL_GAS = 300_000n
