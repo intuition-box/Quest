@@ -4,7 +4,9 @@ Status: decided (user, 2026-12-08), being built: steps 2-3 done, the enforcer de
 its browser key), 0033 (the manager link in `QuestVoteEnforcer`, own votes through it), 0034
 (onboarding and the delegate picker), 0035 (early testnet deployment), 0036 (versioned DMs, the
 active DM), 0037 (a taken-over DM keeps its delegators' voices until revoked), 0038 (the automatic
-follow), 0039 (a delegation names its delegate's manager link and stops with it). Source: the user and Jérémy's brief of 2026-12-08 and the
+follow), 0039 (a delegation names its delegate's manager link and stops with it), 0040 (hooks with step 5), 0041
+(published delegations name the delegate's wallet), 0042 (setup in one sequence), 0043 (the rules
+file). Source: the user and Jérémy's brief of 2026-12-08 and the
 design session that followed. Builds on [quest-delegation.md](quest-delegation.md); where the two
 differ, this plan and its ADRs win.
 
@@ -120,6 +122,9 @@ the fork and shown to the user before the screen is fixed.
 
 ## Ontology
 
+A published delegation, relay or manager link names the delegate's wallet as the triple's object;
+a reader checks that the signed delegate is one of that wallet's DMs (ADR 0041).
+
 Two new predicate atoms, created by us, their term ids recorded in each chain's manifest:
 `has voting account` and `has delegation manager`. The publisher writes
 `(wallet, has voting account, VA)` and `(wallet, has delegation manager, DM)` on each wallet's
@@ -133,8 +138,8 @@ label). Creating them on 1155 needs the user's confirmation in the session.
 | 1 | This plan and ADRs 0032-0034 | reviewed by the user |
 | 2 | `QuestVoteEnforcer`: the manager link and the own vote | unit and fuzz tests on every new path and revert; `contract-reviewer` |
 | 3 | Fork test of the brief: Max hands 5 to 10 delegations to Saulo, who relays them to Z; Z and Saulo vote; Max votes his own | passes on an anvil fork of 13579; blockers listed |
-| 4 | Services: DM derivation, setup, key store, signing, user operations sent by the key, attribution | vitest at the network boundary; fork tests. Carried from the enforcer review and the stress test (`contracts/SECURITY_REVIEW.md`): the manager link is built in one place with `delegate == terms.manager`, pinned by a vitest; a vitest of `voting-account.ts` pins the two SDK addresses of `votingAccountOf`; the planners skip or explain entries where the wallet holds the opposite side (`MultiVault_HasCounterStake`); the delegate-link hash is built from the delegate's full manager link (delegator = its voting account, delegate and `manager` = the DM named, not disabled when signing), pinned by a vitest; the move flow never calls `enableDelegation` on an old manager link |
-| 5 | UI: the onboarding steps, revoke everything and lost key, own vote without popup, picker (ADR 0034) | `ui-reviewer` |
+| 4 | Services: DM derivation, setup, key store, signing, user operations sent by the key, attribution (the hooks come with step 5, ADR 0040) | vitest at the network boundary; fork tests; `scripts/e2e-testnet.ts` runs the services against 13579. Carried from the enforcer review and the stress test (`contracts/SECURITY_REVIEW.md`): the manager link is built in one place with `delegate == terms.manager`, pinned by a vitest; a vitest of `voting-account.ts` pins the two SDK addresses of `votingAccountOf`; the planners skip or explain entries where the wallet holds the opposite side (`MultiVault_HasCounterStake`); the delegate-link hash is built from the delegate's full manager link (delegator = its voting account, delegate and `manager` = the DM named, not disabled when signing), pinned by a vitest; the move flow never calls `enableDelegation` on an old manager link |
+| 5 | UI and hooks (ADR 0040): the onboarding steps in one sequence (ADR 0042), revoke everything and lost key, own vote without popup, picker (ADR 0034) | `ui-reviewer` |
 | 6 | Redeploy on 13579 with admins `0x0478…0F74` and `0x868f…Daf0`, predicate atoms, manifest | Blockscout verified and polled; `scripts/e2e-testnet.ts` passes against it. The enforcer is deployed ahead of steps 4-5: first `0x003f…34Af` (ADR 0035), then `0xEF4b…28C6` with the delegate link (ADR 0039), Blockscout verified, stress-tested with the ten test wallets (56/56) |
 
 The base branch is `feat/delegation-manager`, PR #27 rebased on `dev`; it replaces #27. Testnet
