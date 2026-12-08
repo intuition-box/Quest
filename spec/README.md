@@ -23,7 +23,7 @@ they explain why the code looks the way it does.
 | [plan/delegate-phase.md](plan/delegate-phase.md) | plan, built (step 5), testnet check pending: the delegate's vote in phase 2 |
 | [brainstorm/onboarding.md](brainstorm/onboarding.md) | brainstorm: onboarding tutorial and phase indicator |
 | [plan/resolution.md](plan/resolution.md) | plan, built (step 7): the resolution script, run on testnet quest 1 (provisional) |
-| [plan/delegation-manager.md](plan/delegation-manager.md) | plan, decided (user, 2026-12-08), being built (steps 2-3 done, enforcer on 13579): a delegation manager per wallet driven by a browser key, popup-free delegation and own votes (ADRs 0032-0061) |
+| [plan/delegation-manager.md](plan/delegation-manager.md) | plan, decided (user, 2026-12-08), being built (steps 2-3 done, enforcer on 13579): a delegation manager per wallet driven by a browser key, popup-free delegation and own votes (ADRs 0032-0062) |
 | [plan/delegation-manager-scenarios.md](plan/delegation-manager-scenarios.md) | plan, decided (user, 2026-12-08), being built: the vote and chain scenarios the fork suites run, from the playground's story and its edge cases |
 | [brainstorm/auto-refill.md](brainstorm/auto-refill.md) | brainstorm, later: MetaMask auto-refill of the voting account |
 | [brainstorm/popup-free-delegation.md](brainstorm/popup-free-delegation.md) | brainstorm: delegating, relaying and revoking without popups, the options and their costs at scale |
@@ -90,3 +90,4 @@ they explain why the code looks the way it does.
 | [adr/0059-a-carrier-votes-its-own-voice-and-the-voices-it-carries-in-one-action.md](adr/0059-a-carrier-votes-its-own-voice-and-the-voices-it-carries-in-one-action.md) | accepted (user, 2026-12-08): own vote and carried voices in one user operation, one button |
 | [adr/0060-a-suspected-copied-key-is-handled-by-revoke-everything.md](adr/0060-a-suspected-copied-key-is-handled-by-revoke-everything.md) | accepted (user, 2026-12-08): no dedicated copied-key entry; the owner revokes everything and sets up again |
 | [adr/0061-the-carrier-vote-repeats-the-carriers-split.md](adr/0061-the-carrier-vote-repeats-the-carriers-split.md) | accepted (Claude, 2026-12-08): carried voices repeat the carrier's split; a short own budget does not hold back the carried voices; a low float sends nothing |
+| [adr/0062-pr-32-ui-is-ported-onto-the-manager-services.md](adr/0062-pr-32-ui-is-ported-onto-the-manager-services.md) | accepted (user, 2026-12-08; to confirm with Jérémy): PR #35's contract and services stay; PR #32's UI and hooks are ported into step 5; #33 and #34 adapt to the v2 payload |
