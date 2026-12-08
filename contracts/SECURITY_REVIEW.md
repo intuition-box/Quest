@@ -483,3 +483,104 @@ each stop the chains they should and no others.
   surface the revert reason (`test_Fork_FailedUserOpIsReportedNotReverted`).
 - **Info: the DM salt is not fixed yet.** The fork suite uses a test-only salt; the services step
   fixes it, and it decides the DM address of every wallet.
+
+## Reviewer pass of the manager link (2026-12-08, commits `3b6f1c96`, `334fb971` against `766d80b5`)
+
+**Reviewer:** contract-reviewer agent. Scope: `src/QuestVoteEnforcer.sol` (the manager link, own
+votes, `votingAccountOf`), `test/QuestVoteEnforcer.t.sol` and `test/fork/DelegationManager.fork.t.sol`,
+against `spec/plan/delegation-manager.md` and ADRs 0031-0034.
+
+### Runs
+
+| Command | Result |
+| --- | --- |
+| `forge test --force` | 125 passed, 0 failed, 3 skipped (the fork suites without RPC); zero compiler warnings |
+| `forge coverage --no-match-path 'test/fork/*'` | `src/QuestVoteEnforcer.sol` 100% lines (130/130), statements (186/186), branches (41/41), functions (19/19) |
+| `INTUITION_TESTNET_RPC=<anvil fork of 13579 at :8571>`, each fork suite | `DelegationManager` 23, `QuestVoteEnforcer` 35, `DeployQuestVoteEnforcer` 9: all pass |
+| `forge test --gas-report` (unit) | deployment 2,463,443 gas / 12,688 bytes; `beforeHook` min 29,907, median 43,983, max 137,796; `votingAccountOf` 6,287 |
+| fork gas | own vote, two redemptions in one test: 776,038; Z casts 8 relayed voices in one user operation: 4,890,699 |
+| Slither 0.11.5 (same command as the 2026-12-06 pass) | 33 results, same detectors and triage as that pass (`uninitialized-local` x2, `unused-return` x2, `calls-loop` x2, `timestamp`, `solc-version`, `naming-convention` x25); nothing new from the change. `defaultCurveId_` is still read only on the delegated path |
+
+The pinned `PROXY_CREATION_CODE` (1,008 bytes) is byte-identical to `ERC1967Proxy.bytecode` in the
+installed `@metamask/delegation-abis` 0.11.0 (`dist/index.js`), the version `bun.lock` resolves
+for `@metamask/smart-accounts-kit` 0.3.0. The app derives voting accounts with
+`Implementation.Hybrid`, `deployParams [owner, [], [], []]`, `deploySalt '0x'`
+(`apps/quest/app/lib/delegation/voting-account.ts`), which `votingAccountInitCode` reproduces.
+The derivation is anchored by two SDK-computed vectors (unit) and the live 13579 account
+`0x09de…f9b2` (fork); the fuzz test of `votingAccountInitCode` only re-checks the CREATE2 formula.
+
+### Threat model deltas
+
+- **Reentrancy:** clean. No new external call; `votingAccountOf` is `pure`. The flag write still
+  follows every view call.
+- **Access control:** clean. A 128-byte link passes only with `_delegator == votingAccountOf(terms.wallet)`;
+  the DelegationManager passes each link's own delegator, and the VA's ERC-1271 accepts only its
+  owner, the wallet. A browser key signing as the VA fails ERC-1271; signing as its DM fails
+  `ManagerLinkNotFromVotingAccount`; another VA naming Max's wallet fails the recomputation (fork
+  tests). A third party reaches the own-vote branch only as `_redeemer == terms.manager`, an
+  address the wallet signed into the terms; in a longer chain that redeemer is the leaf delegate,
+  so only the owner's own DM gets there, and every other link of that chain (96-byte terms, signed
+  by a DM) still runs the full delegated checks and sets its flag.
+- **Use twice:** clean. With the manager link unflagged, the once-per-quest rule moves from the
+  chain's root to the first DM-signed link above it: Saulo and every sub-delegate of Saulo flag
+  `toSaulo`, so a voice is still used once per quest across its relay subtree (fork
+  `test_Fork_RevertWhen_TheVoiceIsUsedTwiceOnAQuest`). The manager link redeemed alone by anyone
+  other than `terms.manager` repeats without a flag (unit
+  `test_ManagerLink_DelegatedVotePassesTwiceOnAQuestWithNoFlagNorEvent`); see L-1.
+- **Integer arithmetic:** clean. No new arithmetic.
+- **Input validation:** clean. Terms are exactly 96 or 128 bytes; a 128-byte term with a zero
+  manager reverts `ZeroAddress`. `terms.manager` is not checked against the wallet's DM: the wallet
+  signs it, and a wrong one only gives the owner's own account the delegated path.
+- **Front-running / MEV:** clean. Own votes have no window and no order dependence; nothing new.
+- **Signature replay:** clean. The manager link is an ordinary EIP-712 delegation; its revocation
+  (`disableDelegation` from the VA) stops own votes and every chain through it (fork).
+- **Oracles:** clean. Own votes read no schedule; delegated votes through the manager link read it
+  as before.
+- **DoS:** clean. No new loop; `votingAccountOf` hashes a fixed 1.2 kB.
+- **Upgradeability:** clean. Not upgradeable. The VA is a UUPS proxy the wallet controls; its
+  address, which is all the enforcer recomputes, does not change on upgrade or ownership transfer.
+- **Events:** clean. Own votes and manager-link uses write nothing and emit nothing; the
+  DelegationManager's `RedeemedDelegation` (redeemer = the DM) is what attribution reads.
+
+### Findings of this pass
+
+- **L-1 (Low) `src/QuestVoteEnforcer.sol:358`: an open or mis-addressed manager link is unflagged.**
+  The enforcer cannot see a link's `delegate`. If the wallet ever signs a manager link with
+  `delegate = ANY_DELEGATE`, or a delegate other than `terms.manager`, that delegate (or anyone)
+  redeems it alone on the delegated path: window and manager cap apply, no flag, so it repeats on
+  every quest until the budget is spent, always for the wallet. Fix in the services step: the
+  manager link is built in one place with `delegate == terms.manager == the wallet's DM`, pinned by
+  a vitest; the app refuses to sign anything else.
+- **L-2 (Low) stale documentation of shared use.** The contract `@notice`/`@dev`
+  (`src/QuestVoteEnforcer.sol:15-25`) still speaks of "the self-delegation" and says a relay chain
+  shares "the root's use"; this file's "Shared use across relays" says the root link always flags.
+  With the manager link the root sets no flag and the shared use sits on the first DM-signed link.
+  The `Args` NatSpec (`:57-58`) says the witnesses are ignored "on the owner's path" only; they are
+  ignored on the own-vote path too. Update the comments and the section.
+- **L-3 (Low) the derivation can drift with a dependency bump.** `@metamask/smart-accounts-kit`
+  0.3.0 takes `@metamask/delegation-abis` `^0.11.0`; a 0.11.x release with other proxy bytecode
+  would move the app's new voting accounts away from `votingAccountOf`, and their manager links
+  would revert (fail closed, liveness only). Pin the two SDK vectors of
+  `test_VotingAccountOf_MatchesTheSmartAccountsKit` in an app vitest of `voting-account.ts` so a
+  bump fails CI.
+- **I-1 tests that do not pin their reason.** `test_Fork_RevertWhen_ADMDelegatesWithoutAManagerLink`
+  uses a bare `vm.expectRevert()`: an enforcer revert would also pass it (the shares assertion
+  holds either way). `test_Fork_RevertWhen_TheVoiceIsUsedTwiceOnAQuest` uses
+  `expectPartialRevert`, so it does not prove the revert is on `toSaulo`'s hash. Pin the inner
+  reason and the hash.
+- **I-2 the invariant suite does not drive manager links.** Its handler calls only the 96-byte
+  delegated and owner paths. An invariant "a 128-byte link never sets a flag, and its own-vote
+  branch is reached only with `redeemer == manager`" would cover sequences the unit tests do not.
+- **I-3 own votes from a longer chain.** The plan says an own vote "is a chain of one link"; the
+  enforcer does not count links. A chain whose leaf delegate is the owner's DM gets the own-vote
+  treatment on the manager link while its other links keep every delegated check: harmless, but
+  the plan's wording is stronger than the code.
+- **Open from the implementer's notes:** the Medium (a stolen browser key keeps the DM, whose
+  address is fixed by the wallet) is a design point of ADR 0032, not of this contract. It needs the
+  user's decision or written acceptance before the DM salt is fixed in the services step.
+
+### Verdict
+
+PASS for `QuestVoteEnforcer` as changed: no Critical, High or Medium in the contract. L-1 to L-3
+are to be fixed in the services step (L-2 before the redeploy of step 6); the design Medium above
+is the user's to decide before step 4 fixes the DM salt.
