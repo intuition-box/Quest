@@ -1,6 +1,6 @@
 # 0014 — Distribution and discovery
 
-**Status:** Accepted
+**Status:** Accepted; "Who publishes" and "Discovery" amended by 0027 (the Quest publisher)
 **Date:** 2026-12-06
 **Details:** `spec/plan/quest-delegation.md` "Delegations", open point 1, step 4; `apps/quest/app/lib/delegation/quest-vote-enforcer.ts`, `deployments.ts`, `publication.ts`, `published-delegations.ts`
 
