@@ -23,7 +23,7 @@ they explain why the code looks the way it does.
 | [plan/delegate-phase.md](plan/delegate-phase.md) | plan, built (step 5), testnet check pending: the delegate's vote in phase 2 |
 | [brainstorm/onboarding.md](brainstorm/onboarding.md) | brainstorm: onboarding tutorial and phase indicator |
 | [plan/resolution.md](plan/resolution.md) | plan, built (step 7): the resolution script, run on testnet quest 1 (provisional) |
-| [plan/delegation-manager.md](plan/delegation-manager.md) | plan, decided (user, 2026-12-08), being built (steps 2-3 done, enforcer on 13579): a delegation manager per wallet driven by a browser key, popup-free delegation and own votes (ADRs 0032-0050) |
+| [plan/delegation-manager.md](plan/delegation-manager.md) | plan, decided (user, 2026-12-08), being built (steps 2-3 done, enforcer on 13579): a delegation manager per wallet driven by a browser key, popup-free delegation and own votes (ADRs 0032-0051) |
 | [brainstorm/auto-refill.md](brainstorm/auto-refill.md) | brainstorm, later: MetaMask auto-refill of the voting account |
 | [brainstorm/popup-free-delegation.md](brainstorm/popup-free-delegation.md) | brainstorm: delegating, relaying and revoking without popups, the options and their costs at scale |
 | [brainstorm/discord-notifications.md](brainstorm/discord-notifications.md) | brainstorm: a Discord bot tells owners when a delegate cast for them and when the last day opens |
@@ -78,3 +78,4 @@ they explain why the code looks the way it does.
 | [adr/0048-the-setup-stops-on-a-taken-over-or-ambiguous-manager.md](adr/0048-the-setup-stops-on-a-taken-over-or-ambiguous-manager.md) | accepted (Claude, 2026-12-08): setup stops on a taken-over DM or two live links; amounts done above zero; popup counts 8/7/6 |
 | [adr/0049-a-follow-costs-one-revocation-and-runs-only-when-the-float-covers-all.md](adr/0049-a-follow-costs-one-revocation-and-runs-only-when-the-float-covers-all.md) | accepted (Claude, 2026-12-08): one user operation per follow, all or nothing on the float, cases not followed; corrects 0038 |
 | [adr/0050-the-v2-publication-names-the-signing-and-the-named-wallet.md](adr/0050-the-v2-publication-names-the-signing-and-the-named-wallet.md) | accepted (Claude, 2026-12-08): v2 payload {chainId, kind, from, to, delegation}, checked against the DMs of both wallets; amends 0041 |
+| [adr/0051-a-lost-browser-key-is-replaced-in-the-same-delegation-manager.md](adr/0051-a-lost-browser-key-is-replaced-in-the-same-delegation-manager.md) | accepted (user, 2026-12-08): replaceSigner in the same DM, same manager link; the new key re-signs what the old one signed; delegators do nothing |

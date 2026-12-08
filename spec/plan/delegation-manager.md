@@ -95,8 +95,8 @@ before `addSigner`, and the DM is deployed by the `addSigner` user operation's `
   the Quest publisher shares each on Intuition (ADR 0027).
 - Revoking one delegation: the DM's `disableDelegation`, a user operation the key signs and sends.
 - Revoke everything: the VA disables the manager link (wallet signs), which kills every chain
-  through that DM. "Lost or copied key": the wallet removes the key from the DM, adds a new one and
-  signs a new manager link. If the key took the DM over (removed the wallet), the wallet disables
+  through that DM. "Lost or copied key": the wallet replaces the key in the same DM and keeps the
+  manager link; the new key re-signs, popup-free, what the old one signed (ADR 0051). If the key took the DM over (removed the wallet), the wallet disables
   the manager link and moves to DM v`n+1`; delegators whose delegation names the old DM see
   "<name> moved to a new account: delegate again" (ADR 0036). By default the delegator's browser key
   follows on its own when the app opens: it disables the old delegation and signs the same one to the
