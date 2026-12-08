@@ -35,6 +35,7 @@ const TRIPLE_COST = 200n
 const MIN_DEPOSIT = 10n
 const CURVE = 1n
 
+// the hoisted state's initial values are typed with `as`: null and [] have no type of their own
 const state = vi.hoisted(() => ({
   predicates: { hasVotingAccountId: null, hasDelegationManagerId: null } as { hasVotingAccountId: `0x${string}` | null; hasDelegationManagerId: `0x${string}` | null },
   client: null as unknown,
@@ -161,7 +162,7 @@ const linkOf = (m: world.Member) => world.publication('manager-link', m, m, m.li
 const linkRow = (m: world.Member) => world.row(linkOf(m), { creator: world.PUBLISHER, holders: [world.PUBLISHER] })
 
 const setup = ({
-  predicates = { hasVotingAccountId: null, hasDelegationManagerId: world.MANAGER_PREDICATE } as AccountPredicates,
+  predicates = { hasVotingAccountId: null, hasDelegationManagerId: world.MANAGER_PREDICATE } as AccountPredicates, // a typed default: the literal widens otherwise
   rows = [] as world.Row[], // typed default for an empty array
   existing = [] as Hex[], // typed defaults for empty arrays
   balance,

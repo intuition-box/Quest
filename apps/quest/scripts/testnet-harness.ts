@@ -56,8 +56,8 @@ export function cliFlags(argv: readonly string[]) {
 
 // ------------------------------------------------------------------ chain, indexer, pin
 
-export const NETWORK = INTUITION_NETWORKS.testnet
-export const CHAIN: Chain = NETWORK.chain
+const NETWORK = INTUITION_NETWORKS.testnet
+const CHAIN: Chain = NETWORK.chain
 export const CHAIN_ID = CHAIN.id
 export const RPC = CHAIN.rpcUrls.default.http[0]
 const GRAPHQL = NETWORK.graphqlUrl
@@ -66,7 +66,7 @@ const PREFIX = process.env.OWS_PREFIX ?? 'trust-testing-account'
 export const SLIPPAGE_BPS = 100n
 
 export const json = (v: unknown) => JSON.stringify(v, (_k, x: unknown) => (typeof x === 'bigint' ? `${x}n` : x), 2)
-export const revive = (text: string): unknown =>
+const revive = (text: string): unknown =>
   JSON.parse(text, (_k, x: unknown) => (typeof x === 'string' && /^\d+n$/.test(x) ? BigInt(x.slice(0, -1)) : x))
 
 /** No block-number cache: a log scan's upper bound must include the block just mined. */
@@ -84,7 +84,7 @@ export const config: QuestVoteEnforcerConfig = deployment.config
 export const { deployBlock, predicates } = deployment
 export const publisher = deployment.publisher
 
-export const gql: GraphqlRequest = async (query, variables) => {
+const gql: GraphqlRequest = async (query, variables) => {
   const res = await fetch(GRAPHQL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query, variables }) })
   if (!res.ok) throw new Error(`GraphQL HTTP ${res.status}`)
   const body = (await res.json()) as { data?: unknown; errors?: Array<{ message: string }> } // the indexer's envelope

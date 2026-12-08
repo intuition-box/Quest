@@ -278,6 +278,7 @@ const short = (h: string) => `${h.slice(0, 6)}…${h.slice(-4)}`
 
 let curveId: bigint
 let VOTE: bigint
+// filled for every QuestName in main() before any scenario reads it
 const quests = {} as Record<QuestName, Q>
 const shares = (who: Address, term: Hex) =>
   client.readContract({ address: config.multivault, abi: multivaultV2Abi, functionName: 'getShares', args: [who, term, curveId] })
@@ -648,7 +649,7 @@ async function main(): Promise<void> {
   await selfTest([...wallets.values()])
   ;({ defaultCurveId: curveId } = await client.readContract({ address: config.multivault, abi: multivaultV2Abi, functionName: 'getBondingCurveConfig' }))
   ;({ minDeposit: VOTE } = await client.readContract({ address: config.multivault, abi: multivaultV2Abi, functionName: 'getGeneralConfig' }))
-  for (const [name, [id, ...entries]] of Object.entries(QUESTS) as Array<[QuestName, readonly Hex[]]>) {
+  for (const [name, [id, ...entries]] of Object.entries(QUESTS) as Array<[QuestName, readonly Hex[]]>) { // entries widen keys to string; QUESTS is keyed by QuestName
     // the entries' counter triples too: an AGAINST line needs its entry witness (C8)
     const counters = await Promise.all(entries.map(counterOf))
     const q = await readQuest(id, entries[0], [...entries.slice(1), ...counters])

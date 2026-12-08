@@ -946,8 +946,8 @@ Full hashes are in the run's report, `scenarios-testnet` state file `*.report.js
 
 ### Notes
 
-- C5: the exact first and last second of the window cannot be hit on a live chain; the
-  boundary behaviour stands on the fork suite only (`DelegationManager.fork.t.sol`), not on 13579.
+- C5: the exact first and last second of the window cannot be hit on a live chain, so the
+  exact-second boundaries are not proven on 13579; before, inside and after the window are.
 - B6 failed on the first pass with HTTP 429 "Bandwidth limit exceeded" from the RPC on
   `eth_sendRawTransaction`, before anything was sent. Environmental, not a finding; the rerun
   passed (hashes above).
