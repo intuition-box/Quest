@@ -1,6 +1,6 @@
 # 0068 — The snapshot search reaches below the deployment block
 
-**Status:** Accepted (Claude, 2026-12-08; a fix of a PR #21 finding the user asked to fix, reported to the user)
+**Status:** Accepted (user, 2026-12-08; fixes PR #21 finding 7)
 **Date:** 2026-12-08
 **Details:** PR #21 review, finding 7; `firstBlockAtOrAfter` in `apps/quest/app/lib/quest/resolution.ts`
 **Supersedes:** ADR 0022, the sentence "The block is found by binary search over block timestamps
