@@ -46,17 +46,6 @@ function fromLive(delegations: GivenDelegation[]): { total: string; rows: EditRo
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-/** What the signatures of a save are for: "2 delegations, 6 relays of the voices you carry, 1 revocation". */
-function cost(plan: { sign: unknown[]; signRelays: unknown[]; revoke: unknown[] }): string {
-  return [
-    plan.sign.length > 0 && count(plan.sign.length, 'delegation', 'delegations'),
-    plan.signRelays.length > 0 && `${count(plan.signRelays.length, 'relay', 'relays')} of the voices you carry`,
-    plan.revoke.length > 0 && '1 revocation',
-  ]
-    .filter(Boolean)
-    .join(', ')
-}
-
 /** What a stopped save still has to do: "1 delegation, 2 relays of the voices you carry". */
 function leftLine(left: SaveLeft): string {
   return [
@@ -376,7 +365,7 @@ function RevokeButton({ label, action }: { label: string; action: () => Promise<
   return (
     <span className="flex flex-col items-end gap-1">
       <button type="button" className={pillCls} disabled={state.kind === 'busy'} onClick={() => run(action)} aria-label={label}>
-        {state.kind === 'busy' ? 'Confirm in your wallet…' : 'Revoke'}
+        {state.kind === 'busy' ? 'Revoking…' : 'Revoke'}
       </button>
       {state.kind === 'error' && <TxError message={state.message} />}
     </span>
@@ -388,8 +377,8 @@ function RevokeButton({ label, action }: { label: string; action: () => Promise<
  * slider per delegate (shares sum to 100 %, cap = total × share), a domain per
  * delegation, the relays under each delegate, and revoke. Saving revokes what
  * changed and signs and publishes what is new, and passes on every voice the
- * wallet carries at the same shares (ADR 0017); the editor says how many
- * signatures that asks for before the first popup.
+ * wallet carries at the same shares (ADR 0017); this browser's key signs and
+ * revokes, and the editor says how many wallet transactions publishing asks for.
  */
 export function MyDelegates({
   hook,
@@ -499,10 +488,7 @@ export function MyDelegates({
   const steps = plan.kind === 'ok' ? saveSteps(plan, ownerOf, { publisher: !!publisher, manager: true }) : []
   const stepCtx: StepContext = { nameOf, domainLabel, costs, publisher: !!publisher }
   // what the wallet is asked for: only the sharing, when no Quest publisher shares (this browser's key signs and revokes)
-  const asked = {
-    signatures: steps.reduce((n, s) => n + s.signatures, 0),
-    transactions: steps.reduce((n, s) => n + s.transactions, 0),
-  }
+  const asked = { transactions: steps.reduce((n, s) => n + s.transactions, 0) }
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -699,29 +685,19 @@ export function MyDelegates({
             {plan.reason}
           </p>
         )}
-        {plan.kind === 'ok' && steps.length > 0 && asked.signatures === 0 && asked.transactions === 0 && (
+        {plan.kind === 'ok' && steps.length > 0 && (
           <p role="status" className="text-sm text-white/80">
-            Saving asks your wallet for nothing: this browser signs and the Quest publisher shares.
-          </p>
-        )}
-        {plan.kind === 'ok' && asked.signatures === 0 && asked.transactions > 0 && (
-          <p role="status" className="text-sm text-white/80">
-            Saving asks for no signature, then{' '}
-            <span className="font-mono tabular-nums">{asked.transactions}</span>{' '}
-            {asked.transactions === 1 ? 'transaction' : 'transactions'} to send the revocations.
-          </p>
-        )}
-        {plan.kind === 'ok' && asked.signatures > 0 && (
-          <p role="status" className="text-sm text-white/80">
-            Saving asks for <span className="font-mono tabular-nums">{asked.signatures}</span>{' '}
-            {asked.signatures === 1 ? 'signature' : 'signatures'} ({cost(plan)})
             {asked.transactions > 0 ? (
               <>
-                , then up to <span className="font-mono tabular-nums">{asked.transactions}</span>{' '}
-                {asked.transactions === 1 ? 'transaction' : 'transactions'}.
+                Saving asks your wallet for up to <span className="font-mono tabular-nums">{asked.transactions}</span>{' '}
+                {asked.transactions === 1 ? 'transaction' : 'transactions'} to publish the new delegations on Intuition;
+                this browser’s key signs and revokes.
               </>
             ) : (
-              ', and no transaction: the Quest publisher shares them.'
+              <>
+                Saving asks your wallet for nothing: this browser’s key signs and revokes
+                {plan.sign.length + plan.signRelays.length > 0 && ', and the Quest publisher shares the new delegations'}.
+              </>
             )}
           </p>
         )}

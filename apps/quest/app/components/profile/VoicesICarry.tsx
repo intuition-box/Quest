@@ -12,18 +12,19 @@ const pillCls =
 
 /**
  * "Pass on to my delegates" on a voice not yet passed on to the wallet's
- * current delegates (ADR 0017): one signature per missing relay. Nothing
+ * current delegates (ADR 0017): this browser's key signs one relay per
+ * missing delegate and revokes the outdated ones, no wallet popup to sign. Nothing
  * without a delegate or once every delegate has its relay; a relay that
  * would loop back or whose cap rounds to zero is skipped, and the row says why (ADR 0018).
  */
-function PassOn({ owner, plan, run }: { owner: Address; plan: RelayChanges | null; run: () => Promise<void> }) {
+function PassOn({ owner, plan, publisher, run }: { owner: Address; plan: RelayChanges | null; publisher: boolean; run: () => Promise<void> }) {
   const { state, run: start } = useTxAction()
   if (!plan) return null
   if (plan.skipped.length > 0) {
     return <p className="mt-3 text-xs text-amber-400">{skippedLine(plan.skipped[0], shortAddress)}</p>
   }
   if (plan.sign.length === 0) return null
-  const { signatures, transactions } = relayCost(plan)
+  const { transactions } = relayCost(plan, { publisher })
   return (
     <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-white/5 pt-3">
       <button
@@ -33,14 +34,21 @@ function PassOn({ owner, plan, run }: { owner: Address; plan: RelayChanges | nul
         onClick={() => start(run)}
         aria-label={state.kind === 'busy' ? undefined : `Pass on to my delegates: ${owner}’s voice`}
       >
-        {state.kind === 'busy' ? 'Confirm in your wallet…' : 'Pass on to my delegates'}
+        {state.kind === 'busy' ? 'Passing on…' : 'Pass on to my delegates'}
       </button>
       <span className="text-xs text-white/45">
-        <span className="font-mono tabular-nums">{signatures}</span> {signatures === 1 ? 'signature' : 'signatures'} at
-        your current shares, then up to <span className="font-mono tabular-nums">{transactions}</span>{' '}
-        {transactions === 1 ? 'transaction' : 'transactions'}
-        {plan.revoke.length > 0 && `, revoking ${plan.revoke.length} outdated ${plan.revoke.length === 1 ? 'relay' : 'relays'} first`}.
-        Until then you cast it yourself.
+        At your current shares, this browser’s key signs{' '}
+        <span className="font-mono tabular-nums">{plan.sign.length}</span> {plan.sign.length === 1 ? 'relay' : 'relays'}
+        {plan.revoke.length > 0 && ` and revokes ${plan.revoke.length} outdated ${plan.revoke.length === 1 ? 'one' : 'ones'} first`}
+        {transactions > 0 ? (
+          <>
+            , then your wallet sends up to <span className="font-mono tabular-nums">{transactions}</span>{' '}
+            {transactions === 1 ? 'transaction' : 'transactions'} to publish them
+          </>
+        ) : (
+          ', and the Quest publisher shares them'
+        )}
+        . Until then you cast it yourself.
       </span>
       {state.kind === 'error' && <TxError message={state.message} />}
     </div>
@@ -59,12 +67,15 @@ export function VoicesICarry({
   domainLabel,
   passOnPlan,
   passOn,
+  publisher,
 }: {
   hook: ReturnType<typeof useCarriedVoices>
   domainLabel: (id: Hex) => string
   /** The relays passing a voice on would sign, null without a delegate (`useMyDelegations`). */
   passOnPlan: (hash: Hex) => RelayChanges | null
   passOn: (hash: Hex) => Promise<void>
+  /** A Quest publisher shares the new relays: passing on asks the wallet for no transaction (ADR 0027). */
+  publisher: boolean
 }) {
   const { data, error } = hook
   if (error) {
@@ -120,7 +131,7 @@ export function VoicesICarry({
               </dd>
             </div>
           </dl>
-          <PassOn owner={v.owner} plan={passOnPlan(v.hash)} run={() => passOn(v.hash)} />
+          <PassOn owner={v.owner} plan={passOnPlan(v.hash)} publisher={publisher} run={() => passOn(v.hash)} />
         </li>
       ))}
     </ul>

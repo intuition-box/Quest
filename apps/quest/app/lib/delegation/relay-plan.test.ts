@@ -279,13 +279,16 @@ describe('planSave: what saving "My delegates" asks for (ADR 0017)', () => {
   })
 })
 
-describe('relayCost: what "Pass on to my delegates" asks for (ADR 0018)', () => {
-  it('counts a signature per new relay, a transaction per revoked relay and up to two to publish each new one', () => {
-    const v = voice()
-    expect(relayCost({ revoke: [relay('1', v.hash, ZET, 1n)], sign: [{ parent: v.hash, delegate: SAULO, domainId: COLLECTION, cap: 1n }] })).toEqual({
-      signatures: 1,
-      transactions: 3,
-    })
+describe('relayCost: what "Pass on to my delegates" asks the wallet for (ADR 0018, spec/plan/delegation-manager.md)', () => {
+  const v = voice()
+  const changes = { revoke: [relay('1', v.hash, ZET, 1n)], sign: [{ parent: v.hash, delegate: SAULO, domainId: COLLECTION, cap: 1n }] }
+
+  it('asks no wallet signature and no transaction to revoke, the browser key does both; up to two transactions publish each new relay', () => {
+    expect(relayCost(changes, { publisher: false })).toEqual({ transactions: 2 })
+  })
+
+  it('asks nothing when the Quest publisher shares the new relays', () => {
+    expect(relayCost(changes, { publisher: true })).toEqual({ transactions: 0 })
   })
 })
 

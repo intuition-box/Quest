@@ -99,6 +99,7 @@ export default function Profile() {
               domainLabel={domainLabel}
               passOnPlan={delegations.passOnPlan}
               passOn={delegations.passOn}
+              publisher={!!delegations.publisher}
             />
           </section>
 

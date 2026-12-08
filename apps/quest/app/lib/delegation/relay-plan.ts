@@ -140,9 +140,14 @@ export function planRelayChanges<R extends LiveRelay>({
   return { kind: 'ok', revoke, sign, skipped }
 }
 
-/** What passing a voice on asks for: one signature per relay; a transaction per revoked relay and up to two to publish each new one. */
-export function relayCost(changes: { revoke: readonly unknown[]; sign: readonly unknown[] }): { signatures: number; transactions: number } {
-  return { signatures: changes.sign.length, transactions: changes.revoke.length + 2 * changes.sign.length }
+/**
+ * What passing a voice on asks the wallet for: the browser key signs each new
+ * relay and revokes the outdated ones (spec/plan/delegation-manager.md); the
+ * wallet sends up to two transactions to publish each new relay, none when
+ * the Quest publisher shares them (ADR 0027).
+ */
+export function relayCost(changes: { sign: readonly unknown[] }, { publisher }: { publisher: boolean }): { transactions: number } {
+  return { transactions: publisher ? 0 : 2 * changes.sign.length }
 }
 
 export type SavePlan<T extends CurrentDelegation = CurrentDelegation, R extends LiveRelay = LiveRelay> =
