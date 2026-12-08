@@ -249,6 +249,8 @@ describe.skipIf(!RPC)('delegation manager scenarios A and B on a 13579 fork', { 
           published.set(address.toLowerCase(), [...(published.get(address.toLowerCase()) ?? []), signed])
           break
         }
+        case 'forward-budget':
+          throw new Error('ADR 0065’s savers are off in this suite')
         default:
           await send(wallet, await buildSetupCall(config, state, step.id, AMOUNTS))
       }

@@ -1,4 +1,4 @@
-import { concatHex, type Account, type Address, type Chain, type PublicClient, type Transport, type WalletClient } from 'viem'
+import { concatHex, type Account, type Address, type Chain, type Hex, type PublicClient, type Transport, type WalletClient } from 'viem'
 
 import { activeManager, type ManagerLinkReader } from './active-manager'
 import { addSignerCallData, buildDeployManagerCall, readManagerState, type DelegationManager } from './delegation-manager'
@@ -98,7 +98,13 @@ export async function readSetupState(ctx: SetupContext, wallet: Address): Promis
 export type SetupSigner = 'wallet-tx' | 'wallet-signature' | 'key'
 
 export type SetupPlanStep =
-  | { id: 'deploy-voting-account' | 'approve-deposit' | 'fund-budget' | 'deploy-manager' | 'send-float'; signer: 'wallet-tx' }
+  | { id: 'approve-deposit' | 'fund-budget' | 'deploy-manager' | 'send-float'; signer: 'wallet-tx' }
+  /** The SimpleFactory call, sent by the wallet or, once it holds its float, by the key (ADR 0065). */
+  | { id: 'deploy-voting-account'; signer: 'wallet-tx' | 'key' }
+  /** One transfer of budget plus float, from the wallet to the key (ADR 0065). */
+  | { id: 'send-float-and-budget'; signer: 'wallet-tx' }
+  /** The key holds the budget and forwards it to the voting account (ADR 0065). */
+  | { id: 'forward-budget'; signer: 'key' }
   /** The key is generated and kept in this browser. */
   | { id: 'create-key'; signer: 'key' }
   /** The wallet signs the DM's `addSigner(key)` user operation; with `withInitCode`, the operation also deploys the DM. */
@@ -120,44 +126,89 @@ export type SetupPlan =
         | 'ambiguous-manager-link'
     }
 
-/** The two popup savers of ADR 0045. */
+/** The popup savers of ADRs 0045 and 0065. */
 export type SetupOptions = {
   /** The float is sent before `addSigner`, and the key submits the wallet-signed `addSigner` operation. */
   floatFirst: boolean
   /** The `addSigner` operation carries the DM's initCode, in place of a SimpleFactory deploy transaction. */
   deployByInitCode: boolean
+  /** The key, paid its float first, sends the voting account's SimpleFactory deployment (ADR 0065). */
+  keyDeploysVotingAccount?: boolean
+  /** The wallet sends budget plus float to the key in one transfer; the key forwards the budget (ADR 0065). */
+  oneTransfer?: boolean
 }
 
-/** Both on: the fork suite confirmed each (ADRs 0045, 0056), 6 popups for a fresh wallet instead of 8. */
-export const DEFAULT_SETUP_OPTIONS: SetupOptions = { floatFirst: true, deployByInitCode: true }
+/**
+ * ADR 0045's savers on, confirmed on the fork (ADR 0056): 6 popups for a fresh
+ * wallet instead of 8. ADR 0065's stay off until a fresh wallet passes on 13579.
+ */
+export const DEFAULT_SETUP_OPTIONS: SetupOptions = {
+  floatFirst: true,
+  deployByInitCode: true,
+  keyDeploysVotingAccount: false,
+  oneTransfer: false,
+}
 
 /**
  * The steps left, in the plan's order (ADR 0042), each part skipped when done.
  * The budget and the float count as done once above zero; their amounts are
- * the user's (`buildSetupCall`).
+ * the user's (`buildSetupCall`). With `oneTransfer`, the typed `amounts` tell
+ * a budget still held by the key (ADR 0065).
  */
-export function planSetup(state: SetupState, options: SetupOptions = DEFAULT_SETUP_OPTIONS): SetupPlan {
+export function planSetup(state: SetupState, options: SetupOptions = DEFAULT_SETUP_OPTIONS, amounts?: SetupAmounts): SetupPlan {
   if (state.managerLink === 'ambiguous') return { kind: 'blocked', reason: 'ambiguous-manager-link' }
   if (state.managerDeployed && !state.walletIsManagerSigner) return { kind: 'blocked', reason: 'manager-taken-over' }
+  if (options.oneTransfer && !amounts) throw new Error('planSetup needs the typed amounts with oneTransfer')
 
+  // ADR 0065: the key is created and paid first, its float sent once, before the voting account's steps
+  const keyFirst = Boolean(options.keyDeploysVotingAccount || options.oneTransfer)
+  const steps: SetupPlanStep[] = keyFirst ? keyFirstAccountSteps(state, options, amounts) : walletAccountSteps(state)
+
+  const addKey = !state.keyIsManagerSigner
+  const withInitCode = options.deployByInitCode && !state.managerDeployed
+  if (!state.managerDeployed && !withInitCode) steps.push({ id: 'deploy-manager', signer: 'wallet-tx' })
+  const float: SetupPlanStep[] = !keyFirst && state.keyFloat === 0n ? [{ id: 'send-float', signer: 'wallet-tx' }] : []
+  const floatFirst = options.floatFirst || keyFirst
+  if (floatFirst) steps.push(...float)
+  if (addKey) {
+    steps.push({ id: 'sign-add-signer', signer: 'wallet-signature', withInitCode })
+    steps.push({ id: 'submit-add-signer', signer: floatFirst ? 'key' : 'wallet-tx' })
+  }
+  if (!floatFirst) steps.push(...float)
+  if (state.managerLink === 'missing') steps.push({ id: 'sign-manager-link', signer: 'wallet-signature' })
+  return { kind: 'steps', steps }
+}
+
+/** The voting account's steps as the plan wrote them (ADR 0042), then the key. */
+function walletAccountSteps(state: SetupState): SetupPlanStep[] {
   const steps: SetupPlanStep[] = []
   if (!state.votingAccountDeployed) steps.push({ id: 'deploy-voting-account', signer: 'wallet-tx' })
   if (!state.depositApproved) steps.push({ id: 'approve-deposit', signer: 'wallet-tx' })
   if (state.budget === 0n) steps.push({ id: 'fund-budget', signer: 'wallet-tx' })
   if (state.key === null) steps.push({ id: 'create-key', signer: 'key' })
+  return steps
+}
 
-  const addKey = !state.keyIsManagerSigner
-  const withInitCode = options.deployByInitCode && !state.managerDeployed
-  if (!state.managerDeployed && !withInitCode) steps.push({ id: 'deploy-manager', signer: 'wallet-tx' })
-  const float: SetupPlanStep[] = state.keyFloat === 0n ? [{ id: 'send-float', signer: 'wallet-tx' }] : []
-  if (options.floatFirst) steps.push(...float)
-  if (addKey) {
-    steps.push({ id: 'sign-add-signer', signer: 'wallet-signature', withInitCode })
-    steps.push({ id: 'submit-add-signer', signer: options.floatFirst ? 'key' : 'wallet-tx' })
+/**
+ * ADR 0065: the key, then its float (with the budget under `oneTransfer`),
+ * then the voting account. An empty voting account and a key holding more than
+ * the typed budget mean the budget is on the key: it is forwarded, also after
+ * a forward that failed, which left both balances as they were.
+ */
+function keyFirstAccountSteps(state: SetupState, options: SetupOptions, amounts: SetupAmounts | undefined): SetupPlanStep[] {
+  const steps: SetupPlanStep[] = []
+  if (state.key === null) steps.push({ id: 'create-key', signer: 'key' })
+  const budgetOnKey = Boolean(options.oneTransfer && amounts && state.budget === 0n && state.keyFloat > amounts.budget)
+  const sendBoth = Boolean(options.oneTransfer && state.budget === 0n && state.keyFloat === 0n)
+  if (sendBoth) steps.push({ id: 'send-float-and-budget', signer: 'wallet-tx' })
+  else if (state.keyFloat === 0n) steps.push({ id: 'send-float', signer: 'wallet-tx' })
+  if (!state.votingAccountDeployed) {
+    steps.push({ id: 'deploy-voting-account', signer: options.keyDeploysVotingAccount ? 'key' : 'wallet-tx' })
   }
-  if (!options.floatFirst) steps.push(...float)
-  if (state.managerLink === 'missing') steps.push({ id: 'sign-manager-link', signer: 'wallet-signature' })
-  return { kind: 'steps', steps }
+  if (sendBoth || budgetOnKey) steps.push({ id: 'forward-budget', signer: 'key' })
+  else if (state.budget === 0n) steps.push({ id: 'fund-budget', signer: 'wallet-tx' })
+  if (!state.depositApproved) steps.push({ id: 'approve-deposit', signer: 'wallet-tx' })
+  return steps
 }
 
 /** How many wallet popups the steps open: each transaction and each signature. */
@@ -172,7 +223,7 @@ export type SetupAmounts = { budget: bigint; float: bigint }
 export async function buildSetupCall(
   config: QuestVoteEnforcerConfig,
   state: SetupState,
-  id: 'deploy-voting-account' | 'approve-deposit' | 'fund-budget' | 'deploy-manager' | 'send-float',
+  id: 'deploy-voting-account' | 'approve-deposit' | 'fund-budget' | 'deploy-manager' | 'send-float' | 'send-float-and-budget',
   amounts: SetupAmounts,
 ): Promise<WalletCall> {
   switch (id) {
@@ -188,6 +239,57 @@ export async function buildSetupCall(
       if (state.key === null) throw new Error('No key to send the float to: create the key first')
       if (amounts.float <= 0n) throw new Error('The float must be positive')
       return { to: state.key, value: amounts.float }
+    case 'send-float-and-budget':
+      if (state.key === null) throw new Error('No key to send the float and budget to: create the key first')
+      if (amounts.float <= 0n || amounts.budget <= 0n) throw new Error('The float and the budget must be positive')
+      return { to: state.key, value: amounts.budget + amounts.float }
+  }
+}
+
+/**
+ * The key's transaction for a key step of ADR 0065: the voting account's
+ * SimpleFactory deployment (the wallet's call: same initcode and salt, the
+ * wallet its owner, the same address), or the budget's forward to it.
+ */
+export async function buildKeySetupCall(
+  config: QuestVoteEnforcerConfig,
+  state: SetupState,
+  id: 'deploy-voting-account' | 'forward-budget',
+  amounts: SetupAmounts,
+): Promise<WalletCall & { data: Hex }> {
+  if (state.key === null) throw new Error('No key to send the call: create the key first')
+  switch (id) {
+    case 'deploy-voting-account':
+      return buildDeployCall(await deriveVotingAccount(config.chainId, state.wallet))
+    case 'forward-budget':
+      if (amounts.budget <= 0n) throw new Error('The budget must be positive')
+      // the key keeps the rest for its gas: it must hold more than the budget
+      if (state.keyFloat <= amounts.budget) throw new Error('The key holds no more than the budget: it cannot forward it and pay the gas')
+      return { to: state.votingAccount, data: '0x', value: amounts.budget }
+  }
+}
+
+export type KeySetupResult = { ok: true; hash: Hex } | { ok: false; hash: Hex | null; message: string }
+
+/**
+ * Sends a key step's call with the gas estimated from the key. A failure is a
+ * value: the chain is unchanged, so the next `planSetup` shows the step again.
+ */
+export async function sendKeySetupCall(
+  client: Pick<PublicClient, 'estimateGas'>,
+  { call, submitter }: { call: WalletCall & { data: Hex }; submitter: Submitter },
+): Promise<KeySetupResult> {
+  let gas: bigint
+  try {
+    gas = await client.estimateGas({ account: submitter.address, to: call.to, data: call.data, value: call.value })
+  } catch (error) {
+    return { ok: false, hash: null, message: error instanceof Error ? error.message : String(error) }
+  }
+  try {
+    const { hash, receipt } = await submitter.send({ ...call, gas })
+    return receipt.status === 'success' ? { ok: true, hash } : { ok: false, hash, message: 'The transaction reverted' }
+  } catch (error) {
+    return { ok: false, hash: null, message: error instanceof Error ? error.message : String(error) }
   }
 }
 

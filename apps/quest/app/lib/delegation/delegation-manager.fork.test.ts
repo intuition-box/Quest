@@ -318,6 +318,8 @@ describe.skipIf(!RPC)('delegation manager services on a 13579 fork', { timeout: 
           popups++
           break
         }
+        case 'forward-budget':
+          throw new Error('ADR 0065’s savers are off in this suite')
         default:
           await send(wallet, await buildSetupCall(config, state, step.id, AMOUNTS))
           popups++

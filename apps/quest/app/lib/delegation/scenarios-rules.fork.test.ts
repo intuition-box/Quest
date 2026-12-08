@@ -223,6 +223,8 @@ describe.skipIf(!RPC)('delegation manager scenarios C: the enforcer’s rules, o
           published.set(address.toLowerCase(), [await signManagerLink(wallet, link, CHAIN)])
           break
         }
+        case 'forward-budget':
+          throw new Error('ADR 0065’s savers are off in this suite')
         default: {
           const call = await buildSetupCall(config, state, step.id, AMOUNTS)
           const hash = await wallet.sendTransaction({ to: call.to, data: call.data, value: call.value, gas: GAS })

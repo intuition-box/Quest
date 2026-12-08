@@ -16,14 +16,17 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   buildAddSignerUserOp,
+  buildKeySetupCall,
   buildSetupCall,
   createAndKeepManagerKey,
   DEFAULT_SETUP_OPTIONS,
   planSetup,
   popupCount,
   readSetupState,
+  sendKeySetupCall,
   signAddSignerUserOp,
   submitAddSigner,
+  type SetupOptions,
   type SetupPlanStep,
   type SetupState,
 } from './account-setup'
@@ -213,8 +216,8 @@ describe('readSetupState', () => {
 })
 
 describe('planSetup', () => {
-  it('uses both popup savers by default, confirmed on the fork (ADR 0056)', () => {
-    expect(DEFAULT_SETUP_OPTIONS).toEqual({ floatFirst: true, deployByInitCode: true })
+  it('uses both popup savers by default, confirmed on the fork (ADR 0056); ADR 0065’s stay off until 13579', () => {
+    expect(DEFAULT_SETUP_OPTIONS).toEqual({ floatFirst: true, deployByInitCode: true, keyDeploysVotingAccount: false, oneTransfer: false })
   })
 
   it('plans every part for a fresh wallet, in the plan’s order, without the savers', async () => {
@@ -318,7 +321,192 @@ describe('popupCount', () => {
   })
 })
 
+/** ADR 0065's two savers on top of ADR 0056's. */
+const ALL: SetupOptions = { floatFirst: true, deployByInitCode: true, keyDeploysVotingAccount: true, oneTransfer: true }
+const AMOUNTS = { budget: parseEther('0.1'), float: parseEther('0.03') }
+
+const planned = (plan: ReturnType<typeof planSetup>): SetupPlanStep[] => {
+  if (plan.kind !== 'steps') throw new Error(`expected steps, got ${plan.reason}`)
+  return plan.steps
+}
+
+describe('planSetup with the key deploying and one transfer (ADR 0065)', () => {
+  it('opens 4 popups for a fresh wallet, in the ADR’s order', async () => {
+    const steps = planned(planSetup(await freshState(), ALL, AMOUNTS))
+    expect(steps).toEqual([
+      { id: 'create-key', signer: 'key' },
+      { id: 'send-float-and-budget', signer: 'wallet-tx' },
+      { id: 'deploy-voting-account', signer: 'key' },
+      { id: 'forward-budget', signer: 'key' },
+      { id: 'approve-deposit', signer: 'wallet-tx' },
+      { id: 'sign-add-signer', signer: 'wallet-signature', withInitCode: true },
+      { id: 'submit-add-signer', signer: 'key' },
+      { id: 'sign-manager-link', signer: 'wallet-signature' },
+    ])
+    expect(popupCount(steps)).toBe(4)
+  })
+
+  const cases: [boolean, boolean, number][] = [
+    [false, false, 6],
+    [true, false, 5],
+    [false, true, 5],
+    [true, true, 4],
+  ]
+  it.each(cases)('counts the popups of a fresh setup (keyDeploysVotingAccount %s, oneTransfer %s): %i', async (keyDeploysVotingAccount, oneTransfer, n) => {
+    const steps = planned(planSetup(await freshState(), { ...ALL, keyDeploysVotingAccount, oneTransfer }, AMOUNTS))
+    expect(popupCount(steps)).toBe(n)
+  })
+
+  it('pays the key its float first when only the key deploys', async () => {
+    const steps = planned(planSetup(await freshState(), { ...ALL, oneTransfer: false }))
+    expect(ids(steps)).toEqual([
+      ['create-key', 'key'],
+      ['send-float', 'wallet-tx'],
+      ['deploy-voting-account', 'key'],
+      ['fund-budget', 'wallet-tx'],
+      ['approve-deposit', 'wallet-tx'],
+      ['sign-add-signer', 'wallet-signature'],
+      ['submit-add-signer', 'key'],
+      ['sign-manager-link', 'wallet-signature'],
+    ])
+  })
+
+  it('lets the wallet deploy when only one transfer is on', async () => {
+    const steps = planned(planSetup(await freshState(), { ...ALL, keyDeploysVotingAccount: false }, AMOUNTS))
+    expect(ids(steps).slice(0, 4)).toEqual([
+      ['create-key', 'key'],
+      ['send-float-and-budget', 'wallet-tx'],
+      ['deploy-voting-account', 'wallet-tx'],
+      ['forward-budget', 'key'],
+    ])
+  })
+
+  it('resumes once the key holds float and budget: the key deploys and forwards, no second transfer', async () => {
+    const state = await stateOf({ balances: [[KEY.address, AMOUNTS.budget + AMOUNTS.float]] }, { key: true })
+    expect(ids(planned(planSetup(state, ALL, AMOUNTS))).slice(0, 3)).toEqual([
+      ['deploy-voting-account', 'key'],
+      ['forward-budget', 'key'],
+      ['approve-deposit', 'wallet-tx'],
+    ])
+  })
+
+  it('shows the budget still held by the key after the deployment’s gas', async () => {
+    // the deployment paid gas from the float: the key holds less than budget + float, more than the budget
+    const { va } = await addresses()
+    const state = await stateOf({ code: [va], balances: [[KEY.address, AMOUNTS.budget + 1n]] }, { key: true })
+    expect(planned(planSetup(state, ALL, AMOUNTS))[0]).toEqual({ id: 'forward-budget', signer: 'key' })
+  })
+
+  it('skips the deployment when someone else deployed the voting account', async () => {
+    const { va } = await addresses()
+    const state = await stateOf({ code: [va] }, { key: true })
+    const steps = planned(planSetup(state, ALL, AMOUNTS))
+    expect(steps.map((s) => s.id)).not.toContain('deploy-voting-account')
+    expect(ids(steps).slice(0, 3)).toEqual([
+      ['send-float-and-budget', 'wallet-tx'],
+      ['forward-budget', 'key'],
+      ['approve-deposit', 'wallet-tx'],
+    ])
+  })
+
+  it('retries the forward after it failed: the chain is unchanged, the budget still on the key', async () => {
+    const { va } = await addresses()
+    const chain: Chain = { code: [va], balances: [[KEY.address, AMOUNTS.budget + AMOUNTS.float - 1_000n]] }
+    const before = planned(planSetup(await stateOf(chain, { key: true }), ALL, AMOUNTS))
+    expect(before[0]).toEqual({ id: 'forward-budget', signer: 'key' })
+    const state = await stateOf(chain, { key: true })
+    const failed = await sendKeySetupCall(
+      {
+        estimateGas: vi.fn(async () => 30_000n),
+      },
+      {
+        call: await buildKeySetupCall(CONFIG, state, 'forward-budget', AMOUNTS),
+        submitter: {
+          address: KEY.address,
+          send: vi.fn(async () => ({ hash: '0xdead' as Hex, receipt: { status: 'reverted', logs: [] } as unknown as TransactionReceipt })), // only the status is read
+        },
+      },
+    )
+    expect(failed).toMatchObject({ ok: false, hash: '0xdead' })
+    // a reverted transfer moves nothing: the same balances plan the same forward
+    expect(planned(planSetup(await stateOf(chain, { key: true }), ALL, AMOUNTS))).toEqual(before)
+  })
+
+  it('sends only the float when the budget is already on the voting account', async () => {
+    const { va } = await addresses()
+    const state = await stateOf({ code: [va], balances: [[va, AMOUNTS.budget]], approval: 1 }, { key: true })
+    expect(ids(planned(planSetup(state, ALL, AMOUNTS))).slice(0, 1)).toEqual([['send-float', 'wallet-tx']])
+  })
+
+  it('funds a spent budget from the wallet when the key holds no more than its float', async () => {
+    const state = await stateOf({ ...(await doneChain()), balances: [[KEY.address, parseEther('0.03')]] }, {
+      key: true,
+      links: [await signedLink()],
+    })
+    expect(planned(planSetup(state, ALL, AMOUNTS))).toEqual([{ id: 'fund-budget', signer: 'wallet-tx' }])
+  })
+
+  it('plans nothing once the setup is done', async () => {
+    const state = await stateOf(await doneChain(), { key: true, links: [await signedLink()] })
+    expect(planSetup(state, ALL, AMOUNTS)).toEqual({ kind: 'steps', steps: [] })
+  })
+
+  it('needs the typed amounts to tell a budget held by the key', async () => {
+    const state = await freshState()
+    expect(() => planSetup(state, ALL)).toThrow(/amounts/)
+  })
+})
+
+describe('the key’s setup calls (ADR 0065)', () => {
+  it('deploys the voting account with the wallet’s factory call: same address, the wallet its owner', async () => {
+    const state: SetupState = { ...(await freshState()), key: KEY.address }
+    const va = await deriveVotingAccount(CHAIN, OWNER)
+    expect(va.owner).toBe(OWNER)
+    expect(await buildKeySetupCall(CONFIG, state, 'deploy-voting-account', AMOUNTS)).toEqual(buildDeployCall(va))
+  })
+
+  it('forwards the typed budget to the voting account', async () => {
+    const state: SetupState = { ...(await freshState()), key: KEY.address, keyFloat: AMOUNTS.budget + AMOUNTS.float }
+    expect(await buildKeySetupCall(CONFIG, state, 'forward-budget', AMOUNTS)).toEqual({ to: state.votingAccount, data: '0x', value: AMOUNTS.budget })
+  })
+
+  it('refuses to forward a budget the key does not hold, or without a key', async () => {
+    const state: SetupState = { ...(await freshState()), key: KEY.address, keyFloat: AMOUNTS.budget }
+    await expect(buildKeySetupCall(CONFIG, state, 'forward-budget', AMOUNTS)).rejects.toThrow(/holds/)
+    await expect(buildKeySetupCall(CONFIG, await freshState(), 'deploy-voting-account', AMOUNTS)).rejects.toThrow(/key/)
+  })
+
+  it('sends with the gas estimated from the key, and reads the outcome', async () => {
+    const state: SetupState = { ...(await freshState()), key: KEY.address }
+    const call = await buildKeySetupCall(CONFIG, state, 'deploy-voting-account', AMOUNTS)
+    const estimateGas = vi.fn(async () => 250_000n)
+    const send = vi.fn(async () => ({ hash: '0xabc' as Hex, receipt: { status: 'success', logs: [] } as unknown as TransactionReceipt })) // only the status is read
+    expect(await sendKeySetupCall({ estimateGas }, { call, submitter: { address: KEY.address, send } })).toEqual({ ok: true, hash: '0xabc' })
+    expect(estimateGas).toHaveBeenCalledWith({ account: KEY.address, to: call.to, data: call.data, value: call.value })
+    expect(send).toHaveBeenCalledWith({ ...call, gas: 250_000n })
+  })
+
+  it('returns a failure the plan retries when the call cannot be estimated or sent', async () => {
+    const state: SetupState = { ...(await freshState()), key: KEY.address, keyFloat: AMOUNTS.budget + AMOUNTS.float }
+    const call = await buildKeySetupCall(CONFIG, state, 'forward-budget', AMOUNTS)
+    const send = vi.fn()
+    const result = await sendKeySetupCall(
+      { estimateGas: vi.fn(async () => Promise.reject(new Error('insufficient funds for gas'))) },
+      { call, submitter: { address: KEY.address, send } },
+    )
+    expect(result).toEqual({ ok: false, hash: null, message: 'insufficient funds for gas' })
+    expect(send).not.toHaveBeenCalled()
+  })
+})
+
 describe('buildSetupCall', () => {
+  it('sends float and budget to the key in one transfer (ADR 0065)', async () => {
+    const state: SetupState = { ...(await freshState()), key: KEY.address }
+    expect(await buildSetupCall(CONFIG, state, 'send-float-and-budget', AMOUNTS)).toEqual({ to: KEY.address, value: AMOUNTS.budget + AMOUNTS.float })
+    await expect(buildSetupCall(CONFIG, await freshState(), 'send-float-and-budget', AMOUNTS)).rejects.toThrow(/key/)
+    await expect(buildSetupCall(CONFIG, state, 'send-float-and-budget', { budget: 0n, float: 1n })).rejects.toThrow(/positive/)
+  })
+
   it('deploys and approves the voting account as voting-account.ts does', async () => {
     const state = await freshState()
     const va = await deriveVotingAccount(CHAIN, OWNER)
