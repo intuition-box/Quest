@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 
 import { MultiSlider } from '@0xintuition/buildproof_ui'
 
@@ -393,6 +393,8 @@ export function MyDelegates({
   const [total, setTotal] = useState('')
   const [rows, setRows] = useState<EditRow[]>([])
   const [picked, setPicked] = useState('')
+  // rows added in this session, counted: each new row's key, never reused after a removal
+  const added = useRef(0)
   const { state, run, authenticated } = useTxAction()
   // the live panel of a save: every step, what it signs, where it stands
   const [opRun, setOpRun] = useState<OpRun | null>(null)
@@ -462,9 +464,10 @@ export function MyDelegates({
 
   const add = () => {
     if (!pickedAddress) return
+    const key = `new:${(added.current += 1)}`
     setRows((prev) => [
       ...prev,
-      { key: `new:${pickedAddress}:${prev.length}`, delegate: pickedAddress, percent: Math.max(0, Math.round((100 - sum) * 100) / 100), domainId: collectionId },
+      { key, delegate: pickedAddress, percent: Math.max(0, Math.round((100 - sum) * 100) / 100), domainId: collectionId },
     ])
     setPicked('')
   }
@@ -597,7 +600,7 @@ export function MyDelegates({
                 {given && given.relays.length > 0 && (
                   <ul className="mt-2 space-y-1 pl-11 text-xs text-white/55">
                     {given.relays.map((relay) => (
-                      <li key={`${relay.carrier}:${relay.delegate}:${relay.domainId}`}>
+                      <li key={relay.hash}>
                         <span title={relay.carrier}>{nameOf(relay.carrier)}</span> relayed it to{' '}
                         <span title={relay.delegate}>{nameOf(relay.delegate)}</span>, {domainLabel(relay.domainId)}, cap{' '}
                         <span className="font-mono">{fmt(relay.cap)}</span>

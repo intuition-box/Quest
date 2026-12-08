@@ -105,7 +105,7 @@ describe('useMyDelegations: the delegations a wallet gives (spec/plan/profile.md
       [DELEGATE.address, config.collectionId, parseEther('6')],
     ])
     expect(data.delegations[1].relays).toEqual([
-      { carrier: DELEGATE.address, delegate: OTHER.address, domainId: QUEST, cap: parseEther('2') },
+      { hash: relay.hash, carrier: DELEGATE.address, delegate: OTHER.address, domainId: QUEST, cap: parseEther('2') },
     ])
     expect(result.current.collectionId).toBe(config.collectionId)
   })

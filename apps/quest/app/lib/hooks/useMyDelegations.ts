@@ -93,7 +93,7 @@ function unpublish(tripleIds: Array<Hex | undefined>) {
  */
 
 /** A relay of a given voice, one line under its delegate: "relayed to C, quest 5, cap 2". */
-export type RelayLine = { carrier: Address; delegate: Address; domainId: Hex; cap: bigint }
+export type RelayLine = { hash: Hex; carrier: Address; delegate: Address; domainId: Hex; cap: bigint }
 
 export type GivenDelegation = CurrentDelegation & {
   delegation: SignedDelegation
@@ -129,6 +129,7 @@ async function relaysOf(ctx: PublishedContext, parent: SignedDelegation, depth: 
       const terms = delegationTerms(relay, ctx.config)
       if (!terms) return []
       const line: RelayLine = {
+        hash: relay.hash,
         carrier: getAddress(relay.delegator),
         delegate: getAddress(relay.delegate),
         domainId: terms.domainId,
