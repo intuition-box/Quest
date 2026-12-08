@@ -91,7 +91,9 @@ the fork and shown to the user before the screen is fixed.
   through that DM. "Lost or copied key": the wallet removes the key from the DM, adds a new one and
   signs a new manager link. If the key took the DM over (removed the wallet), the wallet disables
   the manager link and moves to DM v`n+1`; delegators whose delegation names the old DM see
-  "<name> moved to a new account: delegate again" (ADR 0036).
+  "<name> moved to a new account: delegate again" (ADR 0036). By default the delegator's browser key
+  follows on its own when the app opens: it disables the old delegation and signs the same one to the
+  active DM, no popup; the user can turn this off (ADR 0038).
 
 ### Vote
 

@@ -473,7 +473,8 @@ each stop the chains they should and no others.
   revokes. Mitigation decided (user, 2026-12-08, ADR 0036): versioned DM salts, the active DM
   named by the wallet's live manager link, and the app warning delegators when a delegate moves.
   Delegators' voices given to the taken-over DM stay usable until each delegator revokes (ADR
-  0037): the warning prompts that revoke; faster recovery is later.
+  0037): the delegator's browser key follows the delegate to its active DM when the app opens,
+  revoking the old delegation (ADR 0038).
 - **Low (design): a stolen key spends the budget as own votes.** Own votes have no cap and no
   window: the key can deposit the whole VA budget on entries of collection quests, always for the
   wallet (receiver checked; transfers out and redeems refused, pinned by
