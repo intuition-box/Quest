@@ -121,8 +121,7 @@ describe('useDelegateVote: the delegate’s carried voices on a quest (spec/plan
     const revoked = await publishDelegation(config, OWNER, DELEGATE.address)
     net.disabled.add(revoked.hash.toLowerCase())
     await publishDelegation(config, OTHER, DELEGATE.address, { domainId: `0x${'0b'.repeat(32)}` })
-    // (quest, best of, other quest) does not exist: the quest is outside that domain
-    net.reads.isTermCreated = ({ args }) => args?.[0] !== tripleOf(QUEST, config.bestOfId, `0x${'0b'.repeat(32)}`)
+    // that domain is neither the collection nor the quest: outside it (ADR 0031)
     const { result } = render(OPEN)
     await waitFor(() => expect(result.current.data).toBeDefined())
     expect(result.current.data).toEqual({ kind: 'none' })

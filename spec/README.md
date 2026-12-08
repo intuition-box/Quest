@@ -32,7 +32,7 @@ they explain why the code looks the way it does.
 | [adr/0001-delegations-spend-trust-with-a-cap-per-quest.md](adr/0001-delegations-spend-trust-with-a-cap-per-quest.md) | accepted, amended by 0003, 0004, 0006 and 0013 |
 | [adr/0002-quest-dates-are-timestamp-atoms.md](adr/0002-quest-dates-are-timestamp-atoms.md) | accepted |
 | [adr/0003-each-wallet-votes-through-its-own-voting-account.md](adr/0003-each-wallet-votes-through-its-own-voting-account.md) | superseded by 0012 |
-| [adr/0004-delegation-domain-cap-once-per-quest-deposit-only.md](adr/0004-delegation-domain-cap-once-per-quest-deposit-only.md) | accepted |
+| [adr/0004-delegation-domain-cap-once-per-quest-deposit-only.md](adr/0004-delegation-domain-cap-once-per-quest-deposit-only.md) | accepted, superseded in part by 0031 |
 | [adr/0005-quest-vote-enforcer.md](adr/0005-quest-vote-enforcer.md) | accepted |
 | [adr/0006-a-delegate-votes-every-carried-voice-with-their-split.md](adr/0006-a-delegate-votes-every-carried-voice-with-their-split.md) | superseded by 0013 |
 | [adr/0007-results-are-snapshots-of-member-votes.md](adr/0007-results-are-snapshots-of-member-votes.md) | accepted |
@@ -57,3 +57,4 @@ they explain why the code looks the way it does.
 | [adr/0026-a-carried-line-under-the-minimum-deposit-skips-the-voice.md](adr/0026-a-carried-line-under-the-minimum-deposit-skips-the-voice.md) | accepted (user, 2026-12-06): a carried voice with a line under the vault's minimum deposit is skipped with its reason, the others cast; extends 0018, 0013 |
 | [adr/0027-the-quest-publisher-shares-delegations.md](adr/0027-the-quest-publisher-shares-delegations.md) | accepted (user, 2026-12-06): the server's wallet (OWS) publishes signed delegations and holds a position on each claim, withdrawn on revocation; the owner only signs; amends 0014 |
 | [adr/0028-the-browser-key-signs-for-the-voting-account.md](adr/0028-the-browser-key-signs-for-the-voting-account.md) | accepted (user, 2026-12-06): a non-extractable P-256 key the browser keeps, registered with `addKey`, signs delegations and the voting account's operations with no wallet popup; extends 0012, 0027 |
+| [adr/0031-a-delegation-domain-is-the-collection-or-one-quest.md](adr/0031-a-delegation-domain-is-the-collection-or-one-quest.md) | accepted (user, 2026-12-08): a delegation's domain is the collection (depth 0) or one quest (depth 1), nothing deeper until attested; supersedes in part 0004 |

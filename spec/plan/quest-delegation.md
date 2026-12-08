@@ -61,7 +61,7 @@ top it up by hand until MetaMask wallets get an automatic refill (step 6, ADR 00
 
 | Term | Meaning |
 | --- | --- |
-| Domain | the collection (every quest) or one quest; checked on the graph like `GraphDomainScope` |
+| Domain | the collection (depth 0, every quest) or one quest (depth 1, that quest only), counted by depth like `GraphDomainScope`; compared by id, no graph read (ADR 0031) |
 | Cap per quest | the most TRUST the delegation deposits on one quest |
 | Expiry | optional, the standard `TimestampEnforcer`; none by default (ADR 0012) |
 
@@ -113,7 +113,8 @@ Per execution:
 1. A single MultiVault `deposit`, `depositBatch`, `redeem` or `redeemBatch` with
    `receiver = wallet`.
 2. Each term id is `(entry, best of, quest)` or its counter-triple.
-3. The quest is in the domain: equal to it, or `(quest, best of, domain)` exists.
+3. The quest is in the domain: the domain is the collection (depth 0) or equals the quest
+   (depth 1); no other domain passes (ADR 0031).
 4. Owner (redeemer = `wallet`): nothing more. Unused since ADR 0012: owners vote directly.
 5. Delegated: deposits only, on the vault's default curve; total value ≤ `capPerQuest`; the
    schedule triples exist, are positive, are held by a listed admin, and
@@ -168,7 +169,7 @@ Members then meet off-app and the funds are sent.
 | Step | Content | State |
 | --- | --- | --- |
 | 1 | Voting account for delegations only: deploy, approve DEPOSIT, fund, withdraw the budget; owners vote directly (ADR 0012) | reworked: PR #12's vote path reverted, services built |
-| 2 | `QuestVoteEnforcer` to ADR 0005, Foundry tests, deployed on testnet | built and fork-tested (ADR 0008); deployed on 13579 at `0xc57A…a16D`, block 9564199 (`apps/quest/deployments/13579.json`), source verified on Blockscout (polled 2026-12-06) |
+| 2 | `QuestVoteEnforcer` to ADR 0005, Foundry tests, deployed on testnet | built and fork-tested (ADR 0008); deployed on 13579 at `0xc57A…a16D`, block 9564199 (`apps/quest/deployments/13579.json`), source verified on Blockscout (polled 2026-12-06); domain fix to ADR 0031 built and fork-tested, the 13579 deployment still carries the old domain check, redeploy deferred to the delegation-manager change (ADR 0031) |
 | 3 | Timestamp atoms in scheduling (ADR 0002) | built (PR #23, ADRs 0009-0011); testnet seed not run |
 | 4 | Delegation services to ADRs 0004, 0005, 0013 | built and fork-tested (ADRs 0012-0014); reads the 13579 manifest |
 | 5 | UI: profile page ([voting-account.md](voting-account.md), [profile.md](profile.md)), delegate's vote ([delegate-phase.md](delegate-phase.md)), window indicator (ADRs 0015, 0016) | built; relays of carried voices built (ADRs 0017, 0018); checked on 13579 on 2026-12-06 by `scripts/e2e-testnet.ts` (steps 0-14d: relays, revocation, edit, one-quest and collection domains, one cast per delegation and quest, owner redeems and votes after a cast, delegate and voting account cannot redeem); a carried voice with a line under the vault's minimum deposit, read live, is skipped with its reason and the others cast (ADR 0026); delegate signal built (ADR 0021: whole FOR/AGAINST split on the last 5 ended quests at each quest's snapshot); expiry input not built |

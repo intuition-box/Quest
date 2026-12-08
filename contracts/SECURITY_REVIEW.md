@@ -24,9 +24,9 @@ therefore compiled to `STATICCALL`:
 
 | Call | Where |
 | --- | --- |
-| `calculateTripleId(s, p, o)` | each entry; the collection triple; the domain triple; each schedule triple |
+| `calculateTripleId(s, p, o)` | each entry; the collection triple; each schedule triple |
 | `getCounterIdFromTripleId(t)` | each entry whose term id is not the positive triple |
-| `isTermCreated(t)` | collection and domain triples; each schedule atom and triple |
+| `isTermCreated(t)` | the collection triple; each schedule atom and triple |
 | `getBondingCurveConfig()` | delegated executions: the default curve |
 | `calculateAtomId(data)` | each schedule witness |
 | `getVaultType(t)` | each schedule triple (after `isTermCreated`, since it reverts on unknown ids) |
@@ -81,7 +81,8 @@ earlier than `DELEGATE_CLOSES` cannot underflow (`test_RevertWhen_EndIsBeforeThe
 - Args: `abi.decode(Args)`; malformed args revert in the decoder. Entry count equals the term
   count (`ArgsLengthMismatch`); the term count is 1 to 32 (`TermCountOutOfRange`).
 - Every id is recomputed on chain from the args: entry triples (`NotAQuestEntry`), the
-  collection triple (`QuestNotInCollection`), the domain triple (`QuestNotInDomain`), the
+  collection triple (`QuestNotInCollection`); the domain is the collection or the quest
+  (`QuestNotInDomain`, ADR 0031, no triple read); the
   timestamp atom (`ScheduleAtomMissing`), the schedule triple (`ScheduleTripleMissing`,
   `ScheduleTripleNotPositive`). The witness admin must be listed (`NotAnAdmin`) and hold shares
   on the default curve (`ScheduleNotHeld`).
@@ -104,6 +105,10 @@ earlier than `DELEGATE_CLOSES` cannot underflow (`test_RevertWhen_EndIsBeforeThe
   others revert `DelegationAlreadyUsed` (spec ADR 0004, accepted).
 - Anyone can create `(quest, starts_on | ends_on, <time>)` triples at any time. They count only
   when a listed admin holds shares on them, read live; creating a competing triple does nothing.
+- Anyone can create `(quest, best of, collection)` or `(quest, best of, <any atom>)`. Neither widens
+  a domain (ADR 0031: the domain is compared by id) nor opens a delegated vote: the gate on the
+  delegated path is the pair of admin-held schedule triples, so a collection voice reaches exactly
+  the quests an admin schedules.
 - If a listed admin holds shares on two `starts_on` (or `ends_on`) triples of one quest, the
   redeemer may witness either: the window is the most permissive pair. There is no on-chain
   guard: the enforcer relies on the app (step 3) redeeming the admin's shares from outdated
@@ -393,3 +398,28 @@ schedules, mainnet receiver approval, `forge build` panic) stand.
 After the fixes: `forge test --force` 102 passed, 2 fork suites skipped, 0 warnings; fork suites
 33 and 9 passed on anvil, one file at a time; `src/QuestVoteEnforcer.sol` coverage still 100%
 (115/115 lines, 163/163 statements, 34/34 branches, 17/17 functions).
+
+## Domain escape fixed (2026-12-08, spec ADR 0031)
+
+- **High, fixed: a quest-scoped delegation could vote on any quest.** `_validateDomain` accepted a
+  domain when `(quest, best of, domain)` existed. Anyone can create that triple: a delegate holding
+  a voice scoped to quest Q created `(Y, best of, Q)` and voted with it on quest Y, inside Y's
+  window and under the cap. Pointed out by Jérémy (PR #27, `spec/brainstorm/popup-free-delegation.md`),
+  reproduced red by `test_RevertWhen_DelegateLinksAnotherQuestUnderTheDomain`. Fix: the domain must
+  be the collection (depth 0) or equal the quest (depth 1); every other domain reverts
+  `QuestNotInDomain`, whatever triples exist (`test_RevertWhen_DomainIsATopicHoldingTheQuest`
+  replaces `test_Owner_DomainHoldingTheQuestPasses`, which pinned the hole as a feature). Deeper
+  domains will need hops attested by stake, as Mission 10's `GraphDomainScope` does.
+- **Deployed code affected.** `0xc57Aa2D55c7633BbE3A7AA8596754AF122fda16D` on 13579 carries the
+  old check; it is replaced by a redeployment and the delegations signed against it are signed
+  again. The redeploy is deferred by the user (2026-12-08, ADR 0031) to the delegation-manager
+  enforcer change, one migration instead of two; until then the 13579 deployment, holding test
+  TRUST only, keeps the escape. Nothing is deployed on 1155.
+- **Reviewer pass (contract-reviewer, 2026-12-08): PASS.** L-1 fixed: fork tests
+  `test_Fork_RevertWhen_QuestDelegationLinksAnotherQuest` and
+  `test_Fork_RevertWhen_RelayLinksAnotherQuestUnderItsNarrowedDomain` create the triple on the
+  real vault and expect `QuestNotInDomain`. L-2 (app `buildRelay` accepts a non-quest domain under
+  a collection parent) left: the profile's domain menu offers only the collection and the app's
+  quests, and the enforcer refuses any other domain. L-3 fixed (a hook test stub of the old rule
+  removed). I-1 fixed (ADR 0031 gas wording). I-2 fixed (Front-running section above).
+

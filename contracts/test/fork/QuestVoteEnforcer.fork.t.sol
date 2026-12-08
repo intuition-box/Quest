@@ -471,6 +471,29 @@ contract QuestVoteEnforcerForkTest is Test {
         _redeem(walletC, chain, quest2, entry1, exec);
     }
 
+    /// The domain escape (ADR 0031): the delegate creates `(quest2, best of, quest)` on the real
+    /// vault, and its quest-scoped voice still cannot vote on quest2.
+    function test_Fork_RevertWhen_QuestDelegationLinksAnotherQuest() public {
+        _toWindow();
+        vm.deal(walletC, walletC.balance + 1 ether);
+        _triple(walletC, quest2, BEST_OF, quest);
+        Delegation[] memory chain = _chain1(_aToCQuestOnly());
+        bytes memory exec = _depositExec(walletA, quest2Triple, VOTE);
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.QuestNotInDomain.selector, quest2, quest));
+        _redeem(walletC, chain, quest2, entry1, exec);
+    }
+
+    /// The same escape through a relay narrowed to one quest.
+    function test_Fork_RevertWhen_RelayLinksAnotherQuestUnderItsNarrowedDomain() public {
+        _toWindow();
+        vm.deal(walletC, walletC.balance + 1 ether);
+        _triple(walletC, quest2, BEST_OF, quest);
+        Delegation[] memory chain = _chain2(_relayBToCForA(), _aToB());
+        bytes memory exec = _depositExec(walletA, quest2Triple, VOTE);
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.QuestNotInDomain.selector, quest2, quest));
+        _redeem(walletC, chain, quest2, entry1, exec);
+    }
+
     ////////////////////////////// Relay: narrowing, shared use (ADR 0004) //////////////////////////////
 
     function test_Fork_Relay_SubDelegateVotesWithinTheNarrowedCap() public {

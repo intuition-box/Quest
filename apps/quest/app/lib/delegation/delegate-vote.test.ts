@@ -270,17 +270,16 @@ describe('planDelegateVote: every usable carried delegation, one call (ADRs 0012
     ])
   })
 
-  it('takes a domain atom other than the collection or the quest when (quest, best of, domain) exists', async () => {
+  it('refuses a domain other than the collection or the quest even when (quest, best of, domain) exists (ADR 0031)', async () => {
     const topic = delegate(H, C, '0a', { domainId: TOPIC })
     const reads = chainReads()
     const tripleId = await reads.readContract({ address: MULTIVAULT, functionName: 'calculateTripleId', args: [QUEST, CONFIG.bestOfId, TOPIC] })
-    const out = await planDelegateVote(chainReads(), input({ carried: [{ chain: [topic], owner: H }] }))
-    expect(out.notCast.map((n) => n.reason)).toEqual(['out-of-domain'])
-    const inside = await planDelegateVote(
+    const out = await planDelegateVote(
       chainReads({ domainTriples: new Set([tripleId as string]) }),
       input({ carried: [{ chain: [topic], owner: H }] }),
     )
-    expect(inside.casts.map((c) => c.owner)).toEqual([H])
+    expect(out.casts).toEqual([])
+    expect(out.notCast.map((n) => n.reason)).toEqual(['out-of-domain'])
   })
 
   it('hands the schedule witnesses to every carried chain', async () => {
