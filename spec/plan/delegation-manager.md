@@ -128,8 +128,8 @@ a reader checks that the signed delegate is one of that wallet's DMs (ADR 0041).
 
 Two new predicate atoms, created by us, their term ids recorded in each chain's manifest:
 `has voting account` and `has delegation manager`. The publisher writes
-`(wallet, has voting account, VA)` and `(wallet, has delegation manager, DM)` on each wallet's
-account atoms at setup. Neither atom existed on 13579 or 1155 on 2026-12-08 (indexer query by
+`(wallet, has voting account, VA)` at setup, and `(wallet, has delegation manager, L)` where `L`
+is the atom of the signed manager link (ADR 0053, to confirm with Jérémy). Neither atom existed on 13579 or 1155 on 2026-12-08 (indexer query by
 label). Creating them on 1155 needs the user's confirmation in the session.
 
 ## Steps
