@@ -39,6 +39,12 @@ export type GraphEdge = {
   delegation: boolean
   /** at least one link hands on a voice the wallet carries */
   relay: boolean
+  /**
+   * The part of what `from` delegates of its own voice that goes to `to`, 0 to 1:
+   * the caps of its delegations to `to` over the caps of all its delegations
+   * shown. Null without a delegation of its own, or when no cap is readable.
+   */
+  share: number | null
 }
 
 export type DelegationGraph = {
@@ -71,13 +77,22 @@ export function buildDelegationGraph(links: readonly GraphLink[], members: reado
   const edgesByPair = new Map<string, GraphEdge>()
   for (const l of clean) {
     const pair = `${key(l.from)}>${key(l.to)}`
-    const edge = edgesByPair.get(pair) ?? { from: l.from, to: l.to, links: [], delegation: false, relay: false }
+    const edge = edgesByPair.get(pair) ?? { from: l.from, to: l.to, links: [], delegation: false, relay: false, share: null }
     edge.links.push(l)
     if (l.kind === 'delegation') edge.delegation = true
     else edge.relay = true
     edgesByPair.set(pair, edge)
   }
   const edges = [...edgesByPair.values()]
+  // how a wallet splits its own voice between its delegates: each edge's caps over the wallet's total
+  const own = (e: GraphEdge) => e.links.reduce((sum, l) => (l.kind === 'delegation' ? sum + (l.capPerQuest ?? 0n) : sum), 0n)
+  const given = new Map<string, bigint>()
+  for (const e of edges) given.set(key(e.from), (given.get(key(e.from)) ?? 0n) + own(e))
+  for (const e of edges) {
+    const total = given.get(key(e.from)) ?? 0n
+    // to the basis point: enough for a line's width and a percentage
+    e.share = e.delegation && total > 0n ? Number((own(e) * 10_000n) / total) / 10_000 : null
+  }
   const ids = [...spelling.values()]
 
   const incoming = new Map<string, string[]>()

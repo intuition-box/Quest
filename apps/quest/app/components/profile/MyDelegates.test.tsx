@@ -5,8 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { MyDelegates } from './MyDelegates'
 
-// the UI package's barrel pulls Remix-only components from outside the app; the editor uses only its slider
-vi.mock('@0xintuition/buildproof_ui', () => ({ MultiSlider: () => null }))
 // the picker searches the indexer; a plain input stands in for it, as the user types an address
 vi.mock('@components/quest/AccountPicker', () => ({
   AccountPicker: ({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) => (
@@ -25,6 +23,7 @@ const QUEST: Hex = `0x${'0a'.repeat(32)}`
 const B = '0xb0b0000000000000000000000000000000000002'
 const C = '0xc0c0000000000000000000000000000000000003'
 const A = '0xa0a0000000000000000000000000000000000001'
+const D = '0xd0d0000000000000000000000000000000000004'
 
 /** The hook with no live delegation: the editor starts empty. */
 const hook = {
@@ -39,10 +38,9 @@ const hook = {
   passOn: vi.fn(),
 } as unknown as Parameters<typeof MyDelegates>[0]['hook'] // the fields the editor reads
 
-const add = (address: string) => {
-  fireEvent.change(screen.getByLabelText('Add a delegate'), { target: { value: address } })
-  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-}
+// picking an account adds it: there is no button to confirm
+const add = (address: string) => fireEvent.change(screen.getByLabelText('Add a delegate'), { target: { value: address } })
+const share = (address: string) => screen.getByRole<HTMLInputElement>('slider', { name: new RegExp(`^Share of ${address}$`, 'i') }) // the row shows the checksummed address
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -145,7 +143,82 @@ describe('MyDelegates: the editor’s rows (PR #21 review, finding 10)', () => {
     render(<MyDelegates hook={hook} funded quests={[]} isMember={() => false} signalSource={{ quests: [], curveId: '1' }} />)
     fireEvent.change(screen.getByLabelText('Add a delegate'), { target: { value: A } })
     expect(screen.getByText('You can’t delegate to yourself.')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Add' })).toHaveProperty('disabled', true)
+    expect(screen.queryAllByLabelText('Quests')).toHaveLength(0)
+  })
+
+  it('adds a picked account at once and splits the total in equal parts', () => {
+    render(<MyDelegates hook={hook} funded quests={[]} isMember={() => false} signalSource={{ quests: [], curveId: '1' }} />)
+    add(B)
+    expect(share(B).value).toBe('100')
+    add(C)
+    expect(share(B).value).toBe('50')
+    expect(share(C).value).toBe('50')
+    // the field is ready for the next one
+    expect(screen.getByLabelText('Add a delegate')).toHaveProperty('value', '')
+  })
+
+  it('dilutes the shares already set when another delegate joins, instead of splitting again', () => {
+    render(<MyDelegates hook={hook} funded quests={[]} isMember={() => false} signalSource={{ quests: [], curveId: '1' }} />)
+    add(B)
+    add(C)
+    fireEvent.change(share(B), { target: { value: '80' } })
+    add(D)
+    // D takes a third; B and C keep 80 / 20 of the rest
+    expect(Number(share(D).value)).toBeCloseTo(33.33, 1)
+    expect(Number(share(B).value)).toBeGreaterThan(Number(share(D).value))
+    expect(Number(share(C).value)).toBeLessThan(Number(share(D).value))
+  })
+
+  it('trades the places of two delegates from the handle, each position keeping its share', () => {
+    render(<MyDelegates hook={hook} funded quests={[]} isMember={() => false} signalSource={{ quests: [], curveId: '1' }} />)
+    add(B)
+    add(C)
+    fireEvent.change(share(B), { target: { value: '80' } })
+    // C, second at 20 %, moves up with the keyboard
+    fireEvent.keyDown(screen.getByRole('button', { name: new RegExp(`^Move ${C}`, 'i') }), { key: 'ArrowUp' })
+    expect(share(C).value).toBe('80')
+    expect(share(B).value).toBe('20')
+    const sliders = screen.getAllByRole<HTMLInputElement>('slider')
+    expect(sliders[0]).toBe(share(C))
+  })
+
+  it('keeps a locked share in place while another one moves, from three delegates', () => {
+    render(<MyDelegates hook={hook} funded quests={[]} isMember={() => false} signalSource={{ quests: [], curveId: '1' }} />)
+    add(B)
+    add(C)
+    // with two delegates there is nothing to lock
+    expect(screen.queryByRole('button', { name: /^Lock the share/ })).toBeNull()
+    fireEvent.change(share(B), { target: { value: '50' } })
+    add(D)
+    const before = share(B).value
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^Lock the share of ${B}`, 'i') }))
+    expect(share(B).disabled).toBe(true)
+    fireEvent.change(share(C), { target: { value: '10' } })
+    expect(share(B).value).toBe(before)
+    expect(Number(share(B).value) + Number(share(C).value) + Number(share(D).value)).toBeCloseTo(100, 5)
+  })
+
+  it('moves the other share as one is dragged, the whole total always given', () => {
+    render(<MyDelegates hook={hook} funded quests={[]} isMember={() => false} signalSource={{ quests: [], curveId: '1' }} />)
+    fireEvent.change(screen.getByLabelText(/Total per quest/), { target: { value: '1' } })
+    add(B)
+    add(C)
+    fireEvent.change(share(B), { target: { value: '60' } })
+    expect(share(C).value).toBe('40')
+    expect(screen.getAllByText('0.6 tTRUST per quest', { exact: false }).length).toBeGreaterThan(0)
+    // near a mark the slider takes the mark
+    fireEvent.change(share(B), { target: { value: '74' } })
+    expect(share(B).value).toBe('75')
+    expect(share(C).value).toBe('25')
+    expect(share(B).min).toBe('0')
+  })
+
+  it('refuses an account already listed for every quest', () => {
+    render(<MyDelegates hook={hook} funded quests={[]} isMember={() => false} signalSource={{ quests: [], curveId: '1' }} />)
+    add(B)
+    add(B)
+    expect(screen.getByText('Already one of your delegates for every quest.')).toBeTruthy()
+    expect(screen.getAllByLabelText('Quests')).toHaveLength(1)
   })
 
   it('after a wallet with a live delegation, shows no row for the next wallet, through its loading (PR #35 review)', () => {

@@ -33,6 +33,20 @@ describe('buildDelegationGraph', () => {
     expect(node(g, C).x).toBeLessThan(g.ballot.x)
   })
 
+  it('gives each edge its share of what the wallet delegates of its own voice', () => {
+    const capped = (to: string, cap: bigint) => ({ ...link(A, to), capPerQuest: cap })
+    // A gives 72 to B, 20 to C, 8 to D; C relays A's voice to D
+    const g = buildDelegationGraph([capped(B, 72n), capped(C, 20n), capped(D, 8n), link(C, D, A, 'relay')], [A])
+    const share = (from: string, to: string) => g.edges.find((e) => e.from === from && e.to === to)!.share
+    expect(share(A, B)).toBe(0.72)
+    expect(share(A, C)).toBe(0.2)
+    expect(share(A, D)).toBe(0.08)
+    // a relay alone is not the wallet's own voice: no share
+    expect(share(C, D)).toBeNull()
+    // a lone delegate holds the whole of it
+    expect(buildDelegationGraph([link(A, B)], []).edges[0].share).toBe(1)
+  })
+
   it('counts the distinct owners a wallet carries, relays included', () => {
     const g = buildDelegationGraph([link(A, C), link(B, C), link(C, D, A, 'relay'), link(C, D, B, 'relay')], [A])
     expect(node(g, C).owners.sort()).toEqual([A, B].sort())

@@ -1,5 +1,6 @@
 import { DelegationGraph } from '@components/delegation/DelegationGraph'
 import { linksFor } from '@lib/delegation/delegation-graph'
+import { useAccountNames } from '@lib/hooks/useAccountNames'
 import { useDelegationGraph } from '@lib/hooks/useDelegationGraph'
 import { useMembershipClaims } from '@lib/quest/members'
 import { useQuests } from '@lib/hooks/useQuests'
@@ -29,6 +30,10 @@ export default function Delegations() {
   const data = graph.data?.kind === 'found' ? graph.data : null
   const all = data?.links ?? []
   const collectionId = data?.collectionId ?? ''
+  // a delegate need not be a member: every wallet of a link gets its Intuition name too, as on the profile page
+  const linked = all.flatMap((l) => [l.from, l.to, ...(l.owner ? [l.owner] : [])])
+  const { nameOf, hasName } = useAccountNames(linked)
+  for (const a of linked) if (hasName(a)) names.set(a.toLowerCase(), nameOf(a))
   // the quests to pick from: the scheduled ones, then any other domain a delegation was signed for
   const scheduled = quests.filter((q) => q.status !== 'proposed').map((q) => ({ id: q.id.toLowerCase(), title: q.title }))
   const listed = new Set(scheduled.map((q) => q.id))

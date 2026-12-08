@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 
-import { MultiSlider } from '@0xintuition/buildproof_ui'
 
+import { ShareSlider } from '@components/profile/ShareSlider'
 import { AccountPicker, addressGradient, shortAddress } from '@components/quest/AccountPicker'
 import { DelegateSignal, type SignalView } from '@components/profile/DelegateSignal'
 import { Field, inputCls, SubmitButton, TxError, useTxAction } from '@components/quest/forms'
+import { useReorder } from '@components/vote/useReorder'
 import { OpStepBlock, PendingOperationsPanel, type OpLabels, type OpRun, type OpStep, type OpSubstep } from '@components/vote/PendingOperationsPanel'
 import { CURRENCY_SYMBOL } from '@consts/general'
-import { capOf, clampShare, sharesOfCaps, type DelegateRow } from '@lib/delegation/delegate-split'
+import { capOf, diluteShares, moveKeepingShares, refillShares, rebalanceShares, sharesOfCaps, type DelegateRow } from '@lib/delegation/delegate-split'
 import { planSave } from '@lib/delegation/relay-plan'
 import { saveSteps, type SaveProgressEvent, type SaveStep, type SaveStepId } from '@lib/delegation/save-steps'
 import { useProtocolConfig } from '@lib/intuition'
@@ -21,7 +22,11 @@ type MyDelegationsHook = ReturnType<typeof useMyDelegations>
 /** A quest a delegation may be limited to: id and title. */
 export type DomainQuest = { id: string; title: string }
 
-type EditRow = DelegateRow & { key: string }
+/** `locked`: the share stays as it is while the others move (offered from three delegates). */
+type EditRow = DelegateRow & { key: string; locked?: boolean }
+
+/** An amount without its symbol, for the marks of a slider. */
+const fmtAmount = (wei: bigint) => Number(formatEther(wei)).toFixed(4).replace(/\.?0+$/, '')
 
 const fmt = (wei: bigint) => `${Number(formatEther(wei)).toFixed(4).replace(/\.?0+$/, '')} ${CURRENCY_SYMBOL}`
 
@@ -410,10 +415,9 @@ export function MyDelegates({
   const [stopped, setStopped] = useState<{ done: number; left: SaveLeft } | null>(null)
   const resume = useRef<{ total: string; rows: EditRow[] } | null>(null)
   const pickedAddress = isAddress(picked.trim()) ? getAddress(picked.trim()) : null
-  // one query covers the delegates listed and the one being picked
   const signals = useDelegateSignals({
     ...signalSource,
-    delegates: [...rows.map((r) => r.delegate), ...(pickedAddress ? [pickedAddress] : [])],
+    delegates: rows.map((r) => r.delegate),
   })
   const signalView = (address: Address): SignalView =>
     signals.error ? { kind: 'error', message: signals.error.message.split('\n')[0] } : signals.isLoading ? { kind: 'loading' } : { kind: 'ready', signal: signals.signals[getAddress(address)] }
@@ -452,6 +456,13 @@ export function MyDelegates({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wallet, liveKey])
 
+  // drag a delegate to another position, as on the vote page: the positions keep their shares (12 px between rows)
+  const reorder = useReorder(rows.length, (from, to) =>
+      // a lock holds a share, so it stays with the position, as the share does
+      setRows((prev) => moveKeepingShares(prev, from, to).map((r, i) => ({ ...r, locked: prev[i].locked }))),
+    12,
+  )
+
   if (!data) return <p className="text-sm text-white/50">Loading your delegates…</p>
   if (data.kind === 'predicate-missing') {
     return (
@@ -464,7 +475,6 @@ export function MyDelegates({
   if (!collectionId) return null
 
   const totalWei = toWei(total)
-  const shares = Object.fromEntries(rows.map((r) => [r.key, r.percent]))
   const sum = Math.round(rows.reduce((s, r) => s + r.percent, 0) * 100) / 100
   const domainLabel = (id: Hex) =>
     id.toLowerCase() === collectionId.toLowerCase()
@@ -486,15 +496,54 @@ export function MyDelegates({
   const update = (key: string, patch: Partial<EditRow>) =>
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)))
 
-  const add = () => {
-    if (!pickedAddress || pickedSelf) return
+  // already a delegate for every quest: a second row would only split the same voice
+  const listed = (address: Address) =>
+    rows.some((r) => isAddressEqual(r.delegate, address) && r.domainId.toLowerCase() === collectionId.toLowerCase())
+  const pickedListed = !!pickedAddress && listed(pickedAddress)
+
+  // a lock holds from three delegates: with two, moving one share has to move the other
+  const isLocked = (list: readonly EditRow[], r: EditRow) => list.length >= 3 && !!r.locked
+  // a share can move when it is not locked and another unlocked one can take the difference
+  const movable = (r: EditRow) => !isLocked(rows, r) && rows.some((o) => o.key !== r.key && !isLocked(rows, o))
+
+  /** A new share for one row; the others take what is left, so the whole total stays given. */
+  const setShare = (key: string, value: number) =>
+    setRows((prev) => {
+      const next = rebalanceShares(
+        Object.fromEntries(prev.map((r) => [r.key, r.percent])),
+        key,
+        value,
+        prev.filter((r) => isLocked(prev, r)).map((r) => r.key),
+      )
+      return prev.map((r) => ({ ...r, percent: next[r.key] }))
+    })
+
+  /** Picking an account adds it at once with an equal part; the others are diluted and keep their order. */
+  const onPick = (value: string) => {
+    const address = isAddress(value.trim()) ? getAddress(value.trim()) : null
+    // typed text, or an account that cannot be added: it stays in the field, with the reason under it
+    if (!address || (!!wallet && isAddressEqual(address, wallet)) || listed(address)) return setPicked(value)
     const key = `new:${(added.current += 1)}`
-    setRows((prev) => [
-      ...prev,
-      { key, delegate: pickedAddress, percent: Math.max(0, Math.round((100 - sum) * 100) / 100), domainId: collectionId },
-    ])
+    setRows((prev) => {
+      const next = diluteShares(
+        prev.map((r) => r.percent),
+        prev.map((r) => isLocked(prev, r)),
+      )
+      return [...prev.map((r, i) => ({ ...r, percent: next[i] })), { key, delegate: address, percent: next[prev.length], domainId: collectionId }]
+    })
     setPicked('')
   }
+
+  /** A row not signed yet leaves; the delegates left share the whole total, in their proportions. */
+  const remove = (key: string) =>
+    setRows((prev) => {
+      const left = prev.filter((r) => r.key !== key)
+      const filled = refillShares(
+        left.map((r) => r.percent),
+        left.map((r) => isLocked(left, r)),
+      )
+      return left.map((r, i) => ({ ...r, percent: filled[i] }))
+    })
 
   // the steps saving runs, in order, as the hook reports them
   const ownerOf = (voiceHash: Hex) => data.voices.find((v) => v.hash.toLowerCase() === voiceHash.toLowerCase())?.owner
@@ -573,14 +622,60 @@ export function MyDelegates({
         </p>
       ) : (
         <ul className="mt-5 space-y-3">
-          {rows.map((r) => {
+          {rows.map((r, index) => {
             const given = live?.find((l) => l.hash === r.current)
+            const canDrag = rows.length > 1
             const cap = totalWei !== null ? capOf(totalWei, r.percent) : null
             return (
-              <li key={r.key} className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
+              <li
+                key={r.key}
+                ref={(el) => {
+                  reorder.rows.current[index] = el
+                }}
+                style={reorder.style(index)}
+                className={`relative rounded-xl border border-white/10 p-3 ${canDrag ? 'pl-10' : ''} ${
+                  reorder.dragging === index
+                    ? 'z-20 bg-ib-card shadow-2xl shadow-black/70 ring-1 ring-ib-brand/40'
+                    : `bg-white/[0.02] ${reorder.dragging !== null ? 'transition-transform duration-200 ease-out' : ''}`
+                }`}
+              >
+                {canDrag && (
+                  <button
+                    type="button"
+                    {...reorder.handleProps(index)}
+                    aria-label={`Move ${nameOf(r.delegate)}: drag, or use the arrow keys (position ${index + 1})`}
+                    title="Drag to trade places: each position keeps its share"
+                    className="absolute left-1.5 top-1/2 z-10 grid h-10 w-7 -translate-y-1/2 cursor-grab touch-none place-items-center rounded-lg text-white/35 transition-colors hover:bg-white/5 hover:text-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/50 active:cursor-grabbing"
+                  >
+                    <svg aria-hidden viewBox="0 0 10 16" className="h-4 w-2.5" fill="currentColor">
+                      <circle cx="2" cy="2" r="1.4" />
+                      <circle cx="8" cy="2" r="1.4" />
+                      <circle cx="2" cy="8" r="1.4" />
+                      <circle cx="8" cy="8" r="1.4" />
+                      <circle cx="2" cy="14" r="1.4" />
+                      <circle cx="8" cy="14" r="1.4" />
+                    </svg>
+                  </button>
+                )}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <Person address={r.delegate} name={nameOf(r.delegate)} member={isMember(r.delegate)} />
                   <div className="flex items-center gap-2">
+                    {rows.length >= 3 && (
+                      <button
+                        type="button"
+                        className={`${pillCls} ${r.locked ? 'border-ib-brand/50 bg-ib-brand/10 text-ib-brand hover:border-ib-brand/70 hover:bg-ib-brand/15 hover:text-ib-brand' : ''}`}
+                        aria-pressed={!!r.locked}
+                        aria-label={`Lock the share of ${nameOf(r.delegate)}`}
+                        title={r.locked ? 'Locked: this share stays while the others move' : 'Lock this share while you move the others'}
+                        onClick={() => update(r.key, { locked: !r.locked })}
+                      >
+                        <svg aria-hidden viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="3" y="7" width="10" height="7" rx="1.5" />
+                          <path d={r.locked ? 'M5.5 7V5a2.5 2.5 0 0 1 5 0v2' : 'M5.5 7V5a2.5 2.5 0 0 1 4.8-1'} />
+                        </svg>
+                        {r.locked ? 'Locked' : 'Lock'}
+                      </button>
+                    )}
                     {given && !changed(r) && <span className="text-xs text-white/45">Signed</span>}
                     {given && changed(r) && <span className="text-xs text-amber-400">Saving revokes and re-signs it</span>}
                     {!given && <span className="text-xs text-white/45">New</span>}
@@ -590,7 +685,7 @@ export function MyDelegates({
                       <button
                         type="button"
                         className={pillCls}
-                        onClick={() => setRows((prev) => prev.filter((x) => x.key !== r.key))}
+                        onClick={() => remove(r.key)}
                         aria-label={`Remove ${r.delegate}`}
                       >
                         Remove
@@ -598,7 +693,7 @@ export function MyDelegates({
                     )}
                   </div>
                 </div>
-                <div className="mt-3 flex flex-wrap items-center gap-4">
+                <div className="mt-3 flex flex-wrap items-start gap-4">
                   <label className="flex shrink-0 items-center gap-2 text-sm text-white/60">
                     Quests
                     <select
@@ -613,16 +708,17 @@ export function MyDelegates({
                       ))}
                     </select>
                   </label>
-                  <div className="min-w-[240px] flex-1" role="group" aria-label={`Share of ${r.delegate}`}>
-                    <MultiSlider
-                      slider={{
-                        id: r.key,
-                        value: r.percent,
-                        onChange: (value: number) => update(r.key, { percent: clampShare(shares, r.key, value) }),
-                      }}
+                  <div className="min-w-[280px] flex-1">
+                    <ShareSlider
+                      label={`Share of ${nameOf(r.delegate)}`}
+                      value={r.percent}
+                      onChange={(value) => setShare(r.key, value)}
+                      amountAt={(percent) => (totalWei !== null ? fmtAmount(capOf(totalWei, percent)) : null)}
+                      disabled={!movable(r)}
                     />
                   </div>
-                  <span className="font-mono text-sm tabular-nums text-white/80">
+                  {/* a fixed width, wide enough for four decimals: the slider keeps its length as the amount changes */}
+                  <span className="w-[24ch] shrink-0 whitespace-nowrap text-right font-mono text-sm tabular-nums text-white/80">
                     {cap !== null ? `${fmt(cap)} per quest` : '—'}
                   </span>
                 </div>
@@ -646,43 +742,31 @@ export function MyDelegates({
         </ul>
       )}
 
-      <div className="mt-5 flex flex-wrap items-end gap-3">
-        <div className="min-w-[280px] flex-1">
-          <label htmlFor="delegate-picker" className="mb-1.5 block text-sm font-medium text-white">
-            Add a delegate
-          </label>
-          <AccountPicker
-            id="delegate-picker"
-            value={picked}
-            onChange={setPicked}
-            statusOf={(a) => (isMember(a) ? 'member' : undefined)}
-            membersFirst
-            invalid={picked.trim() !== '' && !pickedAddress}
-          />
-          {pickedSelf ? (
-            <p role="alert" className="mt-2 text-xs text-ib-red">
-              You can’t delegate to yourself.
-            </p>
-          ) : (
-            pickedAddress && (
-              <div className="mt-2">
-                <DelegateSignal view={signalView(pickedAddress)} />
-              </div>
-            )
-          )}
-        </div>
-        <button
-          type="button"
-          className={pillCls}
-          onClick={add}
-          disabled={
-            !pickedAddress ||
-            pickedSelf ||
-            rows.some((r) => isAddressEqual(r.delegate, pickedAddress) && r.domainId.toLowerCase() === collectionId.toLowerCase())
-          }
-        >
-          Add
-        </button>
+      <div className="mt-5 max-w-xl">
+        <label htmlFor="delegate-picker" className="mb-1.5 block text-sm font-medium text-white">
+          Add a delegate
+        </label>
+        <AccountPicker
+          id="delegate-picker"
+          value={picked}
+          onChange={onPick}
+          statusOf={(a) => (isMember(a) ? 'member' : undefined)}
+          membersFirst
+          invalid={picked.trim() !== '' && !pickedAddress}
+        />
+        {pickedSelf ? (
+          <p role="alert" className="mt-2 text-xs text-ib-red">
+            You can’t delegate to yourself.
+          </p>
+        ) : pickedListed ? (
+          <p role="alert" className="mt-2 text-xs text-ib-red">
+            Already one of your delegates for every quest.
+          </p>
+        ) : (
+          <p className="mt-2 text-xs text-white/45">
+            Picking an account adds it with an equal part of your total. The shares of your other delegates shrink to make room, in the same order.
+          </p>
+        )}
       </div>
 
       <div className="mt-6 space-y-3 border-t border-white/5 pt-4">
