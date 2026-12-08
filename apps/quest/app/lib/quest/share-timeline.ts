@@ -23,8 +23,8 @@ export type TimelineEvent = {
 }
 
 export type ShareTimeline = {
-  /** the quest's entries, in the order they were submitted */
-  entries: Array<{ id: string; label: string }>
+  /** the quest's entries, in the order they were submitted; `since` is when each one first appears (never before the start) */
+  entries: Array<{ id: string; label: string; since: Date }>
   /** one point each time the shares changed, oldest first, from the start to the end */
   points: Array<{ at: Date; shares: Record<string, number>; voters: number }>
 }
@@ -65,29 +65,32 @@ export function shareTimeline(
 
   const points: ShareTimeline['points'] = [{ at: start, ...snapshot() }]
   for (const e of ordered) {
-    if (!known.has(e.submission.id)) {
+    const fresh = !known.has(e.submission.id)
+    const at = e.at.getTime() < start.getTime() ? start : e.at
+    if (fresh) {
       known.add(e.submission.id)
-      entries.push({ id: e.submission.id, label: e.submission.label })
+      entries.push({ id: e.submission.id, label: e.submission.label, since: at })
     }
     const who = e.account.id.toLowerCase()
-    if (!isMember.has(who)) continue
-    const stake = stakeOf(who, e.submission.id)
-    const side = e.side ?? 'for'
-    if (e.kind === 'submitted') stake.for += e.amount
-    else if (e.kind === 'voted') stake[side] += e.amount
-    else if (e.kind === 'withdrew') stake[side] = withdraw(stake[side], e.amount)
-    else {
-      // a flip empties the old side and stakes on the new one
-      stake[e.fromSide ?? (side === 'for' ? 'against' : 'for')] = 0n
-      stake[side] += e.amount
-    }
-    const at = e.at.getTime() < start.getTime() ? start : e.at
+    if (isMember.has(who)) {
+      const stake = stakeOf(who, e.submission.id)
+      const side = e.side ?? 'for'
+      if (e.kind === 'submitted') stake.for += e.amount
+      else if (e.kind === 'voted') stake[side] += e.amount
+      else if (e.kind === 'withdrew') stake[side] = withdraw(stake[side], e.amount)
+      else {
+        // a flip empties the old side and stakes on the new one
+        stake[e.fromSide ?? (side === 'for' ? 'against' : 'for')] = 0n
+        stake[side] += e.amount
+      }
+    } else if (!fresh) continue
+    // a point for every change of the shares, and for every new entry (its line starts there, whoever submitted it)
     const point = { at, ...snapshot() }
     // several events of one transaction (or before the start): keep the last state of that instant
     if (points[points.length - 1].at.getTime() === at.getTime()) points[points.length - 1] = point
     else points.push(point)
   }
-  // entries submitted later were at 0 before: fill them in on the earlier points
+  // entries submitted later hold no share before: 0 on the earlier points (the chart draws a line from `since` only)
   for (const p of points) for (const e of entries) p.shares[e.id] ??= 0
   const last = points[points.length - 1]
   if (last.at.getTime() < end.getTime()) points.push({ at: end, shares: { ...last.shares }, voters: last.voters })

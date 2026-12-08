@@ -76,8 +76,10 @@ export function ShareTimelineChart({ timeline, start, end, timeZone }: { timelin
     d.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone }) +
     (timeZone === 'UTC' ? ' UTC' : '')
 
-  const path = (id: string) =>
+  // an entry has a line only from the moment it was submitted
+  const path = ({ id, since }: { id: string; since: Date }) =>
     points
+      .filter((p) => p.at.getTime() >= since.getTime())
       .map((p, i) => {
         const px = x(p.at.getTime())
         const py = y(p.shares[id] ?? 0)
@@ -85,6 +87,9 @@ export function ShareTimelineChart({ timeline, start, end, timeZone }: { timelin
         return i === 0 ? `M${px},${py}` : `H${px}V${py}`
       })
       .join('')
+  const startOf = ({ id, since }: { id: string; since: Date }) => points.find((p) => p.at.getTime() >= since.getTime())
+  /** The entries already submitted at this moment. */
+  const submittedBy = (t: number) => series.filter((s) => s.since.getTime() <= t)
 
   const nearest = (clientX: number) => {
     const el = box.current
@@ -159,14 +164,20 @@ export function ShareTimelineChart({ timeline, start, end, timeZone }: { timelin
           ))}
           {at && <line x1={atX} x2={atX} y1={M.top} y2={M.top + plotH} stroke="#fff" strokeOpacity={0.35} />}
           {series.map((s) => (
-            <path key={s.id} d={path(s.id)} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+            <path key={s.id} d={path(s)} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           ))}
+          {/* a small dot where an entry submitted during the session begins */}
+          {series.map((s) => {
+            const first = startOf(s)
+            if (!first || s.since.getTime() <= t0) return null
+            return <circle key={s.id} cx={x(first.at.getTime())} cy={y(first.shares[s.id] ?? 0)} r={3} fill={s.color} stroke={SURFACE} strokeWidth={1.5} />
+          })}
           {/* end markers, and the values under the crosshair: a surface ring keeps overlapping dots apart */}
           {series.map((s) => (
             <circle key={s.id} cx={x(final.at.getTime())} cy={y(final.shares[s.id] ?? 0)} r={4} fill={s.color} stroke={SURFACE} strokeWidth={2} />
           ))}
           {at &&
-            series.map((s) => (
+            submittedBy(at.at.getTime()).map((s) => (
               <circle key={s.id} cx={atX} cy={y(at.shares[s.id] ?? 0)} r={4} fill={s.color} stroke={SURFACE} strokeWidth={2} />
             ))}
         </svg>
@@ -179,7 +190,7 @@ export function ShareTimelineChart({ timeline, start, end, timeZone }: { timelin
             <p className="mt-0.5 text-white/50">
               {at.voters} member{at.voters === 1 ? '' : 's'} had voted
             </p>
-            {[...series]
+            {submittedBy(at.at.getTime())
               .sort((a, b) => (at.shares[b.id] ?? 0) - (at.shares[a.id] ?? 0))
               .map((s) => (
                 <p key={s.id} className="mt-1 flex items-center justify-between gap-4 text-white/75">
@@ -215,7 +226,8 @@ export function ShareTimelineChart({ timeline, start, end, timeZone }: { timelin
                 const until = Math.min(d.getTime() + DAY, t1)
                 const last = [...points].reverse().find((p) => p.at.getTime() <= until) ?? points[0]
                 // a running quest: the days that have not begun have no figure yet
-                return <td key={d.getTime()}>{d.getTime() > final.at.getTime() ? 'not yet' : pct(last.shares[s.id] ?? 0)}</td>
+                if (d.getTime() > final.at.getTime()) return <td key={d.getTime()}>not yet</td>
+                return <td key={d.getTime()}>{s.since.getTime() > until ? 'not submitted' : pct(last.shares[s.id] ?? 0)}</td>
               })}
             </tr>
           ))}

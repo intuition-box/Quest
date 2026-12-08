@@ -72,4 +72,20 @@ describe('shareTimeline', () => {
     expect(t.points).toHaveLength(2)
     expect(t.points[1].voters).toBe(0)
   })
+
+  it('dates each entry from its submission, with a point there even when a non-member submits', () => {
+    const t = shareTimeline(
+      [
+        ev('submitted', '2026-11-30T00:00:00Z', X, 'e1', 1n), // before the start
+        ev('voted', '2026-12-02T00:00:00Z', A, 'e1', 10n),
+        ev('submitted', '2026-12-04T00:00:00Z', X, 'e2', 1n),
+        ev('voted', '2026-12-05T00:00:00Z', B, 'e2', 5n),
+      ],
+      { members: [A, B], start, end },
+    )
+    expect(t.entries.map((e) => e.since)).toEqual([start, new Date('2026-12-04T00:00:00Z')])
+    const born = t.points.find((p) => p.at.toISOString() === '2026-12-04T00:00:00.000Z')!
+    expect(born.shares).toEqual({ e1: 1, e2: 0 })
+    expect(born.voters).toBe(1)
+  })
 })
