@@ -402,7 +402,7 @@ export function MyDelegates({
   const [picked, setPicked] = useState('')
   // rows added in this session, counted: each new row's key, never reused after a removal
   const added = useRef(0)
-  const { state, run, authenticated } = useTxAction()
+  const { state, run, authenticated, reset } = useTxAction()
   // the live panel of a save: every step, what it signs, where it stands
   const [opRun, setOpRun] = useState<OpRun | null>(null)
   const closePanel = useCallback(() => setOpRun(null), [])
@@ -430,14 +430,25 @@ export function MyDelegates({
 
   // the editor restarts from chain state whenever the live delegations change
   const liveKey = live?.map((d) => d.hash).join(',') ?? ''
+  const wallet = data?.kind === 'found' ? data.wallet : null
+  const shownFor = useRef(wallet)
   useEffect(() => {
     if (!live) return
+    // another wallet connected: nothing of the previous one's edit or save carries over
+    if (shownFor.current !== wallet) {
+      shownFor.current = wallet
+      resume.current = null
+      setStopped(null)
+      setOpRun(null)
+      setPicked('')
+      reset()
+    }
     // after a stopped save the edit stays as typed, its rows linked to what already landed
     const start = resume.current ?? fromLive(live)
     setTotal(start.total)
     setRows(start.rows)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveKey])
+  }, [wallet, liveKey])
 
   if (!data) return <p className="text-sm text-white/50">Loading your delegates…</p>
   if (data.kind === 'predicate-missing') {

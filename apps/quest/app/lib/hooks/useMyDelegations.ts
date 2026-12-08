@@ -88,6 +88,8 @@ export type MyDelegations =
   | { kind: 'predicate-missing'; label: string }
   | {
       kind: 'found'
+      /** The wallet these delegations are read for: the editor starts over when it changes. */
+      wallet: Address
       delegations: GivenDelegation[]
       totalPerQuest: bigint
       /** The relays the wallet signed, live: how it passed on the voices it carries. */
@@ -164,6 +166,7 @@ export function useMyDelegations() {
       const delegations = await readGiven(reads.ctx, wallet, mine)
       return {
         kind: 'found',
+        wallet,
         delegations,
         totalPerQuest: delegations.reduce((sum, d) => sum + d.cap, 0n),
         relays: liveRelaysThroughManager(mine, wallet, reads.ctx.config),

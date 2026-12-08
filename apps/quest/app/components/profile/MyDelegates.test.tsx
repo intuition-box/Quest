@@ -24,12 +24,13 @@ const COLLECTION: Hex = `0x${'c0'.repeat(32)}`
 const QUEST: Hex = `0x${'0a'.repeat(32)}`
 const B = '0xb0b0000000000000000000000000000000000002'
 const C = '0xc0c0000000000000000000000000000000000003'
+const A = '0xa0a0000000000000000000000000000000000001'
 
 /** The hook with no live delegation: the editor starts empty. */
 const hook = {
   collectionId: COLLECTION,
   publisher: null,
-  data: { kind: 'found', delegations: [], totalPerQuest: 0n, relays: [], voices: [] },
+  data: { kind: 'found', wallet: A, delegations: [], totalPerQuest: 0n, relays: [], voices: [] },
   isLoading: false,
   error: null,
   save: vi.fn(),
@@ -111,5 +112,32 @@ describe('MyDelegates: the editor’s rows (PR #21 review, finding 10)', () => {
     expect(screen.getAllByText('Stopped: network down').length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: 'Retry the remaining steps' })).toBeTruthy()
     expect(screen.getAllByLabelText('Quests')).toHaveLength(1)
+  })
+
+  it('starts over when the connected wallet changes: no row, no stopped save of the previous wallet', async () => {
+    const save = vi.fn(async () => ({
+      kind: 'interrupted' as const,
+      message: 'network down',
+      done: 0,
+      left: { revoke: 0, sign: 1, revokeRelays: 0, signRelays: 0 },
+      rows: [{ delegate: B, percent: 100, domainId: COLLECTION }],
+    }))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const props = { funded: true, quests: [], isMember: () => false, signalSource: { quests: [], curveId: '1' } }
+    const view = render(<MyDelegates hook={{ ...hook, save } as typeof hook} {...props} />)
+    // wallet A picks B, saves, and the save stops midway
+    add(B)
+    fireEvent.change(screen.getByLabelText(/Total per quest/), { target: { value: '1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign and publish' }))
+    await waitFor(() => expect(screen.getAllByText('Stopped: network down').length).toBeGreaterThan(0))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    // the user switches to wallet B, which has no delegation either
+    // the same empty hook, read for wallet B
+    const other = { ...hook, save, data: { ...hook.data, wallet: B } } as unknown as typeof hook
+    view.rerender(<MyDelegates hook={other} {...props} />)
+    expect(screen.queryAllByLabelText('Quests')).toHaveLength(0)
+    expect(screen.queryByText(/Stopped: network down/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Retry the remaining steps' })).toBeNull()
+    expect((screen.getByLabelText(/Total per quest/) as HTMLInputElement).value).toBe('')
   })
 })
