@@ -884,3 +884,85 @@ Checks, all pass:
   published); shares on the wallet; the voting account paid exactly the vote.
 
 The budget sat on the browser key for blocks 9664859 to 9664862 (ADR 0065's accepted tradeoff).
+
+## Scenarios on 13579 (2026-12-08, `apps/quest/scripts/scenarios-testnet.ts`)
+
+The 30 scenarios of `spec/plan/delegation-manager-scenarios.md` (A1-E4) ran live on Intuition
+testnet 13579, not a fork, through the services of `apps/quest/app/lib/delegation/`. Wallets
+2-10 (OWS, HD index = account - 1) signed through OWS; browser keys are throwaway testnet keys
+kept outside the repo. Quests: E2E, Y and Z (delegation windows open), IMPL (before the window),
+GIVE (after it). Own votes went on IMPL. No schedule triple or quest data was created or moved.
+Gas is `gasUsed` from the receipt (callTracer cross-checked); every carried call stayed inside
+500k + 1M per chain (ADR 0046). Command:
+`bun --env-file=apps/quest/.env scripts/scenarios-testnet.ts [--only=B3,C1] [--dry-run] [--state=<file>]`.
+
+### The two runs step 4 required
+
+| Run | Tx | Gas |
+|---|---|---|
+| Combined carrier vote (`castCarrierVote`, B3): wallet 8's own line and the voices of wallets 3, 6 and 7, four chains in one user operation, on Z | `0xea205fc4fba050f39f4395e9eb48d2a8da1bd92b28221cd1c20485e1fe6824c3` | 1,814,936 |
+| Own vote through the manager (`castOwnVote`, code at or after 0e7fedbf/fb351a64): wallet 3 on IMPL (A1) | `0x2310d91bcc4cc274083fb727fe367715b07ba8de645e0b5c3aa1ab142995e030` | 378,022 |
+| Own vote through the manager, wallet 3 again on IMPL (A2) | `0xf1df63fab11e30c9b09ae045dc9342c84f7cbac6ea377b5ad7aed150dd665d7c` | 377,998 |
+
+### Results
+
+All 30 pass. Refusals were read by simulation (`redeemThroughManager` sends nothing on a refusal)
+and the decoded reason asserted.
+
+| # | Result | Transactions (gas) | Refusals asserted |
+|---|---|---|---|
+| A1 | pass | Zet votes `0x4c6efbcc…fae29` (707,941); Saulo revokes the relay `0xbae96fe9…4ca1` (120,889); Saulo votes Y `0x6ea58abf…19fa2` (563,344); Max revokes `0xb2a6638c…a081` (120,853); Max own on IMPL `0x2310d91b…e030` (378,022) | `CannotUseADisabledDelegation` |
+| A2 | pass | own on IMPL `0xf1df63fa…5d7c` (377,998) | delegated: `CannotUseADisabledDelegation` |
+| A3 | pass | `0xb17a376f…f419` (563,344) | old hash refused |
+| B1 | pass | depth 1-5: `0x1d44b375…3dad4` (563,368), `0x6f546247…b0d23` (707,965), `0x6e2f000a…20a79` (852,561), `0x952bb01b…81acb` (997,283), `0x577d0d81…765a6` (1,142,019); two depth-5 chains in one op on Y `0x1499e77b968bae3638effc393dea7ae7f95c4db89c75c01915b7ae9b193f7117` (2,034,429) | |
+| B2 | pass | `0x63ffde42…588c` (580,372), `0x0d4edd5a…170e` (563,344), `0x1ea6fa96…aedf` (563,344) | each again: `DelegationAlreadyUsed` |
+| B3 | pass | `0xea205fc4…24c3` (1,814,936) | |
+| B4 | pass | both paths in one op `0x61b47ab7…3549` (1,029,997) | each path again: `DelegationAlreadyUsed` |
+| B5 | pass | cycle redeemed `0xbc22e1c9…6db0` (680,940); `findCycle` flags it | |
+| B6 | pass | E2E `0x501e748949f8d5005d63074824aff7ec68dca80de3f2afb86dc0eee769a8659a` (563,380); Z `0xa960175288ffb12b18a9523aa6183e6460c922805e5638ce6d47865ac869d74f` (563,368) | again on each: `DelegationAlreadyUsed` |
+| C1 | pass | `0xcf29dc2b…51d5` (563,380) | `DelegationAlreadyUsed` |
+| C2 | pass | `0xae173887…2b6f` (563,356) | relay below: `DelegationAlreadyUsed` |
+| C3 | pass | at the cap `0x9a3ab894…cfa4` (563,308); relay at its lower cap `0xdd797ba3…5e29` (707,893) | `CapExceeded(cap + 1, cap)` |
+| C4 | pass | in domain `0xbd289542…9a67829` (563,382) | `QuestNotInDomain(Z, Y)` (scoped, narrowed, forged widening) |
+| C5 | pass | inside on Y `0x6fe561c0…6e4d` (563,344); own on IMPL `0x3ed035cc…d768` (360,898); own on GIVE `0xe6be97b3…75d6aa` (375,621) | `OutsideDelegationWindow` on IMPL (before) and GIVE (after) |
+| C6 | pass | before expiry `0x6ca46605…acaa6` (585,977) | after: `TimestampEnforcer:expired-delegation`, relay below too |
+| C7 | pass | withdraw `0xaea4f29c…45b3` (94,122); wallet fallback `0x8634b309…b241` (205,122); empty `0x91bfeff3…8181` (77,034); restore `0x3f2989dc…6c7a` (25,933) | more than the budget: `budget-low`, nothing sent |
+| C8 | pass | `0x620af67c…f9f3` (563,380) | `MultiVault_HasCounterStake` (simulated, nothing landed) |
+| C9 | pass | none | `DelegateCannotRedeem` (delegated and own) |
+| D1 | pass | revoke `0x85ee37dc…bd00` (120,865); above it votes `0x9ff3f94a…12f7` (707,965) | below it: `CannotUseADisabledDelegation` |
+| D2 | pass | wallet 9 link published (triple `0xf163110c…dd7b`); disable `0x9879ccd0…7e56` (116,833); wallet votes `0x4209afe9…ad4b` (205,134) | chains through it and its DM's own vote: `CannotUseADisabledDelegation` |
+| D3 | pass | none | `DelegateLinkDisabled` |
+| D4 | pass | zero-link vote `0x774dc00a…d3b8` (560,076); follow revokes `0xc5d64bc6…5b50` (120,481); linked vote `0x0d436f66…ddc5` (563,380) | |
+| D5 | pass | recovery `0xd6759a94…934e` (121,769); relay below votes `0x352a41a8…51d7` (707,917) | |
+| D6 | pass | recovery `0x381e476e…c1fc2` (121,805); Saulo re-signed votes `0x08f1a9e6…6b05` (563,416) | Pirate: `InvalidERC1271Signature` |
+| D7 | pass | takeover `0x4e98ff53…b26b` (84,755); disable v2 link `0xc1efe5eb…0563` (116,857); deploy v3 `0xbd470ff7…61f6` (251,517); addSigner `0xfac9b8d2…bc` (139,590); follow `0x710ce90f…7ce5` (120,853); v3 vote `0x38d925ef…c4c4` (563,392) | thief on wallet 2's own: `CannotUseADisabledDelegation`; on wallet 8's voice: `DelegateLinkDisabled` |
+| D8 | pass | second link published (triple `0xbf313208…c5506`); disabled `0xa318d23b…a44d` (117,229) | `activeManager` ambiguous, setup blocked, follow acts on nothing |
+| E1 | pass | none | `InvalidERC1271Signature`, `ManagerLinkNotFromVotingAccount`; non-canonical terms revert without a reason |
+| E2 | pass | delegate votes `0xbdf1e205…8d46` (563,344); owner withdraws `0xea3de30c…3957` (179,174) | the voting account cannot redeem |
+| E3 | pass | four publications (atoms + triple each), triples `0xa5fafd6c…`, `0x7e8aed6d…`, `0xab5038ad…`, `0x9340fba7…` | reader: misnamed refused, orphan relay `parent-missing`, void row `bad-signature` |
+| E4 | pass | `0xaf05a4e8…7e22` (756,685) | attribution across v1/v2/v3, an unknown DM, own and delegated in one tx |
+
+Full hashes are in the run's report, `scenarios-testnet` state file `*.report.json`.
+
+### Notes
+
+- C5: the exact first and last second of the window cannot be hit on a live chain; the
+  boundary behaviour stands on the fork suite only (`DelegationManager.fork.t.sol`), not on 13579.
+- B6 failed on the first pass with HTTP 429 "Bandwidth limit exceeded" from the RPC on
+  `eth_sendRawTransaction`, before anything was sent. Environmental, not a finding; the rerun
+  passed (hashes above).
+- No finding: every refusal carried the reason the spec names.
+
+### Final state (step Z, read only)
+
+| Wallet | Active manager | Notes |
+|---|---|---|
+| 2 | linked v3 | v1 and v2 taken over (wallet and key no longer signers), v2 link disabled (D7) |
+| 3 | linked v1 | budget restored after C7 |
+| 4 | linked v2 | v1 and v2 both signed by wallet and key |
+| 5, 8 | linked v1 | |
+| 6, 7 | linked v1 | new keys after D5/D6; the old ones removed |
+| 9 | default v1 | its last link disabled (D2) |
+| 10 | linked v1 | its second link (v2) disabled (D8) |
+
+Counter stakes were checked before every vote; C8's opposite-side vote was refused in simulation, so nothing landed.
