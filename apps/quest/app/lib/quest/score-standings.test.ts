@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { scoreStandings, type StandingsTriple } from './score-standings'
+import { memberVotes, scoreStandings, type StandingsTriple } from './score-standings'
 
 const E18 = 10n ** 18n
 const price = (p: bigint) => ({ vaults: [{ current_share_price: String(p) }] })
@@ -70,5 +70,31 @@ describe('scoreStandings', () => {
 
   it('has no standing and no stake without entries', () => {
     expect(scoreStandings([])).toEqual({ standings: [], totals: new Map() })
+  })
+})
+
+describe('memberVotes', () => {
+  it('gives each member its signed share per entry, summing to the entry\'s net', () => {
+    // A: 10 FOR e1, 10 FOR e2, 20 AGAINST e3 (total 40); B: 5 FOR e1 (total 5)
+    const triples = [
+      entry('1', [[A, 10n * E18], [B, 5n * E18]]),
+      entry('2', [[A, 10n * E18]]),
+      entry('3', [], [[A, 20n * E18]]),
+    ]
+    const { byEntry, voters } = memberVotes(triples)
+    expect(voters).toEqual([A, B])
+    expect(byEntry.get('triple-1')!.get(A)).toBeCloseTo(0.25)
+    expect(byEntry.get('triple-1')!.get(B)).toBeCloseTo(1)
+    expect(byEntry.get('triple-2')!.get(A)).toBeCloseTo(0.25)
+    expect(byEntry.get('triple-2')!.has(B)).toBe(false)
+    expect(byEntry.get('triple-3')!.get(A)).toBeCloseTo(-0.5)
+    for (const s of scoreStandings(triples).standings) {
+      const sum = [...byEntry.get(s.tripleId)!.values()].reduce((a, b) => a + b, 0)
+      expect(sum).toBeCloseTo(s.net)
+    }
+  })
+
+  it('leaves out a member with no stake', () => {
+    expect(memberVotes([entry('1', [[A, 0n]])]).voters).toEqual([])
   })
 })

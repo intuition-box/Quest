@@ -6,9 +6,12 @@ import { Skeleton } from '@0xintuition/buildproof_ui'
 import { SimpleQuestInfo } from '@components/quest/SimpleQuestInfo'
 import { Countdown } from '@components/quest/Countdown'
 import { QuestPhaseNote } from '@components/quest/QuestPhaseNote'
+import { QuestParticipation } from '@components/quest/QuestParticipation'
+import { QuestRecap } from '@components/quest/QuestRecap'
 import { ProposalSupport } from '@components/quest/ProposalSupport'
 import { SubmitEntry } from '@components/quest/SubmitEntry'
 import { questSchedule, useQuestAtom } from '@lib/hooks/useQuests'
+import { questReward } from '@lib/quest/reward'
 import { StakeDistribution } from '@components/vote/StakeDistribution'
 import { useQuestTriples } from '@lib/hooks/useQuestTriples'
 import { Link, useOutletContext, useParams } from '@remix-run/react'
@@ -17,7 +20,7 @@ const STATUS_LINE = {
   proposed: 'Proposal: not scheduled yet. Support it below.',
   upcoming: 'Scheduled: entries open when the quest starts.',
   ongoing: 'Live: entries are open.',
-  past: 'Ended: entries are closed.',
+  past: 'Ended: entries and voting are closed.',
 } as const
 
 type QuestContext = {
@@ -117,6 +120,11 @@ export default function Overview() {
         </Suspense>
       </section>
 
+      {/* an ended quest: its results, right under the quest itself */}
+      {status === 'past' && end && (
+        <QuestRecap questId={id} start={start ?? null} end={end} timeZone={timeZone} reward={questReward(atom?.as_subject_triples)} />
+      )}
+
       {status === 'upcoming' && start && (
         <section className="relative isolate overflow-hidden rounded-2xl border border-ib-brand/25 bg-ib-card p-4 shadow sm:p-6">
           <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 -z-10 h-72 w-72 rounded-full bg-ib-brand/15 blur-3xl" />
@@ -149,8 +157,8 @@ export default function Overview() {
         </section>
       )}
 
-      {/* Vote Preview (a proposal has no entries yet) */}
-      {status !== 'proposed' && (
+      {/* Vote Preview (a proposal has no entries yet; an ended quest shows its results above) */}
+      {status !== 'proposed' && status !== 'past' && (
       <section className="rounded-2xl border border-white/10 bg-ib-card p-4 text-white shadow sm:p-6">
         <Suspense
           fallback={
@@ -210,7 +218,11 @@ export default function Overview() {
       </section>
       )}
 
+      {/* a running or ended quest: its participation. An ended quest shows no log here, it stays in the Activity tab */}
+      {(status === 'past' || status === 'ongoing') && start && end && <QuestParticipation questId={id} start={start} end={end} timeZone={timeZone} />}
+
       {/* Activity Log Preview */}
+      {status !== 'past' && (
       <section className="rounded-2xl border border-white/10 bg-ib-card shadow text-white">
         <div className="p-4 sm:p-6">
           <Suspense
@@ -250,6 +262,7 @@ export default function Overview() {
           </Suspense>
         </div>
       </section>
+      )}
 
     </div>
   )

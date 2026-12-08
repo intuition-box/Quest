@@ -63,6 +63,12 @@ interface VotingPageProps {
   }
   /** shared-claim line above the list (default: quest entries) */
   claimHint?: { noun: string; stakes: string }
+  /** The vote has ended: the cards show the percentages, nothing can be moved or submitted. */
+  closed?: boolean
+  /** Extra content at the bottom of each card, by the claim's triple id. */
+  renderExtra?: (tripleId: string) => React.ReactNode
+  /** Closed only: content beside each card's percentage, by the claim's triple id. */
+  renderBeside?: (tripleId: string) => React.ReactNode
 }
 
 /** User's position on a triple, valued in assets (wei) via the share price. */
@@ -92,6 +98,9 @@ export const StakeDistribution = ({
   userAddress,
   ranking,
   claimHint,
+  closed = false,
+  renderExtra,
+  renderBeside,
 }: VotingPageProps) => {
   const [selectedTab, setSelectedTab] = useState('voting')
   const [currentPage, setCurrentPage] = useState(1)
@@ -631,6 +640,9 @@ export const StakeDistribution = ({
       currency={currency}
       setDebouncedSliderValues={setDebouncedSliderValues}
       userAddress={userAddress || ''}
+      readOnly={closed}
+      renderExtra={renderExtra ? (item) => renderExtra(item.id) : undefined}
+      renderBeside={renderBeside ? (item) => renderBeside(item.id) : undefined}
     />
   )
 }
