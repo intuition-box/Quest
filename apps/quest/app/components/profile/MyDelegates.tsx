@@ -720,7 +720,12 @@ export function MyDelegates({
             Set up and fund your voting account above before you sign a delegation.
           </p>
         )}
-        <SubmitButton busy={state.kind === 'busy'} authenticated={authenticated} disabled={!funded && signs}>
+        <SubmitButton
+          busy={state.kind === 'busy'}
+          authenticated={authenticated}
+          disabled={!funded && signs}
+          busyLabel={asked.transactions > 0 ? undefined : 'Saving…'}
+        >
           {stopped ? 'Retry the remaining steps' : live && live.length > 0 ? 'Save changes' : 'Sign and publish'}
         </SubmitButton>
         {state.kind === 'error' && <TxError message={state.message} />}

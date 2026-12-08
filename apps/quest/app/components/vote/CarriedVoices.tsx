@@ -179,7 +179,7 @@ function CarriedVoicesView({
             carry.
           </p>
         )}
-        <SubmitButton busy={state.kind === 'busy'} authenticated={authenticated} disabled={!data.plan.call}>
+        <SubmitButton busy={state.kind === 'busy'} authenticated={authenticated} disabled={!data.plan.call} busyLabel="Casting…">
           Cast for my delegators{casting.length > 0 ? ` (${fmt(total)})` : ''}
         </SubmitButton>
         {state.kind === 'error' && <TxError message={state.message} />}

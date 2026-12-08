@@ -80,11 +80,14 @@ export function SubmitButton({
   authenticated,
   children,
   disabled,
+  busyLabel = 'Confirm in your wallet…',
 }: {
   busy: boolean
   authenticated: boolean
   children: ReactNode
   disabled?: boolean
+  /** What the button says while busy; defaults to the wallet prompt, for actions the wallet signs. */
+  busyLabel?: string
 }) {
   return (
     <button
@@ -96,7 +99,7 @@ export function SubmitButton({
         <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-ib-brand-dark border-t-transparent" />
       )}
       {busy
-        ? 'Confirm in your wallet…'
+        ? busyLabel
         : authenticated
           ? children
           : 'Connect wallet to continue'}
