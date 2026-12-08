@@ -13,7 +13,7 @@ import { saveSteps, type SaveProgressEvent, type SaveStep, type SaveStepId } fro
 import { useProtocolConfig } from '@lib/intuition'
 import { useAccountNames } from '@lib/hooks/useAccountNames'
 import { useDelegateSignals } from '@lib/hooks/useDelegateSignals'
-import type { GivenDelegation, useMyDelegations } from '@lib/hooks/useMyDelegations'
+import type { GivenDelegation, SaveLeft, useMyDelegations } from '@lib/hooks/useMyDelegations'
 import { formatEther, getAddress, isAddress, isAddressEqual, parseEther, type Address, type Hex } from 'viem'
 
 type MyDelegationsHook = ReturnType<typeof useMyDelegations>
@@ -52,6 +52,18 @@ function cost(plan: { sign: unknown[]; signRelays: unknown[]; revoke: unknown[] 
     plan.sign.length > 0 && count(plan.sign.length, 'delegation', 'delegations'),
     plan.signRelays.length > 0 && `${count(plan.signRelays.length, 'relay', 'relays')} of the voices you carry`,
     plan.revoke.length > 0 && '1 revocation',
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
+/** What a stopped save still has to do: "1 delegation, 2 relays of the voices you carry". */
+function leftLine(left: SaveLeft): string {
+  return [
+    left.revoke > 0 && '1 revocation',
+    left.sign > 0 && count(left.sign, 'delegation', 'delegations'),
+    left.revokeRelays > 0 && count(left.revokeRelays, 'relay to revoke', 'relays to revoke'),
+    left.signRelays > 0 && `${count(left.signRelays, 'relay', 'relays')} of the voices you carry`,
   ]
     .filter(Boolean)
     .join(', ')
@@ -399,6 +411,9 @@ export function MyDelegates({
   // the live panel of a save: every step, what it signs, where it stands
   const [opRun, setOpRun] = useState<OpRun | null>(null)
   const closePanel = useCallback(() => setOpRun(null), [])
+  // a save that stopped midway (PR #21 review, finding 5): what landed, what is left, and the edit to resume
+  const [stopped, setStopped] = useState<{ done: number; left: SaveLeft } | null>(null)
+  const resume = useRef<{ total: string; rows: EditRow[] } | null>(null)
   const pickedAddress = isAddress(picked.trim()) ? getAddress(picked.trim()) : null
   // one query covers the delegates listed and the one being picked
   const signals = useDelegateSignals({
@@ -422,7 +437,8 @@ export function MyDelegates({
   const liveKey = live?.map((d) => d.hash).join(',') ?? ''
   useEffect(() => {
     if (!live) return
-    const start = fromLive(live)
+    // after a stopped save the edit stays as typed, its rows linked to what already landed
+    const start = resume.current ?? fromLive(live)
     setTotal(start.total)
     setRows(start.rows)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -486,15 +502,26 @@ export function MyDelegates({
     e.preventDefault()
     // nothing to show (or a login first): the button's own error line is enough
     if (steps.length === 0 || !authenticated) {
-      run(() => save({ total: totalWei ?? 0n, rows }))
+      run(async () => void (await save({ total: totalWei ?? 0n, rows })))
       return
     }
+    const submitted = { total, rows }
+    setStopped(null)
     setOpRun({ steps: steps.map((s) => stepView(s, stepCtx)), status: 'running' })
     const onProgress = (id: SaveStepId, event: SaveProgressEvent) =>
       setOpRun((prev) => prev && { ...prev, steps: prev.steps.map((s) => (s.key === id ? applyEvent(s, event) : s)) })
     run(async () => {
       try {
-        await save({ total: totalWei ?? 0n, rows }, onProgress)
+        const outcome = await save({ total: totalWei ?? 0n, rows }, onProgress)
+        if (outcome.kind === 'interrupted') {
+          const resumed = submitted.rows.map((r, i) => ({ ...outcome.rows[i], key: r.key }))
+          resume.current = { total: submitted.total, rows: resumed }
+          setTotal(submitted.total)
+          setRows(resumed)
+          setStopped({ done: outcome.done, left: outcome.left })
+          throw new Error(`Stopped: ${outcome.message}`)
+        }
+        resume.current = null
         setOpRun((prev) => prev && { ...prev, status: 'done' })
       } catch (error) {
         const raw = error instanceof Error ? error.message : String(error)
@@ -711,9 +738,15 @@ export function MyDelegates({
           </p>
         )}
         <SubmitButton busy={state.kind === 'busy'} authenticated={authenticated} disabled={!funded && signs}>
-          {live && live.length > 0 ? 'Save changes' : 'Sign and publish'}
+          {stopped ? 'Retry the remaining steps' : live && live.length > 0 ? 'Save changes' : 'Sign and publish'}
         </SubmitButton>
         {state.kind === 'error' && <TxError message={state.message} />}
+        {stopped && state.kind !== 'busy' && (
+          <p role="status" className="text-sm text-white/80">
+            <span className="font-mono tabular-nums">{stopped.done}</span> {stopped.done === 1 ? 'step' : 'steps'} landed and
+            stay on chain. Left: {leftLine(stopped.left)}. Retrying runs only these.
+          </p>
+        )}
         {state.kind === 'done' && <p className="text-sm text-ib-brand">Saved. Your delegates can find their delegations on Intuition.</p>}
       </div>
       {opRun && <PendingOperationsPanel run={opRun} onClose={closePanel} labels={SAVE_LABELS} />}

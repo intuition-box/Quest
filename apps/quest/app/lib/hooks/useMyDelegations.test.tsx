@@ -180,6 +180,44 @@ describe('useMyDelegations: the delegations a wallet gives (spec/plan/profile.md
     await act(() => result.current.revoke(data.delegations[0]))
     expect(net.sent.map((s) => s.to)).toEqual([FRAMEWORK.entryPoint])
   })
+  it('a save stopped midway re-reads the chain, says what is left, and a retry runs only that (PR #21 review, finding 5)', async () => {
+    funded()
+    net.reads.isTermCreated = () => false
+    // the indexer sees each claim the wallet creates; the third transaction fails
+    net.onSend = () => {
+      if (net.sent.length === 3) throw new Error('network down')
+      if (net.sent.length % 2 === 0) {
+        const pinned = net.pinned.at(-1) as { description: string } // the pin mock records the Thing the hook pinned
+        const publication = decodePublication(pinned.description)
+        if (!publication) throw new Error('pinned a delegation')
+        net.rows.push({
+          tripleId: `0x${net.sent.length.toString(16).padStart(64, '0')}`,
+          createdAt: new Date().toISOString(),
+          creator: OWNER.address,
+          account: getAddress(publication.delegation.delegate),
+          description: pinned.description,
+        })
+      }
+    }
+    const { result } = await loaded()
+    const rows = [
+      { delegate: DELEGATE.address, percent: 50, domainId: config.collectionId },
+      { delegate: OTHER.address, percent: 50, domainId: config.collectionId },
+    ]
+    const first = await act(() => result.current.save({ total: parseEther('2'), rows }))
+    expect(first).toMatchObject({ kind: 'interrupted', message: 'network down', done: 1, left: { sign: 1, revoke: 0, signRelays: 0, revokeRelays: 0 } })
+    if (first.kind !== 'interrupted') throw new Error('interrupted')
+    expect(first.rows.map((r) => r.current !== undefined)).toEqual([true, false])
+
+    net.onSend = undefined
+    await waitFor(() => expect(result.current.data?.kind === 'found' && result.current.data.delegations).toHaveLength(1))
+    const sentBefore = net.sent.length
+    const second = await act(() => result.current.save({ total: parseEther('2'), rows: first.rows }))
+    expect(second).toEqual({ kind: 'saved' })
+    // one more delegation pinned and published, nothing revoked
+    expect(net.pinned).toHaveLength(3)
+    expect(net.sent.slice(sentBefore).map((s) => s.to)).toEqual([INTUITION.multivault, INTUITION.multivault])
+  })
 })
 
 /** The relays the hook pinned, decoded from each pinned Thing's description. */

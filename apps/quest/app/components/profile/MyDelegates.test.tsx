@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ChangeEvent } from 'react'
 import type { Hex } from 'viem'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -91,5 +91,26 @@ describe('MyDelegates: the editor’s rows (PR #21 review, finding 10)', () => {
     )
     expect(screen.getAllByText(/relayed it to/)).toHaveLength(2)
     expect(errors.mock.calls.some((args) => args.some((a) => String(a).includes('same key')))).toBe(false)
+  })
+
+  it('after a save stopped midway, keeps the edit, says what landed and what is left, and offers the retry (finding 5)', async () => {
+    const save = vi.fn(async () => ({
+      kind: 'interrupted' as const,
+      message: 'network down',
+      done: 1,
+      left: { revoke: 0, sign: 1, revokeRelays: 0, signRelays: 0 },
+      rows: [{ delegate: B, percent: 100, domainId: COLLECTION }],
+    }))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(
+      <MyDelegates hook={{ ...hook, save } as typeof hook} funded quests={[]} isMember={() => false} signalSource={{ quests: [], curveId: '1' }} />,
+    )
+    add(B)
+    fireEvent.change(screen.getByLabelText(/Total per quest/), { target: { value: '1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign and publish' }))
+    await waitFor(() => expect(screen.getAllByText(/Left: 1 delegation\. Retrying runs only these\./).length).toBeGreaterThan(0))
+    expect(screen.getAllByText('Stopped: network down').length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: 'Retry the remaining steps' })).toBeTruthy()
+    expect(screen.getAllByLabelText('Quests')).toHaveLength(1)
   })
 })

@@ -9,6 +9,7 @@ import { encodePublication, preparePublication } from '@lib/delegation/publicati
 import { delegationEdges, listPublishedBy, type PublishedContext, type PublishedDelegation } from '@lib/delegation/published-delegations'
 import { currentShares, planRelayChanges, planSave, skippedLine, type RelayChanges, type RelayToSign } from '@lib/delegation/relay-plan'
 import { buildRevocationUserOp, buildRevokeRelayCall, preflightRevocation } from '@lib/delegation/revocation'
+import { adoptSigned } from '@lib/delegation/save-resume'
 import type { SaveProgress, SaveProgressEvent, SaveStepId, TxPart } from '@lib/delegation/save-steps'
 import { signDelegation, type SignedDelegation } from '@lib/delegation/signing'
 import { deriveVotingAccount, readVotingAccountState, setupStep } from '@lib/delegation/voting-account'
@@ -101,6 +102,21 @@ export type GivenDelegation = CurrentDelegation & {
   /** Its published claim: the Quest publisher withdraws from it once revoked (ADR 0027). */
   tripleId: Hex
 }
+
+/** What a save still has to do after it stopped: the counts of each kind of step. */
+export type SaveLeft = { revoke: number; sign: number; revokeRelays: number; signRelays: number }
+
+/**
+ * How a save ended (PR #21 review, finding 5). A save that stopped after some
+ * steps landed re-reads the chain and says how many landed, what is left, and
+ * the rows to save again: those rows plan only the steps left.
+ */
+export type SaveOutcome =
+  | { kind: 'saved' }
+  | { kind: 'interrupted'; message: string; done: number; left: SaveLeft; rows: DelegateRow[] }
+
+/** What the steps of one save have sent and finished so far. */
+type SaveRun = { hashes: Hex[]; done: number }
 
 export type MyDelegations =
   | { kind: 'predicate-missing'; label: string }
@@ -195,6 +211,7 @@ export function useMyDelegations() {
     enabled: !!wallet && !!client && deployment.kind === 'deployed',
     ...DELEGATION_QUERY,
   })
+  const { refetch } = query
 
   /** One user operation from the voting account disables every listed delegation (ADR 0012). */
   const revokeAll = useCallback(
@@ -306,13 +323,15 @@ export function useMyDelegations() {
       revoke: SignedRelay[],
       sign: RelayToSign[],
       onProgress?: SaveProgress,
+      saveRun: SaveRun = { hashes: [], done: 0 },
     ): Promise<Hex[]> => {
       const { wallet: carrier } = await ready()
-      const hashes: Hex[] = []
+      const { hashes } = saveRun
       for (const [i, { relay }] of revoke.entries()) {
         const report = reporter(onProgress, `revoke-relay:${i}`)
         hashes.push((await send(buildRevokeRelayCall({ carrierWallet: carrier, relay }), txProgress(report, 'disable'))).hash)
         unpublish([revoke[i].tripleId])
+        saveRun.done += 1
         report?.({ phase: 'done' })
       }
       for (const [i, { parent, delegate, domainId, cap }] of sign.entries()) {
@@ -321,6 +340,7 @@ export function useMyDelegations() {
         if (!voice) throw new Error(`The voice ${parent} is no longer carried: reload the page.`)
         const unsigned = buildRelay({ config: ctx.config, parent: voice.leaf, carrierWallet: carrier, nextWallet: delegate, domainId, capPerQuest: cap })
         hashes.push(...(await signAndPublish(ctx, unsigned, report)))
+        saveRun.done += 1
         report?.({ phase: 'done' })
       }
       return hashes
@@ -329,17 +349,52 @@ export function useMyDelegations() {
   )
 
   /**
+   * After a save stopped midway: waits for the indexer to see what landed,
+   * reads the delegations again, and plans the same edit against them.
+   */
+  const interrupted = useCallback(
+    async ({
+      total,
+      rows,
+      before,
+      message,
+      saveRun,
+    }: {
+      total: bigint
+      rows: DelegateRow[]
+      before: Hex[]
+      message: string
+      saveRun: SaveRun
+    }): Promise<SaveOutcome> => {
+      await refreshAfterTx(queryClient, saveRun.hashes)
+      await refresh()
+      const { data } = await refetch()
+      if (data?.kind !== 'found') throw new Error(`${message}. Your delegations could not be read again: reload the page.`)
+      const adopted = adoptSigned({ total, rows, before, current: data.delegations })
+      const plan = planSave({ total, rows: adopted, current: data.delegations, voices: data.voices, relays: data.relays })
+      if (plan.kind === 'invalid') throw new Error(`${message}. ${plan.reason}`)
+      const left = { revoke: plan.revoke.length, sign: plan.sign.length, revokeRelays: plan.revokeRelays.length, signRelays: plan.signRelays.length }
+      if (left.revoke + left.sign + left.revokeRelays + left.signRelays === 0) return { kind: 'saved' }
+      return { kind: 'interrupted', message, done: saveRun.done, left, rows: adopted }
+    },
+    [queryClient, refresh, refetch],
+  )
+
+  /**
    * Saves the edited delegates: refuses an invalid split, a delegation before
    * the budget is funded (spec/plan/voting-account.md "Decided" 1), one that
    * would close a cycle (ADR 0017); then
-   * revokes, signs and publishes the delegations, then the relays.
+   * revokes, signs and publishes the delegations, then the relays. A step
+   * that fails after others landed ends the save `interrupted`: the chain and
+   * the indexer are read again and the steps left are counted (finding 5); a
+   * failure before any step landed is thrown.
    */
   const save = useCallback(
     async (
       { total, rows }: { total: bigint; rows: DelegateRow[] },
       /** Progress per step, ids as `saveSteps` names them (the profile's live panel). */
       onProgress?: SaveProgress,
-    ) => {
+    ): Promise<SaveOutcome> => {
       const found = query.data?.kind === 'found' ? query.data : null
       const current = found?.delegations ?? []
       const own = planDelegateChanges({ total, rows, current })
@@ -368,31 +423,40 @@ export function useMyDelegations() {
       if (plan.kind === 'invalid') throw new Error(plan.reason)
       if (plan.signatures === 0 && plan.transactions === 0) throw new Error('Nothing changed.')
 
-      const hashes: Hex[] = []
-      if (plan.revoke.length > 0) {
-        const report = reporter(onProgress, 'revoke')
-        hashes.push(await revokeAll(plan.revoke.map((d) => d.delegation), report))
-        unpublish(plan.revoke.map((d) => d.tripleId))
-        report?.({ phase: 'done' })
+      const saveRun: SaveRun = { hashes: [], done: 0 }
+      try {
+        if (plan.revoke.length > 0) {
+          const report = reporter(onProgress, 'revoke')
+          saveRun.hashes.push(await revokeAll(plan.revoke.map((d) => d.delegation), report))
+          unpublish(plan.revoke.map((d) => d.tripleId))
+          saveRun.done += 1
+          report?.({ phase: 'done' })
+        }
+        for (const [i, { delegate, domainId, cap }] of plan.sign.entries()) {
+          const report = reporter(onProgress, `sign:${i}`)
+          const unsigned = buildDelegation({
+            config: ctx.config,
+            ownerVotingAccount: account.address,
+            ownerWallet: owner,
+            delegateWallet: delegate,
+            domainId,
+            capPerQuest: cap,
+          })
+          saveRun.hashes.push(...(await signAndPublish(ctx, unsigned, report)))
+          saveRun.done += 1
+          report?.({ phase: 'done' })
+        }
+        await applyRelays(ctx, voices, plan.revokeRelays, plan.signRelays, onProgress, saveRun)
+      } catch (error) {
+        if (saveRun.done === 0) throw error
+        const message = error instanceof Error ? error.message.split('\n')[0] : String(error)
+        return interrupted({ total, rows, before: current.map((d) => d.hash), message, saveRun })
       }
-      for (const [i, { delegate, domainId, cap }] of plan.sign.entries()) {
-        const report = reporter(onProgress, `sign:${i}`)
-        const unsigned = buildDelegation({
-          config: ctx.config,
-          ownerVotingAccount: account.address,
-          ownerWallet: owner,
-          delegateWallet: delegate,
-          domainId,
-          capPerQuest: cap,
-        })
-        hashes.push(...(await signAndPublish(ctx, unsigned, report)))
-        report?.({ phase: 'done' })
-      }
-      hashes.push(...(await applyRelays(ctx, voices, plan.revokeRelays, plan.signRelays, onProgress)))
-      await refreshAfterTx(queryClient, hashes)
+      await refreshAfterTx(queryClient, saveRun.hashes)
       await refresh()
+      return { kind: 'saved' }
     },
-    [query.data, publishable, ready, scanFrom, revokeAll, signAndPublish, applyRelays, queryClient, refresh],
+    [query.data, publishable, ready, scanFrom, revokeAll, signAndPublish, applyRelays, queryClient, refresh, interrupted],
   )
 
   /**
