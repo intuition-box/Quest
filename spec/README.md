@@ -23,7 +23,7 @@ they explain why the code looks the way it does.
 | [plan/delegate-phase.md](plan/delegate-phase.md) | plan, built (step 5), testnet check pending: the delegate's vote in phase 2 |
 | [brainstorm/onboarding.md](brainstorm/onboarding.md) | brainstorm: onboarding tutorial and phase indicator |
 | [plan/resolution.md](plan/resolution.md) | plan, built (step 7): the resolution script, run on testnet quest 1 (provisional) |
-| [plan/delegation-manager.md](plan/delegation-manager.md) | plan, decided (user, 2026-12-08), being built (steps 2-3 done, enforcer on 13579): a delegation manager per wallet driven by a browser key, popup-free delegation and own votes (ADRs 0032-0053) |
+| [plan/delegation-manager.md](plan/delegation-manager.md) | plan, decided (user, 2026-12-08), being built (steps 2-3 done, enforcer on 13579): a delegation manager per wallet driven by a browser key, popup-free delegation and own votes (ADRs 0032-0054) |
 | [brainstorm/auto-refill.md](brainstorm/auto-refill.md) | brainstorm, later: MetaMask auto-refill of the voting account |
 | [brainstorm/popup-free-delegation.md](brainstorm/popup-free-delegation.md) | brainstorm: delegating, relaying and revoking without popups, the options and their costs at scale |
 | [brainstorm/discord-notifications.md](brainstorm/discord-notifications.md) | brainstorm: a Discord bot tells owners when a delegate cast for them and when the last day opens |
@@ -81,3 +81,4 @@ they explain why the code looks the way it does.
 | [adr/0051-a-lost-browser-key-is-replaced-in-the-same-delegation-manager.md](adr/0051-a-lost-browser-key-is-replaced-in-the-same-delegation-manager.md) | accepted (user, 2026-12-08): replaceSigner in the same DM, same manager link; the new key re-signs what the old one signed; delegators do nothing |
 | [adr/0052-an-own-vote-with-a-refused-line-is-blocked-whole.md](adr/0052-an-own-vote-with-a-refused-line-is-blocked-whole.md) | accepted (user, 2026-12-08): an own vote with a refused line (counter stake, below minimum) is not sent; the app names the line and asks to withdraw first |
 | [adr/0053-the-manager-link-is-published-as-the-object-of-has-delegation-manager.md](adr/0053-the-manager-link-is-published-as-the-object-of-has-delegation-manager.md) | accepted (user, 2026-12-08), to confirm with Jérémy: (wallet, has delegation manager, atom of the signed manager link); amends 0050 |
+| [adr/0054-a-re-signed-delegation-keeps-its-salt-and-hash.md](adr/0054-a-re-signed-delegation-keeps-its-salt-and-hash.md) | accepted (Claude, 2026-12-08): after a lost key the new key re-signs the same delegation, same salt and hash, so relays below stay valid; corrects 0051 |
