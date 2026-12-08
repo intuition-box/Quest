@@ -38,11 +38,19 @@ export function ShareTimelineChart({ timeline, start, end, timeZone }: { timelin
     return () => ro.disconnect()
   }, [])
   const [active, setActive] = useState<number | null>(null)
+  // entries the reader hid by clicking their name in the legend
+  const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(new Set())
+  const toggle = (id: string) =>
+    setHiddenIds((h) => {
+      const next = new Set(h)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
 
   const { points } = timeline
   const final = points[points.length - 1]
   // at most eight lines: the entries with the highest final share, each keeping the colour of its submission order
-  const series = useMemo(() => {
+  const drawable = useMemo(() => {
     const coloured = timeline.entries.map((e, i) => ({ ...e, color: COLORS[i % COLORS.length], order: i }))
     if (coloured.length <= COLORS.length) return coloured
     return [...coloured]
@@ -51,7 +59,9 @@ export function ShareTimelineChart({ timeline, start, end, timeZone }: { timelin
       .sort((a, b) => a.order - b.order)
       .map((e, i) => ({ ...e, color: COLORS[i] }))
   }, [timeline.entries, final])
-  const hidden = timeline.entries.length - series.length
+  const hidden = timeline.entries.length - drawable.length
+  // the lines on the plot: the scale follows them, so hiding an outlier spreads the others
+  const series = drawable.filter((s) => !hiddenIds.has(s.id))
 
   const values = points.flatMap((p) => series.map((s) => p.shares[s.id] ?? 0))
   const top = niceTop(Math.max(0.1, ...values))
@@ -115,13 +125,24 @@ export function ShareTimelineChart({ timeline, start, end, timeZone }: { timelin
   return (
     <div>
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-white/75">
-        {series.map((s) => (
-          <li key={s.id} className="flex min-w-0 items-center gap-2">
-            <span className="h-0.5 w-4 shrink-0 rounded-full" style={{ background: s.color }} aria-hidden />
-            <span className="max-w-[16rem] truncate">{s.label}</span>
-            <span className="font-mono tabular-nums text-white/50">{pct(final.shares[s.id] ?? 0)}</span>
-          </li>
-        ))}
+        {drawable.map((s) => {
+          const shown = !hiddenIds.has(s.id)
+          return (
+            <li key={s.id} className="min-w-0">
+              <button
+                type="button"
+                aria-pressed={shown}
+                title={shown ? 'Hide this entry on the chart' : 'Show this entry on the chart'}
+                onClick={() => toggle(s.id)}
+                className={`flex min-w-0 items-center gap-2 rounded px-1 py-0.5 text-left outline-none transition-opacity hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-ib-brand/40 ${shown ? '' : 'opacity-40'}`}
+              >
+                <span className="h-0.5 w-4 shrink-0 rounded-full" style={{ background: shown ? s.color : 'rgba(255,255,255,0.4)' }} aria-hidden />
+                <span className={`max-w-[16rem] truncate ${shown ? '' : 'line-through'}`}>{s.label}</span>
+                <span className="font-mono tabular-nums text-white/50">{pct(final.shares[s.id] ?? 0)}</span>
+              </button>
+            </li>
+          )
+        })}
       </ul>
 
       <div
@@ -219,7 +240,7 @@ export function ShareTimelineChart({ timeline, start, end, timeZone }: { timelin
           </tr>
         </thead>
         <tbody>
-          {series.map((s) => (
+          {drawable.map((s) => (
             <tr key={s.id}>
               <th scope="row">{s.label}</th>
               {days.map((d) => {
@@ -237,7 +258,7 @@ export function ShareTimelineChart({ timeline, start, end, timeZone }: { timelin
       <p className={`mt-3 normal-case tracking-normal ${eyebrow.replace('uppercase ', '').replace('tracking-[0.14em] ', '')}`}>
         {hidden > 0 && `${hidden} more entr${hidden > 1 ? 'ies are' : 'y is'} not drawn: the eight with the highest final share are. `}
         {skipped > 0 && `No member staked ${skipped > 1 ? `during the first ${skipped} days` : 'on the first day'}: the chart starts on ${dayLabel(new Date(t0))}. `}
-        Replayed from the stakes and withdrawals in the activity log, so a figure can differ slightly from the {final.at.getTime() < end.getTime() ? 'live count' : 'count at the close'}.
+        Click an entry’s name to hide or show its line. Replayed from the stakes and withdrawals in the activity log, so a figure can differ slightly from the {final.at.getTime() < end.getTime() ? 'live count' : 'count at the close'}.
       </p>
     </div>
   )
