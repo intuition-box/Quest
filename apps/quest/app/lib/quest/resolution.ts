@@ -1,7 +1,7 @@
 import { getAddress, isAddressEqual, type Address, type Hex } from 'viem'
 import { z } from 'zod'
 
-import { deriveDelegationManager } from '../delegation/delegation-manager'
+import { creditedRedeemer, walletOfManager, type ManagerOf } from '../delegation/manager-attribution'
 
 import { scoreStandings, wei, type Standing, type StandingsTriple } from './score-standings'
 
@@ -37,34 +37,8 @@ export async function firstBlockAtOrAfter(
 
 // ------------------------------------------------------------------ delegated casts
 
-/**
- * The DM versions the resolution recomputes for each wallet. A wallet moves to
- * v`n+1` only after a browser key took its DM over (ADR 0036), so a handful of
- * versions covers every wallet; a cast redeemed by a DM past this bound is not
- * dropped, it stays attributed to the DM's own address.
- */
-export const MANAGER_VERSIONS = 5
-
-/** A delegation manager and the wallet it belongs to. */
-export type ManagerOf = { wallet: Address; manager: Address }
-
-/**
- * The DMs v1..`versions` of each wallet (spec/plan/delegation-manager.md,
- * "Reading and attribution": a DM maps to its wallet by recomputing the DM
- * addresses of candidate wallets).
- */
-export async function deriveManagers(
-  chainId: number,
-  wallets: readonly Address[],
-  versions = MANAGER_VERSIONS,
-): Promise<ManagerOf[]> {
-  const all = wallets.flatMap((wallet) =>
-    Array.from({ length: versions }, (_, i) =>
-      deriveDelegationManager(chainId, wallet, i + 1).then((dm) => ({ wallet, manager: dm.address })),
-    ),
-  )
-  return Promise.all(all)
-}
+// the DM attribution moved to a service the app's vote readers share (code.md, "Layers")
+export { MANAGER_VERSIONS, deriveManagers, type ManagerOf } from '../delegation/manager-attribution'
 
 /** A deposit a delegate cast for a member: paid by the member's voting account, credited to the member. */
 export type DelegatedCast = {
@@ -127,7 +101,6 @@ export function matchDelegatedCasts({
   used: readonly Used[]
   deposits: readonly Deposit[]
 }): DelegatedCast[] {
-  const walletOf = (redeemer: Address) => managers.find((m) => isAddressEqual(m.manager, redeemer))?.wallet
   const casts: DelegatedCast[] = []
   for (const d of deposits) {
     if (!questTermIds.some((t) => sameHex(t, d.termId))) continue
@@ -139,7 +112,7 @@ export function matchDelegatedCasts({
       (r) =>
         sameHex(r.txHash, d.txHash) &&
         isAddressEqual(r.rootDelegator, member.votingAccount) &&
-        !isOwnManager(walletOf(r.redeemer), member.address),
+        !isOwnManager(walletOfManager(managers, r.redeemer), member.address),
     )
     const enforced = used.some(
       (u) =>
@@ -150,7 +123,7 @@ export function matchDelegatedCasts({
     if (!redemption || !enforced) continue
     casts.push({
       member: member.address,
-      delegate: walletOf(redemption.redeemer) ?? redemption.redeemer,
+      delegate: creditedRedeemer(managers, redemption.redeemer),
       txHash: d.txHash,
       blockNumber: d.blockNumber,
       termId: d.termId,
