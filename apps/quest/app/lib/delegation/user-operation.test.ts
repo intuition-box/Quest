@@ -131,6 +131,19 @@ describe('buildUserOp', () => {
     expect(BigInt(sliceHex(op.accountGasLimits, 0, 16))).toBe(450_000n)
   })
 
+  it('carries an initCode and reads the nonce of a sender not yet deployed from the EntryPoint', async () => {
+    const { client, readContract } = readClient({ nonce: 0n })
+    const initCode: Hex = `0x${'69aa'.repeat(10)}c0ffee`
+    const op = await buildUserOp(client, { chainId: CHAIN_ID, sender: SENDER, callData: CALL_DATA, callGasLimit: 1n, initCode })
+
+    expect(op.initCode).toBe(initCode)
+    expect(op.nonce).toBe(0n)
+    expect(readContract).toHaveBeenCalledWith(
+      expect.objectContaining({ address: FRAMEWORK.entryPoint, functionName: 'getNonce', args: [SENDER, 0n] }),
+    )
+    expect(readContract).not.toHaveBeenCalledWith(expect.objectContaining({ address: SENDER }))
+  })
+
   it('refuses a chain the framework is not verified on', async () => {
     const { client } = readClient()
     await expect(buildUserOp(client, { chainId: 1, sender: SENDER, callData: CALL_DATA, callGasLimit: 1n })).rejects.toThrow(

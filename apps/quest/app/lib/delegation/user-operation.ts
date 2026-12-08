@@ -59,9 +59,16 @@ const HANDLE_OPS_OVERHEAD = 150_000n
 /** Both 16-byte halves of a packed gas word: `(high << 128) | low`. */
 const packed = (high: bigint, low: bigint): Hex => toHex((high << 128n) | low, { size: 32 })
 
+/** EntryPoint v0.7 `getNonce(sender, key)`: answers for a sender with no code yet. */
+const entryPointNonceAbi = parseAbi(['function getNonce(address sender, uint192 key) view returns (uint256)'])
+
 /**
  * The unsigned operation by which `sender` runs `callData`, at its nonce
- * (key 0), with zero fees, no initCode and no paymaster.
+ * (key 0), with zero fees and no paymaster. With no `initCode` (the default)
+ * the account exists and gives its own nonce. With an `initCode` (factory
+ * address then its calldata, EntryPoint v0.7) the EntryPoint deploys the
+ * account first, so the nonce is read from the EntryPoint: the account has no
+ * code to answer.
  */
 export async function buildUserOp(
   client: Pick<PublicClient, 'readContract'>,
@@ -71,14 +78,23 @@ export async function buildUserOp(
     callData,
     callGasLimit,
     verificationGasLimit = VERIFICATION_GAS,
-  }: { chainId: number; sender: Address; callData: Hex; callGasLimit: bigint; verificationGasLimit?: bigint },
+    initCode = '0x',
+  }: { chainId: number; sender: Address; callData: Hex; callGasLimit: bigint; verificationGasLimit?: bigint; initCode?: Hex },
 ): Promise<PackedUserOp> {
   votingEnvironment(chainId)
-  const nonce = await client.readContract({ address: sender, abi: deleGatorAbi, functionName: 'getNonce' })
+  const nonce =
+    initCode === '0x'
+      ? await client.readContract({ address: sender, abi: deleGatorAbi, functionName: 'getNonce' })
+      : await client.readContract({
+          address: FRAMEWORK.entryPoint,
+          abi: entryPointNonceAbi,
+          functionName: 'getNonce',
+          args: [sender, 0n],
+        })
   return {
     sender,
     nonce,
-    initCode: '0x',
+    initCode,
     callData,
     accountGasLimits: packed(verificationGasLimit, callGasLimit),
     preVerificationGas: PRE_VERIFICATION_GAS,
