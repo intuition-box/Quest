@@ -4,7 +4,7 @@ import { MANAGER_VERSIONS } from '../quest/resolution'
 import { deriveDelegationManager, type DelegationManager } from './delegation-manager'
 import { delegateLinkOf, isManagerLinkLive, type DelegateLink } from './manager-link'
 import type { QuestVoteEnforcerConfig } from './quest-vote-enforcer'
-import type { SignedDelegation } from './signing'
+import { delegationTypedData, type SignedDelegation } from './signing'
 
 /**
  * The active delegation manager of a wallet (ADR 0036): the DM its live
@@ -19,11 +19,12 @@ export type ManagerLinkReader = {
 
 export type ActiveManagerContext = {
   config: QuestVoteEnforcerConfig
-  client: Pick<PublicClient, 'readContract'>
+  /** `verifyTypedData` checks the wallet's signature: ECDSA for an EOA, ERC-1271/6492 for a contract wallet. */
+  client: Pick<PublicClient, 'readContract' | 'verifyTypedData'>
   links: ManagerLinkReader
 }
 
-/** A manager link checked to be the wallet's, live, and naming one of its DMs v1..`MANAGER_VERSIONS`. */
+/** A manager link checked to be the wallet's, signed by it, live, and naming one of its DMs v1..`MANAGER_VERSIONS`. */
 export type LiveManagerLink = {
   manager: DelegationManager
   link: SignedDelegation
@@ -41,8 +42,10 @@ export type ActiveManager =
  * The wallet's active DM. Each candidate link must pass `delegateLinkOf`
  * (the wallet's own, from its voting account, delegate = the DM its terms
  * name), name one of the wallet's DMs v1..`MANAGER_VERSIONS` (the bound the
- * resolution uses), and not be disabled on the DelegationManager; the others
- * are ignored. The same link handed in twice counts once.
+ * resolution uses), carry the wallet's signature of its EIP-712 payload (ADR
+ * 0036: only the wallet names its DM; an unsigned link would let anyone
+ * steer it), and not be disabled on the DelegationManager; the others are
+ * ignored. The same link handed in twice counts once.
  *
  * Two or more distinct live links make the result `ambiguous`, whether they
  * name different DMs or the same DM (their `delegateLink`s differ, and
@@ -75,7 +78,19 @@ async function checkLink(
   if (!shape.ok) return null
   const manager = managers.find((dm) => isAddressEqual(dm.address, link.delegate))
   if (!manager) return null
-  // the hash recomputed by `delegateLinkOf`, never the `hash` field the reader handed in
-  if (!(await isManagerLinkLive(ctx.client, shape.delegateLink))) return null
+  const [signed, live] = await Promise.all([
+    signedByWallet(ctx, wallet, link),
+    // the hash recomputed by `delegateLinkOf`, never the `hash` field the reader handed in
+    isManagerLinkLive(ctx.client, shape.delegateLink),
+  ])
+  if (!signed || !live) return null
   return { manager, link, delegateLink: shape.delegateLink }
+}
+
+/** Whether `wallet` signed the link's payload on the DelegationManager's domain of this chain. */
+async function signedByWallet(ctx: ActiveManagerContext, wallet: Address, link: SignedDelegation): Promise<boolean> {
+  return ctx.client
+    .verifyTypedData({ address: wallet, ...delegationTypedData(link, ctx.config.chainId), signature: link.signature })
+    // a malformed signature (an unsigned `0x`) is a refusal, like a wrong one
+    .catch(() => false)
 }

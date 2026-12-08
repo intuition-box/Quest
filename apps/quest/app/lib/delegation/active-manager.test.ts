@@ -1,15 +1,15 @@
 // @vitest-environment node
-import { parseEther, type Address, type Hex, type PublicClient } from 'viem'
-import { privateKeyToAccount } from 'viem/accounts'
+import { createWalletClient, custom, parseEther, verifyTypedData, type Address, type Hex, type PublicClient } from 'viem'
+import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts'
 import { describe, expect, it, vi } from 'vitest'
 
 import { MANAGER_VERSIONS } from '../quest/resolution'
 import { activeManager, type ManagerLinkReader } from './active-manager'
 import { deriveDelegationManager, type DelegationManager } from './delegation-manager'
 import { FRAMEWORK } from './framework'
-import { buildManagerLink, managerLinkHash } from './manager-link'
+import { buildManagerLink, managerLinkHash, signManagerLink } from './manager-link'
 import type { QuestVoteEnforcerConfig } from './quest-vote-enforcer'
-import type { SignedDelegation } from './signing'
+import { delegationTypedData, type SignedDelegation } from './signing'
 
 const CHAIN = 13579
 /** `apps/quest/deployments/13579.json`: the enforcer with the delegate link (ADR 0039) and the collection. */
@@ -23,14 +23,31 @@ const CONFIG: QuestVoteEnforcerConfig = {
   endsOnId: `0x${'e0'.repeat(32)}`,
 }
 
-// Throwaway keys: only their addresses are used.
-const OWNER = privateKeyToAccount('0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d').address
-const OTHER = privateKeyToAccount('0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a').address
+// Throwaway keys, used only to sign typed data offline in this test.
+const OWNER_KEY = privateKeyToAccount('0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d')
+const OTHER_KEY = privateKeyToAccount('0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a')
+const OWNER = OWNER_KEY.address
+const OTHER = OTHER_KEY.address
 
-/** A manager link of `wallet` to `manager`, as a reader would return it; the signature is not this unit's check. */
+const walletOf = (account: PrivateKeyAccount) =>
+  createWalletClient({
+    account,
+    transport: custom({
+      request: async () => {
+        throw new Error('signing is local: no request reaches the network')
+      },
+    }),
+  })
+
+/** The unsigned manager link of `wallet` to `manager`. */
+function unsignedLink(manager: DelegationManager, { wallet = OWNER, salt = '0x01' as Hex } = {}) {
+  return buildManagerLink({ config: CONFIG, wallet, capPerQuest: parseEther('1'), manager, salt })
+}
+
+/** A manager link of `wallet` to `manager`, signed by the wallet, as a reader would return it. */
 async function link(manager: DelegationManager, { wallet = OWNER, salt = '0x01' as Hex } = {}): Promise<SignedDelegation> {
-  const unsigned = await buildManagerLink({ config: CONFIG, wallet, capPerQuest: parseEther('1'), manager, salt })
-  return { ...unsigned, signature: '0x1234', hash: managerLinkHash(unsigned) }
+  const key = wallet === OTHER ? OTHER_KEY : OWNER_KEY
+  return signManagerLink(walletOf(key), await unsignedLink(manager, { wallet, salt }), CHAIN)
 }
 
 const readerOf = (links: SignedDelegation[]): ManagerLinkReader => ({ managerLinksOf: vi.fn(async () => links) })
@@ -38,14 +55,17 @@ const readerOf = (links: SignedDelegation[]): ManagerLinkReader => ({ managerLin
 /** A DelegationManager whose `disabledDelegations` is true for `disabled` hashes. */
 function chainWith(disabled: Hex[] = []) {
   const readContract = vi.fn(async ({ args }: { args: readonly [Hex] }) => disabled.includes(args[0]))
-  // only `readContract` (`disabledDelegations`) is reached
-  return { client: { readContract } as unknown as Pick<PublicClient, 'readContract'>, readContract }
+  // the test wallets are EOAs: the client's check is the ECDSA recovery viem runs locally
+  const verify = vi.fn(verifyTypedData)
+  // only `readContract` (`disabledDelegations`) and `verifyTypedData` are reached
+  const client = { readContract, verifyTypedData: verify } as unknown as Pick<PublicClient, 'readContract' | 'verifyTypedData'>
+  return { client, readContract, verify }
 }
 
 const ctxOf = (links: SignedDelegation[], disabled: Hex[] = []) => {
-  const { client, readContract } = chainWith(disabled)
+  const { client, readContract, verify } = chainWith(disabled)
   const links_ = readerOf(links)
-  return { ctx: { config: CONFIG, client, links: links_ }, readContract, reader: links_ }
+  return { ctx: { config: CONFIG, client, links: links_ }, readContract, verify, reader: links_ }
 }
 
 describe('activeManager', () => {
@@ -101,6 +121,23 @@ describe('activeManager', () => {
     const v2 = await deriveDelegationManager(CHAIN, OWNER, 2)
     const forged = { ...(await link(v2)), delegator: OTHER }
     const result = await activeManager(ctxOf([forged]).ctx, OWNER)
+    expect(result.kind).toBe('default')
+  })
+
+  it('ignores an unsigned link naming the wallet’s DM v2 (ADR 0036: only the wallet names its DM)', async () => {
+    const unsigned = await unsignedLink(await deriveDelegationManager(CHAIN, OWNER, 2))
+    const { ctx, verify } = ctxOf([{ ...unsigned, hash: managerLinkHash(unsigned) }])
+    const result = await activeManager(ctx, OWNER)
+    expect(result.kind).toBe('default')
+    expect(verify).toHaveBeenCalledWith(expect.objectContaining({ address: OWNER, signature: '0x' }))
+  })
+
+  it('ignores a link to the wallet’s DM signed by another key', async () => {
+    const v2 = await deriveDelegationManager(CHAIN, OWNER, 2)
+    const unsigned = await unsignedLink(v2)
+    // OTHER signs the very payload the wallet would sign
+    const signature = await OTHER_KEY.signTypedData(delegationTypedData(unsigned, CHAIN))
+    const result = await activeManager(ctxOf([{ ...unsigned, signature, hash: managerLinkHash(unsigned) }]).ctx, OWNER)
     expect(result.kind).toBe('default')
   })
 
