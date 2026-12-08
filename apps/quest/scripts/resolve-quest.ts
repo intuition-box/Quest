@@ -4,8 +4,8 @@
  *   cd apps/quest && bun scripts/resolve-quest.ts <questTermId> [--chain 13579|1155]
  *     [--out <file>] [--rpc <url>] [--snapshot-now]
  *
- * Read only: no key, no transaction. The snapshot block is the first block at
- * or after the quest's end (ADR 0022); positions are read at that block, so the
+ * Read only: no key, no transaction. The snapshot block is the last block at
+ * or before the quest's end second (ADR 0076); positions are read at that block, so the
  * RPC must serve historical state (an archive node for a quest long past).
  * `--snapshot-now` reads the latest block of a quest that has not ended and
  * marks the file `provisional`. The quest's dates come from `VITE_QUEST_ADMINS`
@@ -25,7 +25,7 @@ import { createDelegationClient } from '../app/lib/delegation/rpc-client'
 import { deriveVotingAccount } from '../app/lib/delegation/voting-account'
 import { INTUITION_NETWORKS } from '../app/lib/intuition/network'
 import { multivaultV2Abi } from '../app/lib/intuition/abi'
-import { buildResolution, deriveManagers, firstBlockAtOrAfter, matchDelegatedCasts, resolutionSchema } from '../app/lib/quest/resolution'
+import { buildResolution, deriveManagers, matchDelegatedCasts, resolutionSchema, snapshotBlock } from '../app/lib/quest/resolution'
 import {
   readAdminBacking,
   readDelegationEvents,
@@ -107,12 +107,13 @@ async function main() {
   if (schedule.timeZone !== 'UTC' || !schedule.end) {
     fail('the quest has no admin-held timestamp schedule (ADR 0002): it predates timestamp atoms, so its end cannot be read')
   }
-  // the end is its last second, read as its last millisecond (ADR 0010): the snapshot is the first block after it
-  const questEnd = Math.ceil(schedule.end!.getTime() / 1000)
+  // the end is its last second, read as its last millisecond (ADR 0010): the snapshot is the last block of that second (ADR 0076)
+  const endSecond = Math.floor(schedule.end!.getTime() / 1000)
+  const questEnd = endSecond + 1
 
   const latest = await client.getBlockNumber()
   const timestampOf = async (n: bigint) => Number((await client.getBlock({ blockNumber: n })).timestamp)
-  let block = await firstBlockAtOrAfter(questEnd, { latest, timestampOf, from: deployBlock })
+  let block = await snapshotBlock(endSecond, { latest, timestampOf, from: deployBlock })
   let provisional = false
   if (block === null) {
     if (!flag('--snapshot-now')) {

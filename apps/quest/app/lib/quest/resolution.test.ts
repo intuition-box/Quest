@@ -7,6 +7,7 @@ import {
   buildResolution,
   deriveManagers,
   firstBlockAtOrAfter,
+  snapshotBlock,
   matchDelegatedCasts,
   resolutionSchema,
   type DelegatedCast,
@@ -38,6 +39,22 @@ describe('firstBlockAtOrAfter', () => {
   it('answers null while the target is after the latest block', async () => {
     expect(await firstBlockAtOrAfter(1201, chain)).toBeNull()
     expect(await firstBlockAtOrAfter(1200, chain)).toBe(100n)
+  })
+})
+
+describe('snapshotBlock: the last block at or before the end second (PR #21 review, finding 4)', () => {
+  // block n has timestamp 1000 + 2n
+  const chain = { latest: 100n, timestampOf: async (n: bigint) => 1000 + 2 * Number(n) }
+
+  it('is the last block whose timestamp is at or before the end second: no block after the end is read', async () => {
+    // block 25 is at 1050, block 26 at 1052
+    expect(await snapshotBlock(1050, chain)).toBe(25n)
+    expect(await snapshotBlock(1051, chain)).toBe(25n)
+  })
+
+  it('is null while no block is after the end second: a later block could still share it', async () => {
+    expect(await snapshotBlock(1200, chain)).toBeNull()
+    expect(await snapshotBlock(1199, chain)).toBe(99n)
   })
 })
 

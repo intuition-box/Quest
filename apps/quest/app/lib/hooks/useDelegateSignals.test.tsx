@@ -22,8 +22,8 @@ const T0 = 1_000_000
 const deployment = loadQuestVoteEnforcer(13579, INTUITION.multivault)
 const BASE = deployment.kind === 'deployed' ? deployment.deployBlock : 0n
 
-// block n is mined at T0 + 10 n; a quest ends one second before block `block`
-const endsAt = (block: number) => new Date((T0 + block * 10 - 1) * 1000).toISOString()
+// block n is mined at T0 + 10 n; a quest's end second falls inside block `block`'s 10 s: its snapshot (ADR 0076)
+const endsAt = (block: number) => new Date((T0 + block * 10 + 5) * 1000 + 999).toISOString()
 const at = (block: number) => BASE + BigInt(block)
 const quest = (n: number, block: number) => ({ id: id(n), title: `Quest ${n}`, status: 'past', endDate: endsAt(block) })
 const entry = (quest: number, name: string, n: number) => ({

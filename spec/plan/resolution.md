@@ -18,8 +18,9 @@ sent.
 
 ## Decided (2026-12-06)
 
-1. Snapshot block: the first block at or after the quest's end timestamp; positions are read at
-   that block (an archive RPC for past quests).
+1. Snapshot block: the last block at or before the quest's end second, read after all its
+   transactions (ADR 0076, superseding ADR 0022's first block at or after the end); positions are
+   read at that block (an archive RPC for past quests).
 2. Output: one JSON file per quest written by the script; the app's existing results page is
    unchanged.
 3. The JSON shows, for each member, the part of its position cast by a delegate (from

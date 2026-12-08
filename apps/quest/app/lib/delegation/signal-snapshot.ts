@@ -1,6 +1,6 @@
 import type { Address, Hex, PublicClient } from 'viem'
 
-import { firstBlockAtOrAfter } from '@lib/quest/resolution'
+import { snapshotBlock } from '@lib/quest/resolution'
 import {
   membersOfClaims,
   readAdminBacking,
@@ -15,7 +15,7 @@ import type { SignalQuest, SignalQuestData, SignalTriple } from './delegate-sign
 /**
  * The reads behind the signal on a delegate (ADR 0021): an ended quest as it
  * stood at its snapshot block, the block the resolution script reads (ADR
- * 0022): the first one at or after the quest's end. The members then, the
+ * 0069): the last one at or before the quest's end second. The members then, the
  * entries then and every position then, through the batched client (ADR
  * 0019), reusing the script's own reads (`resolution-reads.ts`). An ended
  * quest's snapshot never changes, so the caller caches it for the session.
@@ -62,9 +62,9 @@ export async function readQuestSnapshot(
 ): Promise<QuestSnapshot> {
   const { client, gql, multivault, admins, curveId, deployBlock } = deps
   const timestampOf = async (n: bigint) => Number((await client.getBlock({ blockNumber: n })).timestamp)
-  // the end is read as its last millisecond (ADR 0010): the first block after it, as the script does
-  const end = Math.ceil(Date.parse(quest.endDate) / 1000)
-  const block = await firstBlockAtOrAfter(end, { latest: await client.getBlockNumber(), timestampOf, from: deployBlock })
+  // the end is read as its last millisecond (ADR 0010): its second is the last one of the quest
+  const endSecond = Math.floor(Date.parse(quest.endDate) / 1000)
+  const block = await snapshotBlock(endSecond, { latest: await client.getBlockNumber(), timestampOf, from: deployBlock })
   if (block === null) throw new Error(`The chain has not reached the end of quest ${quest.id} yet`)
 
   // the quest id is a 32-byte term id from the indexer

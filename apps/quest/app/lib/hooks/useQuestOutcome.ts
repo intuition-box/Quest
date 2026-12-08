@@ -13,8 +13,8 @@ import { indexerRequest, useDelegationEnv } from './useDelegationEnv'
 
 /**
  * The standings of a quest: live from the members' current positions while it
- * runs, and, once it has ended, as they stood at its snapshot block, the first
- * block at or after its end (ADR 0022). Positions stay open after the end, so
+ * runs, and, once it has ended, as they stood at its snapshot block, the last
+ * block at or before its end second (ADR 0076). Positions stay open after the end, so
  * current positions would let the result drift.
  *
  * The snapshot reuses the delegate signal's reads and cache keys (ADR 0021):

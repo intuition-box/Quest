@@ -55,11 +55,12 @@ const gql = vi.fn(async (_query: string, _variables: Record<string, unknown>) =>
 
 const deps = (client: SnapshotClient) => ({ client, gql, multivault: MV, admins: [ADMIN], curveId: 1n, deployBlock: 1n })
 
-// the quest ends at block 500's timestamp minus a second: the first block at or after is 500
-const endDate = new Date((T0 + 500 * BLOCK_TIME - 1) * 1000).toISOString()
+// the quest's end second falls between block 500 and block 501, read as its last millisecond (ADR 0010):
+// the snapshot is block 500, the last one at or before it (PR #21 review, finding 4, ADR 0076)
+const endDate = new Date((T0 + 500 * BLOCK_TIME + 5) * 1000 + 999).toISOString()
 
-describe('readQuestSnapshot: a quest at the block its end falls in (ADR 0022)', () => {
-  it('finds the first block at or after the end, and reads the members and the entries there', async () => {
+describe('readQuestSnapshot: a quest at the last block of its end second (ADR 0076)', () => {
+  it('finds the last block at or before the end second, and reads the members and the entries there', async () => {
     const { client, multicalls } = fakeChain()
     const snap = await readQuestSnapshot(deps(client), { id: id(7), endDate }, claims)
     expect(snap.block).toBe(500n)

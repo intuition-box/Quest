@@ -37,6 +37,22 @@ export async function firstBlockAtOrAfter(
   return lo
 }
 
+/**
+ * A quest's snapshot block (ADR 0076): the last block whose timestamp is at
+ * or before `endSecond`, the quest's last whole second, read after all its
+ * transactions; that is `firstBlockAtOrAfter(endSecond + 1) - 1`. Null while
+ * no block is after the end second: a later block could still share it.
+ */
+export async function snapshotBlock(
+  endSecond: number,
+  chain: { latest: bigint; timestampOf: (block: bigint) => Promise<number>; from?: bigint },
+): Promise<bigint | null> {
+  const after = await firstBlockAtOrAfter(endSecond + 1, chain)
+  if (after === null) return null
+  // block 0 after the end cannot happen for a quest dated on chain; it reads as block 0
+  return after > 0n ? after - 1n : 0n
+}
+
 // ------------------------------------------------------------------ delegated casts
 
 // the DM attribution moved to a service the app's vote readers share (code.md, "Layers")
