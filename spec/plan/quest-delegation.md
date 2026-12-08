@@ -61,7 +61,7 @@ top it up by hand until MetaMask wallets get an automatic refill (step 6, ADR 00
 
 | Term | Meaning |
 | --- | --- |
-| Domain | the collection (every quest) or one quest; checked on the graph like `GraphDomainScope` |
+| Domain | the collection (depth 0, every quest) or one quest (depth 1, that quest only), counted by depth like `GraphDomainScope`; compared by id, no graph read (ADR 0031) |
 | Cap per quest | the most TRUST the delegation deposits on one quest |
 | Expiry | optional, the standard `TimestampEnforcer`; none by default (ADR 0012) |
 

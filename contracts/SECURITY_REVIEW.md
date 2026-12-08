@@ -105,6 +105,10 @@ earlier than `DELEGATE_CLOSES` cannot underflow (`test_RevertWhen_EndIsBeforeThe
   others revert `DelegationAlreadyUsed` (spec ADR 0004, accepted).
 - Anyone can create `(quest, starts_on | ends_on, <time>)` triples at any time. They count only
   when a listed admin holds shares on them, read live; creating a competing triple does nothing.
+- Anyone can create `(quest, best of, collection)` or `(quest, best of, <any atom>)`. Neither widens
+  a domain (ADR 0031: the domain is compared by id) nor opens a delegated vote: the gate on the
+  delegated path is the pair of admin-held schedule triples, so a collection voice reaches exactly
+  the quests an admin schedules.
 - If a listed admin holds shares on two `starts_on` (or `ends_on`) triples of one quest, the
   redeemer may witness either: the window is the most permissive pair. There is no on-chain
   guard: the enforcer relies on the app (step 3) redeeming the admin's shares from outdated
@@ -409,4 +413,11 @@ After the fixes: `forge test --force` 102 passed, 2 fork suites skipped, 0 warni
 - **Deployed code affected.** `0xc57Aa2D55c7633BbE3A7AA8596754AF122fda16D` on 13579 carries the
   old check; it is replaced by a redeployment and the delegations signed against it are signed
   again. Nothing is deployed on 1155.
+- **Reviewer pass (contract-reviewer, 2026-12-08): PASS.** L-1 fixed: fork tests
+  `test_Fork_RevertWhen_QuestDelegationLinksAnotherQuest` and
+  `test_Fork_RevertWhen_RelayLinksAnotherQuestUnderItsNarrowedDomain` create the triple on the
+  real vault and expect `QuestNotInDomain`. L-2 (app `buildRelay` accepts a non-quest domain under
+  a collection parent) left: the profile's domain menu offers only the collection and the app's
+  quests, and the enforcer refuses any other domain. L-3 fixed (a hook test stub of the old rule
+  removed). I-1 fixed (ADR 0031 gas wording). I-2 fixed (Front-running section above).
 

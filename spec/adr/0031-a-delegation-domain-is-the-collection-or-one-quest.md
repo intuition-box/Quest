@@ -46,6 +46,6 @@ an attestor's stake, so a created triple alone extends nothing.
 - The deployed enforcer on 13579 keeps the hole: it must be redeployed, the manifest updated, and
   every delegation signed against the old address signed again (the enforcer address is part of
   each signed caveat).
-- One `isTermCreated` and one `calculateTripleId` fewer per vote outside the two accepted cases;
-  the planner makes no read for the domain.
+- Gas of an accepted vote is unchanged (both accepted cases returned before the triple read);
+  a refused domain reverts without the two reads. The planner makes no read for the domain.
 - Topic domains need a contract change and a new ADR.
