@@ -214,6 +214,7 @@ export default function VotePage() {
         </label>
       </div>
       <StakeDistribution
+        questId={id}
         triplesData={triplesData}
         userAddress={userAddress}
         ranking={ranking}

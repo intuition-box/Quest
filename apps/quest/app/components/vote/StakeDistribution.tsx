@@ -2,8 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ClaimPosition, toast } from '@0xintuition/buildproof_ui'
 
+import { VotingAccountSetup } from '@components/profile/VotingAccountSetup'
 import { CURRENCY_SYMBOL } from '@consts/general'
+import { useAccountSetup } from '@lib/hooks/useAccountSetup'
 import { useAuth } from '@lib/hooks/useAuth'
+import { castOutcome, useOwnVote } from '@lib/hooks/useOwnVote'
+import { useQuestAtom } from '@lib/hooks/useQuests'
 import {
   sharesOf,
   useMultivault,
@@ -16,6 +20,7 @@ import { refreshAfterTx } from '@lib/intuition/indexer'
 import { useQueryClient } from '@tanstack/react-query'
 import { Subject } from 'rxjs'
 import { distinctUntilChanged } from 'rxjs/operators'
+import { createPortal } from 'react-dom'
 import { formatUnits, parseEther, type Hex } from 'viem'
 
 import { calculateStakeValue } from './CalcuateStakeValue'
@@ -69,6 +74,8 @@ interface VotingPageProps {
   renderExtra?: (tripleId: string) => React.ReactNode
   /** Closed only: content beside each card's percentage, by the claim's triple id. */
   renderBeside?: (tripleId: string) => React.ReactNode
+  /** The quest's atom: votes go through this browser's key when the account is set up (ADR 0070). */
+  questId?: string
 }
 
 /** User's position on a triple, valued in assets (wei) via the share price. */
@@ -101,6 +108,7 @@ export const StakeDistribution = ({
   closed = false,
   renderExtra,
   renderBeside,
+  questId,
 }: VotingPageProps) => {
   const [selectedTab, setSelectedTab] = useState('voting')
   const [currentPage, setCurrentPage] = useState(1)
@@ -111,6 +119,12 @@ export const StakeDistribution = ({
   const { depositBatch, redeemBatch, isPending } = useMultivault()
   const { authenticated, login } = useAuth()
   const { data: protocolConfig } = useProtocolConfig()
+  // the own vote through the delegation manager (ADR 0070): its key casts it, the setup first opens at a first vote (ADR 0072)
+  const { atom: questAtom } = useQuestAtom(questId)
+  const ownVote = useOwnVote({ questId: questId as Hex | undefined /* the route's quest id: a 32-byte term id */, meta: questAtom?.as_subject_triples })
+  const setup = useAccountSetup()
+  const [showSetup, setShowSetup] = useState(false)
+  const [topUp, setTopUp] = useState<{ need: bigint; have: bigint } | null>(null)
 
   // Total amount (in TRUST) the user wants to have staked on this quest.
   // Starts at the value of their existing positions.
@@ -365,7 +379,7 @@ export const StakeDistribution = ({
     const minDeposit = protocolConfig?.minDeposit ?? 0n
     type Line = Omit<OpLine, 'label'>
     const redeems: Array<{ termId: Hex; shares: bigint | 'max'; label: string; line: Line }> = []
-    const deposits: Array<{ termId: Hex; assets: bigint; label: string; line: Line }> = []
+    const deposits: Array<{ termId: Hex; side: 'for' | 'against'; assets: bigint; label: string; line: Line }> = []
     const skipped: string[] = []
     const notes: Record<string, { text: string; kind: 'withdraw' | 'flip' | 'add' }> = {}
     const fmt = (wei: bigint) =>
@@ -422,6 +436,7 @@ export const StakeDistribution = ({
         if (target >= minDeposit)
           deposits.push({
             termId: targetTerm,
+            side: targetSide,
             assets: target,
             label,
             line: { kind: 'flip', text: `stake ${fmt(target)} ${targetSide.toUpperCase()} — flip` },
@@ -435,6 +450,7 @@ export const StakeDistribution = ({
         if (diff >= minDeposit) {
           deposits.push({
             termId: targetTerm,
+            side: targetSide,
             assets: diff,
             label,
             line: { kind: 'add', text: `${currentSide ? 'add' : 'stake'} ${fmt(diff)} ${targetSide.toUpperCase()}` },
@@ -505,6 +521,12 @@ export const StakeDistribution = ({
       return
     }
     if (!userAddress || !hasChanges || running) return
+    // the setup is blocking: a first vote opens it, and cancelling it sends nothing (ADRs 0034, 0072)
+    if (questId && setup.status.kind === 'read' && !setup.status.setup.ready) {
+      setShowSetup(true)
+      return
+    }
+    setTopUp(null)
     if (plan.skipped.length > 0) {
       toast.warning(`Skipped: ${plan.skipped.join(', ')}`)
     }
@@ -552,17 +574,49 @@ export const StakeDistribution = ({
         patch('withdraw', { status: 'done', hash })
         hashes.push(hash)
       }
-      // 2) then the new / increased votes
+      // 2) then the new / increased votes: through this browser's key when it can (ADR 0070)
       if (snapshot.deposits.length > 0) {
         current = 'deposit'
-        patch('deposit', { status: 'signing' })
-        const { hash } = await depositBatch(
-          snapshot.deposits.map(({ termId, assets }) => ({ termId, assets })),
-          undefined,
-          { onSubmitted: (h) => patch('deposit', { status: 'confirming', hash: h }) },
-        )
-        patch('deposit', { status: 'done', hash })
-        hashes.push(hash)
+        patch('deposit', { status: 'signing', detail: 'Planning…' })
+        const lines = snapshot.deposits.map(({ termId, assets }) => ({ termId, assets }))
+        const prep = questId
+          ? await ownVote.prepare(snapshot.deposits.map(({ termId, side, assets }) => ({ termId, side, amount: assets })))
+          : ({ kind: 'wallet', reason: '' } as const)
+        const byWallet = async (reason: string) => {
+          patch('deposit', { status: 'signing', detail: reason || undefined })
+          const { hash } = await depositBatch(lines, undefined, {
+            onSubmitted: (h) => patch('deposit', { status: 'confirming', hash: h }),
+          })
+          hashes.push(hash)
+          return hash
+        }
+        if (prep.kind === 'top-up') {
+          // the key pays the operation's gas: topped up first, then the same vote goes through it (ADR 0072)
+          setTopUp({ need: prep.need, have: prep.have })
+          throw new Error('Browser key low on gas: top it up below, then submit again')
+        }
+        if (prep.kind === 'blocked') {
+          const named = prep.blocked.map((b) => {
+            const label = snapshot.deposits.find((d) => d.termId.toLowerCase() === b.termId.toLowerCase())?.label ?? b.termId
+            return b.reason === 'holds-other-side'
+              ? `You hold ${b.stake.holds === 'for' ? 'FOR' : 'AGAINST'} on ${label}: withdraw it first`
+              : `${label} is under the ${formatUnits(b.minDeposit, 18)} ${currency} minimum`
+          })
+          throw new Error(`${named.join('. ')}.${prep.carriedWait ? ' The voices you carry wait: cast them alone below.' : ''}`)
+        }
+        if (prep.kind === 'wallet') {
+          patch('deposit', { status: 'done', hash: await byWallet(prep.reason) })
+        } else {
+          patch('deposit', {
+            status: 'signing',
+            detail: prep.carried > 0 ? `Your browser key casts it with ${prep.carried} carried voices · no popup` : 'Your browser key casts it · no popup',
+          })
+          const outcome = castOutcome(await prep.cast())
+          if (!outcome.ok) throw new Error(outcome.message)
+          hashes.push(outcome.hash)
+          // a carrier's own lines its budget cannot pay go from the wallet (ADR 0061)
+          patch('deposit', { status: 'done', hash: prep.walletReason ? await byWallet(prep.walletReason) : outcome.hash })
+        }
       }
       setRun((prev) => prev && { ...prev, status: 'done' })
       // Wait until the indexer has the transactions, then re-read everything.
@@ -627,7 +681,11 @@ export const StakeDistribution = ({
       submitLabel={submitLabel}
       pendingNotes={running ? {} : plan.notes}
       operationsPanel={
-        run ? <PendingOperationsPanel run={run} onClose={closeRun} /> : null
+        <>
+          {run && <PendingOperationsPanel run={run} onClose={closeRun} />}
+          {topUp && <KeyTopUp need={topUp.need} have={topUp.have} topUp={ownVote.topUpKey} onDone={() => setTopUp(null)} />}
+          {showSetup && <SetupDialog hook={setup} onClose={() => setShowSetup(false)} />}
+        </>
       }
       isSubmitting={running}
       handleSubmit={handleSubmit}
@@ -644,5 +702,104 @@ export const StakeDistribution = ({
       renderExtra={renderExtra ? (item) => renderExtra(item.id) : undefined}
       renderBeside={renderBeside ? (item) => renderBeside(item.id) : undefined}
     />
+  )
+}
+
+const fmtTrust = (wei: bigint) => `${Number(formatUnits(wei, 18)).toFixed(4).replace(/\.?0+$/, '')} ${CURRENCY_SYMBOL}`
+
+/**
+ * The key's top-up a vote asks for when its gas runs low (ADR 0072): an
+ * editable amount, 1 TRUST to start, sent by the wallet in one popup. The
+ * vote then goes through the key with no popup.
+ */
+function KeyTopUp({
+  need,
+  have,
+  topUp,
+  onDone,
+}: {
+  need: bigint
+  have: bigint
+  topUp: (amount: bigint) => Promise<Hex>
+  onDone: () => void
+}) {
+  const [amount, setAmount] = useState('1')
+  const [state, setState] = useState<{ kind: 'idle' | 'busy' } | { kind: 'error'; message: string }>({ kind: 'idle' })
+  const wei = (() => {
+    try {
+      return amount.trim() ? parseEther(amount.trim()) : 0n
+    } catch {
+      return 0n
+    }
+  })()
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (wei <= 0n) return
+    setState({ kind: 'busy' })
+    try {
+      await topUp(wei)
+      onDone()
+    } catch (error) {
+      const raw = error instanceof Error ? error.message : String(error)
+      setState({ kind: 'error', message: /user (rejected|denied)/i.test(raw) ? 'You cancelled it in your wallet.' : raw.split('\n')[0] })
+    }
+  }
+  return (
+    <form onSubmit={submit} className="mx-auto mb-4 max-w-xl rounded-xl border border-amber-400/30 bg-ib-card p-4 text-sm text-white">
+      <p className="text-white/80">
+        Browser key low on gas: it holds <span className="font-mono tabular-nums">{fmtTrust(have)}</span>, this vote needs{' '}
+        <span className="font-mono tabular-nums">{fmtTrust(need)}</span>. Top it up from your wallet (one popup), then
+        submit again: the key casts the vote with no popup.
+      </p>
+      <div className="mt-3 flex flex-wrap items-end gap-3">
+        <label htmlFor="key-topup-vote" className="flex flex-col gap-1.5 text-sm font-medium text-white">
+          Amount ({CURRENCY_SYMBOL})
+          <input
+            id="key-topup-vote"
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            aria-invalid={wei <= 0n}
+            className="w-32 rounded-xl border border-white/10 bg-ib-black px-3.5 py-2 font-mono text-sm text-white focus:border-ib-brand/50 focus:outline-none focus:ring-2 focus:ring-ib-brand/30"
+          />
+        </label>
+        <button
+          type="submit"
+          disabled={wei <= 0n || state.kind === 'busy'}
+          className="rounded-full bg-ib-brand px-5 py-2 text-sm font-medium text-ib-brand-dark hover:bg-ib-brand/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {state.kind === 'busy' ? 'Confirm in your wallet…' : 'Top up key'}
+        </button>
+      </div>
+      {state.kind === 'error' && (
+        <p role="alert" className="mt-2 text-ib-red">
+          {state.message}
+        </p>
+      )}
+    </form>
+  )
+}
+
+/** The setup, opened by a first vote (ADRs 0034, 0042): closing it sends nothing (ADR 0072). */
+function SetupDialog({ hook, onClose }: { hook: ReturnType<typeof useAccountSetup>; onClose: () => void }) {
+  if (typeof document === 'undefined') return null
+  return createPortal(
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Set up your account to vote"
+        onClick={(e) => e.stopPropagation()}
+        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto"
+      >
+        <div className="mb-2 flex justify-end">
+          <button type="button" onClick={onClose} className="text-sm text-white/60 hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40">
+            Close
+          </button>
+        </div>
+        <VotingAccountSetup hook={hook} budget={null} />
+      </div>
+    </div>,
+    document.body,
   )
 }
