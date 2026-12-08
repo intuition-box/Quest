@@ -43,6 +43,10 @@ export const FRAMEWORK: {
   enforcers: {
     /** A delegation's expiry (ADR 0012). */
     timestamp: Address
+    /** The limits of a voting account's link to its delegation manager (`delegation-manager.ts`). */
+    allowedTargets: Address
+    allowedMethods: Address
+    allowedCalldata: Address
   }
 } = {
   delegationManager: canonical.DelegationManager,
@@ -51,5 +55,8 @@ export const FRAMEWORK: {
   entryPoint: canonical.EntryPoint,
   enforcers: {
     timestamp: canonical.caveatEnforcers.TimestampEnforcer,
+    allowedTargets: canonical.caveatEnforcers.AllowedTargetsEnforcer,
+    allowedMethods: canonical.caveatEnforcers.AllowedMethodsEnforcer,
+    allowedCalldata: canonical.caveatEnforcers.AllowedCalldataEnforcer,
   },
 }

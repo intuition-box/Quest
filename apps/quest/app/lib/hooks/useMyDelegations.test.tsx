@@ -5,13 +5,14 @@ import { entryPoint07Abi } from 'viem/account-abstraction'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { accountUserOpHash } from '@lib/delegation/account-operation'
-import { buildRelay, delegationTerms } from '@lib/delegation/delegations'
+import { managerOf } from '@lib/delegation/delegation-manager'
+import { delegationTerms } from '@lib/delegation/delegations'
 import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
 import { FRAMEWORK } from '@lib/delegation/framework'
-import { decodePublication, encodePublication } from '@lib/delegation/publication'
+import { decodePublication } from '@lib/delegation/publication'
 import type { QuestVoteEnforcerConfig } from '@lib/delegation/quest-vote-enforcer'
-import { buildRevocationUserOp, buildRevokeRelayCall } from '@lib/delegation/revocation'
-import { signDelegation, type SignedDelegation } from '@lib/delegation/signing'
+import { buildRevocationUserOp } from '@lib/delegation/revocation'
+import type { SignedDelegation } from '@lib/delegation/signing'
 import { deriveVotingAccount } from '@lib/delegation/voting-account'
 import { INTUITION } from '@lib/intuition/network'
 
@@ -23,9 +24,9 @@ import {
   OTHER,
   OWNER,
   publishDelegation,
+  publishManagerLink,
   publishRelay,
   resetNet,
-  walletClientFor,
   wrapper,
 } from '../../../tests/delegation-harness'
 import { useMyDelegations } from './useMyDelegations'
@@ -44,10 +45,18 @@ const config: QuestVoteEnforcerConfig = deployment.config
 const QUEST = `0x${'0a'.repeat(32)}` as const
 
 let va: `0x${string}`
+/** OWNER's delegation manager, and the managers of the two delegates. */
+let mgr: `0x${string}`
+let delegateMgr: `0x${string}`
 beforeEach(async () => {
   resetNet(OWNER.address)
   va = (await deriveVotingAccount(CHAIN, OWNER.address)).address
+  mgr = await managerOf(CHAIN, OWNER.address)
+  delegateMgr = await managerOf(CHAIN, DELEGATE.address)
 })
+
+/** OWNER's delegation manager created and linked to its voting account. */
+const managed = () => publishManagerLink(config, OWNER)
 
 /** The voting account set up and funded: approved for deposits, holding a budget. */
 const funded = () => {
@@ -56,17 +65,20 @@ const funded = () => {
   net.balances[va] = parseEther('5')
 }
 
-const opSucceeded = async (delegations: SignedDelegation[]) => {
-  const op = await buildRevocationUserOp(fakeClient, { chainId: CHAIN, votingAccount: va, delegations })
-  const userOpHash = accountUserOpHash(CHAIN, op)
-  net.receiptLogs = [
-    // a receipt log: only address, topics and data are read
-    {
-      address: FRAMEWORK.entryPoint,
-      topics: encodeEventTopics({ abi: entryPoint07Abi, eventName: 'UserOperationEvent', args: { userOpHash, sender: va, paymaster: zeroAddress } }),
-      data: encodeAbiParameters([{ type: 'uint256' }, { type: 'bool' }, { type: 'uint256' }, { type: 'uint256' }], [0n, true, 0n, 0n]),
-    } as unknown as Log,
-  ]
+/** The receipt of each of the manager's revocation operations: one per list of delegations. */
+const opSucceeded = async (...operations: SignedDelegation[][]) => {
+  net.receiptLogs = await Promise.all(
+    operations.map(async (delegations) => {
+      const op = await buildRevocationUserOp(fakeClient, { chainId: CHAIN, votingAccount: mgr, delegations })
+      const userOpHash = accountUserOpHash(CHAIN, op)
+      // a receipt log: only address, topics and data are read
+      return {
+        address: FRAMEWORK.entryPoint,
+        topics: encodeEventTopics({ abi: entryPoint07Abi, eventName: 'UserOperationEvent', args: { userOpHash, sender: mgr, paymaster: zeroAddress } }),
+        data: encodeAbiParameters([{ type: 'uint256' }, { type: 'bool' }, { type: 'uint256' }, { type: 'uint256' }], [0n, true, 0n, 0n]),
+      } as unknown as Log
+    }),
+  )
 }
 
 const loaded = async () => {
@@ -83,18 +95,7 @@ describe('useMyDelegations: the delegations a wallet gives (spec/plan/profile.md
     const revoked = await publishDelegation(config, OWNER, OTHER.address, { cap: parseEther('9') })
     net.disabled.add(revoked.hash.toLowerCase())
     // DELEGATE relays OWNER's voice to OTHER, narrowed to one quest with a lower cap
-    const relay = await signDelegation(
-      walletClientFor(DELEGATE),
-      buildRelay({ config, parent: toDelegate, carrierWallet: DELEGATE.address, nextWallet: OTHER.address, domainId: QUEST, capPerQuest: parseEther('2') }),
-      CHAIN,
-    )
-    net.rows.push({
-      tripleId: `0x${'ff'.repeat(32)}`,
-      createdAt: '2027-01-01T00:00:00.000Z',
-      creator: DELEGATE.address,
-      account: OTHER.address,
-      description: encodePublication({ chainId: CHAIN, delegation: relay }).description,
-    })
+    await publishRelay(config, DELEGATE, toDelegate, OTHER.address, { domainId: QUEST, cap: parseEther('2') })
 
     const { result } = await loaded()
     const data = result.current.data
@@ -132,8 +133,18 @@ describe('useMyDelegations: the delegations a wallet gives (spec/plan/profile.md
     ).rejects.toThrow('The shares add up to 60 %')
   })
 
-  it('signs a new delegation from the voting account and publishes it: pin, atoms, then the triple', async () => {
+  it('refuses to sign before the delegation manager is set up', async () => {
     funded()
+    const { result } = await loaded()
+    await expect(
+      result.current.save({ total: parseEther('1'), rows: [{ delegate: DELEGATE.address, percent: 100, domainId: config.collectionId }] }),
+    ).rejects.toThrow('Create your delegation manager and link your voting account to it before you sign a delegation.')
+    expect(net.sent).toEqual([])
+  })
+
+  it('signs a new delegation from the delegation manager to the delegate’s and publishes it: pin, atoms, then the triple', async () => {
+    funded()
+    const link = await managed()
     net.reads.isTermCreated = () => false
     const { result } = await loaded()
     await act(() =>
@@ -141,8 +152,9 @@ describe('useMyDelegations: the delegations a wallet gives (spec/plan/profile.md
     )
     expect(net.pinned).toHaveLength(1)
     const pinned = net.pinned[0] as { description: string } // the pin mock records the Thing the hook pinned
-    const payload = JSON.parse(pinned.description) as { delegation: { delegator: string; delegate: string } } // encodePublication's JSON
-    expect(payload.delegation).toMatchObject({ delegator: va, delegate: DELEGATE.address })
+    const payload = JSON.parse(pinned.description) as { delegation: Record<string, string>; wallets: Record<string, string> } // encodePublication's JSON
+    expect(payload.delegation).toMatchObject({ delegator: mgr, delegate: delegateMgr, authority: link.hash })
+    expect(payload.wallets).toEqual({ delegator: OWNER.address, delegate: DELEGATE.address })
     expect(net.sent.map((s) => s.to)).toEqual([INTUITION.multivault, INTUITION.multivault])
   })
 
@@ -186,7 +198,12 @@ describe('useMyDelegations: the delegations a wallet gives (spec/plan/profile.md
 const pinnedRelays = () =>
   net.pinned.flatMap((thing) => {
     const publication = decodePublication((thing as { description: string }).description) // the pin mock records the Thing pinned
-    return publication && publication.delegation.authority.toLowerCase() !== ROOT_AUTHORITY.toLowerCase() ? [publication.delegation] : []
+    if (!publication) return []
+    const { delegation, delegatorWallet, delegateWallet } = publication
+    // a delegation stands on the wallet's own manager link; a relay on a voice it carries
+    const own = [ROOT_AUTHORITY, net.links[OWNER.address]?.hash].some((h) => h?.toLowerCase() === delegation.authority.toLowerCase())
+    // named by wallets: the accounts are each wallet's delegation manager
+    return own ? [] : [{ ...delegation, delegator: delegatorWallet, delegate: delegateWallet }]
   })
 
 describe('useMyDelegations: passing on the voices the wallet carries (ADR 0017)', () => {
@@ -200,8 +217,9 @@ describe('useMyDelegations: passing on the voices the wallet carries (ADR 0017)'
     expect(data.voices.map((v) => [v.hash, v.owner])).toEqual([[carried.hash, OTHER.address]])
   })
 
-  it('saving signs one relay per delegate and carried voice, from the wallet, at carried cap × share, each published', async () => {
+  it('saving signs one relay per delegate and carried voice, from the manager, at carried cap × share, each published', async () => {
     funded()
+    await managed()
     const carried = await publishDelegation(config, OTHER, OWNER.address, { cap: parseEther('10'), domainId: QUEST })
     const THIRD = getAddress('0x3333333333333333333333333333333333333333')
     const { result } = await loaded()
@@ -221,13 +239,13 @@ describe('useMyDelegations: passing on the voices the wallet carries (ADR 0017)'
     ])
   })
 
-  it('a changed split revokes the changed relay from the wallet, then signs the new one', async () => {
+  it('a changed split revokes the changed relay from the manager, then signs the new one', async () => {
     funded()
     const carried = await publishDelegation(config, OTHER, OWNER.address, { cap: parseEther('10') })
     const given = await publishDelegation(config, OWNER, DELEGATE.address, { cap: parseEther('1') })
     const old = await publishRelay(config, OWNER, carried, DELEGATE.address, { cap: parseEther('10') })
     const THIRD = getAddress('0x3333333333333333333333333333333333333333')
-    await opSucceeded([given])
+    await opSucceeded([given], [old])
     const { result } = await loaded()
     await act(() =>
       result.current.save({
@@ -238,9 +256,8 @@ describe('useMyDelegations: passing on the voices the wallet carries (ADR 0017)'
         ],
       }),
     )
-    // the account's revocation (handleOps), then the relay's disableDelegation from the wallet
-    expect(net.sent[0].to).toBe(FRAMEWORK.entryPoint)
-    expect(net.sent[1]).toMatchObject({ to: FRAMEWORK.delegationManager, data: buildRevokeRelayCall({ carrierWallet: OWNER.address, relay: old }).data })
+    // two operations of the manager (handleOps): the delegation's revocation, then the relay's
+    expect(net.sent.slice(0, 2).map((s) => s.to)).toEqual([FRAMEWORK.entryPoint, FRAMEWORK.entryPoint])
     expect(pinnedRelays().map((r) => [r.delegate, delegationTerms(r, config)?.capPerQuest])).toEqual([
       [DELEGATE.address, parseEther('5')],
       [THIRD, parseEther('5')],

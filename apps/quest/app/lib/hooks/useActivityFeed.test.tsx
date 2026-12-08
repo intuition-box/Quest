@@ -2,7 +2,9 @@ import { renderHook, waitFor } from '@testing-library/react'
 import type { Hex } from 'viem'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { net, resetNet, wrapper } from '../../../tests/delegation-harness'
+import { managerOf } from '@lib/delegation/delegation-manager'
+
+import { CHAIN, net, resetNet, wrapper } from '../../../tests/delegation-harness'
 import { useActivityFeed } from './useActivityFeed'
 
 vi.mock('wagmi', async () => (await import('../../../tests/delegation-harness')).wagmiMock)
@@ -84,8 +86,10 @@ describe('useActivityFeed: a delegate’s History lists the votes it cast for ot
     await waitFor(() => expect(opened).toHaveLength(2))
     // the History's "Cast for others" chip reads them too (ADR 0024)
     expect(result.current.redeemedTxs).toEqual([REDEEMED])
-    expect(net.logQueries).toHaveLength(1)
-    expect(net.logQueries[0]).toMatchObject({ args: { redeemer: CHECKSUMMED }, fromBlock: DEPLOY_BLOCK })
+    // redeemed by the wallet's delegation manager, or by the wallet itself before managers
+    expect(net.logQueries).toHaveLength(2)
+    expect(net.logQueries.map((q) => q.args?.redeemer)).toEqual([await managerOf(CHAIN, CHECKSUMMED), CHECKSUMMED])
+    expect(net.logQueries.every((q) => q.fromBlock === DEPLOY_BLOCK)).toBe(true)
     expect(signalSubs()).toHaveLength(1)
     expect(signalSubs()[0].where).toMatchObject({
       _or: [

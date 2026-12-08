@@ -17,7 +17,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { findCycle } from './cycles'
 import { FRAMEWORK } from './framework'
 import type { GraphqlRequest } from '../quest/schedule'
-import { buildDelegation, buildRelay } from './delegations'
+import { buildManagerDelegation, buildManagerLink, deriveDelegationManager } from './delegation-manager'
+import { buildRelay } from './delegations'
 import { encodePublication } from './publication'
 import { delegationEdges, findCarried, listPublishedBy } from './published-delegations'
 import type { QuestVoteEnforcerConfig } from './quest-vote-enforcer'
@@ -63,22 +64,31 @@ type Row = {
 }
 
 let rowCount = 0
+/** The wallets behind each fixture delegation's accounts: [delegator's, delegate's]. */
+const WALLETS = new WeakMap<SignedDelegation, [Address, Address]>()
+const walletsOf = (delegation: SignedDelegation) => {
+  const wallets = WALLETS.get(delegation)
+  if (!wallets) throw new Error('fixture delegation without wallets')
+  return wallets
+}
+
 const row = (
   delegation: SignedDelegation,
   {
     creator,
     at,
-    account = delegation.delegate,
+    account = walletsOf(delegation)[1],
     chainId = CHAIN,
     holders = [],
-  }: { creator: Address; at: string; account?: Address; chainId?: number; holders?: Address[] },
+    delegatorWallet = walletsOf(delegation)[0],
+  }: { creator: Address; at: string; account?: Address; chainId?: number; holders?: Address[]; delegatorWallet?: Address },
 ): Row => ({
   holders,
   tripleId: `0x${(++rowCount).toString(16).padStart(64, '0')}`,
   createdAt: at,
   creator,
   account,
-  description: encodePublication({ chainId, delegation }).description,
+  description: encodePublication({ chainId, delegation, delegatorWallet, delegateWallet: walletsOf(delegation)[1] }).description,
 })
 
 /** The documents' only filters: predicate, object, creator, a description pattern, and `_or` of them. */
@@ -163,6 +173,10 @@ const chainReads = ({ owners, disabled = [] }: { owners: Record<Address, Address
 }
 
 let owners: Record<Address, Address>
+let M_A: Address
+/** A's and C's voting accounts linked to their delegation managers. */
+let linkA: SignedDelegation
+let linkC: SignedDelegation
 let aToB: SignedDelegation
 let aToD: SignedDelegation
 let aToC: SignedDelegation
@@ -172,37 +186,45 @@ let cToD: SignedDelegation
 beforeAll(async () => {
   const vaA = (await deriveVotingAccount(CHAIN, A.address)).address
   const vaC = (await deriveVotingAccount(CHAIN, C.address)).address
-  owners = { [vaA]: A.address, [vaC]: C.address }
-  const voice = (owner: typeof A, va: Address, to: Address) =>
-    signDelegation(
-      walletOf(owner),
-      buildDelegation({
-        config: CONFIG,
-        ownerVotingAccount: va,
-        ownerWallet: owner.address,
-        delegateWallet: to,
-        domainId: CONFIG.collectionId,
-        capPerQuest: 10n ** 18n,
-      }),
-      CHAIN,
+  const [mA, mB, mC, mD] = await Promise.all([A, B, C, D].map((w) => deriveDelegationManager(CHAIN, w.address)))
+  M_A = mA.address
+  // D's manager is not deployed: a delegation can name it all the same
+  owners = { [vaA]: A.address, [vaC]: C.address, [mA.address]: A.address, [mB.address]: B.address, [mC.address]: C.address }
+  const named = (d: SignedDelegation, from: typeof A, to: typeof A) => {
+    WALLETS.set(d, [from.address, to.address])
+    return d
+  }
+  linkA = named(await signDelegation(walletOf(A), buildManagerLink({ multivault: CONFIG.multivault, votingAccount: vaA, manager: mA }), CHAIN), A, A)
+  linkC = named(await signDelegation(walletOf(C), buildManagerLink({ multivault: CONFIG.multivault, votingAccount: vaC, manager: mC }), CHAIN), C, C)
+  const voice = async (owner: typeof A, link: SignedDelegation, to: typeof A, toManager: Address) =>
+    named(
+      await signDelegation(
+        walletOf(owner),
+        buildManagerDelegation({ config: CONFIG, link, ownerWallet: owner.address, delegateManager: toManager, domainId: CONFIG.collectionId, capPerQuest: 10n ** 18n }),
+        CHAIN,
+      ),
+      owner,
+      to,
     )
-  aToB = await voice(A, vaA, B.address)
-  aToD = await voice(A, vaA, D.address)
-  aToC = await voice(A, vaA, C.address)
-  cToD = await voice(C, vaC, D.address)
-  bToC = await signDelegation(
-    walletOf(B),
-    buildRelay({ config: CONFIG, parent: aToB, carrierWallet: B.address, nextWallet: C.address }),
-    CHAIN,
+  aToB = await voice(A, linkA, B, mB.address)
+  aToD = await voice(A, linkA, D, mD.address)
+  aToC = await voice(A, linkA, C, mC.address)
+  cToD = await voice(C, linkC, D, mD.address)
+  bToC = named(
+    await signDelegation(walletOf(B), buildRelay({ config: CONFIG, parent: aToB, carrierWallet: mB.address, nextWallet: mC.address }), CHAIN),
+    B,
+    C,
   )
 })
 
+const T0 = '2026-12-05T09:00:00+00:00'
 const T1 = '2026-12-05T10:00:00+00:00'
 const T2 = '2026-12-05T11:00:00+00:00'
 const T3 = '2026-12-05T12:00:00+00:00'
 
+/** A's link to its manager is published in every case: no voice of A's stands without it. */
 const ctx = (rows: Row[], disabled: Hex[] = [], publisher: Address | null = null) => ({
-  gql: indexer(rows),
+  gql: indexer([...rows, row(linkA, { creator: A.address, at: T0 })]),
   client: chainReads({ owners, disabled }),
   config: CONFIG,
   predicateId: PREDICATE,
@@ -216,15 +238,19 @@ describe('findCarried', () => {
   it('finds a delegation given to the wallet, verified, with its owner and chain', async () => {
     const r = row(aToC, { creator: A.address, at: T1 })
     expect(await findCarried(ctx([r]), C.address)).toEqual([
-      { usable: true, tripleId: r.tripleId, publishedAt: T1, delegate: C.address, owner: A.address, chain: [aToC] },
+      { usable: true, tripleId: r.tripleId, publishedAt: T1, delegate: C.address, owner: A.address, chain: [aToC, linkA], link: false, wallets: [A.address, C.address] },
     ])
+  })
+
+  it('finds the wallet’s own link to its delegation manager, which carries no voice', async () => {
+    expect(await findCarried(ctx([]), A.address)).toMatchObject([{ usable: true, delegate: A.address, owner: A.address, chain: [linkA], link: true, wallets: [A.address] }])
   })
 
   it('rebuilds a relayed voice’s chain from its parent’s publication', async () => {
     const parent = row(aToB, { creator: A.address, at: T1 })
     const relay = row(bToC, { creator: B.address, at: T2 })
     expect(await findCarried(ctx([parent, relay]), C.address)).toEqual([
-      { usable: true, tripleId: relay.tripleId, publishedAt: T2, delegate: C.address, owner: A.address, chain: [bToC, aToB] },
+      { usable: true, tripleId: relay.tripleId, publishedAt: T2, delegate: C.address, owner: A.address, chain: [bToC, aToB, linkA], link: false, wallets: [A.address, B.address, C.address] },
     ])
   })
 
@@ -236,6 +262,8 @@ describe('findCarried', () => {
       row(aToB, { creator: A.address, at: T1, account: C.address }),
       row(aToC, { creator: B.address, at: T1 }),
       row(bToC, { creator: B.address, at: T1 }),
+      // D claims A's delegation as its own: A's manager is not D's
+      row(aToC, { creator: D.address, at: T1, delegatorWallet: D.address }),
     ]
     const faults = (await findCarried(ctx(rows), C.address)).map((v) => (v.usable ? null : v.fault))
     expect(faults).toEqual([
@@ -245,6 +273,7 @@ describe('findCarried', () => {
       { kind: 'delegate-mismatch', delegate: B.address },
       { kind: 'not-published-by-signer', publisher: B.address, signer: A.address },
       { kind: 'parent-missing' },
+      { kind: 'delegator-mismatch', delegator: M_A },
     ])
   })
 
@@ -269,6 +298,7 @@ describe('listPublishedBy', () => {
     expect(await listPublishedBy(ctx([first, second, relay]), A.address)).toMatchObject([
       { usable: true, tripleId: second.tripleId, delegate: D.address, owner: A.address },
       { usable: true, tripleId: first.tripleId, delegate: B.address, owner: A.address },
+      { usable: true, link: true },
     ])
   })
 })
@@ -295,7 +325,7 @@ describe('the Quest publisher (ADR 0027)', () => {
   it('counts what it published like the signer’s own, while it holds a position', async () => {
     const r = row(aToC, { creator: PUBLISHER, at: T1, holders: [PUBLISHER] })
     expect(await findCarried(ctx([r], [], PUBLISHER), C.address)).toEqual([
-      { usable: true, tripleId: r.tripleId, publishedAt: T1, delegate: C.address, owner: A.address, chain: [aToC] },
+      { usable: true, tripleId: r.tripleId, publishedAt: T1, delegate: C.address, owner: A.address, chain: [aToC, linkA], link: false, wallets: [A.address, C.address] },
     ])
   })
 
@@ -316,7 +346,7 @@ describe('the Quest publisher (ADR 0027)', () => {
     const parent = row(aToB, { creator: PUBLISHER, at: T1, holders: [PUBLISHER] })
     const relay = row(bToC, { creator: PUBLISHER, at: T2, holders: [PUBLISHER] })
     expect(await findCarried(ctx([parent, relay], [], PUBLISHER), C.address)).toEqual([
-      { usable: true, tripleId: relay.tripleId, publishedAt: T2, delegate: C.address, owner: A.address, chain: [bToC, aToB] },
+      { usable: true, tripleId: relay.tripleId, publishedAt: T2, delegate: C.address, owner: A.address, chain: [bToC, aToB, linkA], link: false, wallets: [A.address, B.address, C.address] },
     ])
   })
 
@@ -325,7 +355,7 @@ describe('the Quest publisher (ADR 0027)', () => {
     const own = row(aToD, { creator: A.address, at: T2 })
     const theirs = row(cToD, { creator: PUBLISHER, at: T3, holders: [PUBLISHER] })
     const listed = await listPublishedBy(ctx([mine, own, theirs], [], PUBLISHER), A.address)
-    expect(listed.map((p) => p.tripleId)).toEqual([own.tripleId, mine.tripleId])
+    expect(listed.filter((p) => !(p.usable && p.link)).map((p) => p.tripleId)).toEqual([own.tripleId, mine.tripleId])
     expect(listed.every((p) => p.usable)).toBe(true)
     // the relay B signed, which names A's wallet in its terms, is B's
     const relay = row(bToC, { creator: PUBLISHER, at: T3, holders: [PUBLISHER] })

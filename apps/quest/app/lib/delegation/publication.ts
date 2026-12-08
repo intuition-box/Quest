@@ -36,22 +36,35 @@ export type PinnableDelegation = { name: string; description: string; image: str
 /** Pins a Thing and returns its `ipfs://` URI; the hooks pass the app's pin route. */
 export type PinThing = (thing: PinnableDelegation) => Promise<string>
 
-/** A published delegation and the chain it was signed for. */
-export type Publication = { chainId: number; delegation: SignedDelegation }
+/**
+ * A published delegation and the chain it was signed for. A delegation names
+ * accounts, not wallets (`delegation-manager.ts`): the publication says whose
+ * they are, and readers check it by deriving the accounts again.
+ */
+export type Publication = {
+  chainId: number
+  delegation: SignedDelegation
+  /** The wallet that owns the delegator: its voting account for a manager link, its delegation manager otherwise. */
+  delegatorWallet: Address
+  /** The wallet whose delegation manager is the delegate; the claim points at its account atom. */
+  delegateWallet: Address
+}
 
 const PAYLOAD_TYPE = 'quest-delegation'
-const PAYLOAD_VERSION = 1
+/** 2: delegations name delegation manager accounts, and the payload the wallets behind them. */
+const PAYLOAD_VERSION = 2
 
-const isRelay = (delegation: Delegation) => delegation.authority.toLowerCase() !== ROOT_AUTHORITY.toLowerCase()
+const isRoot = (delegation: Delegation) => delegation.authority.toLowerCase() === ROOT_AUTHORITY.toLowerCase()
 
 /** The Thing the app pins for a signed delegation; `args` and the hash stay out (ADR 0014). */
-export function encodePublication({ chainId, delegation }: Publication): PinnableDelegation {
+export function encodePublication({ chainId, delegation, delegatorWallet, delegateWallet }: Publication): PinnableDelegation {
   if (delegation.signature === '0x') throw new Error('Only a signed delegation is published')
   const hash = getDelegationHashOffchain(delegation)
   const payload = {
     type: PAYLOAD_TYPE,
     version: PAYLOAD_VERSION,
     chainId,
+    wallets: { delegator: getAddress(delegatorWallet), delegate: getAddress(delegateWallet) },
     delegation: {
       delegate: delegation.delegate,
       delegator: delegation.delegator,
@@ -62,7 +75,7 @@ export function encodePublication({ chainId, delegation }: Publication): Pinnabl
     },
   }
   return {
-    name: `Quest ${isRelay(delegation) ? 'relay' : 'delegation'} ${hash}`,
+    name: `Quest ${isRoot(delegation) ? 'delegation manager link' : 'delegation'} ${hash}`,
     description: JSON.stringify(payload),
     image: '',
     url: '',
@@ -81,6 +94,7 @@ const payloadSchema = z.object({
   type: z.literal(PAYLOAD_TYPE),
   version: z.literal(PAYLOAD_VERSION),
   chainId: z.number().int().positive(),
+  wallets: z.object({ delegator: address, delegate: address }),
   delegation: z.object({
     delegate: address,
     delegator: address,
@@ -102,7 +116,7 @@ export function decodePublication(description: string | null | undefined): Publi
   }
   const parsed = payloadSchema.safeParse(json)
   if (!parsed.success) return null
-  const { chainId, delegation: raw } = parsed.data
+  const { chainId, wallets, delegation: raw } = parsed.data
   // every hex field was checked by the schema above
   const delegation: Delegation = {
     delegate: raw.delegate,
@@ -112,7 +126,12 @@ export function decodePublication(description: string | null | undefined): Publi
     salt: raw.salt as Hex,
     signature: raw.signature as Hex,
   }
-  return { chainId, delegation: { ...delegation, hash: getDelegationHashOffchain(delegation) } }
+  return {
+    chainId,
+    delegation: { ...delegation, hash: getDelegationHashOffchain(delegation) },
+    delegatorWallet: wallets.delegator,
+    delegateWallet: wallets.delegate,
+  }
 }
 
 export type DelegatesTo = { kind: 'found'; predicateId: Hex } | { kind: 'predicate-missing'; label: string }
@@ -181,7 +200,8 @@ export async function preparePublication({
   if (!uri.startsWith('ipfs://')) return { kind: 'pin-failed', reason: 'The pin returned no ipfs:// URI' }
 
   const vault = { address: multivault, abi: multivaultV2Abi } as const
-  const atomDatas = [stringToHex(uri), stringToHex(getAddress(publication.delegation.delegate))]
+  // the claim points at the delegate's wallet, where people look, not at its manager account
+  const atomDatas = [stringToHex(uri), stringToHex(getAddress(publication.delegateWallet))]
   const [atomCost, tripleCost, ...atomIds] = await Promise.all([
     client.readContract({ ...vault, functionName: 'getAtomCost' }),
     client.readContract({ ...vault, functionName: 'getTripleCost' }),

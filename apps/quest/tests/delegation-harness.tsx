@@ -5,19 +5,25 @@ import {
   concat,
   createWalletClient,
   custom,
+  decodeFunctionData,
+  encodeAbiParameters,
+  encodeEventTopics,
   getAddress,
   isAddressEqual,
   keccak256,
   recoverAddress,
   stringToHex,
+  zeroAddress,
   type Address,
   type Hex,
   type Log,
   type PublicClient,
 } from 'viem'
+import { entryPoint07Abi } from 'viem/account-abstraction'
 import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts'
 
-import { buildDelegation, buildRelay } from '@lib/delegation/delegations'
+import { buildManagerDelegation, buildManagerLink, deriveDelegationManager, managerOf } from '@lib/delegation/delegation-manager'
+import { buildRelay } from '@lib/delegation/delegations'
 import { FRAMEWORK } from '@lib/delegation/framework'
 import { encodePublication } from '@lib/delegation/publication'
 import type { QuestVoteEnforcerConfig } from '@lib/delegation/quest-vote-enforcer'
@@ -48,7 +54,9 @@ type ReadArgs = { address: Address; functionName: string; args?: readonly unknow
 export const net = {
   wallet: undefined as Address | undefined,
   signer: OWNER as PrivateKeyAccount,
-  /** Voting account → its owner, for ERC-1271 and `getCode`. */
+  /** Wallet → its published link to its delegation manager (`publishManagerLink`). */
+  links: {} as Record<Address, SignedDelegation>,
+  /** Voting account or delegation manager → its owner, for ERC-1271 and `getCode`. */
   owners: {} as Record<Address, Address>,
   balances: {} as Record<Address, bigint>,
   disabled: new Set<string>(),
@@ -75,6 +83,8 @@ export const net = {
   /** Block timestamps for the snapshot search: block n is mined at `blockTime(n)`; the latest block. */
   blockTime: undefined as ((block: bigint) => bigint) | undefined,
   latest: 1000n,
+  /** Every operation of the last `handleOps` sent succeeds: its receipt carries their `UserOperationEvent`. */
+  opsSucceed: false,
   /** A revert the preflight `eth_call` reports, if any. */
   callError: null as Error | null,
   sent: [] as Sent[],
@@ -87,6 +97,7 @@ export function resetNet(wallet: Address | undefined) {
     wallet,
     signer: OWNER,
     owners: {},
+    links: {},
     balances: {},
     disabled: new Set<string>(),
     rows: [],
@@ -106,6 +117,7 @@ export function resetNet(wallet: Address | undefined) {
     multicalls: [],
     blockTime: undefined,
     latest: 1000n,
+    opsSucceed: false,
     callError: null,
     sent: [],
     pinned: [],
@@ -118,6 +130,29 @@ export const tripleOf = (s: Hex, p: Hex, o: Hex) => keccak256(concat([s, p, o]))
 
 const ownerOf = (account: Address) =>
   Object.entries(net.owners).find(([va]) => isAddressEqual(va as Address, account))?.[1] // keys are addresses
+
+/** The EntryPoint's success event for each operation of the last `handleOps` the wallet sent (v0.7 hash of the packed operation). */
+function lastOpsEvents(): Log[] {
+  const last = net.sent[net.sent.length - 1]
+  if (!last?.data || !isAddressEqual(last.to, FRAMEWORK.entryPoint)) return []
+  const { args } = decodeFunctionData({ abi: entryPoint07Abi, data: last.data })
+  const ops = args[0] as ReadonlyArray<{ sender: Address; nonce: bigint; initCode: Hex; callData: Hex; accountGasLimits: Hex; preVerificationGas: bigint; gasFees: Hex; paymasterAndData: Hex }> // handleOps(ops, beneficiary)
+  return ops.map((op) => {
+    const packed = keccak256(
+      encodeAbiParameters(
+        [{ type: 'address' }, { type: 'uint256' }, { type: 'bytes32' }, { type: 'bytes32' }, { type: 'bytes32' }, { type: 'uint256' }, { type: 'bytes32' }, { type: 'bytes32' }],
+        [op.sender, op.nonce, keccak256(op.initCode), keccak256(op.callData), op.accountGasLimits, op.preVerificationGas, op.gasFees, keccak256(op.paymasterAndData)],
+      ),
+    )
+    const userOpHash = keccak256(encodeAbiParameters([{ type: 'bytes32' }, { type: 'address' }, { type: 'uint256' }], [packed, FRAMEWORK.entryPoint, BigInt(CHAIN)]))
+    // a receipt log: only address, topics and data are read
+    return {
+      address: FRAMEWORK.entryPoint,
+      topics: encodeEventTopics({ abi: entryPoint07Abi, eventName: 'UserOperationEvent', args: { userOpHash, sender: op.sender, paymaster: zeroAddress } }),
+      data: encodeAbiParameters([{ type: 'uint256' }, { type: 'bool' }, { type: 'uint256' }, { type: 'uint256' }], [0n, true, 0n, 0n]),
+    } as unknown as Log
+  })
+}
 
 /** The chain: answers the reads the delegation services make, by function name. */
 export const fakeClient = {
@@ -149,7 +184,7 @@ export const fakeClient = {
     if (net.callError) throw net.callError
     return { data: '0x' }
   },
-  waitForTransactionReceipt: async () => ({ status: 'success', logs: net.receiptLogs }),
+  waitForTransactionReceipt: async () => ({ status: 'success', logs: net.opsSucceed ? [...net.receiptLogs, ...lastOpsEvents()] : net.receiptLogs }),
   readContract: async (r: ReadArgs) => {
     const args = r.args ?? []
     if (net.reads[r.functionName]) return net.reads[r.functionName](r)
@@ -266,31 +301,62 @@ export const wrapper = () => wrapperFor(newQueryClient())
 
 let rowCount = 0
 
-/** A delegation from `owner`'s voting account to `delegate`, signed and published as the app does. */
+const pushRow = (creator: Address, account: Address, delegation: SignedDelegation) =>
+  net.rows.push({
+    tripleId: `0x${(++rowCount).toString(16).padStart(64, '0')}`,
+    createdAt: new Date(1_800_000_000_000 + rowCount).toISOString(),
+    creator,
+    account,
+    description: encodePublication({ chainId: CHAIN, delegation, delegatorWallet: creator, delegateWallet: account }).description,
+  })
+
+/**
+ * `owner`'s delegation manager set up as the app does: deployed, and the
+ * voting account's link to it signed by the wallet and published. Once per
+ * test: a second call returns the same link.
+ */
+export async function publishManagerLink(config: QuestVoteEnforcerConfig, owner: PrivateKeyAccount): Promise<SignedDelegation> {
+  const known = net.links[owner.address]
+  if (known) return known
+  const [va, manager] = await Promise.all([deriveVotingAccount(CHAIN, owner.address), deriveDelegationManager(CHAIN, owner.address)])
+  net.owners[va.address] = owner.address
+  net.owners[manager.address] = owner.address
+  const link = await signDelegation(
+    walletClientFor(owner),
+    buildManagerLink({ multivault: config.multivault, votingAccount: va.address, manager }),
+    CHAIN,
+  )
+  net.links[owner.address] = link
+  pushRow(owner.address, owner.address, link)
+  return link
+}
+
+/** A delegation from `owner`'s delegation manager to `delegate`'s (a wallet), signed and published as the app does. */
 export async function publishDelegation(
   config: QuestVoteEnforcerConfig,
   owner: PrivateKeyAccount,
   delegate: Address,
   { cap = 10n ** 18n, domainId = config.collectionId, expiresAt }: { cap?: bigint; domainId?: Hex; expiresAt?: bigint } = {},
 ): Promise<SignedDelegation> {
-  const va = (await deriveVotingAccount(CHAIN, owner.address)).address
-  net.owners[va] = owner.address
+  const link = await publishManagerLink(config, owner)
   const delegation = await signDelegation(
     walletClientFor(owner),
-    buildDelegation({ config, ownerVotingAccount: va, ownerWallet: owner.address, delegateWallet: delegate, domainId, capPerQuest: cap, expiresAt }),
+    buildManagerDelegation({
+      config,
+      link,
+      ownerWallet: owner.address,
+      delegateManager: await managerOf(CHAIN, delegate),
+      domainId,
+      capPerQuest: cap,
+      expiresAt,
+    }),
     CHAIN,
   )
-  net.rows.push({
-    tripleId: `0x${(++rowCount).toString(16).padStart(64, '0')}`,
-    createdAt: new Date(1_800_000_000_000 + rowCount).toISOString(),
-    creator: owner.address,
-    account: delegate,
-    description: encodePublication({ chainId: CHAIN, delegation }).description,
-  })
+  pushRow(owner.address, delegate, delegation)
   return delegation
 }
 
-/** A relay of `parent` from `carrier`'s wallet to `next`, signed and published by the carrier as the app does. */
+/** A relay of `parent` from `carrier`'s delegation manager to `next`'s (a wallet), signed and published by the carrier as the app does. */
 export async function publishRelay(
   config: QuestVoteEnforcerConfig,
   carrier: PrivateKeyAccount,
@@ -298,17 +364,14 @@ export async function publishRelay(
   next: Address,
   { cap, domainId }: { cap?: bigint; domainId?: Hex } = {},
 ): Promise<SignedDelegation> {
+  const [mine, theirs] = await Promise.all([managerOf(CHAIN, carrier.address), managerOf(CHAIN, next)])
+  // the carrier signs as its manager's owner: the manager has code
+  net.owners[mine] = carrier.address
   const relay = await signDelegation(
     walletClientFor(carrier),
-    buildRelay({ config, parent, carrierWallet: carrier.address, nextWallet: next, capPerQuest: cap, domainId }),
+    buildRelay({ config, parent, carrierWallet: mine, nextWallet: theirs, capPerQuest: cap, domainId }),
     CHAIN,
   )
-  net.rows.push({
-    tripleId: `0x${(++rowCount).toString(16).padStart(64, '0')}`,
-    createdAt: new Date(1_800_000_000_000 + rowCount).toISOString(),
-    creator: carrier.address,
-    account: next,
-    description: encodePublication({ chainId: CHAIN, delegation: relay }).description,
-  })
+  pushRow(carrier.address, next, relay)
   return relay
 }

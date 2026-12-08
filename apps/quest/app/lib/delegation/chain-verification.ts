@@ -12,6 +12,7 @@ import {
   type PublicClient,
 } from 'viem'
 
+import { isManagerLink, managerOf } from './delegation-manager'
 import { FRAMEWORK } from './framework'
 import { decodeQuestVoteTerms, type QuestVoteEnforcerConfig } from './quest-vote-enforcer'
 import { delegationTypedData } from './signing'
@@ -33,10 +34,13 @@ export type ChainFault =
   | { kind: 'broken-authority'; index: number }
   | { kind: 'broken-link'; index: number }
   | { kind: 'not-rooted' }
+  /** The chain's root is not the owner's voting account handing its voice to the owner's delegation manager. */
+  | { kind: 'no-manager-link' }
+  | { kind: 'root-not-manager'; delegate: Address; expected: Address }
   | { kind: 'caveats'; index: number }
   /** A link names another owner's wallet than the root's. */
   | { kind: 'mixed-owners'; index: number }
-  /** A chain rooted in a delegation from the owner's account to the owner's own wallet: not a delegation (ADR 0012). */
+  /** A chain that hands the owner's voice back to the owner's own manager: not a delegation (ADR 0012). */
   | { kind: 'self-delegation' }
   | { kind: 'root-not-voting-account'; delegator: Address; expected: Address }
   | { kind: 'bad-signature'; index: number }
@@ -72,8 +76,9 @@ function linkOwner(link: Delegation, config: QuestVoteEnforcerConfig): Address |
 /**
  * The chain's shape, from the delegations alone: the leaf names the redeemer,
  * each link stands on its parent (authority, delegator = parent's delegate),
- * the root on `ROOT_AUTHORITY`, and every link carries the Quest caveat set
- * naming one owner.
+ * the root on `ROOT_AUTHORITY`. The root is the owner's link to its delegation
+ * manager, with the caveats the app signs for it (`delegation-manager.ts`);
+ * every link above it carries the Quest caveat set naming that one owner.
  */
 export function checkChainShape(
   chain: Delegation[],
@@ -91,13 +96,17 @@ export function checkChainShape(
   const root = chain[chain.length - 1]
   if (root.authority.toLowerCase() !== ROOT_AUTHORITY.toLowerCase()) return fail({ kind: 'not-rooted' })
 
-  const owners = chain.map((link) => linkOwner(link, config))
+  // a voice is at least two links: the owner's link to its manager, then a delegation
+  if (chain.length < 2) return fail({ kind: 'no-manager-link' })
+  const voice = chain.slice(0, -1)
+  const owners = voice.map((link) => linkOwner(link, config))
   const badIndex = owners.findIndex((owner) => owner === null)
   if (badIndex >= 0) return fail({ kind: 'caveats', index: badIndex })
   const owner = owners[owners.length - 1] as Address // every entry is non-null past the check above
   const mixed = owners.findIndex((o) => !o || !isAddressEqual(o, owner))
   if (mixed >= 0) return fail({ kind: 'mixed-owners', index: mixed })
-  if (isAddressEqual(root.delegate, owner)) return fail({ kind: 'self-delegation' })
+  if (!isManagerLink(root, config.multivault, owner)) return fail({ kind: 'no-manager-link' })
+  if (voice.some((link) => isAddressEqual(link.delegate, root.delegate))) return fail({ kind: 'self-delegation' })
   return { ok: true, owner, hashes }
 }
 
@@ -134,9 +143,10 @@ async function checkSignature(
 }
 
 /**
- * The full check of a chain before redeeming it: shape, the root is the
- * owner's voting account (derived from the wallet its terms name), every
- * signature, and no link disabled on the DelegationManager.
+ * The full check of a chain before redeeming it: shape, the root's accounts
+ * are the owner's voting account and delegation manager (derived from the
+ * wallet the terms name), every signature, and no link disabled on the
+ * DelegationManager.
  */
 export async function verifyChain(
   client: Pick<PublicClient, 'getCode' | 'readContract'>,
@@ -147,8 +157,42 @@ export async function verifyChain(
   if (!shape.ok) return shape
 
   const root = chain[chain.length - 1]
-  const expected = (await deriveVotingAccount(config.chainId, shape.owner)).address
-  if (!isAddressEqual(root.delegator, expected)) return fail({ kind: 'root-not-voting-account', delegator: root.delegator, expected })
+  const rooted = await checkRoot(root, shape.owner, config)
+  if (rooted) return fail(rooted)
+  return checkLive(client, chain, shape, config)
+}
+
+/** The root's two accounts are the owner's: its voting account hands the voice to its delegation manager. */
+async function checkRoot(root: Delegation, owner: Address, config: QuestVoteEnforcerConfig): Promise<ChainFault | null> {
+  const [account, manager] = await Promise.all([deriveVotingAccount(config.chainId, owner), managerOf(config.chainId, owner)])
+  if (!isAddressEqual(root.delegator, account.address)) return { kind: 'root-not-voting-account', delegator: root.delegator, expected: account.address }
+  if (!isAddressEqual(root.delegate, manager)) return { kind: 'root-not-manager', delegate: root.delegate, expected: manager }
+  return null
+}
+
+/**
+ * The check of a wallet's link to its delegation manager on its own: what the
+ * app and the Quest publisher verify before sharing it. It carries no voice
+ * until a delegation stands on it.
+ */
+export async function verifyManagerLink(
+  client: Pick<PublicClient, 'getCode' | 'readContract'>,
+  link: Delegation,
+  { wallet, config }: { wallet: Address; config: QuestVoteEnforcerConfig },
+): Promise<ChainCheck> {
+  if (!isManagerLink(link, config.multivault, wallet)) return fail({ kind: 'no-manager-link' })
+  const rooted = await checkRoot(link, wallet, config)
+  if (rooted) return fail(rooted)
+  return checkLive(client, [link], { ok: true, owner: getAddress(wallet), hashes: [delegationHash(link)] }, config)
+}
+
+/** Every signature holds and no link is disabled on the DelegationManager. */
+async function checkLive(
+  client: Pick<PublicClient, 'getCode' | 'readContract'>,
+  chain: Delegation[],
+  shape: ChainCheck & { ok: true },
+  config: QuestVoteEnforcerConfig,
+): Promise<ChainCheck> {
 
   // signatures and revocations read together: one round trip for the whole chain
   const [signatures, disabled] = await Promise.all([

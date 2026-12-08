@@ -33,7 +33,7 @@ describe('saveSteps', () => {
     expect(steps.map((s) => s.id)).toEqual(['revoke', 'sign:0', 'sign:1', 'revoke-relay:0', 'relay:0'])
     expect(steps[0]).toMatchObject({ kind: 'revoke', revoked: [{ delegate: zet, domainId: every, cap: 2n }], signatures: 1, transactions: 1 })
     expect(steps[2]).toMatchObject({ kind: 'sign', delegate: saulo, domainId: quest5, cap: 1n, signatures: 1, transactions: 2 })
-    expect(steps[3]).toMatchObject({ kind: 'revoke-relay', owner: max, delegate: zet, signatures: 0, transactions: 1 })
+    expect(steps[3]).toMatchObject({ kind: 'revoke-relay', owner: max, delegate: zet, signatures: 1, transactions: 1 })
     expect(steps[4]).toMatchObject({ kind: 'relay', owner: max, delegate: saulo, signatures: 1, transactions: 2 })
   })
 
@@ -51,12 +51,12 @@ describe('saveSteps', () => {
     expect(steps.map((s) => [s.id, s.signatures, s.transactions])).toEqual([
       ['revoke', 1, 1],
       ['sign:0', 1, 0],
-      ['revoke-relay:0', 0, 1],
+      ['revoke-relay:0', 1, 1],
       ['relay:0', 1, 0],
     ])
   })
 
-  it('asks no signature for what the voting account signs when this browser’s key signs it (ADR 0028)', () => {
+  it('asks no signature when this browser’s key signs for the delegation manager', () => {
     const steps = saveSteps(
       {
         revoke: [{ delegate: zet, domainId: every, cap: 2n }],
@@ -67,11 +67,11 @@ describe('saveSteps', () => {
       () => undefined,
       { publisher: true, browserKey: true },
     )
-    // a relay is the wallet's own signature: the key cannot sign it
+    // delegations, relays and revocations are all the manager's: the key signs them
     expect(steps.map((s) => [s.id, s.signatures, s.transactions])).toEqual([
       ['revoke', 0, 1],
       ['sign:0', 0, 0],
-      ['relay:0', 1, 0],
+      ['relay:0', 0, 0],
     ])
   })
 

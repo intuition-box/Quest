@@ -88,8 +88,10 @@ describe('useDelegateVote: the delegate’s carried voices on a quest (spec/plan
     expect(byOwner[OWNER.address]).toMatchObject({ kind: 'cast', scaled: true, deposits: [{ termId: T1, assets: parseEther('0.3') }] })
     expect(byOwner[OTHER.address]).toEqual({ kind: 'skipped', reason: 'empty-balance' })
 
+    // the delegate's manager runs the vote: one operation, sent by the wallet; the manager has no code yet, so it is created too
+    net.opsSucceed = true
     await act(() => result.current.cast())
-    expect(net.sent.map((s) => s.to)).toEqual([FRAMEWORK.delegationManager])
+    expect(net.sent.map((s) => s.to)).toEqual([FRAMEWORK.entryPoint])
     expect(result.current.lastCast?.casts).toEqual([{ owner: OWNER.address, amount: parseEther('0.3') }])
   })
 

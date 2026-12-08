@@ -71,8 +71,8 @@ export function saveSteps(
   ownerOf: (voiceHash: Hex) => Address | undefined,
   /**
    * A Quest publisher shares new delegations and relays: they ask for no
-   * transaction (ADR 0027). This browser's key signs what the voting account
-   * signs, the delegations and the revocation: no signature popup (ADR 0028).
+   * transaction (ADR 0027). This browser's key signs for the wallet's
+   * delegation manager, delegations, relays and revocations: no signature popup.
    */
   { publisher = false, browserKey = false }: { publisher?: boolean; browserKey?: boolean } = {},
 ): SaveStep[] {
@@ -84,7 +84,7 @@ export function saveSteps(
       id: 'revoke',
       kind: 'revoke',
       revoked: plan.revoke.map(({ delegate, domainId, cap }) => ({ delegate, domainId, cap })),
-      // the voting account's user operation, then handleOps
+      // the manager's operation, then handleOps
       signatures: accountSignature,
       transactions: 1,
     })
@@ -100,7 +100,8 @@ export function saveSteps(
       owner: ownerOf(r.parent),
       domainId: r.domainId,
       cap: r.cap,
-      signatures: 0,
+      // the manager's operation, then handleOps
+      signatures: accountSignature,
       transactions: 1,
     })
   })
@@ -112,7 +113,7 @@ export function saveSteps(
       owner: ownerOf(r.parent),
       domainId: r.domainId,
       cap: r.cap,
-      signatures: 1,
+      signatures: accountSignature,
       transactions: share,
     })
   })

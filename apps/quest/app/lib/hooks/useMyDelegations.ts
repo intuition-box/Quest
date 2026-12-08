@@ -3,72 +3,30 @@ import { useCallback } from 'react'
 import { liveRelaysOf, type CarriedVoice, type SignedRelay } from '@lib/delegation/carried-voices'
 import { findCycle } from '@lib/delegation/cycles'
 import { planDelegateChanges, type CurrentDelegation, type DelegateRow } from '@lib/delegation/delegate-split'
-import { buildDelegation, buildRelay, delegationTerms } from '@lib/delegation/delegations'
 import { signDelegationWithKey } from '@lib/delegation/browser-key'
-import { encodePublication, preparePublication } from '@lib/delegation/publication'
+import { buildManagerDelegation, managerOf } from '@lib/delegation/delegation-manager'
+import { buildRelay, delegationTerms } from '@lib/delegation/delegations'
 import { delegationEdges, listPublishedBy, type PublishedContext, type PublishedDelegation } from '@lib/delegation/published-delegations'
 import { currentShares, planRelayChanges, planSave, skippedLine, type RelayChanges, type RelayToSign } from '@lib/delegation/relay-plan'
-import { buildRevocationUserOp, buildRevokeRelayCall, preflightRevocation } from '@lib/delegation/revocation'
-import type { SaveProgress, SaveProgressEvent, SaveStepId, TxPart } from '@lib/delegation/save-steps'
+import { buildRevocationUserOp, preflightRevocation } from '@lib/delegation/revocation'
+import type { SaveProgress, SaveStepId } from '@lib/delegation/save-steps'
 import { signDelegation, type SignedDelegation } from '@lib/delegation/signing'
 import { deriveVotingAccount, readVotingAccountState, setupStep } from '@lib/delegation/voting-account'
 import { refreshAfterTx } from '@lib/intuition/indexer'
 import { INTUITION } from '@lib/intuition/network'
-import { hashDataToIPFS } from '@lib/utils/ipfs-utils'
 import type { Delegation } from '@metamask/smart-accounts-kit'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getAddress, isAddressEqual, type Address, type Hex } from 'viem'
 
-import { useBrowserKey } from './useBrowserKey'
 import { carriedVoicesQuery } from './useCarriedVoices'
-import { DELEGATION_CHAIN_ID, DELEGATION_KEY, DELEGATION_QUERY, useDelegationEnv, type TxProgress } from './useDelegationEnv'
+import { DELEGATION_CHAIN_ID, DELEGATION_KEY, DELEGATION_QUERY, useDelegationEnv } from './useDelegationEnv'
+import { readManagerLink, useDelegationManager } from './useDelegationManager'
+import { txProgress, usePublishDelegation, type StepReport } from './usePublishDelegation'
 
-/** Progress of the step being run. */
-type StepReport = (event: SaveProgressEvent) => void
+const MANAGER_FIRST = 'Create your delegation manager and link your voting account to it before you sign a delegation.'
 
 const reporter = (onProgress: SaveProgress | undefined, id: SaveStepId): StepReport | undefined =>
   onProgress && ((event) => onProgress(id, event))
-
-/** One transaction of a step: its popup, then its broadcast. */
-const txProgress = (report: StepReport | undefined, part: TxPart): TxProgress => ({
-  prompt: () => report?.({ phase: 'transaction', part }),
-  submitted: (hash) => report?.({ phase: 'confirming', part, hash }),
-})
-
-/** What the Quest publisher answers (`/resources/publish-delegation`, ADR 0027). */
-type PublisherAnswer = {
-  atoms: Array<'delegation' | 'account'> | null
-  triple: boolean
-  transactions: Array<{ part: 'atoms' | 'triple' | 'stake'; hash: Hex }>
-}
-
-/** Thrown when the publisher refuses a delegation: publishing it from the wallet would not help. */
-class PublisherRefusal extends Error {}
-
-/**
- * Asks the Quest publisher to share `signed`; null when it is unavailable
- * here (not configured, out of funds, down), so the wallet publishes it.
- */
-async function publishThroughServer(signed: SignedDelegation): Promise<PublisherAnswer | null> {
-  const { description } = encodePublication({ chainId: DELEGATION_CHAIN_ID, delegation: signed })
-  let res: Response
-  try {
-    res = await fetch('/resources/publish-delegation', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ payload: description }),
-    })
-  } catch {
-    return null
-  }
-  const body = (await res.json().catch(() => null)) as (PublisherAnswer & { error?: string }) | null
-  if (res.ok && body) return body
-  // a refusal (bad signature, not the signer, rate limit) stands; anything else falls back to the wallet
-  if (res.status === 400 || res.status === 403 || res.status === 422 || res.status === 429) {
-    throw new PublisherRefusal(body?.error ?? `The Quest publisher refused it (HTTP ${res.status}).`)
-  }
-  return null
-}
 
 /** After a revocation: the Quest publisher withdraws its position from these claims. Best effort. */
 function unpublish(tripleIds: Array<Hex | undefined>) {
@@ -117,48 +75,43 @@ export type MyDelegations =
 /** Relay levels read under a delegate; the chain verification allows 8 links in all. */
 const RELAY_DEPTH = 3
 
-/** The live relays of `parent`, published by its delegate, and theirs below them. */
-async function relaysOf(ctx: PublishedContext, parent: SignedDelegation, depth: number): Promise<RelayLine[]> {
+/** The live relays of `parent`, published by its delegate (the wallet `carrier`), and theirs below them. */
+async function relaysOf(ctx: PublishedContext, parent: SignedDelegation, carrier: Address, depth: number): Promise<RelayLine[]> {
   if (depth >= RELAY_DEPTH) return []
-  const published = await listPublishedBy(ctx, parent.delegate)
+  const published = await listPublishedBy(ctx, carrier)
   const children = published.flatMap((p) =>
-    p.usable && p.chain.length >= 2 && p.chain[1].hash.toLowerCase() === parent.hash.toLowerCase() ? [p.chain[0]] : [],
+    p.usable && !p.link && p.chain.length >= 3 && p.chain[1].hash.toLowerCase() === parent.hash.toLowerCase() ? [{ relay: p.chain[0], to: p.delegate }] : [],
   )
   const lines = await Promise.all(
-    children.map(async (relay) => {
+    children.map(async ({ relay, to }) => {
       const terms = delegationTerms(relay, ctx.config)
       if (!terms) return []
-      const line: RelayLine = {
-        carrier: getAddress(relay.delegator),
-        delegate: getAddress(relay.delegate),
-        domainId: terms.domainId,
-        cap: terms.capPerQuest,
-      }
-      return [line, ...(await relaysOf(ctx, relay, depth + 1))]
+      const line: RelayLine = { carrier: getAddress(carrier), delegate: getAddress(to), domainId: terms.domainId, cap: terms.capPerQuest }
+      return [line, ...(await relaysOf(ctx, relay, to, depth + 1))]
     }),
   )
   return lines.flat()
 }
 
 async function readGiven(ctx: PublishedContext, wallet: Address, published: PublishedDelegation[]): Promise<GivenDelegation[]> {
-  const votingAccount = (await deriveVotingAccount(DELEGATION_CHAIN_ID, wallet)).address
+  const manager = await managerOf(DELEGATION_CHAIN_ID, wallet)
   const seen = new Set<string>()
   const given: GivenDelegation[] = []
   for (const p of published) {
-    // a delegation of this wallet's voice: one link, from its voting account; a revoked one fails verification
-    if (!p.usable || p.chain.length !== 1 || !isAddressEqual(p.chain[0].delegator, votingAccount)) continue
+    // a delegation of this wallet's voice: from its manager, standing on its manager link; a revoked one fails verification
+    if (!p.usable || p.link || p.chain.length !== 2 || !isAddressEqual(p.chain[0].delegator, manager)) continue
     const delegation = p.chain[0]
     const terms = delegationTerms(delegation, ctx.config)
     if (!terms || seen.has(delegation.hash.toLowerCase())) continue
     seen.add(delegation.hash.toLowerCase())
     given.push({
       hash: delegation.hash,
-      delegate: getAddress(delegation.delegate),
+      delegate: getAddress(p.delegate),
       domainId: terms.domainId,
       cap: terms.capPerQuest,
       delegation,
       tripleId: p.tripleId,
-      relays: await relaysOf(ctx, delegation, 0),
+      relays: await relaysOf(ctx, delegation, p.delegate, 0),
     })
   }
   return given
@@ -167,8 +120,9 @@ async function readGiven(ctx: PublishedContext, wallet: Address, published: Publ
 export function useMyDelegations() {
   const { wallet, client, deployment, scanFrom, published, ready, send, runAccountOp, refresh } = useDelegationEnv()
   const queryClient = useQueryClient()
-  // this browser's key signs for the voting account when registered (ADR 0028)
-  const { activeKey } = useBrowserKey()
+  // this browser's key signs for the wallet's delegation manager when registered
+  const { activeKey, state: managerState } = useDelegationManager()
+  const publish = usePublishDelegation()
 
   const query = useQuery({
     queryKey: [...DELEGATION_KEY, 'given', wallet ?? null],
@@ -187,7 +141,7 @@ export function useMyDelegations() {
         kind: 'found',
         delegations,
         totalPerQuest: delegations.reduce((sum, d) => sum + d.cap, 0n),
-        relays: liveRelaysOf(mine, wallet, reads.ctx.config),
+        relays: liveRelaysOf(mine, await managerOf(DELEGATION_CHAIN_ID, wallet), reads.ctx.config),
         voices,
       }
     },
@@ -195,14 +149,14 @@ export function useMyDelegations() {
     ...DELEGATION_QUERY,
   })
 
-  /** One user operation from the voting account disables every listed delegation (ADR 0012). */
+  /** One user operation from the wallet's delegation manager disables every listed delegation or relay: it is their delegator. */
   const revokeAll = useCallback(
     async (delegations: SignedDelegation[], report?: StepReport) => {
       const { wallet: owner, client: c } = await ready()
-      const votingAccount = (await deriveVotingAccount(DELEGATION_CHAIN_ID, owner)).address
-      const check = await preflightRevocation(c, { delegator: votingAccount, delegations })
+      const manager = await managerOf(DELEGATION_CHAIN_ID, owner)
+      const check = await preflightRevocation(c, { delegator: manager, delegations })
       if (!check.ok) throw new Error(check.message)
-      const userOperation = await buildRevocationUserOp(c, { chainId: DELEGATION_CHAIN_ID, votingAccount, delegations })
+      const userOperation = await buildRevocationUserOp(c, { chainId: DELEGATION_CHAIN_ID, votingAccount: manager, delegations })
       if (activeKey) report?.({ phase: 'signature', by: 'browser' })
       return runAccountOp(
         userOperation,
@@ -232,70 +186,28 @@ export function useMyDelegations() {
   }, [published])
 
   /**
-   * Signs one delegation or relay, then has it published: by the Quest
-   * publisher when there is one (ADR 0027), else by the wallet, which pins
-   * it and sends the transactions. Returns the transactions' hashes.
+   * Signs one delegation or relay as the wallet's delegation manager (this
+   * browser's key when registered, else the wallet, the manager's owner), then
+   * has it published. Returns the transactions' hashes.
    */
   const signAndPublish = useCallback(
-    async (ctx: PublishedContext, unsigned: Delegation, report?: StepReport): Promise<Hex[]> => {
+    async (ctx: PublishedContext, unsigned: Delegation, delegateWallet: Address, report?: StepReport): Promise<Hex[]> => {
       const { wallet: owner, client: c, walletClient } = await ready()
-      // a delegation the voting account gives: this browser's key signs it when registered; a relay is the wallet's
-      const votingAccount = (await deriveVotingAccount(DELEGATION_CHAIN_ID, owner)).address
-      const byKey = activeKey && isAddressEqual(unsigned.delegator, votingAccount) ? activeKey : null
-      report?.({ phase: 'signature', ...(byKey ? { by: 'browser' as const } : {}) })
-      const signed = byKey
-        ? await signDelegationWithKey(byKey, unsigned, DELEGATION_CHAIN_ID)
+      // an account without code cannot sign: the framework would check the signature against its bare address
+      const code = await c.getCode({ address: unsigned.delegator })
+      if (!code || code === '0x') throw new Error(MANAGER_FIRST)
+      report?.({ phase: 'signature', ...(activeKey ? { by: 'browser' as const } : {}) })
+      const signed = activeKey
+        ? await signDelegationWithKey(activeKey, unsigned, DELEGATION_CHAIN_ID)
         : await signDelegation(walletClient, unsigned, DELEGATION_CHAIN_ID)
-      if (ctx.publisher) {
-        report?.({ phase: 'publisher' })
-        let answer: PublisherAnswer | null
-        try {
-          answer = await publishThroughServer(signed)
-        } catch (e) {
-          if (e instanceof PublisherRefusal) {
-            throw new Error(`The delegation to ${unsigned.delegate} is signed but the Quest publisher refused it: ${e.message}`)
-          }
-          throw e
-        }
-        if (answer) {
-          // the publisher's position on an existing claim shows on the claim's line
-          report?.({ phase: 'publish-plan', atoms: answer.atoms, triple: answer.triple || answer.transactions.some((t) => t.part === 'stake') })
-          for (const t of answer.transactions) {
-            report?.({ phase: 'confirming', part: t.part === 'atoms' ? 'atoms' : 'triple', hash: t.hash })
-          }
-          return answer.transactions.map((t) => t.hash)
-        }
-        report?.({ phase: 'self-publish', reason: 'The Quest publisher is unavailable: your wallet shares it.' })
-      }
-      report?.({ phase: 'pin' })
-      const publication = await preparePublication({
-        client: c,
-        pin: async (thing) => (await hashDataToIPFS(thing)).ipfsHash,
-        multivault: ctx.config.multivault,
-        predicateId: ctx.predicateId,
-        publication: { chainId: DELEGATION_CHAIN_ID, delegation: signed },
-      })
-      if (publication.kind === 'pin-failed') {
-        throw new Error(`The delegation to ${unsigned.delegate} is signed but could not be published: ${publication.reason}`)
-      }
-      const atoms = publication.parts.find((p) => p.kind === 'atoms')
-      report?.({
-        phase: 'publish-plan',
-        atoms: atoms?.kind === 'atoms' ? atoms.atoms : null,
-        triple: publication.parts.some((p) => p.kind === 'triple'),
-      })
-      const hashes: Hex[] = []
-      for (const [i, call] of publication.calls.entries()) {
-        hashes.push((await send(call, txProgress(report, publication.parts[i].kind === 'atoms' ? 'atoms' : 'triple'))).hash)
-      }
-      return hashes
+      return publish(ctx, { chainId: DELEGATION_CHAIN_ID, delegation: signed, delegatorWallet: owner, delegateWallet }, report)
     },
-    [ready, send, activeKey],
+    [ready, publish, activeKey],
   )
 
   /**
-   * Revokes the wallet's changed relays, one `disableDelegation` transaction
-   * each (the wallet is their delegator, ADR 0012), then signs and publishes
+   * Revokes the wallet's changed relays, one operation of its delegation
+   * manager each (the manager is their delegator), then signs and publishes
    * the new ones, each standing on the voice it passes on.
    */
   const applyRelays = useCallback(
@@ -310,7 +222,7 @@ export function useMyDelegations() {
       const hashes: Hex[] = []
       for (const [i, { relay }] of revoke.entries()) {
         const report = reporter(onProgress, `revoke-relay:${i}`)
-        hashes.push((await send(buildRevokeRelayCall({ carrierWallet: carrier, relay }), txProgress(report, 'disable'))).hash)
+        hashes.push(await revokeAll([relay], report))
         unpublish([revoke[i].tripleId])
         report?.({ phase: 'done' })
       }
@@ -318,13 +230,15 @@ export function useMyDelegations() {
         const report = reporter(onProgress, `relay:${i}`)
         const voice = voices.find((v) => v.hash.toLowerCase() === parent.toLowerCase())
         if (!voice) throw new Error(`The voice ${parent} is no longer carried: reload the page.`)
-        const unsigned = buildRelay({ config: ctx.config, parent: voice.leaf, carrierWallet: carrier, nextWallet: delegate, domainId, capPerQuest: cap })
-        hashes.push(...(await signAndPublish(ctx, unsigned, report)))
+        // a relay goes from this wallet's manager to the next delegate's
+        const [mine, next] = await Promise.all([managerOf(DELEGATION_CHAIN_ID, carrier), managerOf(DELEGATION_CHAIN_ID, delegate)])
+        const unsigned = buildRelay({ config: ctx.config, parent: voice.leaf, carrierWallet: mine, nextWallet: next, domainId, capPerQuest: cap })
+        hashes.push(...(await signAndPublish(ctx, unsigned, delegate, report)))
         report?.({ phase: 'done' })
       }
       return hashes
     },
-    [ready, send, signAndPublish],
+    [ready, revokeAll, signAndPublish],
   )
 
   /**
@@ -367,6 +281,10 @@ export function useMyDelegations() {
       if (plan.kind === 'invalid') throw new Error(plan.reason)
       if (plan.signatures === 0 && plan.transactions === 0) throw new Error('Nothing changed.')
 
+      // read now, not from the hook's cache: the link may have been signed a moment ago
+      const link = plan.sign.length > 0 ? await readManagerLink(ctx, owner) : null
+      if (plan.sign.length > 0 && !link) throw new Error(MANAGER_FIRST)
+
       const hashes: Hex[] = []
       if (plan.revoke.length > 0) {
         const report = reporter(onProgress, 'revoke')
@@ -376,15 +294,17 @@ export function useMyDelegations() {
       }
       for (const [i, { delegate, domainId, cap }] of plan.sign.entries()) {
         const report = reporter(onProgress, `sign:${i}`)
-        const unsigned = buildDelegation({
+        if (!link) throw new Error(MANAGER_FIRST)
+        // the delegation names the delegate's manager, which exists or not yet: its address is derived from the wallet
+        const unsigned = buildManagerDelegation({
           config: ctx.config,
-          ownerVotingAccount: account.address,
+          link,
           ownerWallet: owner,
-          delegateWallet: delegate,
+          delegateManager: await managerOf(DELEGATION_CHAIN_ID, delegate),
           domainId,
           capPerQuest: cap,
         })
-        hashes.push(...(await signAndPublish(ctx, unsigned, report)))
+        hashes.push(...(await signAndPublish(ctx, unsigned, delegate, report)))
         report?.({ phase: 'done' })
       }
       hashes.push(...(await applyRelays(ctx, voices, plan.revokeRelays, plan.signRelays, onProgress)))
@@ -429,8 +349,10 @@ export function useMyDelegations() {
     collectionId: deployment.kind === 'deployed' ? deployment.config.collectionId : null,
     /** A Quest publisher shares new delegations: they ask for a signature only (ADR 0027). */
     publisher: deployment.kind === 'deployed' ? deployment.publisher : null,
-    /** This browser signs for the voting account: delegations and revocations ask for no signature (ADR 0028). */
+    /** This browser signs for the wallet's delegation manager: delegations, relays and revocations ask for no signature. */
     browserKey: !!activeKey,
+    /** The delegation manager is deployed and linked to the voting account: delegations can be given. */
+    managerReady: !!managerState?.deployed && !!managerState.link,
     data: query.data,
     isLoading: query.isLoading,
     error: query.error,

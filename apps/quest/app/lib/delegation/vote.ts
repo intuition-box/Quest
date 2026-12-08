@@ -97,11 +97,15 @@ export type VotesPlan = {
  * entries and the schedule witnesses on each `QuestVoteEnforcer` link,
  * nothing on an expiry. Args are not signed, so the delegations stay valid.
  */
+const MANAGER_LINK_ENFORCERS = [FRAMEWORK.enforcers.allowedTargets, FRAMEWORK.enforcers.allowedMethods, FRAMEWORK.enforcers.allowedCalldata]
+
 function withArgs(chain: Delegation[], wallet: Address, termIds: Hex[], quest: QuestVoteArgs) {
   return chain.map((link) => ({
     ...link,
     caveats: link.caveats.map((caveat) => {
       if (isAddressEqual(caveat.enforcer, FRAMEWORK.enforcers.timestamp)) return { ...caveat, args: '0x' as Hex }
+      // the limits of a voting account's link to its delegation manager take no args
+      if (MANAGER_LINK_ENFORCERS.some((e) => isAddressEqual(caveat.enforcer, e))) return { ...caveat, args: '0x' as Hex }
       if (!isAddressEqual(quest.config.enforcer, caveat.enforcer)) {
         throw new Error(`Caveat ${caveat.enforcer} needs args this vote cannot give: pass the quest of a QuestVoteEnforcer deployment`)
       }
@@ -142,6 +146,8 @@ function assertCarried(voice: VoiceVote, quest: QuestVoteArgs, used: Set<string>
     throw new Error(`A carried vote stays within its chain's cap per quest: voice of ${voice.wallet}`)
   }
   for (const link of voice.chain) {
+    // the owner's link to its delegation manager has no use flag: its voices share it
+    if (!link.caveats.some((c) => isAddressEqual(c.enforcer, quest.config.enforcer))) continue
     const hash = getDelegationHashOffchain(link).toLowerCase()
     if (used.has(hash)) throw new Error(`A delegation is used once per quest: ${hash} appears in two chains`)
     used.add(hash)

@@ -14,7 +14,7 @@ import { chainCap } from './vote'
  */
 
 export type CarriedVoice = RelayableVoice & {
-  /** Who handed it on: the owner's voting account for a delegation, the carrier's wallet for a relay. */
+  /** The wallet that handed it on: the owner's for a delegation, the carrier's for a relay. */
   from: Address
   relay: boolean
   /** What the owner's voting account holds now. */
@@ -44,23 +44,24 @@ export async function readCarriedVoices(
 ): Promise<CarriedVoice[]> {
   const carried = await findCarried(ctx, wallet)
   const voices = carried.flatMap((p) => {
-    if (!p.usable || isAddressEqual(p.owner, wallet)) return []
+    // its own link to its manager and its own voice are not carried
+    if (!p.usable || p.link || isAddressEqual(p.owner, wallet)) return []
     // TimestampEnforcer: valid while now < before
     if (p.chain.some((link) => { const before = expiryOf(link); return before !== null && now >= before })) return []
     const leaf = p.chain[0]
     const terms = delegationTerms(leaf, ctx.config)
     const cap = chainCap(p.chain, ctx.config)
     if (!terms || cap === null) return []
-    // root to leaf: the owner, then each link's delegate
-    const chain = [p.owner, ...p.chain.map((link) => getAddress(link.delegate)).reverse()]
-    return [{ leaf, root: p.chain[p.chain.length - 1], owner: p.owner, chain, relay: p.chain.length > 1, domainId: terms.domainId, cap }]
+    // root to leaf, as wallets; a delegation is two links (the owner's manager link, then the delegation)
+    const from = p.wallets[p.wallets.length - 2] ?? p.owner
+    return [{ leaf, root: p.chain[p.chain.length - 1], owner: p.owner, chain: p.wallets, from, relay: p.chain.length > 2, domainId: terms.domainId, cap }]
   })
   const budgets = await Promise.all(voices.map((v) => client.getBalance({ address: v.root.delegator })))
   return voices.map((v, i) => ({
     hash: v.leaf.hash,
     owner: v.owner,
     chain: v.chain,
-    from: getAddress(v.leaf.delegator),
+    from: getAddress(v.from),
     relay: v.relay,
     domainId: v.domainId,
     cap: v.cap,
@@ -69,21 +70,26 @@ export async function readCarriedVoices(
   }))
 }
 
-/** The relays `wallet` signed among what it published, each live: verified on chain, its whole chain included. */
+/**
+ * The relays the wallet signed among what it published, each live: verified
+ * on chain, its whole chain included. `manager` is the wallet's delegation
+ * manager, the delegator of its relays.
+ */
 export function liveRelaysOf(
   published: readonly PublishedDelegation[],
-  wallet: Address,
+  manager: Address,
   config: QuestVoteEnforcerConfig,
 ): SignedRelay[] {
   const seen = new Set<string>()
   return published.flatMap((p) => {
-    if (!p.usable || p.chain.length < 2 || !isAddressEqual(p.chain[0].delegator, wallet)) return []
+    // a relay stands on a delegation, which stands on its owner's manager link: three links at least
+    if (!p.usable || p.chain.length < 3 || !isAddressEqual(p.chain[0].delegator, manager)) return []
     const [relay, parent] = p.chain
     const terms = delegationTerms(relay, config)
     if (!terms || seen.has(relay.hash.toLowerCase())) return []
     seen.add(relay.hash.toLowerCase())
     return [
-      { hash: relay.hash, parent: parent.hash, delegate: getAddress(relay.delegate), domainId: terms.domainId, cap: terms.capPerQuest, relay, tripleId: p.tripleId },
+      { hash: relay.hash, parent: parent.hash, delegate: getAddress(p.delegate), domainId: terms.domainId, cap: terms.capPerQuest, relay, tripleId: p.tripleId },
     ]
   })
 }

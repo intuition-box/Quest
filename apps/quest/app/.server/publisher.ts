@@ -156,10 +156,11 @@ const FAULT_TEXT: Record<PublicationFault['kind'], string> = {
   unreadable: 'it is not a Quest delegation',
   'other-chain': 'it was signed for another chain',
   'delegate-mismatch': 'its delegate does not match',
+  'delegator-mismatch': 'its delegator is not the account of the wallet it names',
   'not-published-by-signer': 'it was not signed by this wallet',
   withdrawn: 'it was withdrawn',
   'parent-missing': 'the delegation it passes on is not published',
-  chain: 'it does not verify on chain (signature, voting account, or revoked)',
+  chain: 'it does not verify on chain (signature, voting account, delegation manager, or revoked)',
 }
 
 /** Publications per wallet per hour: each one costs the publisher an atom and a triple. */

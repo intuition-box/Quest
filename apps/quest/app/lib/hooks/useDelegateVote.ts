@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react'
 
+import { buildManagerCallUserOp, deriveDelegationManager } from '@lib/delegation/delegation-manager'
 import { planDelegateVote, type CounterStake, type DelegateVote, type NotCastReason } from '@lib/delegation/delegate-vote'
 import { readDelegationWindow, windowStatus, type WindowStatus } from '@lib/delegation/delegation-window'
 import { readOwnSplit } from '@lib/delegation/own-split'
 import { findCarried } from '@lib/delegation/published-delegations'
 import { readEntryWitness } from '@lib/delegation/quest-vote-enforcer'
-import { chainCap, stakeOf, type DepositLine } from '@lib/delegation/vote'
+import { chainCap, preflightCall, stakeOf, type DepositLine } from '@lib/delegation/vote'
 import { META, QUEST_ADMINS } from '@consts/general'
 import { multivaultV2Abi } from '@lib/intuition/abi'
 import { refreshAfterTx } from '@lib/intuition/indexer'
@@ -15,13 +16,15 @@ import { getDelegationHashOffchain } from '@metamask/smart-accounts-kit/utils'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAddressEqual, type Address, type Hex } from 'viem'
 
-import { DELEGATION_KEY, DELEGATION_QUERY, useDelegationEnv } from './useDelegationEnv'
+import { DELEGATION_CHAIN_ID, DELEGATION_KEY, DELEGATION_QUERY, useDelegationEnv } from './useDelegationEnv'
+import { useDelegationManager } from './useDelegationManager'
 
 /**
  * The delegate's vote for the voices it carries on one quest
  * (spec/plan/delegate-phase.md, ADRs 0013, 0015): in the delegation window,
  * every voice it carries, the amounts its own split gives each, and the
- * voices left out with their reason; then one `redeemDelegations` for all.
+ * voices left out with their reason; then one `redeemDelegations` for all,
+ * run by the wallet's delegation manager: the chains name it, not the wallet.
  * Revoked, expired and out-of-domain voices are not shown at all.
  */
 
@@ -62,7 +65,8 @@ export function useDelegateVote({
   /** Changes when the delegate's own positions change, so the plan follows its vote. */
   positionsKey: string
 }) {
-  const { wallet, client, deployment, published, send, refresh } = useDelegationEnv()
+  const { wallet, client, deployment, published, ready, runAccountOp, refresh } = useDelegationEnv()
+  const { activeKey } = useDelegationManager()
   const queryClient = useQueryClient()
   const [lastCast, setLastCast] = useState<CastResult | null>(null)
 
@@ -74,7 +78,8 @@ export function useDelegateVote({
       const reads = await published()
       if (reads.kind === 'predicate-missing') return { kind: 'predicate-missing' }
       const carried = (await findCarried(reads.ctx, wallet)).flatMap((p) =>
-        p.usable && !isAddressEqual(p.owner, wallet) ? [{ chain: p.chain, owner: p.owner }] : [],
+        // its own link to its manager and its own voice are not carried
+        p.usable && !p.link && !isAddressEqual(p.owner, wallet) ? [{ chain: p.chain, owner: p.owner }] : [],
       )
       if (carried.length === 0) return { kind: 'none' }
 
@@ -134,15 +139,39 @@ export function useDelegateVote({
     ...DELEGATION_QUERY,
   })
 
-  /** One `redeemDelegations` for every usable voice, simulated first: a revert names its cause. */
+  /**
+   * One `redeemDelegations` for every usable voice, simulated first: a revert
+   * names its cause. The delegation manager runs it through its own operation:
+   * this browser's key signs it when registered, else the wallet does; the
+   * wallet sends it. A manager with no code yet is created by that operation.
+   */
   const cast = useCallback(async () => {
     const state = query.data
     if (state?.kind !== 'open' || !state.plan.call) throw new Error('No voice to cast right now.')
-    const { hash } = await send(state.plan.call)
+    const { wallet: delegate, client: c } = await ready()
+    const account = await deriveDelegationManager(DELEGATION_CHAIN_ID, delegate)
+    const manager = account.address
+    const code = await c.getCode({ address: manager })
+    const deployed = !!code && code !== '0x'
+    const check = await preflightCall(c, manager, state.plan.call)
+    if (!check.ok) throw new Error(check.message)
+    const hash = await runAccountOp(
+      await buildManagerCallUserOp(c, {
+        chainId: DELEGATION_CHAIN_ID,
+        manager,
+        call: state.plan.call,
+        voices: state.plan.casts.length,
+        // a delegate who never set its manager up: the vote creates it
+        ...(deployed ? {} : { deploy: account }),
+      }),
+      undefined,
+      // a key is a signer only once the manager exists and holds it
+      deployed ? activeKey : null,
+    )
     setLastCast({ hash, casts: state.plan.casts.map((c) => ({ owner: c.owner, amount: stakeOf(c.deposits) })) })
     await refreshAfterTx(queryClient, [hash])
     await refresh()
-  }, [query.data, send, queryClient, refresh])
+  }, [query.data, ready, runAccountOp, activeKey, queryClient, refresh])
 
   return { data: query.data, isLoading: query.isLoading, error: query.error, cast, lastCast }
 }

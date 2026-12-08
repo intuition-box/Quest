@@ -4,13 +4,14 @@ import { z } from 'zod'
 
 import { multivaultV2Abi } from '../intuition/abi'
 import type { GraphqlRequest } from '../quest/schedule'
-import { verifyChain, type ChainFault } from './chain-verification'
+import { verifyChain, verifyManagerLink, type ChainFault } from './chain-verification'
 import type { DelegationEdge } from './cycles'
-import { delegationTerms } from './delegations'
+import { managerOf } from './delegation-manager'
 import { FRAMEWORK } from './framework'
 import { decodePublication, type Publication } from './publication'
 import type { QuestVoteEnforcerConfig } from './quest-vote-enforcer'
 import type { SignedDelegation } from './signing'
+import { deriveVotingAccount } from './voting-account'
 
 /**
  * Discovery of the delegations and relays published on the graph
@@ -39,6 +40,8 @@ export type PublicationFault =
   | { kind: 'other-chain'; chainId: number }
   /** The payload's delegate is not the account the triple points at. */
   | { kind: 'delegate-mismatch'; delegate: Address }
+  /** The delegator is not the account of the wallet the payload names. */
+  | { kind: 'delegator-mismatch'; delegator: Address }
   /** Someone other than the signing wallet or the Quest publisher published it. */
   | { kind: 'not-published-by-signer'; publisher: Address; signer: Address | null }
   /** The Quest publisher published it, then withdrew its position: it no longer stands behind it (ADR 0027). */
@@ -47,15 +50,21 @@ export type PublicationFault =
   | { kind: 'parent-missing' }
   | { kind: 'chain'; fault: ChainFault }
 
+/** `delegate`: the wallet the claim points at. */
 type Published = { tripleId: Hex; publishedAt: string; delegate: Address | null }
 
 export type PublishedDelegation =
   | (Published & {
       usable: true
+      /** The delegate's wallet: the claim points at it, and the leaf's delegate is its delegation manager. */
       delegate: Address
       owner: Address
-      /** Leaf to root, as `redeemDelegations` takes it. */
+      /** Leaf to root, as `redeemDelegations` takes it: the root is the owner's link to its manager. */
       chain: SignedDelegation[]
+      /** The owner's link to its own delegation manager, alone: it carries no voice. */
+      link: boolean
+      /** The wallets the voice goes through, owner first, the delegate's last. */
+      wallets: Address[]
     })
   | (Published & { usable: false; fault: PublicationFault })
 
@@ -157,56 +166,81 @@ function accountAtomId(ctx: PublishedContext, wallet: Address): Promise<Hex> {
   return read
 }
 
-const isRelay = (delegation: Delegation) => delegation.authority.toLowerCase() !== ROOT_AUTHORITY.toLowerCase()
-
-/** The wallet whose signature a publication carries: the owner its terms name for a delegation, the delegator for a relay. */
-function signerOf(ctx: PublishedContext, delegation: Delegation): Address | null {
-  if (isRelay(delegation)) return getAddress(delegation.delegator)
-  const wallet = delegationTerms(delegation, ctx.config)?.wallet
-  return wallet ? getAddress(wallet) : null
-}
+const isRoot = (delegation: Delegation) => delegation.authority.toLowerCase() === ROOT_AUTHORITY.toLowerCase()
 
 const isPublisher = (ctx: PublishedContext, wallet: Address) => !!ctx.publisher && getAddress(ctx.publisher) === wallet
 
 /**
  * The first fault a row shows from its payload and publisher alone, before
- * any chain read. A row counts when its signer published it, or when the
- * Quest publisher did and still holds a position on it (ADR 0027).
+ * any chain read. A row counts when the wallet its payload names as the
+ * delegator's published it, or when the Quest publisher did and still holds a
+ * position on it (ADR 0027). The claim must point at the wallet the payload
+ * names as the delegate's. Whether those wallets really own the delegation's
+ * accounts is `accountsFault`'s check.
  */
 function rowFault(ctx: PublishedContext, row: Row): PublicationFault | null {
   const { publication } = row
   if (!publication) return { kind: 'unreadable' }
   if (publication.chainId !== ctx.config.chainId) return { kind: 'other-chain', chainId: publication.chainId }
-  const { delegation } = publication
-  if (!row.delegate || getAddress(delegation.delegate) !== row.delegate) {
-    return { kind: 'delegate-mismatch', delegate: getAddress(delegation.delegate) }
+  if (!row.delegate || getAddress(publication.delegateWallet) !== row.delegate) {
+    return { kind: 'delegate-mismatch', delegate: getAddress(publication.delegateWallet) }
   }
-  const signer = signerOf(ctx, delegation)
-  if (signer && signer === row.publisher) return null
+  const signer = getAddress(publication.delegatorWallet)
+  if (signer === row.publisher) return null
   if (isPublisher(ctx, row.publisher)) return row.publisherHolds ? null : { kind: 'withdrawn' }
   return { kind: 'not-published-by-signer', publisher: row.publisher, signer }
 }
 
-/** The chain of a relay, leaf to root, from its ancestors' publications; null when a parent is missing. */
-async function chainOf(ctx: PublishedContext, leaf: Publication): Promise<SignedDelegation[] | null> {
-  const chain = [leaf.delegation]
+/**
+ * Whether the wallets a publication names own the accounts its delegation
+ * names: the delegate is the delegate wallet's delegation manager; the
+ * delegator is the delegator wallet's voting account for a manager link, its
+ * delegation manager otherwise. Both are derived, never trusted.
+ */
+export async function accountsFault(ctx: Pick<PublishedContext, 'config'>, publication: Publication): Promise<PublicationFault | null> {
+  const { delegation, delegatorWallet, delegateWallet } = publication
+  const chainId = ctx.config.chainId
+  const [delegate, delegator] = await Promise.all([
+    managerOf(chainId, delegateWallet),
+    isRoot(delegation) ? deriveVotingAccount(chainId, delegatorWallet).then((a) => a.address) : managerOf(chainId, delegatorWallet),
+  ])
+  if (getAddress(delegation.delegate) !== delegate) return { kind: 'delegate-mismatch', delegate: getAddress(delegation.delegate) }
+  if (getAddress(delegation.delegator) !== delegator) return { kind: 'delegator-mismatch', delegator: getAddress(delegation.delegator) }
+  return null
+}
+
+/**
+ * The chain of a publication, leaf to root, from its ancestors' publications;
+ * null when a parent is missing. A parent is published to the wallet that
+ * signs its child: the delegator's wallet.
+ */
+async function chainOf(ctx: PublishedContext, leaf: Publication): Promise<Publication[] | null> {
+  const chain = [leaf]
   let link = leaf
-  while (isRelay(link.delegation)) {
+  while (!isRoot(link.delegation)) {
     if (chain.length >= MAX_CHAIN_LENGTH) return null
     const authority = link.delegation.authority.toLowerCase()
-    const candidates = await readRows(ctx, { object_id: { _eq: await accountAtomId(ctx, link.delegation.delegator) } })
+    const candidates = await readRows(ctx, { object_id: { _eq: await accountAtomId(ctx, link.delegatorWallet) } })
     const parent = candidates.find(
       (r) => !rowFault(ctx, r) && r.publication?.delegation.hash.toLowerCase() === authority,
     )?.publication
-    if (!parent) return null
-    chain.push(parent.delegation)
+    if (!parent || (await accountsFault(ctx, parent))) return null
+    chain.push(parent)
     link = parent
   }
   return chain
 }
 
 export type PublicationCheck =
-  | { ok: true; owner: Address; chain: SignedDelegation[] }
+  | {
+      ok: true
+      owner: Address
+      chain: SignedDelegation[]
+      /** A wallet's link to its own delegation manager: it carries no voice by itself. */
+      link: boolean
+      /** The wallets the voice goes through, owner first, the delegate's last. */
+      wallets: Address[]
+    }
   | { ok: false; fault: PublicationFault }
 
 /**
@@ -216,32 +250,45 @@ export type PublicationCheck =
  */
 export async function checkPublication(ctx: PublishedContext, publication: Publication): Promise<PublicationCheck> {
   if (publication.chainId !== ctx.config.chainId) return { ok: false, fault: { kind: 'other-chain', chainId: publication.chainId } }
-  const chain = await chainOf(ctx, publication)
-  if (!chain) return { ok: false, fault: { kind: 'parent-missing' } }
+  const accounts = await accountsFault(ctx, publication)
+  if (accounts) return { ok: false, fault: accounts }
+  if (isRoot(publication.delegation)) {
+    const wallet = getAddress(publication.delegatorWallet)
+    if (getAddress(publication.delegateWallet) !== wallet) return { ok: false, fault: { kind: 'delegate-mismatch', delegate: getAddress(publication.delegation.delegate) } }
+    const verdict = await verifyManagerLink(ctx.client, publication.delegation, { wallet, config: ctx.config })
+    if (!verdict.ok) return { ok: false, fault: { kind: 'chain', fault: verdict.fault } }
+    return { ok: true, owner: wallet, chain: [publication.delegation], link: true, wallets: [wallet] }
+  }
+  const publications = await chainOf(ctx, publication)
+  if (!publications) return { ok: false, fault: { kind: 'parent-missing' } }
+  const chain = publications.map((p) => p.delegation)
   const verdict = await verifyChain(ctx.client, chain, { redeemer: publication.delegation.delegate, config: ctx.config })
   if (!verdict.ok) return { ok: false, fault: { kind: 'chain', fault: verdict.fault } }
-  return { ok: true, owner: verdict.owner, chain }
+  // every link above the root was signed by its delegator's wallet: the owner's first, then each carrier's
+  const wallets = [...publications.slice(0, -1).map((p) => getAddress(p.delegatorWallet)).reverse(), getAddress(publication.delegateWallet)]
+  return { ok: true, owner: verdict.owner, chain, link: false, wallets }
 }
 
 /** The wallet whose signature a publication carries (ADR 0014): the owner for a delegation, the carrier for a relay. */
-export function publicationSigner(ctx: Pick<PublishedContext, 'config'>, publication: Publication): Address | null {
-  return signerOf(ctx as PublishedContext, publication.delegation)
+export function publicationSigner(_ctx: Pick<PublishedContext, 'config'>, publication: Publication): Address | null {
+  return getAddress(publication.delegatorWallet)
 }
 
 /** A row's verdict: its own faults, then its chain rebuilt and verified on chain. */
 async function assess(ctx: PublishedContext, row: Row): Promise<PublishedDelegation> {
   const base: Published = { tripleId: row.tripleId, publishedAt: row.publishedAt, delegate: row.delegate }
   const fault = rowFault(ctx, row)
-  if (fault || !row.publication) return { ...base, usable: false, fault: fault ?? { kind: 'unreadable' } }
+  if (fault || !row.publication || !row.delegate) return { ...base, usable: false, fault: fault ?? { kind: 'unreadable' } }
   const check = await checkPublication(ctx, row.publication)
   if (!check.ok) return { ...base, usable: false, fault: check.fault }
-  return { ...base, usable: true, delegate: getAddress(row.publication.delegation.delegate), owner: check.owner, chain: check.chain }
+  return { ...base, usable: true, delegate: row.delegate, owner: check.owner, chain: check.chain, link: check.link, wallets: check.wallets }
 }
 
 /**
  * The chains `wallet` can carry: every publication to its account, each
  * verified, relays with their chain rebuilt; unusable ones come back with
- * their fault. Newest first.
+ * their fault. Its own link to its delegation manager is among them
+ * (`link: true`). Newest first.
  */
 export async function findCarried(ctx: PublishedContext, wallet: Address): Promise<PublishedDelegation[]> {
   const rows = await readRows(ctx, { object_id: { _eq: await accountAtomId(ctx, wallet) } })
@@ -249,10 +296,10 @@ export async function findCarried(ctx: PublishedContext, wallet: Address): Promi
 }
 
 /**
- * What `wallet` signed, delegations and relays, newest first: "whom I
- * delegate to". Its own publications, and the Quest publisher's that carry
- * its address (ADR 0027): a delegation's terms name the owner's wallet, a
- * relay's delegator is the carrier's. Rows another wallet signed are left out.
+ * What `wallet` signed, its manager link, delegations and relays, newest
+ * first: "whom I delegate to". Its own publications, and the Quest
+ * publisher's that name it as the delegator's wallet (ADR 0027). Rows another
+ * wallet signed are left out.
  */
 export async function listPublishedBy(ctx: PublishedContext, wallet: Address): Promise<PublishedDelegation[]> {
   const signer = getAddress(wallet)
@@ -260,13 +307,13 @@ export async function listPublishedBy(ctx: PublishedContext, wallet: Address): P
     ? [
         {
           creator_id: { _eq: getAddress(ctx.publisher) },
-          // the address, without 0x and in any case, appears in the terms or as the delegator
+          // the address, without 0x and in any case, appears in the payload's wallets
           subject: { value: { thing: { description: { _ilike: `%${signer.slice(2)}%` } } } },
         },
       ]
     : []
   const rows = await readRows(ctx, { _or: [{ creator_id: { _eq: signer } }, ...byPublisher] })
-  const own = rows.filter((r) => r.publication && signerOf(ctx, r.publication.delegation) === signer)
+  const own = rows.filter((r) => r.publication && getAddress(r.publication.delegatorWallet) === signer)
   return Promise.all(own.map((r) => assess(ctx, r)))
 }
 
@@ -281,19 +328,24 @@ const disabledAbi = parseAbi(['function disabledDelegations(bytes32 hash) view r
  * whom, not a vote.
  */
 export async function delegationEdges(ctx: PublishedContext): Promise<DelegationEdge[]> {
-  const rows = (await readRows(ctx, {}, GRAPH_LIMIT)).flatMap((r) => {
-    const signer = r.publication && signerOf(ctx, r.publication.delegation)
-    return !rowFault(ctx, r) && r.publication && signer ? [{ signer, delegation: r.publication.delegation }] : []
-  })
-  const disabled = await Promise.all(
-    rows.map((r) =>
-      ctx.client.readContract({
-        address: FRAMEWORK.delegationManager,
-        abi: disabledAbi,
-        functionName: 'disabledDelegations',
-        args: [r.delegation.hash],
-      }),
-    ),
+  const candidates = (await readRows(ctx, {}, GRAPH_LIMIT)).flatMap((r) =>
+    // a wallet's link to its own manager is not an edge
+    !rowFault(ctx, r) && r.publication && r.delegate && !isRoot(r.publication.delegation) ? [{ publication: r.publication, delegate: r.delegate }] : [],
   )
-  return rows.filter((_, i) => !disabled[i]).map((r) => ({ from: r.signer, to: getAddress(r.delegation.delegate) }))
+  const [faults, disabled] = await Promise.all([
+    Promise.all(candidates.map((r) => accountsFault(ctx, r.publication))),
+    Promise.all(
+      candidates.map((r) =>
+        ctx.client.readContract({
+          address: FRAMEWORK.delegationManager,
+          abi: disabledAbi,
+          functionName: 'disabledDelegations',
+          args: [r.publication.delegation.hash],
+        }),
+      ),
+    ),
+  ])
+  return candidates
+    .filter((_, i) => !faults[i] && !disabled[i])
+    .map((r) => ({ from: getAddress(r.publication.delegatorWallet), to: r.delegate }))
 }

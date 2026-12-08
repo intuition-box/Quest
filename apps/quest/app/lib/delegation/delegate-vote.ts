@@ -93,7 +93,7 @@ export type CarriedCast = {
 
 export type DelegateVoteInput = {
   config: QuestVoteEnforcerConfig
-  /** The delegate's wallet: the redeemer of every chain. */
+  /** The delegate's wallet; its delegation manager is the redeemer of every chain. */
   wallet: Address
   slippageBps: bigint
   /** The delegate's own split, repeated on each carried vote. */
@@ -140,6 +140,13 @@ const rootOf = (chain: readonly Delegation[]) => chain[chain.length - 1]
 
 /** Every link's hash, leaf to root, lowercased. */
 const hashesOf = (chain: readonly Delegation[]) => chain.map((link) => getDelegationHashOffchain(link).toLowerCase() as Hex) // lowercasing keeps hex
+
+/**
+ * The links that carry Quest's rules (domain, cap, used once per quest): all
+ * but the owner's link to its delegation manager, which every voice of that
+ * owner stands on and which has no use flag.
+ */
+const ruled = (chain: readonly Delegation[], config: QuestVoteEnforcerConfig) => chain.filter((link) => delegationTerms(link, config) !== null)
 
 /** Whether `questId` is in the link's domain: the collection, the quest itself, or `(quest, best of, domain)` exists. */
 async function inDomain(client: Reads, config: QuestVoteEnforcerConfig, questId: Hex, link: Delegation): Promise<boolean> {
@@ -212,8 +219,8 @@ async function chainState(
         client.readContract({ address: FRAMEWORK.delegationManager, abi: managerAbi, functionName: 'disabledDelegations', args: [hash] }),
       ),
     ),
-    readUsedFlags(client, { config, questId, hashes }),
-    Promise.all(chain.map((link) => inDomain(client, config, questId, link))),
+    readUsedFlags(client, { config, questId, hashes: hashesOf(ruled(chain, config)) }),
+    Promise.all(ruled(chain, config).map((link) => inDomain(client, config, questId, link))),
   ])
   if (disabled.some(Boolean)) return 'revoked'
   // TimestampEnforcer: valid while after < now < before (delegation-framework v1.3.0)
@@ -267,7 +274,8 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
   for (const carriedChain of carried) {
     const { chain } = carriedChain
     const owner = getAddress(carriedChain.owner)
-    const hashes = hashesOf(chain)
+    // two voices may stand on one owner's manager link; they may not share a delegation or a relay
+    const hashes = hashesOf(ruled(chain, config))
     let reason: PlainReason | null = isAddressEqual(owner, wallet)
       ? 'own-voice'
       : (closed ??

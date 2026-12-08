@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 
+import { managerOf } from '@lib/delegation/delegation-manager'
 import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
 import { readRedeemedTxHashes } from '@lib/delegation/redeemed-votes'
 import { delegationClient } from '@lib/delegation/rpc-client'
@@ -27,7 +28,14 @@ export function useRedeemedTxs(wallet: Address | null): { settled: boolean; hash
     queryFn: async (): Promise<readonly Hex[]> => {
       // `enabled` holds both: the query runs only with a wallet and a deployment
       if (!wallet || fromBlock === null) return NONE
-      return readRedeemedTxHashes(delegationClient(), { redeemer: wallet, fromBlock })
+      // a carried vote is redeemed by the wallet's delegation manager; the wallet itself redeemed the earlier ones
+      const client = delegationClient()
+      const manager = await managerOf(DELEGATION_CHAIN_ID, wallet)
+      const [byManager, byWallet] = await Promise.all([
+        readRedeemedTxHashes(client, { redeemer: manager, fromBlock }),
+        readRedeemedTxHashes(client, { redeemer: wallet, fromBlock }),
+      ])
+      return [...new Set([...byManager, ...byWallet])]
     },
     enabled,
     ...DELEGATION_QUERY,

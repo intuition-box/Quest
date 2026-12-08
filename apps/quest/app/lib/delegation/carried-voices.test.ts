@@ -17,6 +17,7 @@ import {
   resetNet,
 } from '../../../tests/delegation-harness'
 import { liveRelaysOf, readCarriedVoices } from './carried-voices'
+import { managerOf } from './delegation-manager'
 import { loadQuestVoteEnforcer } from './deployments'
 import { listPublishedBy, type PublishedContext } from './published-delegations'
 import { deriveVotingAccount } from './voting-account'
@@ -68,7 +69,7 @@ describe('liveRelaysOf: the relays a wallet signed, live (ADR 0017)', () => {
     const aToB = await publishDelegation(config, OWNER, DELEGATE.address, { cap: parseEther('4') })
     const relay = await publishRelay(config, DELEGATE, aToB, OTHER.address, { cap: parseEther('1'), domainId: QUEST })
     await publishDelegation(config, DELEGATE, OTHER.address)
-    const relays = liveRelaysOf(await listPublishedBy(ctx, DELEGATE.address), DELEGATE.address, config)
+    const relays = liveRelaysOf(await listPublishedBy(ctx, DELEGATE.address), await managerOf(CHAIN, DELEGATE.address), config)
     expect(relays).toEqual([
       { hash: relay.hash, parent: aToB.hash, delegate: getAddress(OTHER.address), domainId: QUEST, cap: parseEther('1'), relay: expect.objectContaining({ hash: relay.hash }), tripleId: expect.any(String) },
     ])
@@ -78,6 +79,6 @@ describe('liveRelaysOf: the relays a wallet signed, live (ADR 0017)', () => {
     const aToB = await publishDelegation(config, OWNER, DELEGATE.address)
     await publishRelay(config, DELEGATE, aToB, OTHER.address)
     net.disabled.add(aToB.hash.toLowerCase())
-    expect(liveRelaysOf(await listPublishedBy(ctx, DELEGATE.address), DELEGATE.address, config)).toEqual([])
+    expect(liveRelaysOf(await listPublishedBy(ctx, DELEGATE.address), await managerOf(CHAIN, DELEGATE.address), config)).toEqual([])
   })
 })

@@ -5,7 +5,7 @@ import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from '@consts/general'
 import { LOW_BALANCE_CASTS } from '@lib/delegation/delegate-split'
 import type { SetupStep } from '@lib/delegation/voting-account'
 import { INTUITION } from '@lib/intuition'
-import { useBrowserKey } from '@lib/hooks/useBrowserKey'
+import { useDelegationManager } from '@lib/hooks/useDelegationManager'
 import type { DelegationBudget } from '@lib/hooks/useDelegationBudget'
 import type { useVotingAccount } from '@lib/hooks/useVotingAccount'
 import { formatEther, parseEther } from 'viem'
@@ -146,33 +146,63 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
  * at the total per quest, the low-balance alert, top-up and withdrawal.
  */
 /**
- * "Sign in this browser" (ADR 0028): a key this browser keeps, registered as a
- * second signer of the voting account, signs delegations and revocations with
- * no wallet popup. Turning it on asks the wallet once (a signature, then a
- * transaction); turning it off asks for one transaction.
+ * The delegation manager (`lib/delegation/delegation-manager.ts`): the account
+ * delegations name, derived from the wallet. Shown where the browser's signing
+ * key used to be: the key now signs for the manager, never for the voting
+ * account. Two steps, each once: this browser becomes a signer of the manager
+ * (which deploys it), then the wallet links the voting account to it.
  */
-function BrowserKeyControl() {
-  const { state, isLoading, error, enable, remove } = useBrowserKey()
+function DelegationManagerControl({ votingAccountReady }: { votingAccountReady: boolean }) {
+  const { state, isLoading, error, addThisBrowser, signLink, removeThisBrowser } = useDelegationManager()
   if (isLoading) return null
-  if (error) return <p className="mt-3 text-sm text-white/50">This browser’s signing key couldn’t be read: {error.message}</p>
+  if (error) return <p className="mt-3 text-sm text-white/50">Your delegation manager couldn’t be read: {error.message}</p>
   if (!state) return null
-  const active = state.kind === 'active'
+  const active = state.key.kind === 'active'
+  const status = !state.deployed ? 'Not created yet' : active ? 'This browser signs for it' : 'Created; this browser is not a signer'
   return (
     <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.02] p-3">
-      <div className="text-sm font-medium text-white/90">
-        {active ? 'This browser signs for your voting account' : 'Sign in this browser'}
-      </div>
+      <div className="text-sm font-medium text-white/90">Delegation manager</div>
       <p className="mt-1 max-w-[62ch] text-xs leading-relaxed text-white/55">
-        {active
-          ? 'Delegations and revocations are signed here, with no wallet popup. The key never leaves this browser and can’t be copied out of it. It can spend your voting account’s balance, never your positions: keep the balance to what your delegates need. Remove it on a shared computer.'
-          : 'Let this browser sign your delegations and revocations, so saving delegates needs no wallet popup. Your wallet registers a key this browser keeps and can’t export: once, a signature then a transaction. The key can spend your voting account’s balance, never your positions; your wallet can remove it at any time.'}
+        The account delegations name: yours when you delegate, your delegates’ when they receive. Its address comes from your wallet, so people
+        can delegate to you before you create it, and your wallet can always recover it. It holds no {CURRENCY_SYMBOL}. Through it, a browser’s key can
+        only stake your voting account’s balance, credited to your wallet: it can’t move the balance out or change who owns the account.
       </p>
-      {state.kind === 'unregistered' && (
-        <p className="mt-1 text-xs text-amber-400">This browser keeps a key your voting account no longer accepts: turn it on again or remove it.</p>
+      <div className="mt-2 divide-y divide-white/5">
+        <Row label="Account">
+          <a
+            href={`${BLOCK_EXPLORER_URL}/address/${state.manager}`}
+            target="_blank"
+            rel="noreferrer"
+            className="break-all underline hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40"
+          >
+            {state.manager} <span aria-hidden>↗</span>
+          </a>
+        </Row>
+        <Row label="Status">{status}</Row>
+        <Row label="Linked to your voting account">{state.link ? 'Yes' : 'Not yet'}</Row>
+      </div>
+      {state.key.kind === 'unregistered' && state.deployed && (
+        <p className="mt-1 text-xs text-amber-400">This browser keeps a key your delegation manager no longer accepts: add it again or remove it.</p>
+      )}
+      {!active && (
+        <p className="mt-2 max-w-[62ch] text-xs leading-relaxed text-white/55">
+          {state.deployed
+            ? 'Add this browser to sign delegations, relays, revocations and carried votes here, with no wallet signature. Once: a signature, then a transaction.'
+            : 'Create it and let this browser sign for it. Once: a signature, then a transaction. Delegations, relays, revocations and carried votes are then signed here, with no wallet signature.'}
+        </p>
+      )}
+      {state.deployed && !state.link && (
+        <p className="mt-2 max-w-[62ch] text-xs leading-relaxed text-white/55">
+          {votingAccountReady
+            ? 'Link your voting account to it before you delegate: one wallet signature, shared so your delegates can vote for you.'
+            : 'Once your voting account is set up, link it here before you delegate.'}
+          {state.predicateMissing && ' Delegations cannot be published on this network yet.'}
+        </p>
       )}
       <div className="flex flex-wrap gap-x-6">
-        {!active && <ActionForm cta="Sign in this browser" action={enable} />}
-        {state.kind !== 'none' && <ActionForm cta="Remove this browser’s key" action={remove} />}
+        {!active && <ActionForm cta={state.deployed ? 'Add this browser' : 'Create delegation manager'} action={addThisBrowser} />}
+        {state.deployed && !state.link && votingAccountReady && <ActionForm cta="Link voting account" action={signLink} />}
+        {state.key.kind !== 'none' && <ActionForm cta="Remove this browser’s key" action={removeThisBrowser} />}
       </div>
     </div>
   )
@@ -244,7 +274,7 @@ export function VotingAccountSetup({ hook, budget }: { hook: VotingAccountHook; 
         </p>
       )}
 
-      {ready && <BrowserKeyControl />}
+      <DelegationManagerControl votingAccountReady={ready} />
 
       {ready ? (
         <div className="mt-2 flex flex-wrap gap-x-10">

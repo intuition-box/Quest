@@ -161,10 +161,10 @@ describe('one profile load: fewer RPC requests (testnet RPC limits)', () => {
     expect({ before: unbatchedPosts, after: { posts: rpc.posts, calls: rpc.calls } }).toMatchInlineSnapshot(`
       {
         "after": {
-          "calls": 18,
+          "calls": 35,
           "posts": 12,
         },
-        "before": 34,
+        "before": 81,
       }
     `)
     expect(rpc.posts * 2).toBeLessThan(unbatchedPosts)

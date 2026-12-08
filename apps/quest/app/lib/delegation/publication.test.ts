@@ -56,6 +56,14 @@ const walletOf = (account: typeof A) =>
 let aToB: SignedDelegation
 let bToC: SignedDelegation
 
+/** A publication names the wallets behind the delegation's accounts; these tests only encode them. */
+const pub = (delegation: SignedDelegation, from: typeof A = A, to: typeof A = B) => ({
+  chainId: CHAIN,
+  delegation,
+  delegatorWallet: from.address,
+  delegateWallet: to.address,
+})
+
 beforeAll(async () => {
   const vaA = (await deriveVotingAccount(CHAIN, A.address)).address
   aToB = await signDelegation(
@@ -80,34 +88,34 @@ beforeAll(async () => {
 
 describe('encodePublication / decodePublication', () => {
   it('round-trips a signed delegation, hash recomputed', () => {
-    const thing = encodePublication({ chainId: CHAIN, delegation: aToB })
-    expect(thing.name).toBe(`Quest delegation ${aToB.hash}`)
+    const thing = encodePublication(pub(aToB))
+    expect(thing.name).toBe(`Quest delegation manager link ${aToB.hash}`)
     expect(thing.image).toBe('')
     expect(thing.url).toBe('')
-    expect(decodePublication(thing.description)).toEqual({ chainId: CHAIN, delegation: aToB })
+    expect(decodePublication(thing.description)).toEqual(pub(aToB))
   })
 
-  it('names a relay as a relay and keeps it under the pin route’s 5000 characters', () => {
-    const thing = encodePublication({ chainId: CHAIN, delegation: bToC })
-    expect(thing.name).toBe(`Quest relay ${bToC.hash}`)
+  it('names what stands on another delegation a delegation and keeps it under the pin route’s 5000 characters', () => {
+    const thing = encodePublication(pub(bToC, B, C))
+    expect(thing.name).toBe(`Quest delegation ${bToC.hash}`)
     expect(thing.description.length).toBeLessThanOrEqual(5000)
-    expect(decodePublication(thing.description)).toEqual({ chainId: CHAIN, delegation: bToC })
+    expect(decodePublication(thing.description)).toEqual(pub(bToC, B, C))
   })
 
   it('leaves the redeemer’s args and the stored hash out of the payload', () => {
     const withArgs = { ...aToB, caveats: aToB.caveats.map((c) => ({ ...c, args: '0x1234' as Hex })) }
-    const { description } = encodePublication({ chainId: CHAIN, delegation: withArgs })
+    const { description } = encodePublication(pub(withArgs))
     expect(description).not.toContain('1234')
     expect(description).not.toContain('"hash"')
     expect(decodePublication(description)?.delegation.caveats.every((c) => c.args === '0x')).toBe(true)
   })
 
   it('refuses to publish an unsigned delegation', () => {
-    expect(() => encodePublication({ chainId: CHAIN, delegation: { ...aToB, signature: '0x' } })).toThrow()
+    expect(() => encodePublication(pub({ ...aToB, signature: '0x' }))).toThrow()
   })
 
   it('reads anything else as unreadable (null)', () => {
-    const good = JSON.parse(encodePublication({ chainId: CHAIN, delegation: aToB }).description)
+    const good = JSON.parse(encodePublication(pub(aToB)).description)
     const bad: unknown[] = [
       null,
       undefined,
@@ -115,7 +123,9 @@ describe('encodePublication / decodePublication', () => {
       'not json',
       '[]',
       JSON.stringify({ ...good, type: 'something-else' }),
-      JSON.stringify({ ...good, version: 2 }),
+      JSON.stringify({ ...good, version: 1 }),
+      JSON.stringify({ ...good, wallets: { delegator: 'A', delegate: good.wallets.delegate } }),
+      JSON.stringify({ ...good, wallets: undefined }),
       JSON.stringify({ ...good, chainId: -1 }),
       JSON.stringify({ ...good, delegation: { ...good.delegation, delegate: 'B' } }),
       JSON.stringify({ ...good, delegation: { ...good.delegation, signature: '0x' } }),
@@ -209,7 +219,7 @@ describe('preparePublication', () => {
       pin,
       multivault: CONFIG.multivault,
       predicateId: PREDICATE,
-      publication: { chainId: CHAIN, delegation: aToB },
+      publication: pub(aToB),
     })
 
   const delegationAtom = atomIdOf(stringToHex(URI))
@@ -223,7 +233,7 @@ describe('preparePublication', () => {
       pinned.push(thing)
       return URI
     })
-    expect(pinned).toEqual([encodePublication({ chainId: CHAIN, delegation: aToB })])
+    expect(pinned).toEqual([encodePublication(pub(aToB))])
     expect(plan).toMatchObject({ kind: 'ready', delegationAtomId: delegationAtom, tripleId })
     if (plan.kind !== 'ready') return
 
