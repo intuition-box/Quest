@@ -52,7 +52,7 @@ The fork suites run on an anvil fork of 13579 with throwaway wallets. The core l
 | D3 | Saulo disables his manager link | every voice naming it stops: `DelegateLinkDisabled` (ADR 0039) | pass 2026-12-08 |
 | D4 | Saulo not set up when Max delegates (delegate link zero); Saulo sets up later and votes | passes; the follow then re-signs with Saulo's link | pass 2026-12-08 |
 | D5 | Lost key, a relay below a re-signed delegation | relay still votes (same hash, ADR 0054) | pass 2026-12-08 |
-| D6 | Thief: a copied key signs Max → Pirate; Max recovers and ticks only Saulo | Pirate's delegation stays void; Saulo's re-signed passes (ADR 0057) | pass 2026-12-08 |
+| D6 | Thief: a copied key signs Max → Pirate; Max recovers and ticks only Saulo | Pirate's delegation stays void; Saulo's re-signed passes (ADR 0057) | pass 2026-12-08; again with the tick list read by `listSignedByThroughManager` (R5, `contracts/SECURITY_REVIEW.md` "Remaining checks on 13579") |
 | D7 | Taken over: the stolen key removes Max's wallet; Max disables the link and moves to DM v2; delegators follow | the thief votes nothing through the old link; delegations to Max follow to v2 and vote | pass 2026-12-08 |
 | D8 | Two live manager links | `activeManager` ambiguous; setup blocked; the follow acts on nothing | pass 2026-12-08 |
 

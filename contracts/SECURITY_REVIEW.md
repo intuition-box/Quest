@@ -966,3 +966,53 @@ Full hashes are in the run's report, `scenarios-testnet` state file `*.report.js
 | 10 | linked v1 | its second link (v2) disabled (D8) |
 
 Counter stakes were checked before every vote; C8's opposite-side vote was refused in simulation, so nothing landed.
+
+## Remaining checks on 13579 (2026-12-08, PR #35, `apps/quest/scripts/scenarios-testnet.ts` R1-R5)
+
+What the earlier runs had not proven live, run on Intuition testnet 13579 (not a fork) from
+branch `feat/dm-live` (code of `feat/delegation-manager` `7a7548d6`), against the enforcer
+`0xEF4b…28C6` and the manifest's MultiVault `0x2Ece…AB91`. Wallets 3-8 (OWS, HD index =
+account - 1) and wallet 13 (`trust-testing-account13`, its own seed, resolved by name) signed
+through OWS only; browser keys are throwaway testnet keys kept outside the repo. No schedule
+triple or quest data was created or moved. The R steps ask the app's publisher routes first, as
+the hooks do, against the app built from `7a7548d6` and served locally on 13579 without
+`QUEST_PUBLISHER_WALLET`. Command:
+`bun --env-file=apps/quest/.env scripts/scenarios-testnet.ts --state=<file> --only=R1,…,R5 --app=http://localhost:<port>`.
+
+| # | Check | Transactions (gas) | Result |
+|---|---|---|---|
+| R1 | PR #21 finding 2 (ADR 0069): wallet 3 withdraws its MultiVault approval of its voting account; Saulo (wallet 4) carries fresh delegations of wallets 3, 5 and 6 on Z | `approve(VA, NONE)` `0x29bbe3e7014c23df9a9d4becc0473287d59259f3769f8b79eb5a97d02919c260` (29,333); vote `0x9aa01d222095f4c9f8f54a375a6e0f8e3db83fb8d1720fb15eeead070180015d` (935,022; call 813,302 of 2,500,000); `approve(VA, DEPOSIT)` again `0x9f8488848e232da047c08b1651506ecb6de657d1f4c0e3602cdc9d2eeab2b853` (51,291) | pass: the approval read `none` from the `ApprovalTypeUpdated` logs; wallet 3's voice alone simulated `MultiVault_SenderNotApproved`, nothing sent; `planDelegateVote` left wallet 3 out as `not-approved` and cast wallets 5 and 6 in one operation; wallet 3's shares and budget unchanged; the resolution credits Saulo with wallets 5 and 6 only; after the re-approval the approval reads `deposit` and wallet 3's voice simulates ok |
+| R2 | ADR 0073: a fresh setup (wallet 13 `0xdeb3…E135`, VA `0x393b…8953`, DM v1 `0x9506…4142`) with the manager link signed at `capPerQuest = maxUint256`, then an own vote through it on IMPL | float and budget `0xd5e5323b065f3e673624af0ebce4bd9d9cf70883ef09e03203f6063d736c12c5` (21,000); VA deployed by the key `0x27edd4f590ad6830de36a9207792aaaca800c959744cac7df910d6b9dd317ff4` (186,725); budget forwarded `0x8d96e35a184f96d482bf51f91b07606b46237696910791778e1762080024df43` (25,933); approve DEPOSIT `0x6d191bae582b4c780a84efef67ebcfeba79374ccc4a69b8b32dce1a2f7f30491` (51,291); DM by initCode + `addSigner` `0xecdf55c1428759df4ebb8d93434aca864f1be9dae15c15ce8b81205993748c2b` (370,152); link published, atoms `0xbf467a5d334441f0460c6b9434f9251e1ae01e7ac6764c913433c55c65cd73e0` (574,131), triple `0x06be217a7897877102c6115308342e2801d4698697510dc5746095c4fd692ea9` (526,942), `(wallet, has voting account, VA)` `0x6a6513825e3bd6730ae67a5775df0232b57323d89cb9fbfa043005b2c88da36a` (328,216) and `0x100bca171b9e7dff0a556c3ac24a1253ea7080da18e602b421cc820cdb2809a6` (526,942); own vote `0x98260a31bbded296df8dde1ee8607d8e7226b81777509f1ec3b1242373396847` (378,370) | pass: the link's terms decode to `capPerQuest = 2^256 - 1`; `activeManager` reads wallet 13 linked through it; the enforcer accepted the own vote (shares on the wallet, paid by the VA, `signalCast` own) |
+| R3 | Step 5 save resume (PR #21 finding 5, `save-resume.ts`): wallet 13 saves wallet 5 at 100 % of a total of 6 votes, then edits to wallets 8 and 7 at 50 % each; the save stops after the revocation and the first signature, then resumes | first save: atoms `0x8c8eff02e12ec8b0bd3e05ce8b91af48a787045660b490a8aa488308250e9000` (351,097), triple `0xf49dc534dffa278d6b2f0004a8f1f65709c4c0f0f7ce6316f92efb448a66bbf5` (526,942); revoke wallet 5's `0xc3cfa1a21d860ee7bc4ff8857e57a6c00e91f5d43869e0b73eeb5e14b7bc61d2` (120,865); wallet 8's published `0x0aec350d561bb89e49708108eca8071fab47c24285b0dffc8facb4cb2bb24083` (351,097), `0x9cb481dd81a325fecfb4cdd5a296bbc78546d022318b61c4d6ef29727d64eafd` (526,942); stop; resume, wallet 7's published `0xc08ce1527b537cf4ce1c4ce08aa8b7c553bd7e15ba5f952152d07ccdca958c00` (351,097), `0xbb241423528237d626e285daa0eb0a16254e94aee08751bb63364f190e824a93` (526,942) | pass: the edit planned 1 revocation and 2 signatures; after the stop, read again from the indexer, `adoptSigned` gave wallet 8's row the delegation the save signed (`0xf911…c3ee`) and wallet 7's none; `planSave` on the adopted rows left exactly one signature (wallet 7), no revocation, no relay; the resume signed only that one; final read: wallets 8 and 7 at 3 votes each, wallet 5's `0x60c2…dac5` disabled |
+| R4 | A delegated vote under the uncapped link: wallet 8 votes wallet 13's voice on Y | `0xd4c5cfe6fa4b82770c7522baefd59fdda5fb94ccbbde641205d01b5cadc62462` (580,804; call 484,111 of 1,500,000) | pass: shares on wallet 13, its VA paid the vote, the carrier's positions unchanged; the resolution credits wallet 8 |
+| R5 | Recovery from the tick list (ADR 0057) fed by `listSignedByThroughManager`: wallet 13 loses its key, ticks only wallet 8's delegation | new key floated `0x83922b1c036330ed508cedf7bd64909925eed56dfaf16cee42e62a965cad2bab` (21,000); key replaced, wallet-signed `0x55384d87c033fa6a5f6d1fbe8196e58f9d2f19ba105ed338cda98bdf15ca7c42` (111,749); re-signed delegation republished, atoms `0xe9c25272e922a86023022364429b9de183b0183d0549dbffffccf034d3091bc8` (351,097), triple `0x8d2235480d08f69c1a212ff2a09329d4d5915e7cfb2d7947e3a6dbdcc2e1d562` (526,942); wallet 8 votes on Z through it `0xcd4a8ff85f622ccb5654351ea67b58b6349a7a0196d633824c93fa563f434e9a` (580,792) | pass: the list (filtered by the DM, as `resignCandidates` does) holds the three delegations wallet 13 signed; `planResign` over all of them skips wallet 5's as `disabled`; the ticked one re-signed, same hash, new signature; the reader serves it usable to wallet 8 and it votes; the unticked one to wallet 7 fails `verifyManagerChain` with `bad-signature`, the reader finds it unusable and its redemption simulates `InvalidERC1271Signature`, nothing sent |
+
+### The publisher fallback (`askPublisher`, payload v2)
+
+The 13579 manifest names a publisher (`0x0bCA…A234`) but the local server ran without
+`QUEST_PUBLISHER_WALLET`, the configuration of today's deployments. Each of the five
+publications (the manager link in R2, three delegations in R3, the re-signed one in R5) first
+asked `/resources/publish-delegation` with the version-2 payload and the wallet cookie, as the
+hooks do: the route answered 503 ("The Quest publisher is not configured on this server."),
+`askPublisher` returned `unavailable`, and the wallet published (atoms, then triple, hashes
+above). The revocation in R3 asked `/resources/unpublish-delegations`, which answered 503. The
+publisher's own publishing path (a configured OWS publisher wallet) was not run: wallet 11 is
+reserved for it and does not exist.
+
+### The app on 13579
+
+`bun run build` passed on a `git archive` export of `7a7548d6` with the workspace's
+`node_modules` copied in (`VITE_DEPLOY_ENV=development`, the testnet network). Served with
+`remix-serve` locally, `curl` returned 200 (after the redirects of `/` → `/app` and
+`/app/quest/<id>` → `…/overview`) on `/app`, the quest Y pages (overview, vote, details,
+activity), `/app/profile`, `/app/delegations`, `/app/schedule` (with and without `?quest=`),
+`/app/members`, `/app/activity`, `/app/proposals` and `/app/vote-list`, without and with the
+wallet cookie of wallets 3 and 13. The server log shows no error for these routes (a probe of
+`/app/docs`, a route not in this commit, returned 404 and logged the router's no-match error). `curl` reads
+the server render only: the hooks that run in the browser after hydration were not exercised by
+this check. The server was stopped after the run.
+
+### Not proven on 13579
+
+- The Quest publisher publishing with its own wallet (no publisher wallet exists yet).
+- The routes' client-side rendering and hooks in a browser (server render only, above).
