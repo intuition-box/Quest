@@ -89,7 +89,7 @@ function FlowDiagram() {
           delegation
         </text>
         <text x={534} y={290} textAnchor="middle" fillOpacity={0.6} fontSize={12}>
-          cap, quest,
+          cap, domain,
         </text>
         <text x={534} y={305} textAnchor="middle" fillOpacity={0.6} fontSize={12}>
           expiry
