@@ -83,6 +83,9 @@ top it up by hand until MetaMask wallets get an automatic refill (step 6, ADR 00
 - Signed delegations are pinned to IPFS and published as
   `(delegation, <delegates to>, delegate)`, where the delegate finds them and verifies them
   before use. Revocation is `disableDelegation`. Cycles are prevented in the UI.
+- The Quest publisher, the server's wallet, publishes them so the owner only signs; it holds a
+  position on each claim and withdraws it once the delegation is revoked. A wallet can still
+  publish its own (ADR 0027).
 
 ### Quest window (ADR 0002)
 

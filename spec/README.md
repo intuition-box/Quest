@@ -5,6 +5,7 @@
 | `brainstorm/` | ideas being explored, open points not settled |
 | `plan/` | decided, ready to build, being built or done |
 | `adr/` | one decision per file: context, decision, alternatives, consequences |
+| `research/` | background reading the decisions draw on; not a decision or a plan |
 
 A brainstorm moves to `plan/` once its open points are settled. Done plans stay in `plan/`:
 they explain why the code looks the way it does.
@@ -23,6 +24,10 @@ they explain why the code looks the way it does.
 | [brainstorm/onboarding.md](brainstorm/onboarding.md) | brainstorm: onboarding tutorial and phase indicator |
 | [plan/resolution.md](plan/resolution.md) | plan, built (step 7): the resolution script, run on testnet quest 1 (provisional) |
 | [brainstorm/auto-refill.md](brainstorm/auto-refill.md) | brainstorm, later: MetaMask auto-refill of the voting account |
+| [brainstorm/popup-free-delegation.md](brainstorm/popup-free-delegation.md) | brainstorm: delegating, relaying and revoking without popups, the options and their costs at scale |
+| [brainstorm/discord-notifications.md](brainstorm/discord-notifications.md) | brainstorm: a Discord bot tells owners when a delegate cast for them and when the last day opens |
+| [brainstorm/delegate-picker-signals.md](brainstorm/delegate-picker-signals.md) | brainstorm: voices carried and Atlas attestations (trust, Governance), read from the graph, in the delegate picker |
+| [research/liquid-democracy-state-2026.md](research/liquid-democracy-state-2026.md) | research, compiled 2026-06-27: the state of liquid democracy in 2025-2026, deployments, academic work, failures and trends |
 | [quest-ontology.png](quest-ontology.png) | schema of the ontology and of delegation domains, used by the delegation plan |
 | [adr/0001-delegations-spend-trust-with-a-cap-per-quest.md](adr/0001-delegations-spend-trust-with-a-cap-per-quest.md) | accepted, amended by 0003, 0004, 0006 and 0013 |
 | [adr/0002-quest-dates-are-timestamp-atoms.md](adr/0002-quest-dates-are-timestamp-atoms.md) | accepted |
@@ -50,3 +55,5 @@ they explain why the code looks the way it does.
 | [adr/0024-the-history-groups-a-cast-and-filters-by-role.md](adr/0024-the-history-groups-a-cast-and-filters-by-role.md) | accepted (user, 2026-12-06): the History shows a delegated cast as one expandable block and filters by role (All, My votes, Cast for others, Cast for me); extends 0020, 0023 |
 | [adr/0025-the-activity-feeds-group-a-cast.md](adr/0025-the-activity-feeds-group-a-cast.md) | accepted (user, 2026-12-06): the global Activity and a quest's Activity also show a delegated cast as one expandable block, no chips; extends 0024 |
 | [adr/0026-a-carried-line-under-the-minimum-deposit-skips-the-voice.md](adr/0026-a-carried-line-under-the-minimum-deposit-skips-the-voice.md) | accepted (user, 2026-12-06): a carried voice with a line under the vault's minimum deposit is skipped with its reason, the others cast; extends 0018, 0013 |
+| [adr/0027-the-quest-publisher-shares-delegations.md](adr/0027-the-quest-publisher-shares-delegations.md) | accepted (user, 2026-12-06): the server's wallet (OWS) publishes signed delegations and holds a position on each claim, withdrawn on revocation; the owner only signs; amends 0014 |
+| [adr/0028-the-browser-key-signs-for-the-voting-account.md](adr/0028-the-browser-key-signs-for-the-voting-account.md) | accepted (user, 2026-12-06): a non-extractable P-256 key the browser keeps, registered with `addKey`, signs delegations and the voting account's operations with no wallet popup; extends 0012, 0027 |
