@@ -241,7 +241,18 @@ export const multivaultMock = {
   DEFAULT_SLIPPAGE_BPS: 100n,
 }
 /** The delegation client: the fake chain. */
-export const rpcClientMock = { delegationClient: () => fakeClient, MULTICALL3: '0xcA11bde05977b3631167028862bE2a173976CA11' }
+export const rpcClientMock = {
+  delegationClient: () => fakeClient,
+  MULTICALL3: '0xcA11bde05977b3631167028862bE2a173976CA11',
+  /** The browser key as sender: records what it sends, as the wallet does. */
+  managerKeySubmitter: () => ({
+    address: OTHER.address,
+    send: async (tx: Sent) => {
+      net.sent.push({ to: tx.to, data: tx.data, value: tx.value, gas: tx.gas })
+      return { hash: `0x${net.sent.length.toString(16).padStart(64, '0')}` as Hex, receipt: { status: 'success', logs: net.receiptLogs } }
+    },
+  }),
+}
 export const graphqlMock = { gqlRequest: (query: string, variables: Record<string, unknown>) => fakeGql(query, variables) }
 export const indexerMock = { refreshAfterTx: async () => {} }
 export const ipfsMock = {
