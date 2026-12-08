@@ -216,8 +216,12 @@ describe('readSetupState', () => {
 })
 
 describe('planSetup', () => {
-  it('uses both popup savers by default, confirmed on the fork (ADR 0056); ADR 0065’s stay off until 13579', () => {
-    expect(DEFAULT_SETUP_OPTIONS).toEqual({ floatFirst: true, deployByInitCode: true, keyDeploysVotingAccount: false, oneTransfer: false })
+  it('uses every popup saver by default: ADR 0056’s, and ADR 0065’s once proven on 13579', () => {
+    expect(DEFAULT_SETUP_OPTIONS).toEqual({ floatFirst: true, deployByInitCode: true, keyDeploysVotingAccount: true, oneTransfer: true })
+  })
+
+  it('opens 4 popups for a fresh wallet by default', async () => {
+    expect(popupCount(planned(planSetup(await freshState(), DEFAULT_SETUP_OPTIONS, AMOUNTS)))).toBe(4)
   })
 
   it('plans every part for a fresh wallet, in the plan’s order, without the savers', async () => {
@@ -290,9 +294,9 @@ describe('planSetup', () => {
     const state = await stateOf({ ...(await doneChain()), signers: [OWNER, createManagerKey().address] }, {
       links: [await signedLink()],
     })
-    const plan = planSetup(state)
+    const plan = planSetup(state, DEFAULT_SETUP_OPTIONS, AMOUNTS)
     if (plan.kind !== 'steps') throw new Error('expected steps')
-    // Float first by default (ADR 0056): the new key pays for its own addSigner.
+    // Float first by default (ADR 0056): the new key pays for its own addSigner; the budget is there, so the float goes alone.
     expect(plan.steps.map((s) => s.id)).toEqual(['create-key', 'send-float', 'sign-add-signer', 'submit-add-signer'])
   })
 

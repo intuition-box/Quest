@@ -139,14 +139,16 @@ export type SetupOptions = {
 }
 
 /**
- * ADR 0045's savers on, confirmed on the fork (ADR 0056): 6 popups for a fresh
- * wallet instead of 8. ADR 0065's stay off until a fresh wallet passes on 13579.
+ * Every saver on: ADR 0045's, confirmed on the fork (ADR 0056), and ADR 0065's,
+ * proven with a fresh wallet on 13579 (contracts/SECURITY_REVIEW.md, "Setup
+ * savers on 13579"): 4 popups for a fresh wallet instead of 8. `planSetup`
+ * then needs the typed amounts.
  */
 export const DEFAULT_SETUP_OPTIONS: SetupOptions = {
   floatFirst: true,
   deployByInitCode: true,
-  keyDeploysVotingAccount: false,
-  oneTransfer: false,
+  keyDeploysVotingAccount: true,
+  oneTransfer: true,
 }
 
 /**

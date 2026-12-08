@@ -37,7 +37,7 @@
  * over) and wallet 9 (AGAINST on a quest entry) are left out by the stress test's state.
  *
  * Steps (each asserts an on-chain outcome; a failure prints the decoded reason):
- *  1. setup of A..F with both popup savers (ADR 0056): the planned popups are the popups opened
+ *  1. setup of A..F with every popup saver (ADRs 0056, 0065): the planned popups are the popups opened
  *  2. manager links published (wallet as creator), after the Quest publisher's pure checks;
  *     the indexer's reader makes each DM active
  *  3. each party's own vote through its manager link
@@ -599,12 +599,12 @@ async function castsOn(q: Quest, owner: PartyName, fromBlock: bigint) {
 
 // ------------------------------------------------------------------ setup and publication
 
-/** Runs `planSetup`'s steps as the app does, counting the wallet popups (ADR 0056: both savers on). */
+/** Runs `planSetup`'s steps as the app does, counting the wallet popups (every saver on, ADRs 0056, 0065). */
 async function setUp(p: PartyName): Promise<void> {
   const w = wallets[p]
   const address = w.account.address
   const ctx: SetupContext = { config, client, keys, links, fromBlock: deployBlock }
-  const plan = planSetup(await readSetupState(ctx, address), DEFAULT_SETUP_OPTIONS)
+  const plan = planSetup(await readSetupState(ctx, address), DEFAULT_SETUP_OPTIONS, AMOUNTS)
   if (plan.kind !== 'steps') throw new Error(`${p}'s setup is blocked: ${plan.reason}`)
   note(`${p}: ${plan.steps.map((s) => s.id).join(', ') || 'nothing left'}; ${popupCount(plan.steps)} popups planned`)
   let popups = 0
@@ -638,7 +638,16 @@ async function setUp(p: PartyName): Promise<void> {
         break
       }
       case 'forward-budget':
-        throw new Error('ADR 0065’s savers are off in this run (see --setup-fresh)')
+      case 'deploy-voting-account': {
+        if (s.signer !== 'key') {
+          await sendFromWallet(w, await buildSetupCall(config, st, s.id, AMOUNTS), `${p}: ${s.id}`)
+          popups++
+          break
+        }
+        const sent = await sendKeySetupCall(client, { call: await buildKeySetupCall(config, st, s.id, AMOUNTS), submitter: keyOf(await keyFor(p), `${p}: ${s.id} (key)`) })
+        if (!sent.ok) throw new Error(`${p}: ${s.id} by the key failed: ${sent.message} (re-run to retry)`)
+        break
+      }
       default:
         await sendFromWallet(w, await buildSetupCall(config, st, s.id, AMOUNTS), `${p}: ${s.id}`)
         popups++
@@ -699,7 +708,7 @@ async function publishClaim(p: PartyName, publication: ManagerPublication): Prom
 
 // ------------------------------------------------------------------ fresh setup with every saver (ADR 0065)
 
-/** ADR 0056's savers and ADR 0065's: 4 popups for a fresh wallet. */
+/** ADR 0056's savers and ADR 0065's: 4 popups for a fresh wallet (the defaults since this run, kept explicit). */
 const ALL_SAVERS: SetupOptions = { floatFirst: true, deployByInitCode: true, keyDeploysVotingAccount: true, oneTransfer: true }
 const ownerAbi = parseAbi(['function owner() view returns (address)'])
 
@@ -840,7 +849,7 @@ async function main(): Promise<void> {
   const startBlock = await client.getBlockNumber()
 
   for (const p of PARTY_NAMES) {
-    await step(`1${p}`, `setup of ${p} (wallet ${PARTIES[p]}), both popup savers`, () => setUp(p))
+    await step(`1${p}`, `setup of ${p} (wallet ${PARTIES[p]}), every popup saver`, () => setUp(p))
   }
   for (const p of PARTY_NAMES) {
     await step(`2${p}`, `${p}'s manager link published, its DM active`, () => publishLink(p))

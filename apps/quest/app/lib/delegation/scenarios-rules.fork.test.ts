@@ -49,7 +49,6 @@ import {
   buildAddSignerUserOp,
   buildSetupCall,
   createAndKeepManagerKey,
-  DEFAULT_SETUP_OPTIONS,
   planSetup,
   readSetupState,
   signAddSignerUserOp,
@@ -189,14 +188,14 @@ describe.skipIf(!RPC)('delegation manager scenarios C: the enforcer’s rules, o
     return witness.entryOf
   }
 
-  /** Runs `planSetup`'s steps as the app does, with the fewest popups (ADR 0056). */
+  /** Runs `planSetup`'s steps with ADR 0056's savers; ADR 0065's key steps are not driven by this suite. */
   const setUp = async (): Promise<Party> => {
     const account = privateKeyToAccount(generatePrivateKey())
     await anvil.setBalance({ address: account.address, value: parseEther('100') })
     const wallet = createWalletClient({ chain: intuitionTestnet, transport: transport(), account })
     const address = account.address
     const ctx: SetupContext = { config, client, keys, links, fromBlock: deployBlock }
-    const plan = planSetup(await readSetupState(ctx, address), DEFAULT_SETUP_OPTIONS)
+    const plan = planSetup(await readSetupState(ctx, address), { floatFirst: true, deployByInitCode: true })
     if (plan.kind !== 'steps') throw new Error(`Setup blocked: ${plan.reason}`)
     let signedOp: Awaited<ReturnType<typeof signAddSignerUserOp>> | null = null
     for (const step of plan.steps) {
