@@ -15,7 +15,8 @@ import type { SignalQuest, SignalQuestData, SignalTriple } from './delegate-sign
 /**
  * The reads behind the signal on a delegate (ADR 0021): an ended quest as it
  * stood at its snapshot block, the block the resolution script reads (ADR
- * 0069): the last one at or before the quest's end second. The members then, the
+ * 0076): the last one at or before the quest's end second, searched below the
+ * deployment block when needed (ADR 0068). The members then, the
  * entries then and every position then, through the batched client (ADR
  * 0019), reusing the script's own reads (`resolution-reads.ts`). An ended
  * quest's snapshot never changes, so the caller caches it for the session.

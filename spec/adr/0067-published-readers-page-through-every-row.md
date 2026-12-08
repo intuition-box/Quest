@@ -1,6 +1,6 @@
 # 0067 — The readers of published delegations page through every row
 
-**Status:** Accepted
+**Status:** Accepted (Claude, 2026-12-08; a fix of a PR #21 finding the user asked to fix, reported to the user)
 **Date:** 2026-12-08
 **Details:** PR #21 review, finding 3; `apps/quest/app/lib/delegation/published-delegations.ts`
 

@@ -227,7 +227,7 @@ function vault(
         return created.has(args![0] as Hex)
       case 'getShares':
         expect(args![2]).toBe(CURVE)
-        // `held`: another account's shares, keyed `account:term`
+        // `held`: another account's shares, keyed `account:term`; getShares(account, termId, curve): args[1] is a term id
         return args![0] === SCHEDULER ? (state.shares?.[args![1] as Hex] ?? 0n) : (state.held?.[`${args![0]}:${args![1]}`] ?? 0n)
       case 'triple':
         return state.triples?.[args![0] as Hex] ?? [`0x${'0'.repeat(64)}`, `0x${'0'.repeat(64)}`, `0x${'0'.repeat(64)}`]
