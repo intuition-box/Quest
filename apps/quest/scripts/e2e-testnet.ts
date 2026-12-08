@@ -10,6 +10,12 @@
  *   cd apps/quest && bun --env-file=<path to apps/quest/.env> scripts/e2e-testnet.ts \
  *     --state=<file outside the repo> [--dry-run] [--only=<step ids>]
  *     [--own-vote=<quest>:<entry>] [--delegated=<quest>:<entry>[,<quest>:<entry>[,<quest>:<entry>]]]
+ *     [--setup-fresh=<n> --own-vote=<quest>:<entry>]
+ *
+ * `--setup-fresh=<n>` runs only the setup of OWS wallet n with every popup saver
+ * (ADRs 0056, 0065), refused unless its voting account and DM v1 have no code,
+ * counts the wallet popups, reads the voting account's owner, then casts one own
+ * vote through the manager on the `--own-vote` quest (steps F1, F2).
  *
  * Needs INTUITION_PIN_API_KEY (the manager links' payloads are pinned). The
  * chain, vault and indexer come from the app's network config, the enforcer and
@@ -57,6 +63,7 @@ import {
   createWalletClient,
   formatEther,
   getAddress,
+  parseAbi,
   hashMessage,
   hashTypedData,
   http,
@@ -79,14 +86,17 @@ import { toAccount } from 'viem/accounts'
 import {
   DEFAULT_SETUP_OPTIONS,
   buildAddSignerUserOp,
+  buildKeySetupCall,
   buildSetupCall,
   createAndKeepManagerKey,
   planSetup,
   popupCount,
   readSetupState,
+  sendKeySetupCall,
   signAddSignerUserOp,
   submitAddSigner,
   type SetupContext,
+  type SetupOptions,
 } from '../app/lib/delegation/account-setup'
 import { activeManager, type ManagerLinkReader } from '../app/lib/delegation/active-manager'
 import { planDelegateVote } from '../app/lib/delegation/delegate-vote'
@@ -148,6 +158,8 @@ function questPairs(name: string): Array<{ id: Hex; entry: Hex }> {
 const OWN_VOTE = questPairs('own-vote')[0]
 /** Where delegated votes are cast: 1st B's and F's votes, 2nd C's relayed vote, 3rd B v2's after the follow (the last one repeats). */
 const DELEGATED = questPairs('delegated')
+/** The OWS wallet number set up from scratch with every saver (ADR 0065), when given. */
+const SETUP_FRESH = flag('setup-fresh')
 
 const NETWORK = INTUITION_NETWORKS.testnet
 const CHAIN: Chain = NETWORK.chain
@@ -197,6 +209,8 @@ type State = {
   keys: Record<string, string>
   parties: Partial<Record<PartyName, PartyState>>
   delegations: Record<string, SignedDelegation>
+  /** `--setup-fresh` runs, by wallet number. */
+  fresh?: Record<string, { n: number; wallet: Address; votingAccount: Address; manager: Address; link: SignedDelegation }>
 }
 
 const json = (v: unknown) => JSON.stringify(v, (_k, x: unknown) => (typeof x === 'bigint' ? `${x}n` : x), 2)
@@ -622,6 +636,8 @@ async function setUp(p: PartyName): Promise<void> {
         popups++
         break
       }
+      case 'forward-budget':
+        throw new Error('ADR 0065’s savers are off in this run (see --setup-fresh)')
       default:
         await sendFromWallet(w, await buildSetupCall(config, st, s.id, AMOUNTS), `${p}: ${s.id}`)
         popups++
@@ -680,11 +696,129 @@ async function publishClaim(p: PartyName, publication: ManagerPublication): Prom
   note(`${p}: ${publication.kind} triple ${plan.tripleId}`)
 }
 
+// ------------------------------------------------------------------ fresh setup with every saver (ADR 0065)
+
+/** ADR 0056's savers and ADR 0065's: 4 popups for a fresh wallet. */
+const ALL_SAVERS: SetupOptions = { floatFirst: true, deployByInitCode: true, keyDeploysVotingAccount: true, oneTransfer: true }
+const ownerAbi = parseAbi(['function owner() view returns (address)'])
+
+type FreshParty = { n: number; wallet: Address; votingAccount: Address; manager: Address; link: SignedDelegation }
+let fresh: FreshParty | null = null
+
+/**
+ * Sets up OWS wallet `n` from scratch as the app does, every saver on: the
+ * wallet transactions and signatures are counted as popups, the key's own
+ * transactions are not. The manager link is kept, as the browser keeps it.
+ */
+async function setUpFresh(n: number): Promise<void> {
+  const w = owsWallet(n)
+  const address = w.account.address
+  await selfTest([w])
+  const [va, dm] = [await deriveVotingAccount(CHAIN_ID, address), await deriveDelegationManager(CHAIN_ID, address, 1)]
+  const code = async (a: Address) => ((await client.getCode({ address: a })) ?? '0x') !== '0x'
+  const kept = state.fresh?.[String(n)]
+  if (!kept) assert(`wallet ${n}: voting account ${va.address} and DM v1 ${dm.address} have no code`, !(await code(va.address)) && !(await code(dm.address)))
+  const ctx: SetupContext = { config, client, keys, links, fromBlock: deployBlock }
+  const plan = planSetup(await readSetupState(ctx, address), ALL_SAVERS, AMOUNTS)
+  if (plan.kind !== 'steps') throw new Error(`wallet ${n}'s setup is blocked: ${plan.reason}`)
+  note(`wallet ${n}: ${plan.steps.map((s) => `${s.id} (${s.signer})`).join(', ')}; ${popupCount(plan.steps)} popups planned`)
+  let popups = 0
+  let signedOp: Awaited<ReturnType<typeof signAddSignerUserOp>> | null = null
+  let link: SignedDelegation | null = null
+  const keyOfWallet = async (): Promise<ManagerKey> => {
+    const key = await loadManagerKey(CHAIN_ID, address, keys)
+    if (!key) throw new Error(`wallet ${n} has no manager key`)
+    return key
+  }
+  for (const s of plan.steps) {
+    const st = await readSetupState(ctx, address)
+    switch (s.id) {
+      case 'create-key':
+        if (DRY) throw new DrySkip(`wallet ${n}: create the browser key`)
+        await createAndKeepManagerKey(CHAIN_ID, address, keys)
+        break
+      case 'forward-budget':
+      case 'deploy-voting-account': {
+        if (s.signer !== 'key') {
+          await sendFromWallet(w, await buildSetupCall(config, st, s.id, AMOUNTS), `wallet ${n}: ${s.id}`)
+          popups++
+          break
+        }
+        const key = await keyOfWallet()
+        const call = await buildKeySetupCall(config, st, s.id, AMOUNTS)
+        const sent = await sendKeySetupCall(client, { call, submitter: keyOf(key, `wallet ${n}: ${s.id} (key)`) })
+        if (!sent.ok) throw new Error(`wallet ${n}: ${s.id} by the key failed: ${sent.message} (re-run to retry)`)
+        break
+      }
+      case 'sign-add-signer': {
+        if (!st.key) throw new Error('No key to add')
+        const op = await buildAddSignerUserOp(client, { chainId: CHAIN_ID, manager: st.manager, key: st.key, withInitCode: s.withInitCode })
+        signedOp = await signAddSignerUserOp(w, op, CHAIN_ID)
+        popups++
+        break
+      }
+      case 'submit-add-signer': {
+        const key = await keyOfWallet()
+        if (!signedOp) throw new Error('Nothing signed to submit')
+        if (s.signer === 'wallet-tx') throw new Error('Every saver on: the key submits')
+        expectOk(await submitAddSigner({ chainId: CHAIN_ID, op: signedOp, submitter: keyOf(key, `wallet ${n}: addSigner(key)`) }), `wallet ${n}: addSigner`)
+        break
+      }
+      case 'sign-manager-link': {
+        const unsigned = await buildManagerLink({ config, wallet: address, capPerQuest: LINK_CAP, manager: st.manager })
+        link = await signManagerLink(w, unsigned, CHAIN_ID)
+        popups++
+        break
+      }
+      default:
+        await sendFromWallet(w, await buildSetupCall(config, st, s.id, AMOUNTS), `wallet ${n}: ${s.id}`)
+        popups++
+    }
+  }
+  assert(`wallet ${n}: popups opened = popups planned`, popups === popupCount(plan.steps), `${popups}`)
+  if (!kept) assert(`wallet ${n}: 4 popups for a fresh wallet`, popups === 4, `${popups}`)
+  const after = await readSetupState(ctx, address)
+  const key = await keyOfWallet()
+  const owner = await client.readContract({ address: after.votingAccount, abi: ownerAbi, functionName: 'owner' })
+  assert(`wallet ${n}: the key-deployed voting account ${after.votingAccount} is owned by the wallet`, isAddressEqual(owner, address), owner)
+  const managerState = await readManagerState(client, { dm: after.manager.address, wallet: address, key: key.address })
+  assert(`wallet ${n}: DM ${after.manager.address} deployed, wallet and key its signers`, managerState.deployed && managerState.walletIsSigner && managerState.keyIsSigner)
+  assert(`wallet ${n}: DEPOSIT approved, the budget on the voting account`, after.depositApproved && after.budget === AMOUNTS.budget, formatEther(after.budget))
+  assert(`wallet ${n}: the key keeps a float`, after.keyFloat > 0n, formatEther(after.keyFloat))
+  const signed = link ?? kept?.link
+  if (!signed) throw new Error(`wallet ${n}: no manager link signed`)
+  fresh = { n, wallet: address, votingAccount: after.votingAccount, manager: after.manager.address, link: signed }
+  state.fresh = { ...state.fresh, [String(n)]: fresh }
+  save()
+}
+
+/** One own vote through the fresh wallet's manager, its link read from this browser (not yet published). */
+async function freshOwnVote(): Promise<void> {
+  const f = fresh ?? (SETUP_FRESH ? state.fresh?.[SETUP_FRESH] : undefined)
+  if (!f) throw DRY ? new DrySkip('the fresh setup') : new Error('The fresh wallet is not set up')
+  if (!ownQuest) return blocked('no quest named for the own vote (--own-vote)')
+  const q = ownQuest
+  const local: ManagerLinkReader = { managerLinksOf: async (wallet) => (isAddressEqual(wallet, f.wallet) ? [f.link] : []) }
+  const plan = await planOwnVote(
+    { config, client, links: local, storage: keys },
+    { wallet: f.wallet, questId: q.id, entryOf: q.entryOf, slippageBps: SLIPPAGE_BPS, entries: [{ termId: q.entry, side: 'for', amount: minDeposit }] },
+  )
+  assert('the own vote goes through the DM', plan.kind === 'manager', plan.kind === 'blocked' ? json(plan.blocked) : plan.kind === 'wallet' ? plan.reason : plan.kind)
+  if (plan.kind !== 'manager') return
+  const before = await shares(f.wallet, q.entry)
+  const budget = await client.getBalance({ address: f.votingAccount })
+  const key = await loadManagerKey(CHAIN_ID, f.wallet, keys)
+  if (!key) throw new Error('No manager key')
+  expectOk(await castOwnVote(client, { chainId: CHAIN_ID, plan, submitter: keyOf(key, `wallet ${f.n}: own vote`) }), 'own vote')
+  assert(`shares on wallet ${f.n}`, (await shares(f.wallet, q.entry)) > before)
+  assert(`paid by wallet ${f.n}'s voting account`, (await client.getBalance({ address: f.votingAccount })) === budget - minDeposit)
+}
+
 // ------------------------------------------------------------------ run
 
 async function main(): Promise<void> {
   if ((await client.getChainId()) !== 13579) throw new Error('Not testnet 13579: refusing to run')
-  await selfTest(Object.values(wallets))
+  if (!SETUP_FRESH) await selfTest(Object.values(wallets))
   ;({ defaultCurveId: curveId } = await client.readContract({ address: config.multivault, abi: multivaultV2Abi, functionName: 'getBondingCurveConfig' }))
   ;({ minDeposit } = await client.readContract({ address: config.multivault, abi: multivaultV2Abi, functionName: 'getGeneralConfig' }))
   simQuest = await readQuest(SIMULATION_QUEST.id, SIMULATION_QUEST.entry)
@@ -693,6 +827,13 @@ async function main(): Promise<void> {
   delegatedQuests = await Promise.all(DELEGATED.map((q) => readQuest(q.id, q.entry)))
   for (const q of [ownQuest, ...delegatedQuests]) {
     if (q) log(`quest ${q.id} entry ${q.entry}: delegates ${iso(q.window.opensAt)} .. ${iso(q.window.closesAt)} (${windowStatus(q.window, await now())})`)
+  }
+  if (SETUP_FRESH) {
+    const n = Number(SETUP_FRESH)
+    if (!Number.isInteger(n) || n < 1 || n > 10) throw new Error('--setup-fresh takes an OWS wallet number 1..10')
+    await step('F1', `setup of wallet ${n} from scratch, every popup saver (ADRs 0056, 0065)`, () => setUpFresh(n))
+    await step('F2', `wallet ${n}'s own vote through its manager`, freshOwnVote)
+    return
   }
   const startBlock = await client.getBlockNumber()
 
