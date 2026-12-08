@@ -110,8 +110,10 @@ describe('encodePublication / decodePublication', () => {
   it('leaves the redeemer’s args and the stored hash out of the payload', () => {
     const withArgs = { ...aToB, caveats: aToB.caveats.map((c) => ({ ...c, args: '0x1234' as Hex })) }
     const { description } = encodePublication({ chainId: CHAIN, delegation: withArgs })
-    expect(description).not.toContain('1234')
-    expect(description).not.toContain('"hash"')
+    // read the payload's fields, not its text: a random salt or signature may hold any digits
+    const payload = JSON.parse(description) as { delegation: Record<string, unknown> & { caveats: Array<Record<string, unknown>> } } // encodePublication's JSON
+    expect(payload.delegation).not.toHaveProperty('hash')
+    for (const caveat of payload.delegation.caveats) expect(caveat).not.toHaveProperty('args')
     expect(decodePublication(description)?.delegation.caveats.every((c) => c.args === '0x')).toBe(true)
   })
 
