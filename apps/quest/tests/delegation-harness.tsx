@@ -303,6 +303,8 @@ export async function fakeGql(query: string, variables: Record<string, unknown>)
     }
   }
   if (query.includes('MembershipClaims')) return { triples: net.claims }
+  // the Delegations page's domain labels: the fake indexer knows no label
+  if (query.includes('DelegationDomains')) return { atoms: [] }
   if (query.includes('QuestEntries')) {
     net.entryQueries.push(variables)
     return { triples: net.questEntries[variables.questId as string] ?? [] }
