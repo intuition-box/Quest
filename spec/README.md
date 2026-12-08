@@ -23,7 +23,7 @@ they explain why the code looks the way it does.
 | [plan/delegate-phase.md](plan/delegate-phase.md) | plan, built (step 5), testnet check pending: the delegate's vote in phase 2 |
 | [brainstorm/onboarding.md](brainstorm/onboarding.md) | brainstorm: onboarding tutorial and phase indicator |
 | [plan/resolution.md](plan/resolution.md) | plan, built (step 7): the resolution script, run on testnet quest 1 (provisional) |
-| [plan/delegation-manager.md](plan/delegation-manager.md) | plan, decided (user, 2026-12-08), being built (steps 2-3 done, enforcer on 13579): a delegation manager per wallet driven by a browser key, popup-free delegation and own votes (ADRs 0032-0058) |
+| [plan/delegation-manager.md](plan/delegation-manager.md) | plan, decided (user, 2026-12-08), being built (steps 2-3 done, enforcer on 13579): a delegation manager per wallet driven by a browser key, popup-free delegation and own votes (ADRs 0032-0060) |
 | [plan/delegation-manager-scenarios.md](plan/delegation-manager-scenarios.md) | plan, decided (user, 2026-12-08), being built: the vote and chain scenarios the fork suites run, from the playground's story and its edge cases |
 | [brainstorm/auto-refill.md](brainstorm/auto-refill.md) | brainstorm, later: MetaMask auto-refill of the voting account |
 | [brainstorm/popup-free-delegation.md](brainstorm/popup-free-delegation.md) | brainstorm: delegating, relaying and revoking without popups, the options and their costs at scale |
@@ -87,3 +87,5 @@ they explain why the code looks the way it does.
 | [adr/0056-the-fork-confirms-both-setup-popup-savers.md](adr/0056-the-fork-confirms-both-setup-popup-savers.md) | accepted (Claude, 2026-12-08): both savers on by default, 6 popups for a fresh wallet instead of 8, confirmed on a 13579 fork |
 | [adr/0057-the-user-picks-which-delegations-the-new-key-re-signs.md](adr/0057-the-user-picks-which-delegations-the-new-key-re-signs.md) | accepted (user, 2026-12-08): recovery lists the delegations to re-sign, the user ticks the ones it recognises, recent ones start unticked; amends 0051 |
 | [adr/0058-step-4-is-proven-on-test-quests-and-replayed-on-jeremys-quests.md](adr/0058-step-4-is-proven-on-test-quests-and-replayed-on-jeremys-quests.md) | accepted (user, 2026-12-08): own votes on Jérémy's quest now, delegated votes on test quests before 12-10, replay on "Implement a feedback" from 12-12 |
+| [adr/0059-a-carrier-votes-its-own-voice-and-the-voices-it-carries-in-one-action.md](adr/0059-a-carrier-votes-its-own-voice-and-the-voices-it-carries-in-one-action.md) | accepted (user, 2026-12-08): own vote and carried voices in one user operation, one button |
+| [adr/0060-a-suspected-copied-key-is-handled-by-revoke-everything.md](adr/0060-a-suspected-copied-key-is-handled-by-revoke-everything.md) | accepted (user, 2026-12-08): no dedicated copied-key entry; the owner revokes everything and sets up again |
