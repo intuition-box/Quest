@@ -1,0 +1,66 @@
+# Delegation manager: vote and chain scenarios
+
+Status: decided (user, 2026-12-08), being built. The scenarios the fork suites run against the step 4
+services, from the playground's story (`spec/brainstorm/playground/story.ts`: Max delegates to
+Saulo, Saulo passes the voice to Zet, Zet votes, Saulo stops, Max revokes) and the edge cases
+around it. Each scenario asserts an on-chain outcome (shares on the owner's wallet, the VA
+balance, the enforcer's flag, the revert reason) and, where it applies, what the app's readers
+report (`signalCast`, resolution attribution, `activeManager`).
+
+The fork suites run on an anvil fork of 13579 with throwaway wallets. The core loop is replayed on
+13579 on Jérémy's quests when a delegation window is open (user, 2026-12-08).
+
+## A. The loop
+
+| # | Scenario | Expected |
+|---|---|---|
+| A1 | The playground's story end to end: Max → Saulo → Zet, Zet votes, Saulo stops the relay, Zet's next vote fails, Saulo votes, Max revokes, Saulo's vote fails, Max votes his own | each vote lands on Max's wallet; refusals `CannotUseADisabledDelegation`; resolution credits Zet then Saulo; Max's own vote reads `own` |
+| A2 | The loop on a second quest after A1's revocation | nothing delegated passes; Max's own vote passes |
+| A3 | Max delegates again to Saulo after revoking (new salt) | the new delegation votes; the old hash stays refused |
+
+## B. Chain shapes
+
+| # | Scenario | Expected |
+|---|---|---|
+| B1 | Depth: Max → D1 → D2 → D3 → D4 → D5, D5 votes | lands on Max's wallet; gas recorded per depth; within the 1M per chain limit (ADR 0046) |
+| B2 | Fan-out: Max delegates to Saulo, Ana and Bob; each votes the same quest | each delegation used once; caps independent; three positions on Max's wallet |
+| B3 | Fan-in: Saulo carries Max's, Ana's and Bob's voices and votes all of them with his own in one redemption | one transaction; each owner's wallet credited; Saulo's own vote reads `own` |
+| B4 | Two paths from one owner to one carrier: Max → Saulo and Max → Ana → Saulo | each delegation usable once per quest; the planner offers both |
+| B5 | Cycle: Max → Saulo → Max (the relay back to Max's DM) | redeemable, deposit on Max's wallet; `cycles.ts` flags it for the UI |
+| B6 | Same delegation on two quests | used once on each |
+
+## C. Rules of the enforcer
+
+| # | Scenario | Expected |
+|---|---|---|
+| C1 | The same delegation voted twice on one quest | second refused (use flag) |
+| C2 | Race: Saulo votes with Max's voice, then Zet votes through Saulo's relay on the same quest | Zet refused: the flag is shared from the first DM-signed link |
+| C3 | Cap: a vote above the cap, exactly at the cap, a relay with a lower cap | above refused, at passes, the relay's lower cap holds |
+| C4 | Domain: a quest-scoped delegation on another quest; a relay narrowed to one quest used elsewhere; a forged relay widening the domain | all refused (`OutOfDomain` or the enforcer's error) |
+| C5 | Window: delegated vote before start + 3 days, at the first and the last second, after end - 1 day; own vote outside the window | outside refused (`OutsideDelegationWindow`), boundaries as the contract defines; own vote passes |
+| C6 | Expiry: an expired delegation, a relay below an expired parent | refused (`TimestampEnforcer`) |
+| C7 | Budget: the VA holds less than the vote | refused; the own vote falls back to the wallet (`budget-low`) |
+| C8 | Counter stake: the delegate votes AGAINST where Max holds FOR; Max votes AGAINST where his delegate voted FOR for him | the planner skips the first; the own vote is blocked whole (ADR 0052) |
+| C9 | Deposit only: a chain whose execution withdraws or redeems | refused |
+
+## D. Revocations and keys
+
+| # | Scenario | Expected |
+|---|---|---|
+| D1 | The middle relay of B1 is revoked | below it refused, above it passes |
+| D2 | Max disables his manager link ("revoke everything") | every chain through it refused, Max's own vote by the DM refused, the wallet fallback still votes |
+| D3 | Saulo disables his manager link | every voice naming it stops: `DelegateLinkDisabled` (ADR 0039) |
+| D4 | Saulo not set up when Max delegates (delegate link zero); Saulo sets up later and votes | passes; the follow then re-signs with Saulo's link |
+| D5 | Lost key, a relay below a re-signed delegation | relay still votes (same hash, ADR 0054) |
+| D6 | Thief: a copied key signs Max → Pirate; Max recovers and ticks only Saulo | Pirate's delegation stays void; Saulo's re-signed passes (ADR 0057) |
+| D7 | Taken over: the stolen key removes Max's wallet; Max disables the link and moves to DM v2; delegators follow | the thief votes nothing through the old link; delegations to Max follow to v2 and vote |
+| D8 | Two live manager links | `activeManager` ambiguous; setup blocked; the follow acts on nothing |
+
+## E. Forgeries and reading
+
+| # | Scenario | Expected |
+|---|---|---|
+| E1 | A relay signed by a key that is not a signer; a manager link whose delegator is not the VA; terms naming another wallet; non-canonical address words; `ANY_DELEGATE` | refused on chain or by `verifyManagerChain`, with the named fault |
+| E2 | The owner withdraws a position a delegate cast | passes from the wallet; the VA cannot withdraw |
+| E3 | Publication: a v1 payload, a delegate not a DM of `to`, a relay whose parent is not published, a re-signed delegation republished under the same hash | refused, refused, `parent-missing`, the valid row wins |
+| E4 | Attribution across DM versions, an unknown DM, an own vote and delegated votes in one transaction | delegate wallet, DM address, own kept out of delegated |
