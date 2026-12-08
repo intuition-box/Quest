@@ -63,6 +63,10 @@ COPY --from=build /app/apps/quest/build apps/quest/build
 # The Quest publisher (ADR 0027) is optional: QUEST_PUBLISHER_WALLET and
 # QUEST_PUBLISHER_OWS_TOKEN, with the OWS vault mounted as a volume at
 # OWS_VAULT_PATH (e.g. /data/ows); without them, wallets publish their own.
+# The Discord notifier is optional: QUEST_DISCORD_WEBHOOK_URL (a channel's
+# webhook), with QUEST_NOTIFIER_STATE on a mounted volume (e.g.
+# /data/quest-notifier.json) and QUEST_APP_URL for links; without the webhook
+# it stays off.
 USER bun
 WORKDIR /app/apps/quest
 EXPOSE 8080

@@ -1,6 +1,7 @@
 # Discord notifications
 
-Status: brainstorm, 2026-12-08. Follows the liquid democracy review of 2026-12-08. Related:
+Status: first version built on `feat/discord-notifications`, 2026-12-08 (see "Built" at the end): option C,
+one public channel. The open points keep the choice made for each, to confirm. Follows the liquid democracy review of 2026-12-08. Related:
 [plan/delegate-phase.md](../plan/delegate-phase.md) ("Owners are not notified in v0.1"),
 ADRs 0004, 0012, 0015.
 
@@ -75,3 +76,50 @@ reads the chain. The bot only reads the chain and writes to Discord; it holds no
    to close? It tells the owner to vote itself.
 5. Later: buttons in the message (open the quest, revoke the delegate). They only link to the
    app: the bot never signs.
+
+## Built (2026-12-08, branch `feat/discord-notifications`)
+
+Option C: the app server posts to one Discord channel through a **channel webhook**, naming
+wallets (with their Intuition name when they have one). No bot account, no bot token, no wallet
+key, nobody is pinged. Off unless `QUEST_DISCORD_WEBHOOK_URL` is set.
+
+| Event | Built | Note |
+| --- | --- | --- |
+| A delegate cast for you | yes | one message per transaction, quest and owner, with the split and the owner's deadline |
+| The last day opened | yes | names the owners delegates voted for on the quest |
+| You carry a new voice | yes | delegations and relays, when published by their signer or by the Quest publisher |
+| Delegates can vote | yes | at start + 3 days |
+| Your voting budget is low | no | needs a per-owner balance watch; left for the version with direct messages |
+
+Code: `lib/notifications/notices.ts` (the events), `messages.ts` (the words), `notifier.ts` (one
+pass: reads, posts, state), `.server/notifier.ts` (webhook, state file, timer), started from
+`entry.server.tsx`.
+
+Settings, all server-side: `QUEST_DISCORD_WEBHOOK_URL` (a secret, `.env` only), `QUEST_APP_URL`
+(optional, for links), `QUEST_NOTIFIER_STATE` (optional, the state file; on a deployment a path
+on a mounted volume), `QUEST_NOTIFIER_INTERVAL_SECONDS` (optional, default 60).
+
+How it behaves:
+
+- **Nothing about the past.** The first pass starts at the latest block and the present time.
+- **Nothing twice.** Each message has a key kept in the state file once posted; the block cursor
+  moves only when a whole range was handled. A refused post stops the pass; the next one resumes.
+- **A long stop is caught up** 20,000 blocks per pass. A timed event more than 6 hours old is
+  skipped.
+- **Text from the graph cannot ping or format**: names and titles are escaped, mentions are off,
+  links are not unfurled.
+- Only quests scheduled with timestamp atoms held by a listed admin have timed events: they are
+  the only ones with a delegate window.
+
+Choices made on the open points, each to confirm:
+
+1. **A public channel only.** Direct messages need the wallet-to-Discord link (option A or B).
+2. **Atlas link**: not started; it needs an endpoint on Atlas's side and the user's consent.
+3. **One message per cast**, not a digest. The last-day message is the per-quest summary.
+4. **"Your delegate has not cast"**: not built.
+5. **Buttons**: not built; messages carry a plain link to the quest's Vote page.
+
+Checked: unit tests of the events, the words and a pass (stand-in chain, indexer and Discord), and
+a read-only dry run on testnet that printed the messages for the real casts and delegations since
+the enforcer's deployment. Not checked: a real post to Discord (no webhook was configured), and
+the timer on a deployed server.
