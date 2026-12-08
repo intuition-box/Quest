@@ -113,7 +113,8 @@ Per execution:
 1. A single MultiVault `deposit`, `depositBatch`, `redeem` or `redeemBatch` with
    `receiver = wallet`.
 2. Each term id is `(entry, best of, quest)` or its counter-triple.
-3. The quest is in the domain: equal to it, or `(quest, best of, domain)` exists.
+3. The quest is in the domain: the domain is the collection (depth 0) or equals the quest
+   (depth 1); no other domain passes (ADR 0031).
 4. Owner (redeemer = `wallet`): nothing more. Unused since ADR 0012: owners vote directly.
 5. Delegated: deposits only, on the vault's default curve; total value ≤ `capPerQuest`; the
    schedule triples exist, are positive, are held by a listed admin, and
