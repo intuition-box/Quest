@@ -15,6 +15,7 @@ import {
   type PublicClient,
   zeroAddress,
   zeroHash,
+  encodeErrorResult,
 } from 'viem'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -616,5 +617,41 @@ describe('planDelegateVote: chains through delegation managers (spec/plan/delega
     )
     // neither casts: both empty, neither refused for a delegation no cast consumes
     expect(empty.notCast.map((n) => n.reason)).toEqual(['empty-balance', 'empty-balance'])
+  })
+})
+
+describe('planDelegateVote: an owner whose approval is withdrawn is left out, the rest cast (PR #21 review, finding 2)', () => {
+  const notApproved = encodeErrorResult({ abi: parseAbi(['error MultiVault_SenderNotApproved()']), errorName: 'MultiVault_SenderNotApproved' })
+  /** The chain's reads, and `eth_call` of the DM's redemption: a deposit from `unapproved`'s voting account reverts it whole. */
+  const simulating = (unapproved: Address[], revert: Hex = notApproved) => {
+    const reads = chainReads()
+    const call = vi.fn(async ({ data }: { account: Address; data: Hex }) => {
+      const roots = executionsOf(data).map((e) => e.root)
+      if (roots.some((root) => unapproved.some((w) => va(w) === root))) throw Object.assign(new Error('execution reverted'), { data: revert })
+      return { data: '0x' }
+    })
+    return Object.assign(reads, { call })
+  }
+
+  it('simulates the call, leaves out the owner the vault refuses as not approved, and casts the others in one call', async () => {
+    const client = simulating([D])
+    const plan = await planDelegateVote(client, input({ carried: usable }))
+    expect(plan.casts.map((c) => c.owner)).toEqual([A])
+    expect(plan.notCast).toEqual([{ owner: D, delegationHash: getDelegationHashOffchain(bToC), reason: 'not-approved' }])
+    if (!plan.call) throw new Error('expected a call')
+    expect(executionsOf(plan.call.data).map((e) => e.root)).toEqual([va(A)])
+    expect(client.call.mock.calls.every(([c]) => c.account === plan.call?.redeemer)).toBe(true)
+  })
+
+  it('has no call when every owner is refused', async () => {
+    const plan = await planDelegateVote(simulating([A, D]), input({ carried: usable }))
+    expect(plan.call).toBeNull()
+    expect(plan.notCast.map((n) => n.reason).sort()).toEqual(['not-approved', 'not-approved'])
+  })
+
+  it('keeps the plan on any other revert: the cast simulation reports it', async () => {
+    const other = encodeErrorResult({ abi: parseAbi(['error Other()']), errorName: 'Other' })
+    const plan = await planDelegateVote(simulating([D], other), input({ carried: usable }))
+    expect(plan.casts.map((c) => c.owner)).toEqual([A, D])
   })
 })

@@ -8,6 +8,7 @@ import { windowStatus, type DelegationWindow } from './delegation-window'
 import { expiryOf, validAfterOf } from './delegations'
 import { FRAMEWORK } from './framework'
 import { readUsedFlags, type QuestVoteEnforcerConfig } from './quest-vote-enforcer'
+import { simulateRedemption } from './redemption'
 import { buildVotesCall, chainCap, isManagerLink, linkTerms, type DepositLine, type RedeemCall, type VoiceVote } from './vote'
 
 export type { CounterStake } from './counter-stake'
@@ -65,6 +66,12 @@ export type NotCastReason =
   | 'holds-other-side'
   /** A line, scaled to the cap and the budget, is under the vault's minimum deposit (ADR 0026). */
   | 'below-minimum'
+  /**
+   * The owner withdrew its voting account's approval on the MultiVault: the
+   * simulated call reverts `MultiVault_SenderNotApproved` with this voice
+   * (PR #21 review, finding 2).
+   */
+  | 'not-approved'
 
 /** Every reason but the minimum deposit's, which carries the minimum. */
 type PlainReason = Exclude<NotCastReason, 'below-minimum'>
@@ -135,7 +142,8 @@ export function scaleSplit(split: readonly SplitLine[], bound: bigint): { deposi
 
 const managerAbi = parseAbi(['function disabledDelegations(bytes32 hash) view returns (bool)'])
 
-type Reads = Pick<PublicClient, 'readContract' | 'getBalance'>
+/** `call`, when the client has it, simulates the plan's redemption from the DM (PR #21 review, finding 2). */
+type Reads = Pick<PublicClient, 'readContract' | 'getBalance'> & Partial<Pick<PublicClient, 'call'>>
 
 const rootOf = (chain: readonly Delegation[]) => chain[chain.length - 1]
 
@@ -213,8 +221,44 @@ async function chainState(
  * `preview(before + assets) - preview(before)`, lowered by the entry fee each
  * earlier deposit leaves in the vault, which raises the share price by at most
  * `(den - protocol) / (den - entry - protocol)` per deposit.
+ *
+ * With a client that can `call`, the redemption is simulated from the DM: an
+ * owner whose voting account the vault refuses as not approved is left out
+ * (`not-approved`) and the rest planned again, so one withdrawn approval does
+ * not block every other voice (PR #21 review, finding 2).
  */
 export async function planDelegateVote(client: Reads, input: DelegateVoteInput): Promise<DelegateVote> {
+  const call = client.call
+  if (!call) return planOnce(client, input)
+  const simulator = { call, getBalance: client.getBalance }
+  const refused: NotCast[] = []
+  let carried = [...input.carried]
+  // each round leaves out at least one owner, so it ends within one round per carried chain
+  for (;;) {
+    const plan = await planOnce(client, { ...input, carried })
+    const withRefused = { ...plan, notCast: [...plan.notCast, ...refused] }
+    if (!plan.call || !(await refusesApproval(simulator, plan.call))) return withRefused
+    // the revert names no voice: each cast is simulated alone, as the first deposit of its own call
+    const unapproved: CarriedCast[] = []
+    for (const cast of plan.casts) {
+      const alone = await planOnce(client, { ...input, carried: [{ chain: cast.chain, owner: cast.owner }] })
+      if (alone.call && (await refusesApproval(simulator, alone.call))) unapproved.push(cast)
+    }
+    // the batch fails for a reason no single voice shows: the cast's own simulation reports it
+    if (unapproved.length === 0) return withRefused
+    for (const cast of unapproved) refused.push({ owner: cast.owner, delegationHash: getDelegationHashOffchain(cast.chain[0]), reason: 'not-approved' })
+    carried = carried.filter((c) => !unapproved.some((u) => u.chain === c.chain))
+  }
+}
+
+/** Whether the DM's redemption reverts with the vault's `MultiVault_SenderNotApproved`. */
+async function refusesApproval(client: Pick<PublicClient, 'call' | 'getBalance'>, call: RedeemCall): Promise<boolean> {
+  const simulated = await simulateRedemption(client, call)
+  return !simulated.ok && simulated.reason === 'MultiVault_SenderNotApproved'
+}
+
+/** One plan of the carried chains as given, unsimulated. */
+async function planOnce(client: Reads, input: DelegateVoteInput): Promise<DelegateVote> {
   const { config, wallet, slippageBps, deposits, questId, entryOf, window, now, carried } = input
   const multivault = config.multivault
   const vault = { address: multivault, abi: multivaultV2Abi } as const
