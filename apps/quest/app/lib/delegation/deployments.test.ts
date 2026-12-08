@@ -14,9 +14,9 @@ describe('loadQuestVoteEnforcer', () => {
     const d = loadQuestVoteEnforcer(13579, VAULT)
     expect(d.kind).toBe('deployed')
     if (d.kind !== 'deployed') return
-    expect(d.config.enforcer).toBe('0xc57Aa2D55c7633BbE3A7AA8596754AF122fda16D')
+    expect(d.config.enforcer).toBe('0x003f63F50Dc1C1d1FF75345AbC68197502b534Af')
     // the enforcer's deployment block, where the delegation log scans start
-    expect(d.deployBlock).toBe(9_564_199n)
+    expect(d.deployBlock).toBe(9_657_783n)
   })
 
   it('refuses the testnet manifest against another vault', () => {
