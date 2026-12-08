@@ -13,7 +13,11 @@ import { DELEGATE_CLOSES, DELEGATE_OPENS, questVoteEnforcerErrorsAbi } from './q
  * holds the other side of the term (0x332c26cd), `MultiVault_RedeemerNotApproved`
  * when the voting account, approved for deposits only, tries to redeem (0x25d56e62),
  * `MultiVault_DepositBelowMinimumDeposit` when a line is under the vault's
- * minimum deposit (0xe219a6cd, ADR 0026).
+ * minimum deposit (0xe219a6cd, ADR 0026). A delegation manager (a v1.3.0
+ * MultiSigDeleGator) reverts `NotASigner` on a key it does not hold; the
+ * EntryPoint v0.7 refuses a user operation with `FailedOp`, or
+ * `FailedOpWithRevert` when the account's validation reverted, each reason
+ * opening on its AA code.
  */
 const revertAbi = [
   ...questVoteEnforcerErrorsAbi,
@@ -36,6 +40,9 @@ const revertAbi = [
     'error NotDelegationManager()',
     'error UnsupportedCallType(bytes1 callType)',
     'error UnsupportedExecType(bytes1 execType)',
+    'error NotASigner()',
+    'error FailedOp(uint256 opIndex, string reason)',
+    'error FailedOpWithRevert(uint256 opIndex, string reason, bytes inner)',
   ]),
 ]
 
@@ -87,6 +94,19 @@ const ENFORCER: Record<string, string> = {
   'AllowedTargetsEnforcer:target-address-not-allowed': 'A vote only calls the MultiVault.',
 }
 
+/** EntryPoint v0.7 refusals of a user operation, by the AA code its reason opens on. */
+const ENTRY_POINT: Record<string, string> = {
+  AA13: 'The account could not be deployed with this operation. Reload the page and retry.',
+  AA20: 'The account is not deployed yet: set it up, then retry.',
+  AA21: 'The account cannot pay for this operation: top up its budget and retry.',
+  AA22: 'The operation expired before it was sent: retry.',
+  AA23: 'The account refused this operation while validating it.',
+  AA24: 'The account refused the operation’s signature: the key that signed it is not one of its signers.',
+  AA25: 'Another operation of this account went first: retry.',
+}
+
+const aaCode = (reason: unknown) => String(reason).slice(0, 4)
+
 /** The cause of each custom error, from its arguments (names and order as in `revertAbi`). */
 const CUSTOM: Record<string, (args: readonly unknown[]) => string> = {
   // QuestVoteEnforcer: the window and the use (ADRs 0004, 0005)
@@ -135,6 +155,13 @@ const CUSTOM: Record<string, (args: readonly unknown[]) => string> = {
   InvalidEOASignature: () => 'A delegation in this chain has an invalid signature.',
   InvalidERC1271Signature: () => 'A delegation in this chain has an invalid signature.',
   EmptySignature: () => 'A delegation in this chain is not signed.',
+  // QuestVoteEnforcer: the manager link and the delegate link (ADRs 0033, 0039)
+  ManagerLinkNotFromVotingAccount: ([delegator, votingAccount]) =>
+    `A manager link is signed by the wallet’s voting account, ${String(votingAccount)}, not by ${String(delegator)}.`,
+  DelegateLinkDisabled: () =>
+    'The delegate revoked the delegation manager this delegation names: it must be signed again for the delegate’s new one.',
+  // Delegation manager (MultiSigDeleGator) and EntryPoint
+  NotASigner: () => 'This key is not a signer of the delegation manager.',
   MultiVault_SenderNotApproved: () =>
     'The voting account is not approved on the MultiVault: its owner approves it, then retry.',
   MultiVault_SlippageExceeded: () => 'Prices moved since the vote was prepared: review the amounts and retry.',
@@ -151,5 +178,11 @@ export function revertMessage(data: Hex): string | null {
   const decoded = decode(data)
   if (!decoded) return null
   if (decoded.errorName === 'Error') return ENFORCER[String(decoded.args[0])] ?? null
+  if (decoded.errorName === 'FailedOp') return ENTRY_POINT[aaCode(decoded.args[1])] ?? null
+  if (decoded.errorName === 'FailedOpWithRevert') {
+    // the inner revert is the cause when we read it; args[2] is the ABI `bytes inner`, which viem decodes to Hex
+    const inner = revertMessage(decoded.args[2] as Hex)
+    return inner ?? ENTRY_POINT[aaCode(decoded.args[1])] ?? null
+  }
   return CUSTOM[decoded.errorName]?.(decoded.args) ?? null
 }

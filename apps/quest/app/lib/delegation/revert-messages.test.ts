@@ -115,6 +115,60 @@ describe('revertMessage: every revert a vote or a revocation meets has a cause t
     expect(decodeRevert(data)).toBe('MultiVault_DepositBelowMinimumDeposit')
   })
 
+  it('names a manager link not signed by the wallet’s voting account, and a disabled delegate link (ADRs 0033, 0039)', () => {
+    expect(revertMessage(enforcerError('ManagerLinkNotFromVotingAccount', [OTHER, WALLET]))).toBe(
+      `A manager link is signed by the wallet’s voting account, ${WALLET}, not by ${OTHER}.`,
+    )
+    expect(revertMessage(enforcerError('DelegateLinkDisabled', [HASH]))).toBe(
+      'The delegate revoked the delegation manager this delegation names: it must be signed again for the delegate’s new one.',
+    )
+  })
+
+  it('names a smart-account signature refused and a key that is not a signer of the delegation manager', () => {
+    const bare = (sig: string, name: string) =>
+      // one argument-less error, named by its own signature
+      encodeErrorResult({ abi: parseAbi([sig]), errorName: name } as Parameters<typeof encodeErrorResult>[0])
+    expect(revertMessage(bare('error InvalidERC1271Signature()', 'InvalidERC1271Signature'))).toBe(
+      'A delegation in this chain has an invalid signature.',
+    )
+    expect(revertMessage(bare('error NotASigner()', 'NotASigner'))).toBe(
+      'This key is not a signer of the delegation manager.',
+    )
+  })
+
+  describe('the EntryPoint’s refusals of a user operation (v0.7)', () => {
+    const entryPointAbi = parseAbi([
+      'error FailedOp(uint256 opIndex, string reason)',
+      'error FailedOpWithRevert(uint256 opIndex, string reason, bytes inner)',
+    ])
+    const failedOp = (reason: string) => encodeErrorResult({ abi: entryPointAbi, errorName: 'FailedOp', args: [0n, reason] })
+
+    it.each([
+      ['AA21 didn\'t pay prefund', 'The account cannot pay for this operation: top up its budget and retry.'],
+      ['AA24 signature error', 'The account refused the operation’s signature: the key that signed it is not one of its signers.'],
+      ['AA25 invalid account nonce', 'Another operation of this account went first: retry.'],
+      ['AA20 account not deployed', 'The account is not deployed yet: set it up, then retry.'],
+      ['AA22 expired or not due', 'The operation expired before it was sent: retry.'],
+      ['AA13 initCode failed or OOG', 'The account could not be deployed with this operation. Reload the page and retry.'],
+    ])('reads %s by its code', (reason, message) => {
+      expect(revertMessage(failedOp(reason))).toBe(message)
+    })
+
+    it('leaves an AA code it does not know to the raw reason', () => {
+      expect(revertMessage(failedOp('AA96 invalid aggregator'))).toBeNull()
+      expect(decodeRevert(failedOp('AA96 invalid aggregator'))).toBe('FailedOp(0, AA96 invalid aggregator)')
+    })
+
+    it('reads a validation revert by its inner error, else as a refused validation', () => {
+      const withInner = (inner: Hex) =>
+        encodeErrorResult({ abi: entryPointAbi, errorName: 'FailedOpWithRevert', args: [0n, 'AA23 reverted', inner] })
+      expect(revertMessage(withInner(enforcerError('DelegationAlreadyUsed', [HASH, QUEST])))).toBe(
+        'This delegation was already used on this quest.',
+      )
+      expect(revertMessage(withInner('0xdeadbeef'))).toBe('The account refused this operation while validating it.')
+    })
+  })
+
   it('returns null when the revert speaks for itself or is unknown', () => {
     expect(revertMessage(errorString('something else'))).toBeNull()
     expect(revertMessage('0xdeadbeef')).toBeNull()

@@ -48,6 +48,9 @@ export type QuestVoteEnforcerConfig = {
   endsOnId: Hex
 }
 
+/** Term ids of `has voting account` and `has delegation manager` (spec/plan/delegation-manager.md, Ontology). */
+export type AccountPredicates = { hasVotingAccountId: Hex | null; hasDelegationManagerId: Hex | null }
+
 export type EnforcerDeployment =
   /** `deployBlock`: where the delegation log scans start; nothing of ours predates the enforcer. */
   | {
@@ -56,6 +59,8 @@ export type EnforcerDeployment =
       deployBlock: bigint
       /** The Quest publisher's wallet (ADR 0027): it shares signed delegations on the graph; null where there is none. */
       publisher: Address | null
+      /** The account predicates the publisher writes at setup; null until the manifest names them. */
+      predicates: AccountPredicates
     }
   | { kind: 'not-deployed'; chainId: number }
   | { kind: 'invalid'; chainId: number; reason: string }
@@ -88,6 +93,9 @@ const enforcerManifestSchema = z.object({
   endsOnId: termId,
   deployBlock: z.number().int().nonnegative(),
   publisher: nonZeroAddress.optional(),
+  /** The `has voting account` and `has delegation manager` predicates (spec/plan/delegation-manager.md, Ontology), once created. */
+  hasVotingAccountId: termId.optional(),
+  hasDelegationManagerId: termId.optional(),
 })
 
 /**
@@ -124,25 +132,85 @@ export function questVoteEnforcerDeployment(
     },
     deployBlock: BigInt(m.deployBlock),
     publisher: m.publisher ?? null,
+    predicates: { hasVotingAccountId: m.hasVotingAccountId ?? null, hasDelegationManagerId: m.hasDelegationManagerId ?? null },
   }
 }
 
 /** The signed terms: the owner's wallet, the domain atom, the cap per quest in wei (ADR 0005). */
 export type QuestVoteTerms = { wallet: Address; domainId: Hex; capPerQuest: bigint }
 
+/** A manager link's terms: the owner's delegation manager added (ADR 0033). */
+export type ManagerLinkTerms = QuestVoteTerms & { manager: Address }
+
+/**
+ * Terms naming the delegate's manager link (ADR 0039): `manager` is zero on a
+ * delegation or a relay, `delegateLink` zero checks nothing.
+ */
+export type LinkedTerms = QuestVoteTerms & { manager: Address; delegateLink: Hex }
+
+/** The terms of any Quest link, by the layout `QuestVoteEnforcer.getTermsInfo` reads. */
+export type EnforcerTerms =
+  | ({ kind: 'delegation' } & QuestVoteTerms)
+  | ({ kind: 'manager-link' } & ManagerLinkTerms)
+  | ({ kind: 'linked' } & LinkedTerms)
+
 const TERMS_ABI = [{ type: 'address' }, { type: 'bytes32' }, { type: 'uint256' }] as const
-/** `QuestVoteEnforcer.TERMS_LENGTH`: any other length reverts `InvalidTermsLength`. */
-const TERMS_LENGTH = 96
+const MANAGER_TERMS_ABI = [...TERMS_ABI, { type: 'address' }] as const
+const LINKED_TERMS_ABI = [...MANAGER_TERMS_ABI, { type: 'bytes32' }] as const
+
+/** `QuestVoteEnforcer.TERMS_LENGTH`: a delegation's or a relay's terms. */
+export const TERMS_LENGTH = 96
+/** `QuestVoteEnforcer.MANAGER_TERMS_LENGTH`: a manager link's terms (ADR 0033). */
+export const MANAGER_TERMS_LENGTH = 128
+/** `QuestVoteEnforcer.LINKED_TERMS_LENGTH`: terms naming the delegate's manager link (ADR 0039). Any other length reverts `InvalidTermsLength`. */
+export const LINKED_TERMS_LENGTH = 160
 
 export function encodeQuestVoteTerms({ wallet, domainId, capPerQuest }: QuestVoteTerms): Hex {
   return encodeAbiParameters(TERMS_ABI, [wallet, domainId, capPerQuest])
 }
 
-/** The terms, or null when they are not the 96 bytes the enforcer accepts. */
+/** A manager link's 128-byte terms; a zero manager would revert `ZeroAddress`, so it is a programming error here. */
+export function encodeManagerLinkTerms({ wallet, domainId, capPerQuest, manager }: ManagerLinkTerms): Hex {
+  if (isAddressEqual(manager, zeroAddress)) throw new Error('A manager link names the owner’s delegation manager')
+  return encodeAbiParameters(MANAGER_TERMS_ABI, [wallet, domainId, capPerQuest, manager])
+}
+
+/** The 160-byte terms naming the delegate's manager link (ADR 0039). */
+export function encodeLinkedTerms({ wallet, domainId, capPerQuest, manager, delegateLink }: LinkedTerms): Hex {
+  return encodeAbiParameters(LINKED_TERMS_ABI, [wallet, domainId, capPerQuest, manager, delegateLink])
+}
+
+/** A delegation's 96-byte terms, or null for any other layout or length. */
 export function decodeQuestVoteTerms(terms: Hex): QuestVoteTerms | null {
   if (!isHex(terms) || size(terms) !== TERMS_LENGTH) return null
   const [wallet, domainId, capPerQuest] = decodeAbiParameters(TERMS_ABI, terms)
   return { wallet, domainId, capPerQuest }
+}
+
+/**
+ * The terms of any Quest link, as `QuestVoteEnforcer.getTermsInfo` reads them,
+ * or null where it reverts: a length other than 96, 128 or 160 bytes, or a
+ * 128-byte manager link naming a zero manager.
+ */
+export function decodeEnforcerTerms(terms: Hex): EnforcerTerms | null {
+  if (!isHex(terms)) return null
+  switch (size(terms)) {
+    case TERMS_LENGTH: {
+      const [wallet, domainId, capPerQuest] = decodeAbiParameters(TERMS_ABI, terms)
+      return { kind: 'delegation', wallet, domainId, capPerQuest }
+    }
+    case MANAGER_TERMS_LENGTH: {
+      const [wallet, domainId, capPerQuest, manager] = decodeAbiParameters(MANAGER_TERMS_ABI, terms)
+      if (isAddressEqual(manager, zeroAddress)) return null
+      return { kind: 'manager-link', wallet, domainId, capPerQuest, manager }
+    }
+    case LINKED_TERMS_LENGTH: {
+      const [wallet, domainId, capPerQuest, manager, delegateLink] = decodeAbiParameters(LINKED_TERMS_ABI, terms)
+      return { kind: 'linked', wallet, domainId, capPerQuest, manager, delegateLink }
+    }
+    default:
+      return null
+  }
 }
 
 /** The `QuestVoteEnforcer` caveat with these terms; args are set at redemption. */
@@ -229,6 +297,11 @@ export const questVoteEnforcerAbi = parseAbi([
   'function DELEGATE_CLOSES() view returns (uint64)',
   'function isAdmin(address account) view returns (bool)',
   'function isUsed(address delegationManager, bytes32 delegationHash, bytes32 questId) view returns (bool)',
+  'function TERMS_LENGTH() view returns (uint256)',
+  'function MANAGER_TERMS_LENGTH() view returns (uint256)',
+  'function LINKED_TERMS_LENGTH() view returns (uint256)',
+  'function votingAccountOf(address wallet) pure returns (address)',
+  'function votingAccountInitCode(address wallet) pure returns (bytes)',
   'event DelegationUsed(address indexed delegationManager, bytes32 indexed delegationHash, bytes32 indexed questId, address wallet, address redeemer)',
 ])
 
@@ -263,6 +336,8 @@ export const questVoteEnforcerErrorsAbi = parseAbi([
   'error ScheduleNotHeld(bytes32 tripleId, address admin)',
   'error OutsideDelegationWindow(bytes32 questId, uint256 start, uint256 end, uint256 timestamp)',
   'error DelegationAlreadyUsed(bytes32 delegationHash, bytes32 questId)',
+  'error ManagerLinkNotFromVotingAccount(address delegator, address votingAccount)',
+  'error DelegateLinkDisabled(bytes32 delegateLink)',
 ])
 
 type Reads = Pick<PublicClient, 'readContract'>
