@@ -91,8 +91,9 @@ export type QuestVoteArgs = {
   config: QuestVoteEnforcerConfig
   questId: Hex
   entryOf: (termId: Hex) => Hex | undefined
-  startsOn: ScheduleWitness
-  endsOn: ScheduleWitness
+  /** The schedule witnesses; left out on an own vote, whose window the enforcer does not check (ADR 0033). */
+  startsOn?: ScheduleWitness
+  endsOn?: ScheduleWitness
 }
 
 export type VotesPlan = {
