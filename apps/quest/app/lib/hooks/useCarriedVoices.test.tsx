@@ -30,7 +30,7 @@ describe('useCarriedVoices: the voices a wallet carries, read-only (spec/plan/pr
     await waitFor(() => expect(result.current.data).toBeDefined())
     expect(result.current.data).toMatchObject({
       kind: 'found',
-      voices: [{ owner: OWNER.address, relay: false, domainId: config.collectionId, cap: parseEther('2'), budget: parseEther('7') }],
+      voices: [{ owner: OWNER.address, domainId: config.collectionId, cap: parseEther('2'), budget: parseEther('7') }],
     })
   })
 

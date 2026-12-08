@@ -20,13 +20,6 @@ import { chainCap } from './vote'
  */
 
 export type CarriedVoice = RelayableVoice & {
-  /**
-   * Who handed it on: through the delegation manager, the owner's wallet for a
-   * delegation and the carrier's for a relay; in the wallet model, the owner's
-   * voting account for a delegation.
-   */
-  from: Address
-  relay: boolean
   /** What the owner's voting account holds now. */
   budget: bigint
   /** The delegation the wallet received: the parent of its relays. */
@@ -64,15 +57,13 @@ export async function readCarriedVoices(
     if (!terms || cap === null) return []
     // root to leaf: the owner, then each link's delegate
     const chain = [p.owner, ...p.chain.map((link) => getAddress(link.delegate)).reverse()]
-    return [{ leaf, root: p.chain[p.chain.length - 1], owner: p.owner, chain, relay: p.chain.length > 1, domainId: terms.domainId, cap }]
+    return [{ leaf, root: p.chain[p.chain.length - 1], owner: p.owner, chain, domainId: terms.domainId, cap }]
   })
   const budgets = await Promise.all(voices.map((v) => client.getBalance({ address: v.root.delegator })))
   return voices.map((v, i) => ({
     hash: v.leaf.hash,
     owner: v.owner,
     chain: v.chain,
-    from: getAddress(v.leaf.delegator),
-    relay: v.relay,
     domainId: v.domainId,
     cap: v.cap,
     budget: budgets[i],
@@ -133,8 +124,6 @@ export async function readCarriedVoicesThroughManager(
     hash: v.leaf.hash,
     owner: v.p.owner,
     chain: v.p.wallets,
-    from: v.p.from,
-    relay: v.p.kind === 'relay',
     domainId: v.domainId,
     cap: v.cap,
     budget: budgets[i],

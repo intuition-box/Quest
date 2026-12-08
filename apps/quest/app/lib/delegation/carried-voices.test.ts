@@ -39,7 +39,6 @@ describe('readCarriedVoices: the voices a wallet carries (spec/plan/profile.md "
     expect(voice).toMatchObject({
       hash: aToB.hash,
       owner: OWNER.address,
-      relay: false,
       domainId: QUEST,
       cap: parseEther('2'),
       budget: parseEther('7'),
@@ -52,7 +51,7 @@ describe('readCarriedVoices: the voices a wallet carries (spec/plan/profile.md "
     const aToB = await publishWalletDelegation(config, OWNER, OTHER.address)
     await publishWalletRelay(config, OTHER, aToB, DELEGATE.address, { cap: parseEther('0.5') })
     const [voice] = await readCarriedVoices(ctx, fakeClient, DELEGATE.address, NOW)
-    expect(voice).toMatchObject({ relay: true, from: OTHER.address, cap: parseEther('0.5') })
+    expect(voice).toMatchObject({ cap: parseEther('0.5') })
     expect(voice.chain).toEqual([OWNER.address, OTHER.address, DELEGATE.address])
   })
 
@@ -112,8 +111,6 @@ describe('voices carried through the delegation manager, keyed by wallet (ADRs 0
     expect(voice).toMatchObject({
       hash: aToB.hash,
       owner: a.wallet,
-      from: a.wallet,
-      relay: false,
       domainId: QUEST,
       cap: parseEther('2'),
       budget: parseEther('7'),
@@ -129,7 +126,7 @@ describe('voices carried through the delegation manager, keyed by wallet (ADRs 0
     const { ctx, client } = managerCtx(rows)
     const [voice] = await readCarriedVoicesThroughManager(ctx, client, c.wallet, NOW)
     // the manager link's cap is 5 TRUST, below the delegation's 9
-    expect(voice).toMatchObject({ relay: true, from: b.wallet, owner: a.wallet, cap: parseEther('5'), chain: [a.wallet, b.wallet, c.wallet] })
+    expect(voice).toMatchObject({ owner: a.wallet, cap: parseEther('5'), chain: [a.wallet, b.wallet, c.wallet] })
   })
 
   it('leaves out a revoked or an expired voice', async () => {
