@@ -1,4 +1,4 @@
-import { readCarriedVoices, type CarriedVoice } from '@lib/delegation/carried-voices'
+import { readCarriedVoicesThroughManager, type CarriedVoice } from '@lib/delegation/carried-voices'
 import { useQuery } from '@tanstack/react-query'
 import type { Address, PublicClient } from 'viem'
 
@@ -6,7 +6,8 @@ import { DELEGATION_KEY, DELEGATION_QUERY, useDelegationEnv, type Published } fr
 
 /**
  * The voices the connected wallet carries (spec/plan/profile.md "Decided" 6):
- * every delegation and relay published to it that verifies on chain, with its
+ * every delegation and relay published to it through the delegation manager
+ * (payload version 2, ADR 0047) that verifies on chain, with its
  * owner, domain, cap per quest and the budget left on the owner's voting
  * account. Receiving needs no signature. A revoked or expired one is not
  * shown (spec/plan/delegate-phase.md "Flow" 4).
@@ -34,7 +35,7 @@ export function carriedVoicesQuery({
       const reads = await published()
       if (reads.kind === 'predicate-missing') return reads
       const now = BigInt(Math.floor(Date.now() / 1000))
-      return { kind: 'found', voices: await readCarriedVoices(reads.ctx, client, wallet, now) }
+      return { kind: 'found', voices: await readCarriedVoicesThroughManager(reads.ctx, client, wallet, now) }
     },
     ...DELEGATION_QUERY,
   }

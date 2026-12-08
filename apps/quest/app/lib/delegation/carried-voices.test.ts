@@ -12,8 +12,8 @@ import {
   OTHER,
   OWNER,
   PREDICATE,
-  publishDelegation,
-  publishRelay,
+  publishWalletDelegation,
+  publishWalletRelay,
   resetNet,
 } from '../../../tests/delegation-harness'
 import * as world from '../../../tests/manager-world'
@@ -33,7 +33,7 @@ beforeEach(() => resetNet(DELEGATE.address))
 
 describe('readCarriedVoices: the voices a wallet carries (spec/plan/profile.md "Decided" 6, ADR 0017)', () => {
   it('gives each voice its owner, domain, cap, budget, the carried delegation and every wallet of its chain', async () => {
-    const aToB = await publishDelegation(config, OWNER, DELEGATE.address, { cap: parseEther('2'), domainId: QUEST })
+    const aToB = await publishWalletDelegation(config, OWNER, DELEGATE.address, { cap: parseEther('2'), domainId: QUEST })
     net.balances[(await deriveVotingAccount(CHAIN, OWNER.address)).address] = parseEther('7')
     const [voice] = await readCarriedVoices(ctx, fakeClient, DELEGATE.address, NOW)
     expect(voice).toMatchObject({
@@ -49,26 +49,26 @@ describe('readCarriedVoices: the voices a wallet carries (spec/plan/profile.md "
   })
 
   it('names the carrier of a relayed voice in its chain', async () => {
-    const aToB = await publishDelegation(config, OWNER, OTHER.address)
-    await publishRelay(config, OTHER, aToB, DELEGATE.address, { cap: parseEther('0.5') })
+    const aToB = await publishWalletDelegation(config, OWNER, OTHER.address)
+    await publishWalletRelay(config, OTHER, aToB, DELEGATE.address, { cap: parseEther('0.5') })
     const [voice] = await readCarriedVoices(ctx, fakeClient, DELEGATE.address, NOW)
     expect(voice).toMatchObject({ relay: true, from: OTHER.address, cap: parseEther('0.5') })
     expect(voice.chain).toEqual([OWNER.address, OTHER.address, DELEGATE.address])
   })
 
   it('leaves out a revoked or an expired voice', async () => {
-    const revoked = await publishDelegation(config, OWNER, DELEGATE.address)
+    const revoked = await publishWalletDelegation(config, OWNER, DELEGATE.address)
     net.disabled.add(revoked.hash.toLowerCase())
-    await publishDelegation(config, OTHER, DELEGATE.address, { expiresAt: 1n })
+    await publishWalletDelegation(config, OTHER, DELEGATE.address, { expiresAt: 1n })
     expect(await readCarriedVoices(ctx, fakeClient, DELEGATE.address, NOW)).toEqual([])
   })
 })
 
 describe('liveRelaysOf: the relays a wallet signed, live (ADR 0017)', () => {
   it('lists each relay with its parent, delegate, domain and cap; not the wallet’s own delegations', async () => {
-    const aToB = await publishDelegation(config, OWNER, DELEGATE.address, { cap: parseEther('4') })
-    const relay = await publishRelay(config, DELEGATE, aToB, OTHER.address, { cap: parseEther('1'), domainId: QUEST })
-    await publishDelegation(config, DELEGATE, OTHER.address)
+    const aToB = await publishWalletDelegation(config, OWNER, DELEGATE.address, { cap: parseEther('4') })
+    const relay = await publishWalletRelay(config, DELEGATE, aToB, OTHER.address, { cap: parseEther('1'), domainId: QUEST })
+    await publishWalletDelegation(config, DELEGATE, OTHER.address)
     const relays = liveRelaysOf(await listPublishedBy(ctx, DELEGATE.address), DELEGATE.address, config)
     expect(relays).toEqual([
       { hash: relay.hash, parent: aToB.hash, delegate: getAddress(OTHER.address), domainId: QUEST, cap: parseEther('1'), relay: expect.objectContaining({ hash: relay.hash }), tripleId: expect.any(String) },
@@ -76,8 +76,8 @@ describe('liveRelaysOf: the relays a wallet signed, live (ADR 0017)', () => {
   })
 
   it('leaves out a relay whose parent was revoked', async () => {
-    const aToB = await publishDelegation(config, OWNER, DELEGATE.address)
-    await publishRelay(config, DELEGATE, aToB, OTHER.address)
+    const aToB = await publishWalletDelegation(config, OWNER, DELEGATE.address)
+    await publishWalletRelay(config, DELEGATE, aToB, OTHER.address)
     net.disabled.add(aToB.hash.toLowerCase())
     expect(liveRelaysOf(await listPublishedBy(ctx, DELEGATE.address), DELEGATE.address, config)).toEqual([])
   })

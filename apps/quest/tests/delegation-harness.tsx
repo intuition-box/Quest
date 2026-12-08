@@ -23,9 +23,12 @@ import {
 import { entryPoint07Abi } from 'viem/account-abstraction'
 import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts'
 
+import { deriveDelegationManager, type DelegationManager } from '@lib/delegation/delegation-manager'
 import { buildDelegation, buildRelay } from '@lib/delegation/delegations'
 import { FRAMEWORK } from '@lib/delegation/framework'
-import { encodePublication } from '@lib/delegation/publication'
+import { signDelegationWithKey, type ManagerKey } from '@lib/delegation/manager-key'
+import { buildManagerLink, delegateLinkOf, signManagerLink, type DelegateLink } from '@lib/delegation/manager-link'
+import { encodeManagerPublication, encodePublication, type PublicationKind } from '@lib/delegation/publication'
 import type { QuestVoteEnforcerConfig } from '@lib/delegation/quest-vote-enforcer'
 import { signDelegation, type SignedDelegation } from '@lib/delegation/signing'
 import type { KeyStorage } from '@lib/delegation/manager-key-store'
@@ -46,6 +49,14 @@ export const PREDICATE: Hex = `0x${'d7'.repeat(32)}`
 export const OWNER = privateKeyToAccount('0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d')
 export const DELEGATE = privateKeyToAccount('0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a')
 export const OTHER = privateKeyToAccount('0x7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6')
+
+/** Each test wallet's browser key, kept in this browser once it is onboarded (throwaway Hardhat keys). */
+const BROWSER_KEYS: Record<Address, Hex> = {
+  [OWNER.address]: '0x47e179ec197488593b187f80a00eb0da91f1b9d0b13f8733639f19c30a34926a',
+  [DELEGATE.address]: '0xdbda1821b80551c9d65939329250298aa3472ba22feea921c0cf5d620ea67b97',
+  [OTHER.address]: '0x2a871d0798f97d79848a013d4936a73bf4cc922c825d33c1cf7073dff6d409c6',
+}
+const ACCOUNTS = [OWNER, DELEGATE, OTHER]
 
 /** A call the hooks sent through the wallet. */
 export type Sent = { to: Address; data?: Hex; value?: bigint; gas?: bigint }
@@ -101,6 +112,8 @@ export const net = {
   /** Who sent each transaction, in order: the wallet or the key. */
   senders: [] as Array<'wallet' | 'key'>,
   maxFeePerGas: 1n,
+  /** The wallets onboarded on the delegation manager, by wallet: their DM, key and manager link. */
+  members: {} as Record<Address, Member>,
   /** Called on every transaction sent: a test moves its faked chain here. */
   onSend: undefined as ((tx: Sent, by: 'wallet' | 'key', from: Address) => void) | undefined,
 }
@@ -139,6 +152,7 @@ export function resetNet(wallet: Address | undefined) {
     txLogs: {},
     senders: [],
     maxFeePerGas: 1n,
+    members: {},
     onSend: undefined,
   })
 }
@@ -229,8 +243,9 @@ export const fakeClient = {
       case 'isValidSignature': {
         const [hash, signature] = args as [Hex, Hex] // the ERC-1271 call's two arguments
         const signer = await recoverAddress({ hash, signature }).catch(() => null)
-        const owner = ownerOf(r.address)
-        return owner && signer && isAddressEqual(owner, signer) ? '0x1626ba7e' : '0xffffffff'
+        // a DM answers for any of its signers, a voting account for its owner
+        const signers = net.signers[getAddress(r.address)] ?? [ownerOf(r.address)].filter((a): a is Address => !!a)
+        return signer && signers.some((a) => isAddressEqual(a, signer)) ? '0x1626ba7e' : '0xffffffff'
       }
       case 'isSigner':
         return (net.signers[getAddress(r.address)] ?? []).some((a) => isAddressEqual(a, args[0] as Address)) // the signer argument
@@ -279,6 +294,8 @@ export async function fakeGql(query: string, variables: Record<string, unknown>)
   if (query.includes('QuestManagerLinks')) {
     return {
       triples: net.managerLinkRows.map((row) => ({
+        // the triple's id: one per published payload
+        term_id: keccak256(stringToHex(row.description)),
         creator_id: row.creator,
         positions: [],
         object: { value: { thing: { description: row.description } } },
@@ -367,8 +384,8 @@ export const wrapper = () => wrapperFor(newQueryClient())
 
 let rowCount = 0
 
-/** A delegation from `owner`'s voting account to `delegate`, signed and published as the app does. */
-export async function publishDelegation(
+/** A wallet-model delegation from `owner`'s voting account to `delegate`, signed and published (ADR 0047: the deprecated readers' tests). */
+export async function publishWalletDelegation(
   config: QuestVoteEnforcerConfig,
   owner: PrivateKeyAccount,
   delegate: Address,
@@ -391,8 +408,8 @@ export async function publishDelegation(
   return delegation
 }
 
-/** A relay of `parent` from `carrier`'s wallet to `next`, signed and published by the carrier as the app does. */
-export async function publishRelay(
+/** A wallet-model relay of `parent` from `carrier`'s wallet to `next` (ADR 0047: the deprecated readers' tests). */
+export async function publishWalletRelay(
   config: QuestVoteEnforcerConfig,
   carrier: PrivateKeyAccount,
   parent: SignedDelegation,
@@ -411,5 +428,106 @@ export async function publishRelay(
     account: next,
     description: encodePublication({ chainId: CHAIN, delegation: relay }).description,
   })
+  return relay
+}
+
+/** A wallet onboarded on the delegation manager (spec/plan/delegation-manager.md "Setup"). */
+export type Member = {
+  wallet: Address
+  key: ManagerKey
+  votingAccount: Address
+  manager: DelegationManager
+  link: SignedDelegation
+  delegateLink: DelegateLink
+}
+
+/**
+ * Onboards `account` as the setup leaves it: its voting account and DM
+ * deployed, the DM's signers the wallet and its browser key (kept in this
+ * browser's store), its manager link signed and published. Once per test.
+ */
+export async function onboard(config: QuestVoteEnforcerConfig, account: PrivateKeyAccount): Promise<Member> {
+  const known = net.members[account.address]
+  if (known) return known
+  const privateKey = BROWSER_KEYS[account.address]
+  if (!privateKey) throw new Error(`${account.address} has no browser key in this harness`)
+  const key: ManagerKey = { address: privateKeyToAccount(privateKey).address, privateKey }
+  const manager = await deriveDelegationManager(CHAIN, account.address, 1)
+  const votingAccount = (await deriveVotingAccount(CHAIN, account.address)).address
+  net.owners[votingAccount] = account.address
+  net.owners[manager.address] = account.address
+  net.signers[manager.address] = [account.address, key.address]
+  const link = await signManagerLink(
+    walletClientFor(account),
+    await buildManagerLink({ config, wallet: account.address, capPerQuest: 2n ** 256n - 1n, manager }),
+    CHAIN,
+  )
+  net.managerLinkRows.push({
+    creator: account.address,
+    description: encodeManagerPublication({ chainId: CHAIN, kind: 'manager-link', from: account.address, to: account.address, delegation: link }).description,
+  })
+  // loaded here, not at the top: the key store's test mock imports this harness
+  const { saveManagerKey } = await import('@lib/delegation/manager-key-store')
+  await saveManagerKey(CHAIN, account.address, key, memoryKeyStorage())
+  const shape = await delegateLinkOf(config, account.address, link)
+  if (!shape.ok) throw new Error(`harness manager link refused: ${shape.reason}`)
+  const member = { wallet: account.address, key, votingAccount, manager, link, delegateLink: shape.delegateLink }
+  net.members[account.address] = member
+  return member
+}
+
+/** The DM and link a voice to `wallet` names: its own once onboarded, else its first DM and no link (ADR 0039). */
+async function delegateSide(config: QuestVoteEnforcerConfig, wallet: Address): Promise<{ manager: Address; delegateLink: DelegateLink | null }> {
+  const account = ACCOUNTS.find((a) => isAddressEqual(a.address, wallet))
+  if (!account) return { manager: (await deriveDelegationManager(CHAIN, wallet, 1)).address, delegateLink: null }
+  const member = await onboard(config, account)
+  return { manager: member.manager.address, delegateLink: member.delegateLink }
+}
+
+/** Publishes a v2 payload as `from` does, under `delegates to` naming `to`'s wallet (ADR 0041). */
+function publishRow(kind: Exclude<PublicationKind, 'manager-link'>, from: Address, to: Address, delegation: SignedDelegation) {
+  net.rows.push({
+    tripleId: `0x${(++rowCount).toString(16).padStart(64, '0')}`,
+    createdAt: new Date(1_800_000_000_000 + rowCount).toISOString(),
+    creator: from,
+    account: to,
+    description: encodeManagerPublication({ chainId: CHAIN, kind, from, to, delegation }).description,
+  })
+}
+
+/** A delegation from `owner`'s DM to `delegate`'s, signed by `owner`'s browser key and published as the app does. */
+export async function publishDelegation(
+  config: QuestVoteEnforcerConfig,
+  owner: PrivateKeyAccount,
+  delegate: Address,
+  { cap = 10n ** 18n, domainId = config.collectionId, expiresAt }: { cap?: bigint; domainId?: Hex; expiresAt?: bigint } = {},
+): Promise<SignedDelegation> {
+  const from = await onboard(config, owner)
+  const to = await delegateSide(config, delegate)
+  const delegation = await signDelegationWithKey(
+    from.key,
+    buildDelegation({ config, managerLink: from.link, delegateManager: to.manager, delegateLink: to.delegateLink, domainId, capPerQuest: cap, expiresAt }),
+    CHAIN,
+  )
+  publishRow('delegation', owner.address, getAddress(delegate), delegation)
+  return delegation
+}
+
+/** A relay of `parent` from `carrier`'s DM to `next`'s, signed by the carrier's browser key and published. */
+export async function publishRelay(
+  config: QuestVoteEnforcerConfig,
+  carrier: PrivateKeyAccount,
+  parent: SignedDelegation,
+  next: Address,
+  { cap, domainId }: { cap?: bigint; domainId?: Hex } = {},
+): Promise<SignedDelegation> {
+  const from = await onboard(config, carrier)
+  const to = await delegateSide(config, next)
+  const relay = await signDelegationWithKey(
+    from.key,
+    buildRelay({ config, parent, carrierManager: from.manager.address, nextManager: to.manager, delegateLink: to.delegateLink, capPerQuest: cap, domainId }),
+    CHAIN,
+  )
+  publishRow('relay', carrier.address, getAddress(next), relay)
   return relay
 }

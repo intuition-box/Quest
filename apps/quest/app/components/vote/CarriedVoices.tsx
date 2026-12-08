@@ -117,7 +117,8 @@ function CarriedVoicesView({
       )}
       <p className="mt-1 max-w-[65ch] text-[15px] leading-relaxed text-ib-text">
         Delegates vote until <span className="font-mono">{utc(data.closesAt)}</span>. Your split above is repeated for
-        each owner, scaled down to their cap and budget, and lands on their wallet. You pay the gas.
+        each owner, scaled down to their cap and budget, and lands on their wallet. Your browser’s key sends the cast and
+        pays its gas from its float: no wallet popup.
       </p>
 
       <ul className="mt-4 divide-y divide-white/5">

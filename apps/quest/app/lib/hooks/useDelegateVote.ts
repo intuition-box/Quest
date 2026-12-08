@@ -3,7 +3,11 @@ import { useCallback, useState } from 'react'
 import { planDelegateVote, type CounterStake, type DelegateVote, type NotCastReason } from '@lib/delegation/delegate-vote'
 import { readDelegationWindow, windowStatus, type WindowStatus } from '@lib/delegation/delegation-window'
 import { readOwnSplit } from '@lib/delegation/own-split'
-import { findCarried } from '@lib/delegation/published-delegations'
+import { keyAccount } from '@lib/delegation/manager-key'
+import { loadManagerKey } from '@lib/delegation/manager-key-store'
+import { findCarriedThroughManager } from '@lib/delegation/published-delegations'
+import { redeemThroughManager } from '@lib/delegation/redemption'
+import { floatCovers, PRE_VERIFICATION_GAS, VERIFICATION_GAS } from '@lib/delegation/user-operation'
 import { readEntryWitness } from '@lib/delegation/quest-vote-enforcer'
 import { chainCap, stakeOf, type DepositLine } from '@lib/delegation/vote'
 import { META, QUEST_ADMINS } from '@consts/general'
@@ -13,9 +17,9 @@ import { DEFAULT_SLIPPAGE_BPS } from '@lib/intuition/multivault'
 import { scheduleWitnessCandidates, type ScheduleTriple } from '@lib/quest/schedule'
 import { getDelegationHashOffchain } from '@metamask/smart-accounts-kit/utils'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { isAddressEqual, type Address, type Hex } from 'viem'
+import { formatEther, isAddressEqual, type Address, type Hex } from 'viem'
 
-import { DELEGATION_KEY, DELEGATION_QUERY, useDelegationEnv } from './useDelegationEnv'
+import { DELEGATION_CHAIN_ID, DELEGATION_KEY, DELEGATION_QUERY, useDelegationEnv } from './useDelegationEnv'
 
 /**
  * The delegate's vote for the voices it carries on one quest
@@ -62,7 +66,7 @@ export function useDelegateVote({
   /** Changes when the delegate's own positions change, so the plan follows its vote. */
   positionsKey: string
 }) {
-  const { wallet, client, deployment, published, send, refresh } = useDelegationEnv()
+  const { wallet, client, deployment, published, keys, ready, keySubmitter, refresh } = useDelegationEnv()
   const queryClient = useQueryClient()
   const [lastCast, setLastCast] = useState<CastResult | null>(null)
 
@@ -73,7 +77,8 @@ export function useDelegateVote({
       const config = deployment.config
       const reads = await published()
       if (reads.kind === 'predicate-missing') return { kind: 'predicate-missing' }
-      const carried = (await findCarried(reads.ctx, wallet)).flatMap((p) =>
+      // the voices published to the wallet through the delegation manager (payload version 2, ADR 0047)
+      const carried = (await findCarriedThroughManager(reads.ctx, wallet)).flatMap((p) =>
         p.usable && !isAddressEqual(p.owner, wallet) ? [{ chain: p.chain, owner: p.owner }] : [],
       )
       if (carried.length === 0) return { kind: 'none' }
@@ -134,15 +139,30 @@ export function useDelegateVote({
     ...DELEGATION_QUERY,
   })
 
-  /** One `redeemDelegations` for every usable voice, simulated first: a revert names its cause. */
+  /**
+   * One `redeemDelegations` for every usable voice, run by the wallet's DM:
+   * this browser's key signs the user operation and sends it, no popup
+   * (spec/plan/delegation-manager.md "Votes"). Simulated first: a revert
+   * names its cause. A key short of gas sends nothing and says so.
+   */
   const cast = useCallback(async () => {
     const state = query.data
     if (state?.kind !== 'open' || !state.plan.call) throw new Error('No voice to cast right now.')
-    const { hash } = await send(state.plan.call)
+    const { call } = state.plan
+    const { wallet: owner, client: c } = await ready()
+    const key = await loadManagerKey(DELEGATION_CHAIN_ID, owner, keys)
+    if (!key) throw new Error('This browser holds no key for your delegation manager: recover it on your profile, then cast.')
+    const float = await floatCovers(c, { key: key.address, gas: VERIFICATION_GAS + PRE_VERIFICATION_GAS + call.callGasLimit })
+    if (!float.ok) {
+      throw new Error(`Browser key low on gas: it holds ${formatEther(float.have)}, the cast needs ${formatEther(float.need)}. Top it up on your profile, then cast.`)
+    }
+    const result = await redeemThroughManager(c, { chainId: DELEGATION_CHAIN_ID, call, key: keyAccount(key), submitter: keySubmitter(key) })
+    if (!result.ok) throw new Error(result.message)
+    const { hash } = result
     setLastCast({ hash, casts: state.plan.casts.map((c) => ({ owner: c.owner, amount: stakeOf(c.deposits) })) })
     await refreshAfterTx(queryClient, [hash])
     await refresh()
-  }, [query.data, send, queryClient, refresh])
+  }, [query.data, ready, keys, keySubmitter, queryClient, refresh])
 
   return { data: query.data, isLoading: query.isLoading, error: query.error, cast, lastCast }
 }

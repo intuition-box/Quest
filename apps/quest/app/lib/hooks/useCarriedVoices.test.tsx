@@ -14,6 +14,7 @@ vi.mock('@lib/delegation/rpc-client', async () => (await import('../../../tests/
 vi.mock('wagmi/actions', async () => (await import('../../../tests/delegation-harness')).wagmiActionsMock)
 vi.mock('@lib/intuition/multivault', async () => (await import('../../../tests/delegation-harness')).multivaultMock)
 vi.mock('@lib/intuition/graphql', async () => (await import('../../../tests/delegation-harness')).graphqlMock)
+vi.mock('@lib/delegation/manager-key-store', async (actual) => (await import('../../../tests/delegation-harness')).keyStoreMock(actual))
 
 const deployment = loadQuestVoteEnforcer(CHAIN, INTUITION.multivault)
 if (deployment.kind !== 'deployed') throw new Error('the testnet manifest ships with the app')
