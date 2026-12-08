@@ -1,0 +1,132 @@
+# Delegation manager
+
+Status: decided (user, 2026-12-08), not built. Decisions: ADRs 0032 (the delegation manager and
+its browser key), 0033 (the manager link in `QuestVoteEnforcer`, own votes through it), 0034
+(onboarding and the delegate picker). Source: the user and Jérémy's brief of 2026-12-08 and the
+design session that followed. Builds on [quest-delegation.md](quest-delegation.md); where the two
+differ, this plan and its ADRs win.
+
+## Summary
+
+Every wallet gets a **delegation manager**: a smart account whose address follows from the
+wallet, holds no funds, and is driven by a key the browser keeps. After a one-time setup the owner
+delegates, relays, revokes and votes with no wallet popup. The voting account keeps the budget
+and still only deposits, always in the wallet's name. Delegations name the delegate's delegation
+manager, so a delegate relays the voices it carries with no popup either.
+
+```
+wallet ─owns─▶ voting account ─manager link─▶ delegation manager ─delegation─▶ delegate's DM ─relay─▶ next DM
+               (budget, DEPOSIT only)          (wallet + browser key)          (browser key)
+```
+
+What the owner still signs in the wallet: the one-time setup, withdrawing or moving a vote (the
+voting account only deposits), "revoke everything", and adding or removing a browser key.
+
+## Accounts
+
+| Account | Type | Address | Signers | Holds |
+| --- | --- | --- | --- | --- |
+| Voting account (VA) | `HybridDeleGator` | from the wallet: SimpleFactory, salt `0x`, owner = wallet (ADR 0012) | the wallet | the delegation budget; approved `DEPOSIT` only on the MultiVault |
+| Delegation manager (DM) | `MultiSigDeleGator`, threshold 1 | from the wallet: SimpleFactory, its own fixed salt, initial signers `[wallet]` | the wallet (recovery) and one secp256k1 key per browser | nothing |
+| Browser key | EOA | random, generated in the browser | itself | a small TRUST float for its gas |
+
+- `MultiSigDeleGatorImpl` is the framework's canonical `0x56a9EdB16a0105eb5a4C54f4C062e2868844f3A7`
+  (vendored `mms-smart-accounts-kit` skill); code present on 13579 and 1155 (`cast codesize`,
+  2026-12-08).
+- The DM's address is known before its owner onboards, so anyone can delegate to a wallet that
+  has not set up yet.
+- The browser key signs alone: delegations and relays (ERC-1271 through the DM), and the DM's
+  user operations (revocations, votes), which it submits itself to the EntryPoint (`handleOps`)
+  and pays from its float. No server sends anything for the DM.
+- The wallet stays a DM signer to add the key of a new browser, replace a lost one and remove a
+  copied one (`addSigner`, `replaceSigner`, `removeSigner`).
+
+## Chains
+
+- **Manager link**: VA to the owner's DM, signed once by the wallet (through the VA, ERC-1271).
+  Its terms name the owner's wallet, the collection as domain, the owner's total per quest as cap,
+  and the DM.
+- **Delegation**: the owner's DM to a delegate's DM, signed by the browser key, `authority` = the
+  manager link's hash. Domain: the collection or one quest (ADR 0031); its own cap per quest.
+- **Relay**: a carrier's DM to the next DM, signed by the carrier's browser key, `authority` = the
+  parent's hash; may narrow the domain and lower the cap (ADR 0004).
+- One signature per delegation or relay; signatures are not batched. Signing is popup-free.
+- Redeeming: the leaf DM calls `redeemDelegations` through a user operation its browser key signs
+  and submits. Execution runs on the VA (`executeFromExecutor`), a MultiVault deposit with
+  `receiver = wallet`.
+
+## `QuestVoteEnforcer` checks (ADR 0033)
+
+Unchanged for every link: one MultiVault deposit (or a batch) with `receiver = wallet`, entries of
+the quest, the domain is the collection or the quest (ADR 0031). On top:
+
+| Link | Signed by | Delegated vote | Own vote |
+| --- | --- | --- | --- |
+| Manager link | the VA only, recomputed from the wallet in the terms | deposits only, default curve, value at most its cap, window open; no use flag | redeemer = the DM its terms name: deposits only, no window, no use flag, no cap |
+| Delegation, relay | anyone in the chain | as today: deposits only, default curve, cap, window, one use per link and quest | never reached: an own vote is a chain of one link |
+
+A manager link whose delegator is not the wallet's VA reverts, so a browser key cannot sign one
+for itself.
+
+## Flows
+
+### Setup (one time, in the onboarding's step list)
+
+1. Voting account: deploy, approve `DEPOSIT`, fund the budget (as today, ADR 0012).
+2. Delegation manager: deploy through the SimpleFactory with `[wallet]`, then `addSigner(browser key)`
+   signed by the wallet.
+3. Send the browser key its gas float, from the wallet.
+4. Sign the manager link.
+
+The budget and the gas float are amounts the user types. The exact count of popups is measured on
+the fork and shown to the user before the screen is fixed.
+
+### Delegate, relay, revoke
+
+- Saving delegates signs one delegation per delegate and carried voice with the browser key, then
+  the Quest publisher shares each on Intuition (ADR 0027).
+- Revoking one delegation: the DM's `disableDelegation`, a user operation the key signs and sends.
+- Revoke everything: the VA disables the manager link (wallet signs), which kills every chain
+  through that DM. "Lost or copied key": the wallet removes the key from the DM, adds a new one and
+  signs a new manager link.
+
+### Vote
+
+- **Own vote**: the browser key redeems the manager link alone; the VA deposits for the wallet.
+  Popup-free, paid from the budget, no window and no cap (ADR 0033).
+- **Carried votes**: as today's planner (ADR 0013), redeemed by the delegate's DM through its key.
+- **Withdraw or move a vote**: from the wallet, as today; the VA cannot redeem.
+- **Fallback**: with no usable key (no gas, new device, empty budget) the app votes from the wallet
+  directly and says why.
+
+## Reading and attribution
+
+- `RedeemedDelegation(rootDelegator, redeemer, …)`: the root is the owner's VA; the redeemer is a
+  DM. A DM maps to its wallet by recomputing the DM address of candidate wallets, or by its
+  signers (`getSigners`).
+- An execution redeemed by the owner's own DM is the owner's own vote, not a delegated one: the
+  activity feed, the History, the "cast by" view and the resolution script count it as the
+  owner's (today they treat every VA deposit as delegated, ADR 0020).
+- The publisher checks that the account asking to publish is a signer of the delegator DM.
+
+## Ontology
+
+Two new predicate atoms, created by us, their term ids recorded in each chain's manifest:
+`has voting account` and `has delegation manager`. The publisher writes
+`(wallet, has voting account, VA)` and `(wallet, has delegation manager, DM)` on each wallet's
+account atoms at setup. Neither atom existed on 13579 or 1155 on 2026-12-08 (indexer query by
+label). Creating them on 1155 needs the user's confirmation in the session.
+
+## Steps
+
+| Step | Content | Check |
+| --- | --- | --- |
+| 1 | This plan and ADRs 0032-0034 | reviewed by the user |
+| 2 | `QuestVoteEnforcer`: the manager link and the own vote | unit and fuzz tests on every new path and revert; `contract-reviewer` |
+| 3 | Fork test of the brief: Max hands 5 to 10 delegations to Saulo, who relays them to Z; Z and Saulo vote; Max votes his own | passes on an anvil fork of 13579; blockers listed |
+| 4 | Services: DM derivation, setup, key store, signing, user operations sent by the key, attribution | vitest at the network boundary; fork tests |
+| 5 | UI: the onboarding steps, revoke everything and lost key, own vote without popup, picker (ADR 0034) | `ui-reviewer` |
+| 6 | Redeploy on 13579 with admins `0x0478…0F74` and `0x868f…Daf0`, predicate atoms, manifest | Blockscout verified and polled; `scripts/e2e-testnet.ts` passes against it |
+
+The base branch is `feat/delegation-manager`, PR #27 rebased on `dev`; it replaces #27. Testnet
+delegations signed against the current enforcer are signed again after step 6.
