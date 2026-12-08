@@ -210,7 +210,20 @@ export type DateScheduleRequest = {
   endDay: string
   /** schedule triples of this quest the admin may still hold (`findHeldScheduleTriples`) */
   previous: Hex[]
+  /**
+   * The admins the indexer shows holding a schedule of this quest
+   * (`scheduleWitnessCandidates`): those still holding a later one, on chain,
+   * come back in `blockedBy`.
+   */
+  others?: { startsOn: ScheduleCandidate[]; endsOn: ScheduleCandidate[] }
 }
+
+/**
+ * Another admin's schedule triple, held on chain, later than the one being
+ * set: the latest held counts (ADR 0002) and only its holder can redeem it,
+ * so the acting admin asks them to (PR #21 review, finding 8).
+ */
+export type ScheduleBlocker = { admin: Address; schedule: 'starts-on' | 'ends-on'; seconds: number; tripleId: Hex }
 
 export type DateSchedulePlan = {
   startTripleId: Hex
@@ -225,6 +238,8 @@ export type DateSchedulePlan = {
   stakes: Hex[]
   /** earlier schedule triples of this quest the admin still holds shares on (ADR 0011) */
   redeem: Hex[]
+  /** other admins still holding a later schedule: the new dates do not count until they redeem it */
+  blockedBy: ScheduleBlocker[]
 }
 
 /**
@@ -285,7 +300,24 @@ export async function planDateSchedule(
     )
   ).filter((id): id is Hex => id !== null)
 
+  // another admin's later schedule outlasts this one: read on chain, not taken from the indexer
+  const later = [
+    ...(req.others?.startsOn ?? []).filter((c) => c.seconds > startSec).map((c) => ({ ...c, schedule: 'starts-on' as const, predicateId: req.startsOnId })),
+    ...(req.others?.endsOn ?? []).filter((c) => c.seconds > endSec).map((c) => ({ ...c, schedule: 'ends-on' as const, predicateId: req.endsOnId })),
+  ].filter((c) => getAddress(c.admin) !== getAddress(req.admin))
+  const blockedBy = (
+    await Promise.all(
+      later.map(async (c): Promise<ScheduleBlocker | null> => {
+        const atomId = await client.readContract({ ...mv, functionName: 'calculateAtomId', args: [stringToHex(c.timestamp)] })
+        const tripleId = await client.readContract({ ...mv, functionName: 'calculateTripleId', args: [req.questId, c.predicateId, atomId] })
+        const shares = await client.readContract({ ...mv, functionName: 'getShares', args: [getAddress(c.admin), tripleId, curveId] })
+        return shares > 0n ? { admin: getAddress(c.admin), schedule: c.schedule, seconds: c.seconds, tripleId } : null
+      }),
+    )
+  ).filter((b): b is ScheduleBlocker => b !== null)
+
   return {
+    blockedBy,
     startTripleId: tripleIds[0],
     endTripleId: tripleIds[1],
     atoms: texts.filter((t, i) => !atomExists[i] && texts.indexOf(t) === i),

@@ -26,6 +26,7 @@ const REASON: Record<Exclude<ShownReason, 'below-minimum'>, string> = {
   used: 'Already cast on this quest, by you or someone it was relayed to.',
   'shares-a-delegation': 'Shares a delegation with another voice cast here: only one of them can be used.',
   'no-split': 'Nothing to repeat yet: vote for yourself above first.',
+  'not-approved': 'Owner withdrew approval: the vault refuses deposits from their voting account.',
 }
 
 /** The reason of a skipped voice; the minimum deposit is the vault's, read live (ADR 0026). */
@@ -116,7 +117,8 @@ function CarriedVoicesView({
       )}
       <p className="mt-1 max-w-[65ch] text-[15px] leading-relaxed text-ib-text">
         Delegates vote until <span className="font-mono">{utc(data.closesAt)}</span>. Your split above is repeated for
-        each owner, scaled down to their cap and budget, and lands on their wallet. You pay the gas.
+        each owner, scaled down to their cap and budget, and lands on their wallet. Your browser’s key sends the cast and
+        pays its gas from its float: no wallet popup.
       </p>
 
       <ul className="mt-4 divide-y divide-white/5">
@@ -177,7 +179,7 @@ function CarriedVoicesView({
             carry.
           </p>
         )}
-        <SubmitButton busy={state.kind === 'busy'} authenticated={authenticated} disabled={!data.plan.call}>
+        <SubmitButton busy={state.kind === 'busy'} authenticated={authenticated} disabled={!data.plan.call} busyLabel="Casting…">
           Cast for my delegators{casting.length > 0 ? ` (${fmt(total)})` : ''}
         </SubmitButton>
         {state.kind === 'error' && <TxError message={state.message} />}

@@ -1,132 +1,35 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 
+import { AmountForm, DEFAULT_FLOAT, fmtTrust, parseAmount } from '@components/profile/AmountForm'
+import { ManagerSecurity, needsRecovery } from '@components/profile/ManagerSecurity'
+import { shortAddress } from '@components/quest/AccountPicker'
 import { Field, inputCls, SubmitButton, TxError, useTxAction } from '@components/quest/forms'
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from '@consts/general'
 import { LOW_BALANCE_CASTS } from '@lib/delegation/delegate-split'
-import type { SetupStep } from '@lib/delegation/voting-account'
 import { INTUITION } from '@lib/intuition'
+import type { SetupActor, SetupProgressEvent, SetupSequenceStepId, useAccountSetup } from '@lib/hooks/useAccountSetup'
 import type { DelegationBudget } from '@lib/hooks/useDelegationBudget'
-import type { useVotingAccount } from '@lib/hooks/useVotingAccount'
-import { formatEther, parseEther } from 'viem'
+import { useManagerSecurity } from '@lib/hooks/useManagerSecurity'
+import { formatEther } from 'viem'
 
-type VotingAccountHook = ReturnType<typeof useVotingAccount>
+type AccountSetupHook = ReturnType<typeof useAccountSetup>
 
 /** The card's element id: the header's low-balance badge links here. */
 export const VOTING_ACCOUNT_SETUP_ID = 'voting-account'
 
-const STEPS: Array<{ key: Exclude<SetupStep, 'ready'>; title: string; text: string }> = [
-  {
-    key: 'deploy',
-    title: 'Create your voting account',
-    text: `One transaction deploys it. Only your wallet controls it. It holds the ${CURRENCY_SYMBOL} your delegates may vote with for you.`,
-  },
-  {
-    key: 'approve',
-    title: 'Approve it for deposits',
-    text: 'Lets it deposit in your wallet’s name, so a vote a delegate casts for you lands on your wallet. Deposits only: it can never withdraw your positions.',
-  },
-  {
-    key: 'fund',
-    title: 'Fund your delegation budget',
-    text: `Put in the ${CURRENCY_SYMBOL} your delegates may spend for you. You can top it up or take it back at any time.`,
-  },
-]
-
-const ORDER: SetupStep[] = ['deploy', 'approve', 'fund', 'ready']
-
-const fmt = (wei: bigint) => `${Number(formatEther(wei)).toFixed(4).replace(/\.?0+$/, '')} ${CURRENCY_SYMBOL}`
-
-/** Amount input + submit, shared by the funding step, the top-up and the withdrawal. */
-function AmountForm({
-  id,
-  label,
-  defaultAmount,
-  cta,
-  action,
-}: {
-  id: string
-  label: string
-  defaultAmount: string
-  cta: string
-  action: (wei: bigint) => Promise<void>
-}) {
-  const { state, run, authenticated } = useTxAction()
-  const [amount, setAmount] = useState(defaultAmount)
-  const parsed = (() => {
-    if (!amount.trim()) return { wei: 0n, problem: 'Enter an amount.' }
-    try {
-      const wei = parseEther(amount.trim())
-      return wei > 0n ? { wei, problem: '' } : { wei, problem: 'Enter an amount above 0.' }
-    } catch {
-      return { wei: 0n, problem: `Enter a number of ${CURRENCY_SYMBOL}, such as 1 or 0.5.` }
-    }
-  })()
-  const hintId = `${id}-hint`
-
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault()
-    if (parsed.problem) return
-    run(() => action(parsed.wei))
-  }
-
-  return (
-    <form onSubmit={onSubmit} className="mt-3 flex flex-wrap items-end gap-3">
-      <div className="w-40">
-        <Field id={id} label={label}>
-          <input
-            id={id}
-            inputMode="decimal"
-            className={`${inputCls} font-mono`}
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            aria-invalid={!!parsed.problem}
-            aria-describedby={parsed.problem ? hintId : undefined}
-          />
-        </Field>
-      </div>
-      <SubmitButton busy={state.kind === 'busy'} authenticated={authenticated} disabled={!!parsed.problem}>
-        {cta}
-      </SubmitButton>
-      {parsed.problem && (
-        <p id={hintId} className="basis-full text-xs text-white/50">
-          {parsed.problem}
-        </p>
-      )}
-      {state.kind === 'error' && (
-        <div className="basis-full">
-          <TxError message={state.message} />
-        </div>
-      )}
-    </form>
-  )
-}
-
-/** One-click step: one transaction. */
-function ActionForm({ cta, action }: { cta: string; action: () => Promise<void> }) {
-  const { state, run, authenticated } = useTxAction()
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        run(action)
-      }}
-      className="mt-3 space-y-2"
-    >
-      <SubmitButton busy={state.kind === 'busy'} authenticated={authenticated}>
-        {cta}
-      </SubmitButton>
-      {state.kind === 'error' && <TxError message={state.message} />}
-    </form>
-  )
-}
+/** What a screen reader hears of a step's state. */
+const STEP_STATUS: Record<'done' | 'current' | 'waiting', string> = { done: 'done', current: 'in progress', waiting: 'to do' }
 
 function StepIcon({ status }: { status: 'done' | 'current' | 'waiting' }) {
   const [glyph, cls] =
     status === 'done' ? ['✓', 'text-ib-brand'] : status === 'current' ? ['●', 'text-white'] : ['○', 'text-white/40']
   return (
-    <span aria-hidden className={`inline-flex h-4 w-4 items-center justify-center text-sm ${cls}`}>
-      {glyph}
-    </span>
+    <>
+      <span aria-hidden className={`inline-flex h-4 w-4 items-center justify-center text-sm ${cls}`}>
+        {glyph}
+      </span>
+      <span className="sr-only">{STEP_STATUS[status]}:</span>
+    </>
   )
 }
 
@@ -139,13 +42,138 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
+/** What each step does, as the user reads it. */
+const STEP_TITLE: Record<SetupSequenceStepId, string> = {
+  'create-key': 'Create this browser’s key',
+  'send-float-and-budget': 'Send your budget and the key’s gas',
+  'send-float': 'Send the key’s gas',
+  'deploy-voting-account': 'Create your voting account',
+  'forward-budget': 'Move the budget to your voting account',
+  'fund-budget': 'Fund your delegation budget',
+  'approve-deposit': 'Approve your voting account for deposits only',
+  'deploy-manager': 'Create your delegation manager',
+  'sign-add-signer': 'Let this browser’s key sign for your delegation manager',
+  'submit-add-signer': 'Send that change',
+  'sign-manager-link': 'Link your voting account to your delegation manager',
+  'publish-manager-link': 'Share the link on Intuition',
+}
+
+/** Who acts, said on every step (ADR 0070). */
+const ACTOR: Record<SetupActor, string> = {
+  'wallet-tx': 'Wallet popup · transaction',
+  'wallet-signature': 'Wallet popup · signature',
+  key: 'This browser’s key · no popup',
+  publisher: 'Quest publisher · no popup',
+}
+
+type StepRun = { phase: 'waiting' } | SetupProgressEvent
+
 /**
- * The voting account (spec/plan/voting-account.md, ADR 0012): its setup in
- * three steps, resumed from chain state, then its balance, the casts it covers
- * at the total per quest, the low-balance alert, top-up and withdrawal.
+ * The setup in one guided sequence (ADRs 0042, 0065, 0070): the budget and
+ * the key's gas typed once, then every step in order, each saying who acts.
+ * A step that failed shows why; running again resumes from the chain.
  */
-export function VotingAccountSetup({ hook, budget }: { hook: VotingAccountHook; budget: DelegationBudget | null }) {
+function SetupSequence({ hook, steps, popups, needsBudget }: { hook: AccountSetupHook; steps: Array<{ id: SetupSequenceStepId; by: SetupActor }>; popups: number; needsBudget: boolean }) {
+  const { state, run, authenticated } = useTxAction()
+  const [budget, setBudget] = useState('')
+  const [float, setFloat] = useState(DEFAULT_FLOAT)
+  const [progress, setProgress] = useState<Partial<Record<SetupSequenceStepId, StepRun>>>({})
+  const budgetParsed = needsBudget ? parseAmount(budget) : { wei: 0n, problem: '' }
+  const floatParsed = parseAmount(float)
+  const problem = budgetParsed.problem || floatParsed.problem
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    if (problem) return
+    setProgress({})
+    run(() =>
+      hook.run(
+        { amounts: { budget: budgetParsed.wei, float: floatParsed.wei } },
+        (id, event) => setProgress((prev) => ({ ...prev, [id]: event })),
+      ),
+    )
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="mt-4 space-y-4">
+      <div className="flex flex-wrap gap-4">
+        {needsBudget && (
+          <div className="w-44">
+            <Field id="setup-budget" label={`Budget (${CURRENCY_SYMBOL})`} hint="What your delegates may vote with for you.">
+              <input
+                id="setup-budget"
+                inputMode="decimal"
+                className={`${inputCls} font-mono`}
+                value={budget}
+                onChange={(e) => setBudget(e.target.value)}
+                aria-invalid={!!budgetParsed.problem && budget !== ''}
+              />
+            </Field>
+          </div>
+        )}
+        <div className="w-44">
+          <Field id="setup-float" label={`Key gas (${CURRENCY_SYMBOL})`} hint="Pays this browser’s key for the transactions it sends.">
+            <input
+              id="setup-float"
+              inputMode="decimal"
+              className={`${inputCls} font-mono`}
+              value={float}
+              onChange={(e) => setFloat(e.target.value)}
+              aria-invalid={!!floatParsed.problem}
+            />
+          </Field>
+        </div>
+      </div>
+
+      <ol className="space-y-2" aria-live="polite">
+        {steps.map((s, i) => {
+          const p = progress[s.id] ?? { phase: 'waiting' }
+          const icon = p.phase === 'done' ? 'done' : p.phase === 'start' || p.phase === 'confirming' ? 'current' : 'waiting'
+          return (
+            <li key={s.id} className={`rounded-lg border p-3 ${icon === 'current' ? 'border-white/30' : 'border-white/10'}`}>
+              <div className="flex flex-wrap items-center gap-2">
+                <StepIcon status={icon} />
+                <span className="text-white/90">
+                  {i + 1}. {STEP_TITLE[s.id]}
+                </span>
+                <span className="ml-auto text-xs text-white/50">{ACTOR[s.by]}</span>
+              </div>
+              {p.phase === 'confirming' && (
+                <a href={`${BLOCK_EXPLORER_URL}/tx/${p.hash}`} target="_blank" rel="noreferrer" className="ml-6 mt-1 inline-block font-mono text-xs text-white/50 underline hover:text-gray-200">
+                  tx {p.hash.slice(0, 10)}… ↗
+                </a>
+              )}
+              {p.phase === 'failed' && <p role="alert" className="ml-6 mt-1 break-words text-xs text-ib-red">{p.message}</p>}
+            </li>
+          )
+        })}
+      </ol>
+
+      <p className="text-sm text-white/70">
+        Asks your wallet for <span className="font-mono tabular-nums">{popups}</span> {popups === 1 ? 'popup' : 'popups'}; this
+        browser’s key does the rest. If it stops, run it again: it resumes where it stopped.
+      </p>
+      {problem && (budget !== '' || !needsBudget) && <p className="text-xs text-white/50">{problem}</p>}
+      <SubmitButton busy={state.kind === 'busy'} authenticated={authenticated} disabled={!!problem}>
+        Set up
+      </SubmitButton>
+      {state.kind === 'error' && <TxError message={state.message} />}
+    </form>
+  )
+}
+
+/**
+ * The voting account and the delegation manager behind it
+ * (spec/plan/delegation-manager.md "Setup", ADRs 0042, 0070): the setup in
+ * one sequence, resumed from chain state, then the budget, the casts it
+ * covers, this browser's key and its gas, top-ups and the withdrawal, and the
+ * Security section. A lost key is recovered there, not by the setup: the
+ * recovery also removes the keys the user picks and re-signs the ticked
+ * delegations (ADR 0057).
+ */
+export function VotingAccountSetup({ hook, budget }: { hook: AccountSetupHook; budget: DelegationBudget | null }) {
   const { status } = hook
+  const security = useManagerSecurity()
 
   if (status.kind === 'no-wallet') return null
   if (status.kind === 'loading') {
@@ -162,9 +190,8 @@ export function VotingAccountSetup({ hook, budget }: { hook: VotingAccountHook; 
     )
   }
 
-  const { account, state, step } = status.info
-  const ready = step === 'ready'
-  const current = ORDER.indexOf(step)
+  const { state, steps, popups, blocked } = status.setup
+  const accountReady = status.setup.ready
 
   return (
     <section
@@ -177,104 +204,82 @@ export function VotingAccountSetup({ hook, budget }: { hook: VotingAccountHook; 
         Voting account
       </h2>
       <p className="mt-1 max-w-[62ch] text-[15px] leading-relaxed text-ib-text">
-        {ready
-          ? `It holds the ${CURRENCY_SYMBOL} your delegates vote with for you. Every vote they cast lands on your wallet; your own votes still go from your wallet directly.`
-          : `Delegating needs a voting account, set up once in three steps. It is yours: it holds the budget your delegates vote with, and every vote they cast lands on your wallet. Your own votes don’t use it.`}
+        {accountReady
+          ? `It holds the ${CURRENCY_SYMBOL} your votes through this browser and your delegates’ votes use. Every vote lands on your wallet.`
+          : `Set up once: a voting account that holds your budget, and a key in this browser that votes and delegates without a wallet popup. Every vote lands on your wallet.`}
       </p>
 
       <div className="mt-4 divide-y divide-white/5">
         <Row label="Account">
           <a
-            href={`${BLOCK_EXPLORER_URL}/address/${account.address}`}
+            href={`${BLOCK_EXPLORER_URL}/address/${state.votingAccount}`}
             target="_blank"
             rel="noreferrer"
             className="break-all underline hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40"
           >
-            {account.address} <span aria-hidden>↗</span>
+            {state.votingAccount} <span aria-hidden>↗</span>
           </a>
         </Row>
-        <Row label="Balance">{fmt(state.balance)}</Row>
-        {ready && (
+        <Row label="Budget">{fmtTrust(state.budget)}</Row>
+        {state.key && (
+          <Row label="This browser’s key">
+            <span title={state.key}>{shortAddress(state.key)}</span> · gas {fmtTrust(state.keyFloat)}
+          </Row>
+        )}
+        {accountReady && (
           <Row label="Casts covered">
-            {budget?.casts != null
-              ? `${budget.casts.toString()} at ${fmt(budget.totalPerQuest)} per quest`
-              : 'No delegates yet'}
+            {budget?.casts != null ? `${budget.casts.toString()} at ${fmtTrust(budget.totalPerQuest)} per quest` : 'No delegates yet'}
           </Row>
         )}
       </div>
 
-      {ready && budget?.low && (
+      {accountReady && budget?.low && (
         <p role="status" className="mt-3 text-sm text-amber-400">
-          Covers fewer than {LOW_BALANCE_CASTS.toString()} casts at {fmt(budget.totalPerQuest)} per quest: add funds so
+          Covers fewer than {LOW_BALANCE_CASTS.toString()} casts at {fmtTrust(budget.totalPerQuest)} per quest: add funds so
           your delegates can keep voting for you.
         </p>
       )}
 
-      {ready ? (
+      {blocked ? (
+        <p role="alert" className="mt-4 text-sm text-amber-400">
+          {blocked === 'manager-taken-over'
+            ? 'Your wallet is no longer a signer of your delegation manager: someone holding a browser key removed it. Revoke everything, then set up again.'
+            : 'Two live manager links name your wallet. Revoke everything, then set up again.'}
+        </p>
+      ) : !accountReady && !needsRecovery(security) ? (
+        <SetupSequence hook={hook} steps={steps} popups={popups} needsBudget={state.budget === 0n} />
+      ) : null}
+
+      {accountReady && (
         <div className="mt-2 flex flex-wrap gap-x-10">
-          <AmountForm
-            id="va-topup"
-            label={`Add ${CURRENCY_SYMBOL}`}
-            defaultAmount=""
-            cta="Top up"
-            action={hook.fund}
-          />
-          {state.balance > 0n && (
+          <AmountForm id="va-topup" label={`Add ${CURRENCY_SYMBOL}`} defaultAmount="" cta="Top up" action={hook.fundBudget} />
+          {state.key && (
+            <AmountForm
+              id="key-topup"
+              label={`Key gas (${CURRENCY_SYMBOL})`}
+              defaultAmount={DEFAULT_FLOAT}
+              cta="Top up key"
+              action={async (wei) => void (await hook.topUpKey(wei))}
+            />
+          )}
+          {state.budget > 0n && (
             <AmountForm
               id="va-withdraw"
               label={`Withdraw ${CURRENCY_SYMBOL}`}
-              defaultAmount={formatEther(state.balance)}
+              defaultAmount={formatEther(state.budget)}
               cta="Withdraw"
               action={hook.withdraw}
             />
           )}
         </div>
-      ) : (
-        <ol className="mt-4 space-y-3">
-          {STEPS.map((s, i) => {
-            const index = ORDER.indexOf(s.key)
-            const status = index < current ? 'done' : index === current ? 'current' : 'waiting'
-            return (
-              <li
-                key={s.key}
-                aria-current={status === 'current' ? 'step' : undefined}
-                className={`rounded-lg border p-3 ${status === 'current' ? 'border-white/30' : 'border-white/10'}`}
-              >
-                <div className="flex items-center gap-2">
-                  <StepIcon status={status} />
-                  <span className={status === 'waiting' ? 'text-white/50' : 'text-white/90'}>
-                    {i + 1}. {s.title}
-                  </span>
-                  <span className="sr-only">
-                    {status === 'done' ? '(done)' : status === 'current' ? '(next)' : '(later)'}
-                  </span>
-                </div>
-                {status === 'current' && (
-                  <div className="ml-6">
-                    <p className="mt-1 text-sm text-white/60">{s.text}</p>
-                    {s.key === 'deploy' && <ActionForm cta="Create voting account" action={hook.deploy} />}
-                    {s.key === 'approve' && <ActionForm cta="Approve for deposits" action={hook.approve} />}
-                    {s.key === 'fund' && (
-                      <AmountForm
-                        id="va-fund"
-                        label={`Amount (${CURRENCY_SYMBOL})`}
-                        defaultAmount=""
-                        cta="Fund"
-                        action={hook.fund}
-                      />
-                    )}
-                  </div>
-                )}
-              </li>
-            )
-          })}
-        </ol>
       )}
-      {ready && (
+      {accountReady && (
         <p className="mt-3 text-xs text-white/45">
-          Withdrawing takes two wallet popups: a signature for the voting account, then the transaction that runs it.
+          Top-ups take one wallet popup. Withdrawing takes two: a signature for the voting account, then the transaction
+          that runs it.
         </p>
       )}
+      <ManagerSecurity security={security} />
     </section>
   )
 }

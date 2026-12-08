@@ -30,7 +30,7 @@ vi.mock('@lib/intuition/graphql', () => ({
 const WALLET = '0x0478c3b20204ab3ab93241dff3a04fa178ae0f74'
 const CHECKSUMMED = '0x0478C3b20204AB3ab93241dFF3a04fA178Ae0F74'
 /** The enforcer's deployment block in `deployments/13579.json`. */
-const DEPLOY_BLOCK = 9_564_199n
+const DEPLOY_BLOCK = 9_659_862n
 const REDEEMED: Hex = '0x0bc44698cfc2a62f8192e70b2ead6960f86946e130daaa64f217d598c3de5189'
 
 beforeEach(() => {

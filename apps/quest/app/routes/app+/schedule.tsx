@@ -11,8 +11,10 @@ import {
   useTxAction,
 } from '@components/quest/forms'
 import { DEFAULT_REWARD, QUEST_DURATION_DAYS } from '@consts/general'
-import { useQuests } from '@lib/hooks/useQuests'
+import { ScheduleBlockers } from '@components/quest/ScheduleBlockers'
+import { useQuestAtom, useQuests } from '@lib/hooks/useQuests'
 import { useQuestWrites } from '@lib/quest/ontology'
+import type { ScheduleBlocker } from '@lib/quest/schedule'
 import { Link, useNavigate, useSearchParams } from '@remix-run/react'
 import type { Hex } from 'viem'
 
@@ -57,6 +59,9 @@ function ScheduleForm() {
   const [end, setEnd] = useState('')
   const [total, setTotal] = useState(DEFAULT_REWARD.amount)
   const [ticker, setTicker] = useState(DEFAULT_REWARD.ticker)
+  // the quest's schedule claims, with the admins' positions: another admin's later schedule still counts (ADR 0075)
+  const { atom } = useQuestAtom(questId || undefined)
+  const [blockers, setBlockers] = useState<ScheduleBlocker[]>([])
 
   useEffect(() => {
     if (!isLoading && !start) {
@@ -74,11 +79,15 @@ function ScheduleForm() {
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (errors.length) return
+    setBlockers([])
     run(async () => {
-      await scheduleQuest(questId as Hex, { start, end, total, ticker })
+      // the picker lists the indexer's quest term ids: 32-byte hex
+      const blocked = await scheduleQuest(questId as Hex, { start, end, total, ticker }, atom?.as_subject_triples)
       // open the quest once the graph has it (the button stays busy meanwhile)
       await refreshAfterTx(queryClient, [lastHash()])
-      navigate(`/app/quest/${questId}/details`)
+      // the page stays while another admin's later schedule still counts: it says who must redeem it
+      if (blocked.length > 0) setBlockers(blocked)
+      else navigate(`/app/quest/${questId}/details`)
     })
   }
 
@@ -185,6 +194,12 @@ function ScheduleForm() {
           </ul>
         )}
         {state.kind === 'error' && <TxError message={state.message} />}
+        <ScheduleBlockers blockers={blockers} />
+        {blockers.length > 0 && (
+          <Link to={`/app/quest/${questId}/details`} className="inline-block text-sm text-ib-brand hover:underline">
+            Open the quest
+          </Link>
+        )}
 
         <SubmitButton
           busy={state.kind === 'busy'}

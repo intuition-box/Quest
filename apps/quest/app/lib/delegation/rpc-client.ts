@@ -1,6 +1,8 @@
 import { createPublicClient, http, type Address, type Chain, type PublicClient } from 'viem'
 
 import { INTUITION } from '../intuition/network'
+import { keyAccount, type ManagerKey } from './manager-key'
+import { keySubmitter, type Submitter } from './user-operation'
 
 /**
  * The one client every delegation read goes through. The Intuition RPC
@@ -35,4 +37,13 @@ let shared: PublicClient | undefined
 export function delegationClient(): PublicClient {
   shared ??= createDelegationClient(INTUITION.chain)
   return shared
+}
+
+/**
+ * The browser key as `handleOps` sender (spec/plan/delegation-manager.md
+ * "Accounts"): it signs and sends its own transactions on the active
+ * Intuition chain and pays their gas from its float; no wallet popup.
+ */
+export function managerKeySubmitter(key: Pick<ManagerKey, 'privateKey'>): Submitter {
+  return keySubmitter(keyAccount(key), INTUITION.chain, http(INTUITION.chain.rpcUrls.default.http[0], { retryCount: RETRIES }))
 }

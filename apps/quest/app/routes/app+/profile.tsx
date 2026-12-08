@@ -3,12 +3,12 @@ import { MyDelegates } from '@components/profile/MyDelegates'
 import { VoicesICarry } from '@components/profile/VoicesICarry'
 import { VotingAccountSetup } from '@components/profile/VotingAccountSetup'
 import { shortAddress } from '@components/quest/AccountPicker'
+import { useAccountSetup } from '@lib/hooks/useAccountSetup'
 import { useAuth } from '@lib/hooks/useAuth'
 import { useCarriedVoices } from '@lib/hooks/useCarriedVoices'
 import { useDelegationBudget } from '@lib/hooks/useDelegationBudget'
 import { useMyDelegations } from '@lib/hooks/useMyDelegations'
 import { useQuests } from '@lib/hooks/useQuests'
-import { useVotingAccount } from '@lib/hooks/useVotingAccount'
 import { useCurveId } from '@lib/intuition'
 import { useQuestMembers } from '@lib/quest/standings'
 import type { Hex } from 'viem'
@@ -20,7 +20,7 @@ import type { Hex } from 'viem'
  */
 export default function Profile() {
   const { address, authenticated, login } = useAuth()
-  const votingAccount = useVotingAccount()
+  const setup = useAccountSetup()
   const delegations = useMyDelegations()
   const carried = useCarriedVoices()
   const budget = useDelegationBudget()
@@ -34,7 +34,7 @@ export default function Profile() {
     delegations.collectionId && id.toLowerCase() === delegations.collectionId.toLowerCase()
       ? 'Every quest'
       : (quests.find((q) => q.id.toLowerCase() === id.toLowerCase())?.title ?? shortAddress(id))
-  const funded = votingAccount.status.kind === 'read' && votingAccount.status.info.step === 'ready'
+  const funded = setup.status.kind === 'read' && setup.status.setup.ready
 
   return (
     <div className="w-full py-6">
@@ -62,7 +62,7 @@ export default function Profile() {
       ) : (
         <>
           <div className="mt-8">
-            <VotingAccountSetup hook={votingAccount} budget={budget} />
+            <VotingAccountSetup hook={setup} budget={budget} />
           </div>
 
           <section className="mt-10" aria-labelledby="my-delegates-title">
@@ -99,6 +99,7 @@ export default function Profile() {
               domainLabel={domainLabel}
               passOnPlan={delegations.passOnPlan}
               passOn={delegations.passOn}
+              publisher={!!delegations.publisher}
             />
           </section>
 

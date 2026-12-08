@@ -176,6 +176,7 @@ Members then meet off-app and the funds are sent.
 | 6 | Auto-refill of the voting account's budget for MetaMask wallets: EIP-7702 upgrade, ERC-7715 native-token stream to the voting account, refill triggered by delegates (ADR 0012); first test that MetaMask exposes ERC-7715 on 13579 and 1155 | designed, not built |
 | 7 | Resolution script ([resolution.md](resolution.md), ADRs 0015, 0022) | built (`scripts/resolve-quest.ts`, `bun run resolve`); run on testnet quest 1 as a provisional snapshot (it ends 2026-12-08); no delegated cast on it yet |
 | 8 | Onboarding and guide ([`brainstorm/onboarding.md`](../brainstorm/onboarding.md), Jérémy) | brainstorm |
+| 9 | Delegation manager: popup-free delegation, relays and own votes ([delegation-manager.md](delegation-manager.md), ADRs 0032-0034) | decided 2026-12-08, not built; replaces PR #27's browser key on the voting account |
 
 PRs #12-#17 cite the ADR numbers of the earlier liquid-voting series; steps 2 and 4 replace those
 references with ADRs 0001-0007.

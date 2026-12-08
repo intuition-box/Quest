@@ -6,7 +6,8 @@
  * TimestampEnforcer, with `QuestVoteEnforcer` compiled from `contracts/` and
  * deployed on the fork.
  *
- *   anvil --fork-url https://testnet.rpc.intuition.systems/http --gas-limit 30000000 --port 8548
+ *   anvil --odyssey --fork-url https://testnet.rpc.intuition.systems/http --gas-limit 30000000 --port 8548
+ *   (--odyssey gives the fork the chain's P-256 precompile, which the browser key's checks need)
  *   (cd contracts && forge build)
  *   FORK_RPC_URL=http://127.0.0.1:8548 bunx vitest run delegation.fork
  *
@@ -45,6 +46,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { multivaultV2Abi } from '../intuition/abi'
 import { INTUITION_NETWORKS, intuitionTestnet } from '../intuition/network'
 import { scheduleWitnessCandidates, type ScheduleTriple } from '../quest/schedule'
+import { buildAddKeyUserOp, createBrowserKey, signDelegationWithKey } from './browser-key'
 import { verifyChain } from './chain-verification'
 import { planDelegateVote, type CarriedChain, type DelegateVoteInput } from './delegate-vote'
 import { readDelegationWindow, windowStatus, type DelegationWindow } from './delegation-window'
@@ -409,6 +411,30 @@ describe.skipIf(!RPC)('Quest delegations on a 13579 fork (step 4)', { timeout: 6
       [aToC.hash]: true,
       [bToC.hash]: true,
     })
+  })
+
+  it('a delegation the browser key signed (ADR 0028) verifies and votes like the wallet’s', async () => {
+    const [a, c] = [await onboard(await party()), await onboard(await party())]
+    const key = await createBrowserKey()
+    const addKey = await signAccountUserOp(a.wallet, {
+      chainId: CHAIN,
+      userOperation: await buildAddKeyUserOp(client, { chainId: CHAIN, votingAccount: a.va, key }),
+    })
+    await send(a, buildHandleOpsCall({ userOperation: addKey, beneficiary: a.address }))
+    const aToC = await signDelegationWithKey(
+      key,
+      buildDelegation({ config, ownerVotingAccount: a.va, ownerWallet: a.address, delegateWallet: c.address, domainId: COLLECTION, capPerQuest: parseEther('0.5') }),
+      CHAIN,
+    )
+    expect(await verifyChain(client, [aToC], { redeemer: c.address, config })).toMatchObject({ ok: true, owner: a.address })
+
+    const p = await plan(c, [{ chain: [aToC], owner: a.address }], [{ termId: triple1, assets: parseEther('1') }])
+    expect(p.notCast).toEqual([])
+    const before = await client.getBalance({ address: a.va })
+    const receipt = await vote(c, p.call)
+    console.info(`a carried vote on a key-signed delegation: ${receipt.gasUsed} gas`)
+    expect(await client.getBalance({ address: a.va })).toBe(before - parseEther('0.5'))
+    expect(await shares(a.address, triple1)).toBeGreaterThan(0n)
   })
 
   it('a relay narrowed to the quest votes; a second vote on the quest leaves the used delegation not cast', async () => {

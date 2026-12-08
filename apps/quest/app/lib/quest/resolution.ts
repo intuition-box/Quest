@@ -1,6 +1,8 @@
 import { getAddress, isAddressEqual, type Address, type Hex } from 'viem'
 import { z } from 'zod'
 
+import { creditedRedeemer, walletOfManager, type ManagerOf } from '../delegation/manager-attribution'
+
 import { scoreStandings, wei, type Standing, type StandingsTriple } from './score-standings'
 
 /**
@@ -15,15 +17,17 @@ import { scoreStandings, wei, type Standing, type StandingsTriple } from './scor
 /**
  * The first block whose timestamp is at or after `target` (unix seconds), by
  * binary search over `timestampOf`, or null while the latest block is older.
- * `from` is the lowest block searched (default 0): the answer when `target`
- * is older than it.
+ * `from` is where the search starts (default 0), the enforcer's deployment
+ * block for a quest: a `target` older than it is searched from block 0, so
+ * a quest that ended before the deployment is read at its own end (PR #21
+ * review, finding 7).
  */
 export async function firstBlockAtOrAfter(
   target: number,
   { latest, timestampOf, from = 0n }: { latest: bigint; timestampOf: (block: bigint) => Promise<number>; from?: bigint },
 ): Promise<bigint | null> {
   if ((await timestampOf(latest)) < target) return null
-  let lo = from
+  let lo = from > 0n && (await timestampOf(from)) >= target ? 0n : from
   let hi = latest
   while (lo < hi) {
     const mid = (lo + hi) / 2n
@@ -33,12 +37,31 @@ export async function firstBlockAtOrAfter(
   return lo
 }
 
+/**
+ * A quest's snapshot block (ADR 0076): the last block whose timestamp is at
+ * or before `endSecond`, the quest's last whole second, read after all its
+ * transactions; that is `firstBlockAtOrAfter(endSecond + 1) - 1`. Null while
+ * no block is after the end second: a later block could still share it.
+ */
+export async function snapshotBlock(
+  endSecond: number,
+  chain: { latest: bigint; timestampOf: (block: bigint) => Promise<number>; from?: bigint },
+): Promise<bigint | null> {
+  const after = await firstBlockAtOrAfter(endSecond + 1, chain)
+  if (after === null) return null
+  // block 0 after the end cannot happen for a quest dated on chain; it reads as block 0
+  return after > 0n ? after - 1n : 0n
+}
+
 // ------------------------------------------------------------------ delegated casts
+
+// the DM attribution moved to a service the app's vote readers share (code.md, "Layers")
+export { MANAGER_VERSIONS, deriveManagers, type ManagerOf } from '../delegation/manager-attribution'
 
 /** A deposit a delegate cast for a member: paid by the member's voting account, credited to the member. */
 export type DelegatedCast = {
   member: Address
-  /** the redeemer of the delegation chain */
+  /** the wallet behind the DM that redeemed the chain, or the redeemer itself when no known wallet owns it */
   delegate: Address
   txHash: Hex
   blockNumber: bigint
@@ -62,6 +85,8 @@ type Deposit = {
 
 const sameHex = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
+const isOwnManager = (wallet: Address | undefined, member: Address) => wallet !== undefined && isAddressEqual(wallet, member)
+
 /**
  * The deposits on the quest's terms that a delegate cast, from three event
  * kinds of one transaction (ADR 0008): the canonical DelegationManager's
@@ -70,10 +95,16 @@ const sameHex = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
  * member's wallet (anyone can emit one under their own address, so only the
  * canonical manager's counts), and the MultiVault's `Deposited` paid by the
  * voting account for the member.
+ *
+ * The redeemer is a delegation manager: the delegate credited is the wallet
+ * `managers` maps it to. A redemption by the member's own DM is the member's
+ * own vote through the manager link, not a delegated cast
+ * (spec/plan/delegation-manager.md, "Reading and attribution").
  */
 export function matchDelegatedCasts({
   delegationManager,
   members,
+  managers,
   questTermIds,
   redeemed,
   used,
@@ -81,6 +112,8 @@ export function matchDelegatedCasts({
 }: {
   delegationManager: Address
   members: ReadonlyArray<{ address: Address; votingAccount: Address }>
+  /** the known DMs of candidate wallets, from `deriveManagers` */
+  managers: readonly ManagerOf[]
   questTermIds: readonly Hex[]
   redeemed: readonly Redeemed[]
   used: readonly Used[]
@@ -94,7 +127,10 @@ export function matchDelegatedCasts({
     )
     if (!member) continue
     const redemption = redeemed.find(
-      (r) => sameHex(r.txHash, d.txHash) && isAddressEqual(r.rootDelegator, member.votingAccount),
+      (r) =>
+        sameHex(r.txHash, d.txHash) &&
+        isAddressEqual(r.rootDelegator, member.votingAccount) &&
+        !isOwnManager(walletOfManager(managers, r.redeemer), member.address),
     )
     const enforced = used.some(
       (u) =>
@@ -105,7 +141,7 @@ export function matchDelegatedCasts({
     if (!redemption || !enforced) continue
     casts.push({
       member: member.address,
-      delegate: redemption.redeemer,
+      delegate: creditedRedeemer(managers, redemption.redeemer),
       txHash: d.txHash,
       blockNumber: d.blockNumber,
       termId: d.termId,

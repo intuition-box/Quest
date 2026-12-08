@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { keccak256, parseEther, type Address, type Hex } from 'viem'
+import { encodeErrorResult, keccak256, parseAbi, parseEther, type Address, type Hex } from 'viem'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
@@ -16,6 +16,7 @@ vi.mock('@lib/delegation/rpc-client', async () => (await import('../../../tests/
 vi.mock('wagmi/actions', async () => (await import('../../../tests/delegation-harness')).wagmiActionsMock)
 vi.mock('@lib/intuition/multivault', async () => (await import('../../../tests/delegation-harness')).multivaultMock)
 vi.mock('@lib/intuition/graphql', async () => (await import('../../../tests/delegation-harness')).graphqlMock)
+vi.mock('@lib/delegation/manager-key-store', async (actual) => (await import('../../../tests/delegation-harness')).keyStoreMock(actual))
 vi.mock('@lib/intuition/indexer', async () => (await import('../../../tests/delegation-harness')).indexerMock)
 // QUEST_ADMINS is read from the build env: the listed admin of these tests
 vi.mock('@consts/general', async (importOriginal) => ({
@@ -88,9 +89,21 @@ describe('useDelegateVote: the delegate’s carried voices on a quest (spec/plan
     expect(byOwner[OWNER.address]).toMatchObject({ kind: 'cast', scaled: true, deposits: [{ termId: T1, assets: parseEther('0.3') }] })
     expect(byOwner[OTHER.address]).toEqual({ kind: 'skipped', reason: 'empty-balance' })
 
+    // this browser's key runs the DM's redemption, paying its gas: no wallet popup
+    net.balances[net.members[DELEGATE.address].key.address] = parseEther('1')
     await act(() => result.current.cast())
-    expect(net.sent.map((s) => s.to)).toEqual([FRAMEWORK.delegationManager])
+    expect(net.sent.map((s) => s.to)).toEqual([FRAMEWORK.entryPoint])
+    expect(net.senders).toEqual(['key'])
     expect(result.current.lastCast?.casts).toEqual([{ owner: OWNER.address, amount: parseEther('0.3') }])
+  })
+
+  it('sends nothing when the browser key cannot pay the cast’s gas, and says so', async () => {
+    quest({ own: 5n })
+    await publishDelegation(config, OWNER, DELEGATE.address, { cap: parseEther('0.3') })
+    const { result } = render(OPEN)
+    await waitFor(() => expect(result.current.data?.kind).toBe('open'))
+    await expect(result.current.cast()).rejects.toThrow(/^Browser key low on gas: it holds 0, the cast needs/)
+    expect(net.sent).toEqual([])
   })
 
   it('shows a voice whose line would fall under the vault’s minimum deposit as not cast, with the minimum, and casts the others', async () => {
@@ -105,6 +118,19 @@ describe('useDelegateVote: the delegate’s carried voices on a quest (spec/plan
     const byOwner = Object.fromEntries(data.voices.map((v) => [v.owner, v.outcome]))
     expect(byOwner[OWNER.address]).toEqual({ kind: 'skipped', reason: 'below-minimum', minDeposit: parseEther('0.001') })
     expect(byOwner[OTHER.address]).toMatchObject({ kind: 'cast', deposits: [{ termId: T1, assets: parseEther('0.5') }] })
+  })
+
+  it('shows a voice whose owner withdrew the voting account’s approval as not cast (ADR 0069)', async () => {
+    quest({ own: 5n })
+    await publishDelegation(config, OWNER, DELEGATE.address)
+    // the vault refuses every deposit from the owner's voting account
+    const data = encodeErrorResult({ abi: parseAbi(['error MultiVault_SenderNotApproved()']), errorName: 'MultiVault_SenderNotApproved' })
+    net.callError = Object.assign(new Error('execution reverted'), { data })
+    const { result } = render(OPEN)
+    await waitFor(() => expect(result.current.data).toBeDefined())
+    const state = result.current.data
+    if (state?.kind !== 'open') throw new Error(`not open: ${JSON.stringify(result.current.error?.message ?? state)}`)
+    expect(state.voices.map((v) => v.outcome)).toEqual([{ kind: 'skipped', reason: 'not-approved' }])
   })
 
   it('asks the delegate to vote first when it has no split: every voice no-split, nothing to send', async () => {

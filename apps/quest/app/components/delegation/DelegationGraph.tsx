@@ -29,9 +29,19 @@ function curve(x1: number, y1: number, x2: number, y2: number, bow = 0) {
   return `M${x1},${y1} C${mx},${y1 + bow} ${mx},${y2 + bow} ${x2},${y2}`
 }
 
+/** The point at `t` (0 to 1) of that curve, without bow: where a label sits, nearer the delegate, once the links have fanned out. */
+function along(x1: number, y1: number, x2: number, y2: number, t: number) {
+  const mx = (x1 + x2) / 2
+  const u = 1 - t
+  const at = (p0: number, p1: number, p2: number, p3: number) => u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3
+  return { x: at(x1, mx, mx, x2), y: at(y1, y1, y2, y2) }
+}
+
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
 const day = (d: string | Date) => new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+/** A share from 0 to 1 as a percentage, at most one decimal. */
+const pct = (share: number) => `${Math.round(share * 1000) / 10} %`
 
 export function DelegationGraph({
   links,
@@ -61,6 +71,11 @@ export function DelegationGraph({
   const capOf = (l: GraphLink) => (l.capPerQuest === null ? '—' : `${formatEther(l.capPerQuest)} ${CURRENCY_SYMBOL}`)
   const expiryOf = (l: GraphLink) => (l.expiresAt === null ? 'No expiry' : day(new Date(Number(l.expiresAt) * 1000)))
 
+  // one link's part of what its wallet delegates of its own voice, among the links shown
+  const shareOf = (l: GraphLink) => {
+    const total = links.reduce((sum, o) => (o.kind === 'delegation' && same(o.from, l.from) ? sum + (o.capPerQuest ?? 0n) : sum), 0n)
+    return l.capPerQuest !== null && total > 0n ? Number((l.capPerQuest * 10_000n) / total) / 10_000 : null
+  }
   const touches = (e: GraphEdge) => active !== null && (e.from === active || e.to === active)
   const near = useMemo(() => {
     if (active === null) return null
@@ -120,7 +135,7 @@ export function DelegationGraph({
           <svg width="28" height="8" aria-hidden>
             <line x1="0" y1="4" x2="28" y2="4" stroke={DELEGATION} strokeWidth="2" />
           </svg>
-          Delegation: a wallet hands on its own voice
+          Delegation: a wallet hands on its own voice; the wider the line, the larger its share
         </li>
         <li className="flex items-center gap-2">
           <svg width="28" height="8" aria-hidden>
@@ -182,6 +197,8 @@ export function DelegationGraph({
               const b = nodeOf.get(e.to)
               if (!a || !b) return null
               const on = active === null || touches(e)
+              // a delegation is as wide as its share of what the wallet delegates: a 72 % link reads heavier than a 4 % one
+              const weight = e.share === null ? 2 : 1.25 + 6.75 * e.share
               const width = touches(e) ? 3 : 2
               // a pair with both kinds gets two lines: the relay bows under the delegation
               const own = curve(a.x, a.y, b.x, b.y)
@@ -189,9 +206,29 @@ export function DelegationGraph({
               return (
                 <g key={`${e.from}>${e.to}`} className="dg-fade" opacity={on ? 1 : 0.12}>
                   {e.relay && <path d={relayed} stroke={RELAY} strokeWidth={width} strokeDasharray="6 4" />}
-                  {e.delegation && <path d={own} stroke={DELEGATION} strokeWidth={width} strokeOpacity={0.85} />}
+                  {e.delegation && <path d={own} stroke={DELEGATION} strokeWidth={weight + (touches(e) ? 1 : 0)} strokeLinecap="round" strokeOpacity={0.85} />}
                   {/* dots running toward the delegate: the direction of the link */}
-                  {on && <path d={e.delegation ? own : relayed} stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeOpacity={0.9} className="dg-flow" />}
+                  {on && <path d={e.delegation ? own : relayed} stroke="#fff" strokeWidth={e.delegation ? Math.min(Math.max(weight - 1, 1.5), 3) : 3} strokeLinecap="round" strokeOpacity={0.9} className="dg-flow" />}
+                </g>
+              )
+            })}
+          </g>
+
+          {/* the share in figures, on the links of the wallet in focus: a pill drawn after every line, so none crosses it */}
+          <g aria-hidden>
+            {graph.edges.map((e) => {
+              const a = nodeOf.get(e.from)
+              const b = nodeOf.get(e.to)
+              if (!a || !b || !touches(e) || e.share === null || e.share >= 1) return null
+              const at = along(a.x, a.y, b.x, b.y, 0.7)
+              const label = pct(e.share)
+              const w = label.length * 6.6 + 12
+              return (
+                <g key={`${e.from}>${e.to}`} transform={`translate(${at.x},${at.y})`}>
+                  <rect x={-w / 2} y={-9} width={w} height={18} rx={9} fill={SURFACE} stroke={DELEGATION} strokeWidth={1.25} />
+                  <text dy="0.35em" textAnchor="middle" fill="#fff" className="font-mono text-[11px] tabular-nums">
+                    {label}
+                  </text>
                 </g>
               )
             })}
@@ -294,6 +331,7 @@ export function DelegationGraph({
                         <span className="text-white">{nameOf(l.to)}</span>
                         {l.kind === 'relay' && l.owner && <span className="text-white/55"> (relays the voice of {nameOf(l.owner)})</span>}
                         <span className="block text-xs text-white/50">
+                          {l.kind === 'delegation' && shareOf(l) !== null && `${pct(shareOf(l)!)} of what it delegates · `}
                           {domainOf(l)} · up to {capOf(l)} per quest · {expiryOf(l)}
                         </span>
                       </li>

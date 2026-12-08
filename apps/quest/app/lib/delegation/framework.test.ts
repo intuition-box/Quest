@@ -10,6 +10,8 @@ import { FRAMEWORK, votingEnvironment } from './framework'
 const CANONICAL = {
   delegationManager: '0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3',
   hybridDeleGatorImpl: '0x48dBe696A4D990079e039489bA2053B36E8FFEC4',
+  /** The delegation manager's implementation; code on 13579 and 1155 (`cast codesize`, 2026-12-08). */
+  multiSigDeleGatorImpl: '0x56a9EdB16a0105eb5a4C54f4C062e2868844f3A7',
   simpleFactory: '0x69Aa2f9fe1572F1B640E1bbc512f5c3a734fc77c',
   entryPoint: '0x0000000071727De22E5E9d8BAf0edAc6f37da032',
   /** `cast code` on 13579 and 1155 shows the v1.3.0 TimestampEnforcer, 2026-12-06. */
@@ -20,6 +22,7 @@ describe('framework', () => {
   it('uses the canonical v1.3.0 addresses', () => {
     expect(FRAMEWORK.delegationManager).toBe(CANONICAL.delegationManager)
     expect(FRAMEWORK.hybridDeleGatorImpl).toBe(CANONICAL.hybridDeleGatorImpl)
+    expect(FRAMEWORK.multiSigDeleGatorImpl).toBe(CANONICAL.multiSigDeleGatorImpl)
     expect(FRAMEWORK.simpleFactory).toBe(CANONICAL.simpleFactory)
     expect(FRAMEWORK.entryPoint).toBe(CANONICAL.entryPoint)
   })
@@ -33,6 +36,7 @@ describe('framework', () => {
     expect(env.DelegationManager).toBe(CANONICAL.delegationManager)
     expect(env.SimpleFactory).toBe(CANONICAL.simpleFactory)
     expect(env.implementations.HybridDeleGatorImpl).toBe(CANONICAL.hybridDeleGatorImpl)
+    expect(env.implementations.MultiSigDeleGatorImpl).toBe(CANONICAL.multiSigDeleGatorImpl)
   })
 
   it('refuses a chain the framework was not verified on', () => {

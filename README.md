@@ -81,6 +81,13 @@ bun dev                           # http://localhost:8080
     stays a proposal.
   - `INTUITION_PIN_API_KEY` is a runtime variable; without it, nothing can be published
     (proposals, entries, schedules all pin their atoms first).
+  - `QUEST_PUBLISHER_WALLET`, `QUEST_PUBLISHER_OWS_TOKEN` and `OWS_VAULT_PATH` run the Quest
+    publisher (ADR 0027): the server shares signed delegations from an OWS wallet, so owners
+    only sign. Mount the OWS vault as a persistent volume at `OWS_VAULT_PATH`, and give the
+    server an OWS API key scoped to that one wallet and the Intuition chain, never the key
+    itself. The wallet must be the `publisher` of `apps/quest/deployments/<chainId>.json`
+    and hold a little TRUST (it refuses under 0.05 and the app falls back to the owner's
+    wallet).
 
 ## License
 

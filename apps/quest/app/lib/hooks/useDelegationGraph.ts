@@ -1,4 +1,4 @@
-import { delegationLinks, type DelegationLink } from '@lib/delegation/published-delegations'
+import { delegationLinksThroughManager, type DelegationLink } from '@lib/delegation/published-delegations'
 import { useDelegationEnv, indexerRequest } from '@lib/hooks/useDelegationEnv'
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
@@ -19,7 +19,7 @@ export type DelegationGraphData =
   | { kind: 'predicate-missing' }
 
 /**
- * Every live delegation and relay published on the graph (`delegationLinks`),
+ * Every live delegation and relay published on the graph through the delegation managers (`delegationLinksThroughManager`, ADR 0047),
  * with the label of each domain. Read without a wallet. Not verified link by
  * link: the page shows who points at whom, a vote checks each chain again.
  */
@@ -33,7 +33,7 @@ export function useDelegationGraph() {
     queryFn: async (): Promise<DelegationGraphData> => {
       const found = await published()
       if (found.kind !== 'found') return { kind: 'predicate-missing' }
-      const links = await delegationLinks(found.ctx)
+      const links = await delegationLinksThroughManager(found.ctx)
       const ids = [...new Set(links.flatMap((l) => (l.domainId ? [l.domainId] : [])))]
       const { atoms } = ids.length ? domainsSchema.parse(await indexerRequest(DOMAIN_LABELS, { ids })) : { atoms: [] }
       return {

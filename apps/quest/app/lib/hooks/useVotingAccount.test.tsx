@@ -93,6 +93,7 @@ describe('useVotingAccount (spec/plan/voting-account.md)', () => {
   })
 
   it('reports a withdrawal the EntryPoint did not run', async () => {
+    net.userOpSucceeds = null
     net.owners[va] = OWNER.address
     net.approvalLogs = approved(1)
     net.balances[va] = parseEther('2')

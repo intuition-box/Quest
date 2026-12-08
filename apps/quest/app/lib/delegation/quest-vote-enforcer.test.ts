@@ -1,5 +1,16 @@
 // @vitest-environment node
-import { decodeAbiParameters, getAddress, size, stringToHex, zeroAddress, type Address, type Hex, type PublicClient } from 'viem'
+import {
+  decodeAbiParameters,
+  encodeAbiParameters,
+  getAddress,
+  size,
+  stringToHex,
+  zeroAddress,
+  zeroHash,
+  type Address,
+  type Hex,
+  type PublicClient,
+} from 'viem'
 import { describe, expect, it } from 'vitest'
 
 import { INTUITION_NETWORKS } from '../intuition/network'
@@ -8,10 +19,18 @@ import {
   ARGS_ABI,
   DELEGATE_CLOSES,
   DELEGATE_OPENS,
+  LINKED_TERMS_LENGTH,
+  MANAGER_TERMS_LENGTH,
   MAX_TERMS_PER_CALL,
+  TERMS_LENGTH,
+  decodeEnforcerTerms,
   decodeQuestVoteTerms,
+  encodeLinkedTerms,
+  encodeManagerLinkTerms,
   encodeQuestVoteArgs,
   encodeQuestVoteTerms,
+  questVoteEnforcerAbi,
+  questVoteEnforcerErrorsAbi,
   questVoteCaveat,
   questVoteEnforcerDeployment,
   readEntryWitness,
@@ -65,7 +84,30 @@ describe('questVoteEnforcerDeployment: the per-chain manifest (ADR 0014)', () =>
       kind: 'deployed',
       config: { ...config, enforcer: getAddress(ENFORCER) },
       deployBlock: 123n,
+      publisher: null,
+      predicates: { hasVotingAccountId: null, hasDelegationManagerId: null },
     })
+  })
+
+  it('reads the has voting account and has delegation manager predicates when the manifest names them', () => {
+    const HAS_VA: Hex = `0x${'a1'.repeat(32)}`
+    const HAS_DM: Hex = `0x${'d2'.repeat(32)}`
+    expect(load({ 13579: { ...manifest, hasVotingAccountId: HAS_VA.toUpperCase().replace('0X', '0x') } })).toMatchObject({
+      kind: 'deployed',
+      predicates: { hasVotingAccountId: HAS_VA, hasDelegationManagerId: null },
+    })
+    expect(load({ 13579: { ...manifest, hasVotingAccountId: HAS_VA, hasDelegationManagerId: HAS_DM } })).toMatchObject({
+      kind: 'deployed',
+      predicates: { hasVotingAccountId: HAS_VA, hasDelegationManagerId: HAS_DM },
+    })
+    expect(load({ 13579: { ...manifest, hasDelegationManagerId: zeroHash } }).kind).toBe('invalid')
+    expect(load({ 13579: { ...manifest, hasVotingAccountId: '0xa1' } }).kind).toBe('invalid')
+  })
+
+  it('reads the Quest publisher’s wallet, checksummed, when the manifest names one (ADR 0027)', () => {
+    const result = load({ 13579: { ...manifest, publisher: '0x0bca5bd498d089e4585c6e2d02dd73aaae28a234' } })
+    expect(result).toMatchObject({ kind: 'deployed', publisher: '0x0bCA5Bd498d089e4585c6e2D02dD73AAaE28A234' })
+    expect(load({ 13579: { ...manifest, publisher: '0x0000000000000000000000000000000000000000' } }).kind).toBe('invalid')
   })
 
   it('keeps fields the deployment adds (block, owner, admins) out of the config', () => {
@@ -136,6 +178,93 @@ describe('QuestVoteEnforcer terms (ADR 0008)', () => {
     expect(decodeQuestVoteTerms('0x')).toBeNull()
     expect(decodeQuestVoteTerms(`${encodeQuestVoteTerms(terms)}00`)).toBeNull()
     expect(decodeQuestVoteTerms(encodeQuestVoteTerms(terms).slice(0, 130) as Hex)).toBeNull()
+  })
+})
+
+describe('QuestVoteEnforcer terms of every layout (ADRs 0033, 0039)', () => {
+  const MANAGER: Address = '0x3333333333333333333333333333333333333333'
+  const LINK: Hex = `0x${'1e'.repeat(32)}`
+  const base = { wallet: WALLET, domainId: COLLECTION, capPerQuest: 5n * 10n ** 18n }
+
+  it('the lengths are the contract’s TERMS_LENGTH, MANAGER_TERMS_LENGTH, LINKED_TERMS_LENGTH', () => {
+    expect([TERMS_LENGTH, MANAGER_TERMS_LENGTH, LINKED_TERMS_LENGTH]).toEqual([96, 128, 160])
+  })
+
+  it('a manager link is abi.encode(wallet, domainId, capPerQuest, manager), 128 bytes, and decodes back', () => {
+    const encoded = encodeManagerLinkTerms({ ...base, manager: MANAGER })
+    expect(size(encoded)).toBe(MANAGER_TERMS_LENGTH)
+    expect(
+      decodeAbiParameters([{ type: 'address' }, { type: 'bytes32' }, { type: 'uint256' }, { type: 'address' }], encoded),
+    ).toEqual([WALLET, COLLECTION, base.capPerQuest, MANAGER])
+    expect(decodeEnforcerTerms(encoded)).toEqual({ kind: 'manager-link', ...base, manager: MANAGER })
+  })
+
+  it('a manager link names a manager: the enforcer reverts ZeroAddress on a zero one', () => {
+    expect(() => encodeManagerLinkTerms({ ...base, manager: zeroAddress })).toThrow()
+  })
+
+  it('linked terms are abi.encode(wallet, domainId, capPerQuest, manager, delegateLink), 160 bytes, and decode back', () => {
+    const encoded = encodeLinkedTerms({ ...base, manager: zeroAddress, delegateLink: LINK })
+    expect(size(encoded)).toBe(LINKED_TERMS_LENGTH)
+    expect(
+      decodeAbiParameters(
+        [{ type: 'address' }, { type: 'bytes32' }, { type: 'uint256' }, { type: 'address' }, { type: 'bytes32' }],
+        encoded,
+      ),
+    ).toEqual([WALLET, COLLECTION, base.capPerQuest, zeroAddress, LINK])
+    expect(decodeEnforcerTerms(encoded)).toEqual({ kind: 'linked', ...base, manager: zeroAddress, delegateLink: LINK })
+  })
+
+  it('linked terms may name a manager (a manager link with the check) or a zero link (no check)', () => {
+    const withManager = encodeLinkedTerms({ ...base, manager: MANAGER, delegateLink: zeroHash })
+    expect(decodeEnforcerTerms(withManager)).toEqual({ kind: 'linked', ...base, manager: MANAGER, delegateLink: zeroHash })
+  })
+
+  it('a delegation’s 96-byte terms decode as a delegation', () => {
+    expect(decodeEnforcerTerms(encodeQuestVoteTerms(base))).toEqual({ kind: 'delegation', ...base })
+  })
+
+  it('128 bytes with a zero manager decode to null: the enforcer reverts ZeroAddress on them', () => {
+    const zeroManager = encodeAbiParameters(
+      [{ type: 'address' }, { type: 'bytes32' }, { type: 'uint256' }, { type: 'address' }],
+      [WALLET, COLLECTION, base.capPerQuest, zeroAddress],
+    )
+    expect(decodeEnforcerTerms(zeroManager)).toBeNull()
+  })
+
+  it.each([0, 32, 64, 95, 97, 127, 129, 159, 161, 192])('%i bytes decode to null: the enforcer reverts InvalidTermsLength', (n) => {
+    expect(decodeEnforcerTerms(`0x${'11'.repeat(n)}`)).toBeNull()
+  })
+
+  it('a non-hex value decodes to null', () => {
+    expect(decodeEnforcerTerms('not hex' as Hex)).toBeNull()
+  })
+
+  it('the 96-byte decoder still reads only a delegation’s terms', () => {
+    expect(decodeQuestVoteTerms(encodeManagerLinkTerms({ ...base, manager: MANAGER }))).toBeNull()
+    expect(decodeQuestVoteTerms(encodeLinkedTerms({ ...base, manager: zeroAddress, delegateLink: LINK }))).toBeNull()
+  })
+})
+
+describe('questVoteEnforcerAbi: the manager-link surface', () => {
+  it('reads votingAccountOf, votingAccountInitCode and the terms lengths', () => {
+    const names = questVoteEnforcerAbi.filter((item) => item.type === 'function').map((item) => item.name)
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'votingAccountOf',
+        'votingAccountInitCode',
+        'TERMS_LENGTH',
+        'MANAGER_TERMS_LENGTH',
+        'LINKED_TERMS_LENGTH',
+      ]),
+    )
+  })
+
+  it('decodes ManagerLinkNotFromVotingAccount and DelegateLinkDisabled', () => {
+    const errors = questVoteEnforcerErrorsAbi.map((e) => `${e.name}(${e.inputs.map((i) => i.type).join(',')})`)
+    expect(errors).toEqual(
+      expect.arrayContaining(['ManagerLinkNotFromVotingAccount(address,address)', 'DelegateLinkDisabled(bytes32)']),
+    )
   })
 })
 

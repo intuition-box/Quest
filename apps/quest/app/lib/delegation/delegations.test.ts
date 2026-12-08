@@ -1,30 +1,28 @@
 // @vitest-environment node
 import { ANY_BENEFICIARY, ROOT_AUTHORITY, type Delegation } from '@metamask/smart-accounts-kit'
 import { getDelegationHashOffchain } from '@metamask/smart-accounts-kit/utils'
-import {
-  createWalletClient,
-  custom,
-  encodePacked,
-  hexToBigInt,
-  parseEther,
-  recoverTypedDataAddress,
-  zeroAddress,
-  type Address,
-  type Hex,
-} from 'viem'
-import { privateKeyToAccount } from 'viem/accounts'
+import { encodePacked, getAddress, hexToBigInt, parseEther, zeroAddress, zeroHash, type Address, type Hex } from 'viem'
 import { describe, expect, it } from 'vitest'
 
+import { deriveDelegationManager } from './delegation-manager'
 import { buildDelegation, buildRelay, delegationTerms, expiryCaveat, expiryOf, validAfterOf } from './delegations'
 import { FRAMEWORK } from './framework'
-import { decodeQuestVoteTerms, type QuestVoteEnforcerConfig } from './quest-vote-enforcer'
-import { delegationTypedData, signDelegation } from './signing'
+import { createManagerKey, signDelegationWithKey } from './manager-key'
+import { buildManagerLink, delegateLinkOf, managerLinkHash, type DelegateLink } from './manager-link'
+import {
+  decodeEnforcerTerms,
+  encodeLinkedTerms,
+  encodeQuestVoteTerms,
+  LINKED_TERMS_LENGTH,
+  type QuestVoteEnforcerConfig,
+} from './quest-vote-enforcer'
+import { deriveVotingAccount } from './voting-account'
 
 const CHAIN = 13579
-// Placeholders: QuestVoteEnforcer is deployed nowhere yet; never real ids.
+// Placeholders: test ids, never the deployed ones.
 const CONFIG: QuestVoteEnforcerConfig = {
   chainId: CHAIN,
-  multivault: '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91',
+  multivault: '0xF76d6976DeBFbB012ebc53e925BC4AEFCaA7C6c6',
   enforcer: '0x5555555555555555555555555555555555555555',
   collectionId: `0x${'c0'.repeat(32)}`,
   bestOfId: `0x${'b0'.repeat(32)}`,
@@ -33,47 +31,65 @@ const CONFIG: QuestVoteEnforcerConfig = {
 }
 const QUEST: Hex = `0x${'0a'.repeat(32)}`
 const OTHER_QUEST: Hex = `0x${'0b'.repeat(32)}`
-// Throwaway keys, used only to sign typed data offline in this test.
-const A = privateKeyToAccount('0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d')
-const B = privateKeyToAccount('0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a')
-const C: Address = '0xcccccccccccccccccccccccccccccccccccccccc'
-const VA_A: Address = '0x3333333333333333333333333333333333333333'
 const TWO = parseEther('2')
 /** 2027-01-15T08:00:00Z, unix seconds. */
 const SIGNED = 1_800_000_000n
 
+// Three wallets: A owns the voice, B carries it, C receives the relay.
+const A = getAddress('0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
+const B = getAddress('0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')
+const C = getAddress('0xcccccccccccccccccccccccccccccccccccccccc')
+
+const dmA = await deriveDelegationManager(CHAIN, A)
+const dmB = await deriveDelegationManager(CHAIN, B)
+const dmC = await deriveDelegationManager(CHAIN, C)
+const vaA = (await deriveVotingAccount(CHAIN, A)).address
+const linkOf = (wallet: Address, manager: typeof dmA) => buildManagerLink({ config: CONFIG, wallet, capPerQuest: TWO, manager })
+const linkA = await linkOf(A, dmA)
+const linkB = await linkOf(B, dmB)
+const linkC = await linkOf(C, dmC)
+
+async function delegateLink(wallet: Address, link: Delegation): Promise<DelegateLink> {
+  const result = await delegateLinkOf(CONFIG, wallet, link)
+  if (!result.ok) throw new Error(result.reason)
+  return result.delegateLink
+}
+const linkHashB = await delegateLink(B, linkB)
+const linkHashC = await delegateLink(C, linkC)
+
 const delegation = (over: Partial<Parameters<typeof buildDelegation>[0]> = {}) =>
   buildDelegation({
     config: CONFIG,
-    ownerVotingAccount: VA_A,
-    ownerWallet: A.address,
-    delegateWallet: B.address,
+    managerLink: linkA,
+    delegateManager: dmB.address,
+    delegateLink: linkHashB,
     domainId: CONFIG.collectionId,
     capPerQuest: TWO,
     ...over,
   })
 
 const relay = (parent: Delegation, over: Partial<Parameters<typeof buildRelay>[0]> = {}) =>
-  buildRelay({ config: CONFIG, parent, carrierWallet: B.address, nextWallet: C, ...over })
+  buildRelay({ config: CONFIG, parent, carrierManager: dmB.address, nextManager: dmC.address, delegateLink: linkHashC, ...over })
 
-const walletOf = (account: typeof A) =>
-  // A wallet client whose transport is never reached: the local account signs.
-  createWalletClient({
-    account,
-    transport: custom({ request: async () => { throw new Error('no network in this test') } }),
-  })
-
-describe('buildDelegation: owner’s voting account to a delegate’s wallet (ADR 0004)', () => {
-  it('goes from the owner’s voting account to the delegate’s wallet, at the root', () => {
+describe('buildDelegation: the owner’s delegation manager to the delegate’s (spec "Chains", ADR 0039)', () => {
+  it('goes from the owner’s DM to the delegate’s DM, the owner’s manager link as authority, unsigned', () => {
     const d = delegation()
-    expect([d.delegator, d.delegate, d.authority, d.signature]).toEqual([VA_A, B.address, ROOT_AUTHORITY, '0x'])
+    expect([d.delegator, d.delegate, d.authority, d.signature]).toEqual([dmA.address, dmB.address, managerLinkHash(linkA), '0x'])
   })
 
-  it('signs the owner’s wallet, the domain and the cap per quest into QuestVoteEnforcer, nothing else by default', () => {
+  it('signs 160-byte QuestVoteEnforcer terms: the owner’s wallet, the domain, the cap, no manager, the delegate’s link', () => {
     const d = delegation({ domainId: QUEST, capPerQuest: parseEther('1') })
     expect(d.caveats.map((c) => c.enforcer)).toEqual([CONFIG.enforcer])
+    expect(d.caveats[0].terms).toBe(
+      encodeLinkedTerms({ wallet: A, domainId: QUEST, capPerQuest: parseEther('1'), manager: zeroAddress, delegateLink: linkHashB }),
+    )
+    expect(decodeEnforcerTerms(d.caveats[0].terms)?.kind).toBe('linked')
     expect(expiryOf(d)).toBeNull()
-    expect(delegationTerms(d, CONFIG)).toEqual({ wallet: A.address, domainId: QUEST, capPerQuest: parseEther('1') })
+  })
+
+  it('names a zero delegate link when the delegate has not onboarded: the enforcer checks nothing', () => {
+    const d = delegation({ delegateLink: null })
+    expect(delegationTerms(d, CONFIG)).toEqual({ wallet: A, domainId: CONFIG.collectionId, capPerQuest: TWO, delegateLink: zeroHash })
   })
 
   it('expires, when the delegator sets one, through the standard TimestampEnforcer: valid before that second, no start bound', () => {
@@ -103,50 +119,62 @@ describe('buildDelegation: owner’s voting account to a delegate’s wallet (AD
   })
 
   it.each<[string, Partial<Parameters<typeof buildDelegation>[0]>]>([
-    ['ANY_DELEGATE', { delegateWallet: ANY_BENEFICIARY }],
-    ['the zero address', { delegateWallet: zeroAddress }],
-    ['the owner’s own wallet', { delegateWallet: A.address }],
-    ['the owner’s own voting account', { delegateWallet: VA_A }],
+    ['ANY_DELEGATE', { delegateManager: ANY_BENEFICIARY as Address }], // the SDK types it as a plain string
+    ['the zero address', { delegateManager: zeroAddress }],
+    ['the owner’s own DM', { delegateManager: dmA.address }],
+    ['the owner’s own wallet', { delegateManager: A }],
+    ['the owner’s own voting account', { delegateManager: vaA }],
     ['a zero cap', { capPerQuest: 0n }],
+    ['a zero domain', { domainId: zeroHash }],
     ['an expiry at zero', { expiresAt: 0n }],
     ['an expiry past uint128', { expiresAt: 2n ** 128n }],
   ])('refuses %s', (_label, over) => {
     expect(() => delegation(over)).toThrow()
   })
+
+  it('refuses an authority that is not a manager link: a delegation hangs below the owner’s manager link', () => {
+    const notALink = { ...linkA, caveats: [{ ...linkA.caveats[0], terms: encodeQuestVoteTerms({ wallet: A, domainId: CONFIG.collectionId, capPerQuest: TWO }) }] }
+    expect(() => delegation({ managerLink: notALink })).toThrow(/manager link/)
+    expect(() => delegation({ managerLink: { ...linkA, delegate: dmB.address } })).toThrow(/manager link/)
+  })
 })
 
-describe('buildRelay: a delegate passes a voice on (ADR 0004)', () => {
-  it('goes from the carrier’s wallet to the next wallet, its parent’s hash as authority', () => {
+describe('buildRelay: a carrier’s DM passes a voice on to the next DM (ADR 0004)', () => {
+  it('goes from the carrier’s DM to the next DM, its parent’s hash as authority', () => {
     const parent = delegation()
     const r = relay(parent)
-    expect([r.delegator, r.delegate, r.authority]).toEqual([B.address, C, getDelegationHashOffchain(parent)])
+    expect([r.delegator, r.delegate, r.authority, r.signature]).toEqual([dmB.address, dmC.address, getDelegationHashOffchain(parent), '0x'])
   })
 
-  it('keeps the owner’s wallet, the parent’s domain and cap by default', () => {
-    expect(delegationTerms(relay(delegation()), CONFIG)).toEqual({
-      wallet: A.address,
-      domainId: CONFIG.collectionId,
-      capPerQuest: TWO,
-    })
+  it('keeps the owner’s wallet, the parent’s domain and cap by default, and names the next DM’s link', () => {
+    const r = relay(delegation())
+    expect(r.caveats[0].terms.length).toBe(2 + 2 * LINKED_TERMS_LENGTH)
+    expect(delegationTerms(r, CONFIG)).toEqual({ wallet: A, domainId: CONFIG.collectionId, capPerQuest: TWO, delegateLink: linkHashC })
+    expect(delegationTerms(relay(delegation(), { delegateLink: null }), CONFIG)?.delegateLink).toBe(zeroHash)
   })
 
   it('may narrow the collection to one quest and lower the cap', () => {
     const r = relay(delegation(), { domainId: QUEST, capPerQuest: parseEther('0.5') })
-    expect(delegationTerms(r, CONFIG)).toEqual({ wallet: A.address, domainId: QUEST, capPerQuest: parseEther('0.5') })
+    expect(delegationTerms(r, CONFIG)).toEqual({ wallet: A, domainId: QUEST, capPerQuest: parseEther('0.5'), delegateLink: linkHashC })
   })
 
-  it('may set its own expiry', () => {
-    expect(expiryOf(relay(delegation(), { expiresAt: SIGNED + 60n }))).toBe(SIGNED + 60n)
+  it('may set its own expiry, with a fresh salt', () => {
+    const parent = delegation()
+    const r = relay(parent, { expiresAt: SIGNED + 60n })
+    expect(expiryOf(r)).toBe(SIGNED + 60n)
+    expect(r.salt).not.toBe(relay(parent).salt)
   })
 
-  it('relays a relay', () => {
-    const r1 = relay(delegation())
-    const r2 = buildRelay({ config: CONFIG, parent: r1, carrierWallet: C, nextWallet: B.address })
+  it('relays a relay, and a key-signed parent: authority is the parent’s hash, the signature not part of it', async () => {
+    const signed = await signDelegationWithKey(createManagerKey(), delegation(), CHAIN)
+    const r1 = relay(signed)
+    expect(r1.authority).toBe(signed.hash)
+    const r2 = buildRelay({ config: CONFIG, parent: r1, carrierManager: dmC.address, nextManager: dmB.address, delegateLink: linkHashB })
     expect(r2.authority).toBe(getDelegationHashOffchain(r1))
-    expect(delegationTerms(r2, CONFIG)?.wallet).toBe(A.address)
+    expect(delegationTerms(r2, CONFIG)?.wallet).toBe(A)
   })
 
-  it.each([
+  it.each<[string, Partial<Parameters<typeof buildRelay>[0]>]>([
     ['a wider domain: one quest back to the collection', { domainId: CONFIG.collectionId }],
     ['another quest', { domainId: OTHER_QUEST }],
     ['a higher cap', { capPerQuest: parseEther('3') }],
@@ -157,38 +185,62 @@ describe('buildRelay: a delegate passes a voice on (ADR 0004)', () => {
   })
 
   it('refuses a carrier that is not the parent’s delegate', () => {
-    expect(() => relay(delegation(), { carrierWallet: C, nextWallet: B.address })).toThrow(/delegate/)
+    expect(() => relay(delegation(), { carrierManager: dmC.address, nextManager: dmB.address })).toThrow(/delegate/)
   })
 
-  it('refuses to hand the voice to ANY_DELEGATE, the zero address, the carrier or the owner', () => {
+  it('refuses to hand the voice to ANY_DELEGATE, the zero address, the carrier or the owner’s wallet', () => {
     // ANY_BENEFICIARY is typed as a plain string by the SDK; every entry is an address
-    for (const nextWallet of [ANY_BENEFICIARY, zeroAddress, B.address, A.address] as Address[]) {
-      expect(() => relay(delegation(), { nextWallet })).toThrow()
+    for (const nextManager of [ANY_BENEFICIARY, zeroAddress, dmB.address, A] as Address[]) {
+      expect(() => relay(delegation(), { nextManager })).toThrow()
     }
   })
 
-  it('never relays a voice back from its owner: a step 1 self-delegation stored on testnet is not a delegation', () => {
-    const self = { ...delegation(), delegate: A.address }
-    expect(() => buildRelay({ config: CONFIG, parent: self, carrierWallet: A.address, nextWallet: C })).toThrow(/self/)
+  it('never relays a manager link: the owner hands a voice on with a delegation', () => {
+    expect(() => buildRelay({ config: CONFIG, parent: linkA, carrierManager: dmA.address, nextManager: dmC.address, delegateLink: null })).toThrow(
+      /QuestVoteEnforcer/,
+    )
   })
 
   it('refuses a parent without QuestVoteEnforcer', () => {
-    const parent = { ...delegation(), caveats: [] }
-    expect(() => relay(parent)).toThrow(/QuestVoteEnforcer/)
+    expect(() => relay({ ...delegation(), caveats: [] })).toThrow(/QuestVoteEnforcer/)
   })
 })
 
-describe('signDelegation', () => {
-  it('signs a delegation for the owner’s voting account and a relay for the carrier, EIP-712 on this chain', async () => {
-    const d = delegation()
-    const signed = await signDelegation(walletOf(A), d, CHAIN)
-    expect(await recoverTypedDataAddress({ ...delegationTypedData(d, CHAIN), signature: signed.signature })).toBe(A.address)
-    expect(signed.hash).toBe(getDelegationHashOffchain(d))
+describe('delegationTerms', () => {
+  it('reads a legacy 96-byte delegation, with no delegate link', () => {
+    const legacy = { ...delegation(), caveats: [{ enforcer: CONFIG.enforcer, terms: encodeQuestVoteTerms({ wallet: A, domainId: QUEST, capPerQuest: TWO }), args: '0x' as Hex }] }
+    expect(delegationTerms(legacy, CONFIG)).toEqual({ wallet: A, domainId: QUEST, capPerQuest: TWO, delegateLink: zeroHash })
+  })
 
-    const r = relay(signed)
-    const signedRelay = await signDelegation(walletOf(B), r, CHAIN)
-    expect(await recoverTypedDataAddress({ ...delegationTypedData(r, CHAIN), signature: signedRelay.signature })).toBe(
-      B.address,
-    )
+  it('reads no delegation terms from a manager link, or from 160-byte terms naming a manager', () => {
+    expect(delegationTerms(linkA, CONFIG)).toBeNull()
+    const terms = encodeLinkedTerms({ wallet: A, domainId: QUEST, capPerQuest: TWO, manager: dmA.address, delegateLink: linkHashB })
+    expect(delegationTerms({ ...delegation(), caveats: [{ enforcer: CONFIG.enforcer, terms, args: '0x' }] }, CONFIG)).toBeNull()
+  })
+
+  it('reads only the caveat of this deployment', () => {
+    const d = delegation()
+    expect(delegationTerms({ ...d, caveats: [{ ...d.caveats[0], enforcer: zeroAddress }] }, CONFIG)).toBeNull()
+  })
+})
+
+describe('the wallet-model overloads, kept until the hooks move to the delegation manager', () => {
+  const legacy = () =>
+    buildDelegation({ config: CONFIG, ownerVotingAccount: vaA, ownerWallet: A, delegateWallet: B, domainId: CONFIG.collectionId, capPerQuest: TWO })
+
+  it('builds the voting account to a wallet at the root, with 96-byte terms', () => {
+    const d = legacy()
+    expect([d.delegator, d.delegate, d.authority]).toEqual([vaA, B, ROOT_AUTHORITY])
+    expect(d.caveats[0].terms).toBe(encodeQuestVoteTerms({ wallet: A, domainId: CONFIG.collectionId, capPerQuest: TWO }))
+    expect(() => buildDelegation({ config: CONFIG, ownerVotingAccount: vaA, ownerWallet: A, delegateWallet: vaA, domainId: QUEST, capPerQuest: TWO })).toThrow()
+  })
+
+  it('relays wallet to wallet with 96-byte terms, narrowing as the DM relay does, never a self-delegation', () => {
+    const r = buildRelay({ config: CONFIG, parent: legacy(), carrierWallet: B, nextWallet: C, domainId: QUEST })
+    expect([r.delegator, r.delegate]).toEqual([B, C])
+    expect(r.caveats[0].terms).toBe(encodeQuestVoteTerms({ wallet: A, domainId: QUEST, capPerQuest: TWO }))
+    expect(() => buildRelay({ config: CONFIG, parent: r, carrierWallet: C, nextWallet: B, capPerQuest: parseEther('3') })).toThrow()
+    const self = { ...legacy(), delegate: A }
+    expect(() => buildRelay({ config: CONFIG, parent: self, carrierWallet: A, nextWallet: C })).toThrow(/self/)
   })
 })

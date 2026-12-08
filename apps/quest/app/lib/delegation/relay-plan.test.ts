@@ -2,7 +2,7 @@
 import { getAddress, parseEther, type Address, type Hex } from 'viem'
 import { describe, expect, it } from 'vitest'
 
-import type { CurrentDelegation } from './delegate-split'
+import { capOf, type CurrentDelegation } from './delegate-split'
 import {
   currentShares,
   planRelayChanges,
@@ -91,15 +91,34 @@ describe('planRelayChanges: passing on every carried voice at the same split (AD
     })
   })
 
+  // a relay is signed at exactly capOf(voice cap, share): the fixture's caps are those, not a 3-wei
+  // voice whose thirds this code could never have signed (capOf(3 wei, 33.33 %) is 0)
+  const thirds = [
+    { delegate: ZET, percent: 33.33 },
+    { delegate: SAULO, percent: 33.33 },
+    { delegate: MAX, percent: 33.34 },
+  ]
+
   it('leaves a relay alone when its delegate, domain and share are unchanged, rounding included', () => {
-    const thirds = [
-      { delegate: ZET, percent: 33.33 },
-      { delegate: SAULO, percent: 33.33 },
+    const v = voice({ cap: parseEther('1') + 7n })
+    const live = thirds.map((t, i) => relay(String(i + 1), v.hash, t.delegate, capOf(v.cap, t.percent)))
+    expect(planRelayChanges({ voices: [v], shares: thirds, live })).toEqual({ kind: 'ok', revoke: [], sign: [], skipped: [] })
+  })
+
+  it('re-signs a relay whose share moved by a basis point or two (PR #21 review, finding 9)', () => {
+    const v = voice()
+    const live = thirds.map((t, i) => relay(String(i + 1), v.hash, t.delegate, capOf(v.cap, t.percent)))
+    const edited = [
+      { delegate: ZET, percent: 33.35 },
+      { delegate: SAULO, percent: 33.31 },
       { delegate: MAX, percent: 33.34 },
     ]
-    const v = voice({ cap: 3n })
-    const live = [relay('1', v.hash, ZET, 1n), relay('2', v.hash, SAULO, 1n), relay('3', v.hash, MAX, 1n)]
-    expect(planRelayChanges({ voices: [v], shares: thirds, live })).toEqual({ kind: 'ok', revoke: [], sign: [], skipped: [] })
+    const plan = planRelayChanges({ voices: [v], shares: edited, live })
+    expect(plan.revoke).toEqual([live[0], live[1]])
+    expect(plan.sign).toEqual([
+      { parent: v.hash, delegate: ZET, domainId: COLLECTION, cap: capOf(v.cap, 33.35) },
+      { parent: v.hash, delegate: SAULO, domainId: COLLECTION, cap: capOf(v.cap, 33.31) },
+    ])
   })
 
   it('revokes and re-signs the relays whose share changed, keeps the others', () => {
@@ -260,13 +279,16 @@ describe('planSave: what saving "My delegates" asks for (ADR 0017)', () => {
   })
 })
 
-describe('relayCost: what "Pass on to my delegates" asks for (ADR 0018)', () => {
-  it('counts a signature per new relay, a transaction per revoked relay and up to two to publish each new one', () => {
-    const v = voice()
-    expect(relayCost({ revoke: [relay('1', v.hash, ZET, 1n)], sign: [{ parent: v.hash, delegate: SAULO, domainId: COLLECTION, cap: 1n }] })).toEqual({
-      signatures: 1,
-      transactions: 3,
-    })
+describe('relayCost: what "Pass on to my delegates" asks the wallet for (ADR 0018, spec/plan/delegation-manager.md)', () => {
+  const v = voice()
+  const changes = { revoke: [relay('1', v.hash, ZET, 1n)], sign: [{ parent: v.hash, delegate: SAULO, domainId: COLLECTION, cap: 1n }] }
+
+  it('asks no wallet signature and no transaction to revoke, the browser key does both; up to two transactions publish each new relay', () => {
+    expect(relayCost(changes, { publisher: false })).toEqual({ transactions: 2 })
+  })
+
+  it('asks nothing when the Quest publisher shares the new relays', () => {
+    expect(relayCost(changes, { publisher: true })).toEqual({ transactions: 0 })
   })
 })
 

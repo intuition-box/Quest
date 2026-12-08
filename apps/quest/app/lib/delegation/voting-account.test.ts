@@ -31,7 +31,7 @@ const OTHER: Address = '0x2222222222222222222222222222222222222222'
 const MULTIVAULT: Address = '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91'
 const CHAIN = 13579
 const VA: Address = '0x3333333333333333333333333333333333333333'
-/** The enforcer's deployment block: no voting account of ours was approved before it existed. */
+/** A scan start block (the first enforcer's deployment): no voting account of ours was approved before it. */
 const START = 9_564_199n
 
 describe('deriveVotingAccount', () => {
@@ -42,6 +42,18 @@ describe('deriveVotingAccount', () => {
     expect(a.address).toBe(b.address)
     expect(a.address).not.toBe(c.address)
     expect(a.address).not.toBe(WALLET)
+  })
+
+  // The addresses QuestVoteEnforcer.votingAccountOf derives on chain
+  // (contracts/test/QuestVoteEnforcer.t.sol, test_VotingAccountOf_MatchesTheSmartAccountsKit):
+  // an SDK bump that moves the derivation fails here before it strands a budget.
+  it.each([
+    ['0x1111111111111111111111111111111111111111', '0x13eFc9C5c3B853C894802Cf71B658ec586D2d909'],
+    ['0x0478C3b20204AB3ab93241dFF3a04fA178Ae0F74', '0xb6387Fa120e00122ae0A861D85bdfcE8FF933f96'],
+  ] as const)('derives the address the enforcer derives for %s, on 13579 and 1155', async (owner, expected) => {
+    for (const chainId of [13579, 1155]) {
+      expect((await deriveVotingAccount(chainId, owner)).address).toBe(expected)
+    }
   })
 })
 

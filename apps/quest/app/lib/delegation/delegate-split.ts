@@ -39,10 +39,107 @@ export function capOf(total: bigint, percent: number): bigint {
   return (total * BigInt(bps(percent))) / BigInt(FULL)
 }
 
-/** The value a slider may take: at least 0, at most what the other sliders leave of 100 %. */
-export function clampShare(shares: Readonly<Record<string, number>>, id: string, value: number): number {
-  const others = Object.entries(shares).reduce((sum, [key, v]) => (key === id ? sum : sum + v), 0)
-  return Math.min(Math.max(value, 0), Math.max(100 - others, 0))
+/** `n` equal shares summing to 100, two decimals, the last one taking the rounding. */
+export function equalShares(n: number): number[] {
+  if (n <= 0) return []
+  const each = Math.floor(FULL / n)
+  return Array.from({ length: n }, (_, i) => (i === n - 1 ? FULL - each * (n - 1) : each) / 100)
+}
+
+/** The shares scaled so they sum to 100, keeping their proportions; equal when they are all 0. */
+export function fillShares(shares: readonly number[]): number[] {
+  const points = shares.map((s) => BigInt(Math.max(bps(s), 0)))
+  return points.some((p) => p > 0n) ? sharesOfCaps(points) : equalShares(shares.length)
+}
+
+/** `left` basis points given to `weights` in their proportions (equal parts when all are 0), the rounding to the largest. */
+function spread(weights: readonly number[], left: number): number[] {
+  if (weights.length === 0) return []
+  const sum = weights.reduce((a, b) => a + b, 0)
+  const points = weights.map((w) => (sum > 0 ? Math.floor((w * left) / sum) : Math.floor(left / weights.length)))
+  points[points.indexOf(Math.max(...points))] += left - points.reduce((a, b) => a + b, 0)
+  return points
+}
+
+/**
+ * The shares fitted to 100 around the locked ones: the locked shares stay,
+ * the others take what they leave, in their proportions. With `reserve`
+ * basis points kept aside (a newcomer's part). With nothing unlocked, the
+ * locks give way and every share is scaled.
+ */
+function fitAround(shares: readonly number[], locked: readonly boolean[], reserve = 0): number[] {
+  const points = shares.map((s) => Math.max(bps(s), 0))
+  const free = points.map((_, i) => i).filter((i) => !locked[i])
+  if (free.length === 0) return spread(points, FULL - reserve)
+  const held = points.reduce((sum, p, i) => (locked[i] ? sum + p : sum), 0)
+  const given = spread(free.map((i) => points[i]), Math.max(FULL - held - reserve, 0))
+  free.forEach((i, k) => (points[i] = given[k]))
+  return points
+}
+
+/**
+ * The shares once a delegate joins: the newcomer takes an equal part
+ * (100 / n), or what the locked shares leave if that is less, and the others
+ * are diluted to what is left in their current proportions, so their order
+ * stays. A locked share does not move. The newcomer's share comes last.
+ */
+export function diluteShares(shares: readonly number[], locked: readonly boolean[] = []): number[] {
+  if (shares.length === 0) return [100]
+  const held = shares.reduce((sum, s, i) => (locked[i] ? sum + Math.max(bps(s), 0) : sum), 0)
+  const anyFree = shares.some((_, i) => !locked[i])
+  const mine = Math.min(Math.floor(FULL / (shares.length + 1)), anyFree ? FULL - held : FULL)
+  return [...fitAround(shares, locked, mine), mine].map((p) => p / 100)
+}
+
+/** The shares left after a removal, scaled back to 100 around the locked ones. */
+export function refillShares(shares: readonly number[], locked: readonly boolean[] = []): number[] {
+  return fitAround(shares, locked).map((p) => p / 100)
+}
+
+/**
+ * The shares after `id` is set to `value`: the whole total stays given, so
+ * the unlocked others take what is left of 100 %, in their current
+ * proportions (equal parts when they are all at 0). A locked share does not
+ * move, so `value` is kept between 0 and what the locked ones leave. With no
+ * unlocked other, nothing can move: a lone delegate keeps 100 %.
+ */
+export function rebalanceShares(
+  shares: Readonly<Record<string, number>>,
+  id: string,
+  value: number,
+  locked: readonly string[] = [],
+): Record<string, number> {
+  const others = Object.keys(shares).filter((key) => key !== id)
+  if (others.length === 0) return { [id]: 100 }
+  const free = others.filter((key) => !locked.includes(key))
+  if (free.length === 0) return { ...shares }
+  const held = others.reduce((sum, key) => (locked.includes(key) ? sum + Math.max(bps(shares[key]), 0) : sum), 0)
+  const room = Math.max(FULL - held, 0)
+  const mine = Math.min(Math.max(bps(Number.isFinite(value) ? value : 0), 0), room)
+  const given = spread(free.map((key) => Math.max(bps(shares[key]), 0)), room - mine)
+  return { ...shares, ...Object.fromEntries(free.map((key, i) => [key, given[i] / 100])), [id]: mine / 100 }
+}
+
+/**
+ * The rows after one moves to another position, as on the vote page: each
+ * position keeps its share and the delegates trade places. Moving the third
+ * to the top gives it the first share; the first and second move down one
+ * slot with theirs. Everything else of a row follows its delegate.
+ */
+export function moveKeepingShares<T extends { percent: number }>(rows: readonly T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= rows.length || to >= rows.length) return [...rows]
+  const next = [...rows]
+  next.splice(to, 0, ...next.splice(from, 1))
+  return next.map((row, i) => ({ ...row, percent: rows[i].percent }))
+}
+
+/** The marks of the share slider, in percent. */
+export const SHARE_MARKS = [0, 25, 50, 75, 100] as const
+
+/** `value`, or the mark it is within `within` points of: a dragged slider settles on round shares. */
+export function snapShare(value: number, within = 2): number {
+  const mark = SHARE_MARKS.find((m) => Math.abs(m - value) <= within)
+  return mark ?? value
 }
 
 /** A delegation the owner gave, live on chain (`listPublishedBy`, not revoked). */
@@ -59,8 +156,9 @@ export type DelegateChanges<T extends CurrentDelegation = CurrentDelegation> =
 
 /**
  * What saving the edited delegates does: revoke every live delegation removed
- * or changed (cap or domain), sign every new or changed one. A row whose share
- * of the total and domain match its live delegation is left alone.
+ * or changed (cap or domain), sign every new or changed one. A row is left
+ * alone when its domain is its live delegation's and it gives that cap
+ * exactly, or shows the share the page derived from the live caps, unedited.
  */
 export function planDelegateChanges<T extends CurrentDelegation>({
   total,
@@ -86,15 +184,19 @@ export function planDelegateChanges<T extends CurrentDelegation>({
   }
 
   const byHash = new Map(current.map((c) => [c.hash.toLowerCase(), c]))
+  // what the page shows for the live delegations (`sharesOfCaps`), at the total they sum to
+  const shown = new Map(sharesOfCaps(current.map((c) => c.cap)).map((share, i) => [current[i].hash.toLowerCase(), bps(share)]))
+  const liveTotal = current.reduce((sum, c) => sum + c.cap, 0n)
   const kept = new Set<string>()
   const sign: DelegateToSign[] = []
   for (const row of rows) {
     const live = row.current ? byHash.get(row.current.toLowerCase()) : undefined
-    // the shares shown were rounded to the basis point, the last one taking the rest
+    // the row gives the live cap exactly, or it is the share shown at the total shown: the
+    // shown shares are rounded, so a tolerance would hide a small edit (PR #21 review, finding 9)
     const unchanged =
       live &&
       live.domainId.toLowerCase() === row.domainId.toLowerCase() &&
-      Math.abs(Number((live.cap * BigInt(FULL) + total / 2n) / total) - bps(row.percent)) <= rows.length
+      (capOf(total, row.percent) === live.cap || (total === liveTotal && shown.get(live.hash.toLowerCase()) === bps(row.percent)))
     if (live && unchanged) {
       kept.add(live.hash.toLowerCase())
       continue

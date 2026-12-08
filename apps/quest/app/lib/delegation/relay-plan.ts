@@ -12,7 +12,6 @@ import { capOf, planDelegateChanges, sharesOfCaps, type CurrentDelegation, type 
  */
 
 /** Shares are percentages with two decimals: basis points underneath. */
-const FULL = 10_000
 const bps = (percent: number) => Math.round(percent * 100)
 
 /** A voice the wallet carries, as relaying needs it. */
@@ -77,8 +76,8 @@ function loops(voice: RelayableVoice, delegate: Address): boolean {
 /**
  * The relays saving `shares` signs and revokes for `voices`: a live relay of
  * one of these voices is kept when its delegate is still a delegate, its
- * domain is the voice's and its share is within one basis point per delegate
- * of the new one; every other relay of these voices is revoked. Relays of
+ * domain is the voice's and its cap is exactly the voice's cap at the new
+ * share; every other relay of these voices is revoked. Relays of
  * other voices are left alone. A voice whose relay would loop back (to its
  * owner or into its chain) or whose cap rounds to zero at a share is skipped
  * whole, with its reason (ADR 0018): anyone can publish such a voice, so it
@@ -108,7 +107,7 @@ export function planRelayChanges<R extends LiveRelay>({
     const signHere: RelayToSign[] = []
     let tooSmall: Address | null = null
     for (const { delegate, percent } of shares) {
-      // the shares shown were rounded to the basis point, the last one taking the rest
+      // a relay is signed at exactly capOf(voice cap, share): any other cap is a changed share (PR #21 review, finding 9)
       const same = live.find(
         (r) =>
           !kept.has(r.hash.toLowerCase()) &&
@@ -116,7 +115,7 @@ export function planRelayChanges<R extends LiveRelay>({
           r.parent.toLowerCase() === parent &&
           isAddressEqual(r.delegate, delegate) &&
           r.domainId.toLowerCase() === voice.domainId.toLowerCase() &&
-          Math.abs(Number((r.cap * BigInt(FULL) + voice.cap / 2n) / voice.cap) - bps(percent)) <= shares.length,
+          r.cap === capOf(voice.cap, percent),
       )
       if (same) {
         keptHere.push(same.hash.toLowerCase())
@@ -141,9 +140,14 @@ export function planRelayChanges<R extends LiveRelay>({
   return { kind: 'ok', revoke, sign, skipped }
 }
 
-/** What passing a voice on asks for: one signature per relay; a transaction per revoked relay and up to two to publish each new one. */
-export function relayCost(changes: { revoke: readonly unknown[]; sign: readonly unknown[] }): { signatures: number; transactions: number } {
-  return { signatures: changes.sign.length, transactions: changes.revoke.length + 2 * changes.sign.length }
+/**
+ * What passing a voice on asks the wallet for: the browser key signs each new
+ * relay and revokes the outdated ones (spec/plan/delegation-manager.md); the
+ * wallet sends up to two transactions to publish each new relay, none when
+ * the Quest publisher shares them (ADR 0027).
+ */
+export function relayCost(changes: { sign: readonly unknown[] }, { publisher }: { publisher: boolean }): { transactions: number } {
+  return { transactions: publisher ? 0 : 2 * changes.sign.length }
 }
 
 export type SavePlan<T extends CurrentDelegation = CurrentDelegation, R extends LiveRelay = LiveRelay> =

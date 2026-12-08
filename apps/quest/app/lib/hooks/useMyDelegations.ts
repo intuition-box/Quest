@@ -1,45 +1,95 @@
 import { useCallback } from 'react'
 
-import { liveRelaysOf, type CarriedVoice, type SignedRelay } from '@lib/delegation/carried-voices'
+import { activeManager } from '@lib/delegation/active-manager'
+import { liveRelaysThroughManager, type CarriedVoice, type SignedRelay } from '@lib/delegation/carried-voices'
 import { findCycle } from '@lib/delegation/cycles'
 import { planDelegateChanges, type CurrentDelegation, type DelegateRow } from '@lib/delegation/delegate-split'
 import { buildDelegation, buildRelay, delegationTerms } from '@lib/delegation/delegations'
-import { preparePublication } from '@lib/delegation/publication'
-import { delegationEdges, listPublishedBy, type PublishedContext, type PublishedDelegation } from '@lib/delegation/published-delegations'
+import { keyAccount, signDelegationWithKey, type ManagerKey } from '@lib/delegation/manager-key'
+import { loadManagerKey } from '@lib/delegation/manager-key-store'
+import type { DelegateLink } from '@lib/delegation/manager-link'
+import { prepareManagerPublication, type ManagerPublication } from '@lib/delegation/publication'
+import {
+  delegationEdgesThroughManager,
+  listPublishedThroughManager,
+  type ManagerPublishedDelegation,
+  type PublishedContext,
+} from '@lib/delegation/published-delegations'
+import { askPublisher, askUnpublish } from '@lib/delegation/publisher-client'
 import { currentShares, planRelayChanges, planSave, skippedLine, type RelayChanges, type RelayToSign } from '@lib/delegation/relay-plan'
-import { buildRevocationUserOp, buildRevokeRelayCall, preflightRevocation } from '@lib/delegation/revocation'
-import { signDelegation, type SignedDelegation } from '@lib/delegation/signing'
-import { deriveVotingAccount, readVotingAccountState, setupStep } from '@lib/delegation/voting-account'
+import { DISABLE_CALL_GAS, revokeDelegation } from '@lib/delegation/revocation'
+import { adoptSigned } from '@lib/delegation/save-resume'
+import type { SaveProgress, SaveProgressEvent, SaveStepId, TxPart } from '@lib/delegation/save-steps'
+import type { SignedDelegation } from '@lib/delegation/signing'
+import { floatCovers, PRE_VERIFICATION_GAS, VERIFICATION_GAS } from '@lib/delegation/user-operation'
 import { refreshAfterTx } from '@lib/intuition/indexer'
-import { INTUITION } from '@lib/intuition/network'
 import { hashDataToIPFS } from '@lib/utils/ipfs-utils'
 import type { Delegation } from '@metamask/smart-accounts-kit'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { getAddress, isAddressEqual, type Address, type Hex } from 'viem'
+import { formatEther, isAddressEqual, type Address, type Hex, type PublicClient } from 'viem'
 
 import { carriedVoicesQuery } from './useCarriedVoices'
-import { DELEGATION_CHAIN_ID, DELEGATION_KEY, DELEGATION_QUERY, useDelegationEnv } from './useDelegationEnv'
+import { DELEGATION_CHAIN_ID, DELEGATION_KEY, DELEGATION_QUERY, useDelegationEnv, type TxProgress } from './useDelegationEnv'
+
+/** Progress of the step being run. */
+type StepReport = (event: SaveProgressEvent) => void
+
+const reporter = (onProgress: SaveProgress | undefined, id: SaveStepId): StepReport | undefined =>
+  onProgress && ((event) => onProgress(id, event))
+
+/** One wallet transaction of a step: its popup, then its broadcast. */
+const txProgress = (report: StepReport | undefined, part: TxPart): TxProgress => ({
+  prompt: () => report?.({ phase: 'transaction', part }),
+  submitted: (hash) => report?.({ phase: 'confirming', part, hash }),
+})
+
+/** The gas one revocation's user operation can burn, paid by the key's float. */
+const REVOCATION_GAS = DISABLE_CALL_GAS + VERIFICATION_GAS + PRE_VERIFICATION_GAS
 
 /**
- * The delegations the connected wallet gives (spec/plan/profile.md, ADRs
- * 0012, 0014, 0015): read from what it published on the graph, each verified
- * on chain, revoked ones left out; under each, the relays its delegate
- * published. Saving the edited delegates revokes the removed or changed ones
- * in one user operation, then signs and publishes each new one; and passes on
- * every voice the wallet carries, one relay per delegate at the same split
- * (ADR 0017): changed relays revoked from the wallet, new ones signed and
- * published.
+ * The delegations the connected wallet gives through its delegation manager
+ * (spec/plan/profile.md, spec/plan/delegation-manager.md "Chains", ADRs 0015,
+ * 0047): read from what it published on the graph (payload version 2), each
+ * verified on chain, revoked ones left out; under each, the relays its
+ * delegate published. Saving the edited delegates revokes the removed or
+ * changed ones, then signs and publishes each new one; and passes on every
+ * voice the wallet carries, one relay per delegate at the same split (ADR
+ * 0017). This browser's key signs every delegation and relay and sends every
+ * revocation as the DM's user operation, no popup; only publishing may ask
+ * the wallet, when the Quest publisher is unavailable (ADR 0027).
  */
 
 /** A relay of a given voice, one line under its delegate: "relayed to C, quest 5, cap 2". */
-export type RelayLine = { carrier: Address; delegate: Address; domainId: Hex; cap: bigint }
+export type RelayLine = { hash: Hex; carrier: Address; delegate: Address; domainId: Hex; cap: bigint }
 
-export type GivenDelegation = CurrentDelegation & { delegation: SignedDelegation; relays: RelayLine[] }
+export type GivenDelegation = CurrentDelegation & {
+  delegation: SignedDelegation
+  relays: RelayLine[]
+  /** Its published claim: the Quest publisher withdraws from it once revoked (ADR 0027). */
+  tripleId: Hex
+}
+
+/** What a save still has to do after it stopped: the counts of each kind of step. */
+export type SaveLeft = { revoke: number; sign: number; revokeRelays: number; signRelays: number }
+
+/**
+ * How a save ended (PR #21 review, finding 5). A save that stopped after some
+ * steps landed re-reads the chain and says how many landed, what is left, and
+ * the rows to save again: those rows plan only the steps left.
+ */
+export type SaveOutcome =
+  | { kind: 'saved' }
+  | { kind: 'interrupted'; message: string; done: number; left: SaveLeft; rows: DelegateRow[] }
+
+/** What the steps of one save have sent and finished so far. */
+type SaveRun = { hashes: Hex[]; done: number }
 
 export type MyDelegations =
   | { kind: 'predicate-missing'; label: string }
   | {
       kind: 'found'
+      /** The wallet these delegations are read for: the editor starts over when it changes. */
+      wallet: Address
       delegations: GivenDelegation[]
       totalPerQuest: bigint
       /** The relays the wallet signed, live: how it passed on the voices it carries. */
@@ -51,54 +101,54 @@ export type MyDelegations =
 /** Relay levels read under a delegate; the chain verification allows 8 links in all. */
 const RELAY_DEPTH = 3
 
-/** The live relays of `parent`, published by its delegate, and theirs below them. */
-async function relaysOf(ctx: PublishedContext, parent: SignedDelegation, depth: number): Promise<RelayLine[]> {
+/** The live relays of `parent`, published by `carrier` (its delegate's wallet), and theirs below them. */
+async function relaysOf(ctx: PublishedContext, carrier: Address, parent: SignedDelegation, depth: number): Promise<RelayLine[]> {
   if (depth >= RELAY_DEPTH) return []
-  const published = await listPublishedBy(ctx, parent.delegate)
+  const published = await listPublishedThroughManager(ctx, carrier)
   const children = published.flatMap((p) =>
-    p.usable && p.chain.length >= 2 && p.chain[1].hash.toLowerCase() === parent.hash.toLowerCase() ? [p.chain[0]] : [],
+    p.usable && p.kind === 'relay' && p.chain[1].hash.toLowerCase() === parent.hash.toLowerCase() ? [p] : [],
   )
   const lines = await Promise.all(
-    children.map(async (relay) => {
+    children.map(async (p) => {
+      const relay = p.chain[0]
       const terms = delegationTerms(relay, ctx.config)
       if (!terms) return []
-      const line: RelayLine = {
-        carrier: getAddress(relay.delegator),
-        delegate: getAddress(relay.delegate),
-        domainId: terms.domainId,
-        cap: terms.capPerQuest,
-      }
-      return [line, ...(await relaysOf(ctx, relay, depth + 1))]
+      const line: RelayLine = { hash: relay.hash, carrier, delegate: p.delegate, domainId: terms.domainId, cap: terms.capPerQuest }
+      return [line, ...(await relaysOf(ctx, p.delegate, relay, depth + 1))]
     }),
   )
   return lines.flat()
 }
 
-async function readGiven(ctx: PublishedContext, wallet: Address, published: PublishedDelegation[]): Promise<GivenDelegation[]> {
-  const votingAccount = (await deriveVotingAccount(DELEGATION_CHAIN_ID, wallet)).address
+/** The wallet's live delegations, each a voice of its own handed to a delegate's wallet, with the relays below it. */
+async function readGiven(ctx: PublishedContext, wallet: Address, published: ManagerPublishedDelegation[]): Promise<GivenDelegation[]> {
   const seen = new Set<string>()
   const given: GivenDelegation[] = []
   for (const p of published) {
-    // a delegation of this wallet's voice: one link, from its voting account; a revoked one fails verification
-    if (!p.usable || p.chain.length !== 1 || !isAddressEqual(p.chain[0].delegator, votingAccount)) continue
+    // a revoked one fails verification: not usable
+    if (!p.usable || p.kind !== 'delegation' || !isAddressEqual(p.from, wallet)) continue
     const delegation = p.chain[0]
     const terms = delegationTerms(delegation, ctx.config)
     if (!terms || seen.has(delegation.hash.toLowerCase())) continue
     seen.add(delegation.hash.toLowerCase())
     given.push({
       hash: delegation.hash,
-      delegate: getAddress(delegation.delegate),
+      delegate: p.delegate,
       domainId: terms.domainId,
       cap: terms.capPerQuest,
       delegation,
-      relays: await relaysOf(ctx, delegation, 0),
+      tripleId: p.tripleId,
+      relays: await relaysOf(ctx, p.delegate, delegation, 0),
     })
   }
   return given
 }
 
+/** The wallet's side of every write: its live manager link and DM, and this browser's key. */
+type ManagerSide = { owner: Address; client: PublicClient; link: SignedDelegation; manager: Address; key: ManagerKey }
+
 export function useMyDelegations() {
-  const { wallet, client, deployment, scanFrom, published, ready, send, runAccountOp, refresh } = useDelegationEnv()
+  const { wallet, client, deployment, published, keys, managerLinks, ready, send, keySubmitter, refresh } = useDelegationEnv()
   const queryClient = useQueryClient()
 
   const query = useQuery({
@@ -109,42 +159,88 @@ export function useMyDelegations() {
       if (reads.kind === 'predicate-missing') return reads
       // the carried voices come from "Voices I carry"'s own query: one read for both sections
       const [mine, carried] = await Promise.all([
-        listPublishedBy(reads.ctx, wallet),
+        listPublishedThroughManager(reads.ctx, wallet),
         queryClient.fetchQuery(carriedVoicesQuery({ wallet, client, published })),
       ])
       const voices = carried.kind === 'found' ? carried.voices : []
       const delegations = await readGiven(reads.ctx, wallet, mine)
       return {
         kind: 'found',
+        wallet,
         delegations,
         totalPerQuest: delegations.reduce((sum, d) => sum + d.cap, 0n),
-        relays: liveRelaysOf(mine, wallet, reads.ctx.config),
+        relays: liveRelaysThroughManager(mine, wallet, reads.ctx.config),
         voices,
       }
     },
     enabled: !!wallet && !!client && deployment.kind === 'deployed',
     ...DELEGATION_QUERY,
   })
+  const { refetch } = query
 
-  /** One user operation from the voting account disables every listed delegation (ADR 0012). */
-  const revokeAll = useCallback(
-    async (delegations: SignedDelegation[]) => {
-      const { wallet: owner, client: c } = await ready()
-      const votingAccount = (await deriveVotingAccount(DELEGATION_CHAIN_ID, owner)).address
-      const check = await preflightRevocation(c, { delegator: votingAccount, delegations })
-      if (!check.ok) throw new Error(check.message)
-      const userOperation = await buildRevocationUserOp(c, { chainId: DELEGATION_CHAIN_ID, votingAccount, delegations })
-      return runAccountOp(userOperation)
+  /** The wallet's live manager link and this browser's key: every write needs both (ADR 0036). */
+  const managerSide = useCallback(async (): Promise<ManagerSide> => {
+    const { wallet: owner, client: c } = await ready()
+    if (deployment.kind !== 'deployed') throw new Error('Delegation is not available on this network')
+    const active = await activeManager({ config: deployment.config, client: c, links: await managerLinks() }, owner)
+    if (active.kind === 'ambiguous') {
+      throw new Error('Two live manager links name your wallet: revoke everything on your voting account, then set up again.')
+    }
+    if (active.kind === 'default') throw new Error('Set up and fund your voting account before you sign a delegation.')
+    const key = await loadManagerKey(DELEGATION_CHAIN_ID, owner, keys)
+    if (!key) throw new Error('This browser holds no key for your delegation manager: recover it on your voting account card.')
+    return { owner, client: c, link: active.link, manager: active.manager.address, key }
+  }, [ready, deployment, managerLinks, keys])
+
+  /** The DM a voice to `delegate` names, and its live manager link's hash; none while it has not onboarded (ADR 0039). */
+  const delegateSide = useCallback(
+    async (side: ManagerSide, delegate: Address): Promise<{ manager: Address; delegateLink: DelegateLink | null }> => {
+      if (deployment.kind !== 'deployed') throw new Error('Delegation is not available on this network')
+      const active = await activeManager({ config: deployment.config, client: side.client, links: await managerLinks() }, delegate)
+      if (active.kind === 'ambiguous') throw new Error(`${delegate} has two live manager links: they must settle them before you delegate to them.`)
+      return { manager: active.manager.address, delegateLink: active.kind === 'linked' ? active.delegateLink : null }
     },
-    [ready, runAccountOp],
+    [deployment, managerLinks],
+  )
+
+  /** Refuses before anything is sent when the key cannot pay `revocations` user operations. */
+  const requireFloat = useCallback(async (side: ManagerSide, revocations: number) => {
+    if (revocations === 0) return
+    const float = await floatCovers(side.client, { key: side.key.address, gas: REVOCATION_GAS * BigInt(revocations) })
+    if (!float.ok) {
+      throw new Error(
+        `Browser key low on gas: it holds ${formatEther(float.have)}, revoking needs ${formatEther(float.need)}. Top it up on your voting account card.`,
+      )
+    }
+  }, [])
+
+  /** The DM disables one delegation or relay it signed: the key signs and sends the user operation, no popup. */
+  const revokeOne = useCallback(
+    async (side: ManagerSide, delegation: Delegation, report?: StepReport): Promise<Hex> => {
+      report?.({ phase: 'signature', by: 'browser' })
+      const result = await revokeDelegation(side.client, {
+        chainId: DELEGATION_CHAIN_ID,
+        manager: side.manager,
+        delegation,
+        key: keyAccount(side.key),
+        submitter: keySubmitter(side.key),
+      })
+      if (!result.ok) throw new Error(`Revoking failed: ${result.message}`)
+      report?.({ phase: 'confirming', part: 'handle-ops', hash: result.hash })
+      return result.hash
+    },
+    [keySubmitter],
   )
 
   const revoke = useCallback(
     async (given: GivenDelegation) => {
-      await revokeAll([given.delegation])
+      const side = await managerSide()
+      await requireFloat(side, 1)
+      await revokeOne(side, given.delegation)
+      askUnpublish([given.tripleId])
       await refresh()
     },
-    [revokeAll, refresh],
+    [managerSide, requireFloat, revokeOne, refresh],
   )
 
   /** The predicate's context, or a refusal naming why nothing can be published. */
@@ -156,103 +252,206 @@ export function useMyDelegations() {
     return reads.ctx
   }, [published])
 
-  /** Signs one delegation or relay, then pins it and sends the transactions that publish it; returns their hashes. */
+  /**
+   * The key signs one delegation or relay (no popup), then it is published
+   * with the version-2 payload: by the Quest publisher when there is one (ADR
+   * 0027), else by the wallet, which pins it and sends the transactions.
+   * Returns the transactions' hashes.
+   */
   const signAndPublish = useCallback(
-    async (ctx: PublishedContext, unsigned: Delegation): Promise<Hex[]> => {
-      const { client: c, walletClient } = await ready()
-      const signed = await signDelegation(walletClient, unsigned, DELEGATION_CHAIN_ID)
-      const publication = await preparePublication({
-        client: c,
+    async (
+      ctx: PublishedContext,
+      side: ManagerSide,
+      { kind, to, unsigned }: { kind: 'delegation' | 'relay'; to: Address; unsigned: Delegation },
+      report?: StepReport,
+    ): Promise<Hex[]> => {
+      report?.({ phase: 'signature', by: 'browser' })
+      const signed = await signDelegationWithKey(side.key, unsigned, DELEGATION_CHAIN_ID)
+      const publication: ManagerPublication = { chainId: DELEGATION_CHAIN_ID, kind, from: side.owner, to, delegation: signed }
+      if (ctx.publisher) {
+        report?.({ phase: 'publisher' })
+        const answer = await askPublisher(publication)
+        if (answer.kind === 'refused') throw new Error(`The ${kind} to ${to} is signed but the Quest publisher refused it: ${answer.message}`)
+        if (answer.kind === 'published') {
+          // the publisher's position on an existing claim shows on the claim's line
+          report?.({ phase: 'publish-plan', atoms: answer.atoms, triple: answer.triple || answer.transactions.some((t) => t.part === 'stake') })
+          for (const t of answer.transactions) report?.({ phase: 'confirming', part: t.part === 'atoms' ? 'atoms' : 'triple', hash: t.hash })
+          return answer.transactions.map((t) => t.hash)
+        }
+        report?.({ phase: 'self-publish', reason: 'The Quest publisher is unavailable: your wallet shares it.' })
+      }
+      report?.({ phase: 'pin' })
+      const plan = await prepareManagerPublication({
+        client: side.client,
         pin: async (thing) => (await hashDataToIPFS(thing)).ipfsHash,
         multivault: ctx.config.multivault,
         predicateId: ctx.predicateId,
-        publication: { chainId: DELEGATION_CHAIN_ID, delegation: signed },
+        publication,
       })
-      if (publication.kind === 'pin-failed') {
-        throw new Error(`The delegation to ${unsigned.delegate} is signed but could not be published: ${publication.reason}`)
-      }
+      if (plan.kind === 'pin-failed') throw new Error(`The ${kind} to ${to} is signed but could not be published: ${plan.reason}`)
+      const atoms = plan.parts.find((p) => p.kind === 'atoms')
+      report?.({ phase: 'publish-plan', atoms: atoms?.kind === 'atoms' ? atoms.atoms : null, triple: plan.parts.some((p) => p.kind === 'triple') })
       const hashes: Hex[] = []
-      for (const call of publication.calls) hashes.push((await send(call)).hash)
+      for (const [i, call] of plan.calls.entries()) {
+        hashes.push((await send(call, txProgress(report, plan.parts[i].kind === 'atoms' ? 'atoms' : 'triple'))).hash)
+      }
       return hashes
     },
-    [ready, send],
+    [send],
   )
 
   /**
-   * Revokes the wallet's changed relays, one `disableDelegation` transaction
-   * each (the wallet is their delegator, ADR 0012), then signs and publishes
-   * the new ones, each standing on the voice it passes on.
+   * Revokes the wallet's changed relays, then signs and publishes the new
+   * ones, each standing on the voice it passes on; the key does every
+   * revocation and signature (step 5).
    */
   const applyRelays = useCallback(
-    async (ctx: PublishedContext, voices: CarriedVoice[], revoke: SignedRelay[], sign: RelayToSign[]): Promise<Hex[]> => {
-      const { wallet: carrier } = await ready()
-      const hashes: Hex[] = []
-      for (const { relay } of revoke) hashes.push((await send(buildRevokeRelayCall({ carrierWallet: carrier, relay }))).hash)
-      for (const { parent, delegate, domainId, cap } of sign) {
+    async (
+      ctx: PublishedContext,
+      side: ManagerSide,
+      voices: CarriedVoice[],
+      revoke: SignedRelay[],
+      sign: RelayToSign[],
+      onProgress?: SaveProgress,
+      saveRun: SaveRun = { hashes: [], done: 0 },
+    ): Promise<Hex[]> => {
+      const { hashes } = saveRun
+      for (const [i, { relay, tripleId }] of revoke.entries()) {
+        const report = reporter(onProgress, `revoke-relay:${i}`)
+        hashes.push(await revokeOne(side, relay, report))
+        askUnpublish([tripleId])
+        saveRun.done += 1
+        report?.({ phase: 'done' })
+      }
+      for (const [i, { parent, delegate, domainId, cap }] of sign.entries()) {
+        const report = reporter(onProgress, `relay:${i}`)
         const voice = voices.find((v) => v.hash.toLowerCase() === parent.toLowerCase())
         if (!voice) throw new Error(`The voice ${parent} is no longer carried: reload the page.`)
-        const unsigned = buildRelay({ config: ctx.config, parent: voice.leaf, carrierWallet: carrier, nextWallet: delegate, domainId, capPerQuest: cap })
-        hashes.push(...(await signAndPublish(ctx, unsigned)))
+        const next = await delegateSide(side, delegate)
+        const unsigned = buildRelay({
+          config: ctx.config,
+          parent: voice.leaf,
+          carrierManager: side.manager,
+          nextManager: next.manager,
+          delegateLink: next.delegateLink,
+          domainId,
+          capPerQuest: cap,
+        })
+        hashes.push(...(await signAndPublish(ctx, side, { kind: 'relay', to: delegate, unsigned }, report)))
+        saveRun.done += 1
+        report?.({ phase: 'done' })
       }
       return hashes
     },
-    [ready, send, signAndPublish],
+    [revokeOne, delegateSide, signAndPublish],
+  )
+
+  /**
+   * After a save stopped midway: waits for the indexer to see what landed,
+   * reads the delegations again, and plans the same edit against them.
+   */
+  const interrupted = useCallback(
+    async ({
+      total,
+      rows,
+      before,
+      message,
+      saveRun,
+    }: {
+      total: bigint
+      rows: DelegateRow[]
+      before: Hex[]
+      message: string
+      saveRun: SaveRun
+    }): Promise<SaveOutcome> => {
+      await refreshAfterTx(queryClient, saveRun.hashes)
+      await refresh()
+      const { data } = await refetch()
+      if (data?.kind !== 'found') throw new Error(`${message}. Your delegations could not be read again: reload the page.`)
+      const adopted = adoptSigned({ total, rows, before, current: data.delegations })
+      const plan = planSave({ total, rows: adopted, current: data.delegations, voices: data.voices, relays: data.relays })
+      if (plan.kind === 'invalid') throw new Error(`${message}. ${plan.reason}`)
+      const left = { revoke: plan.revoke.length, sign: plan.sign.length, revokeRelays: plan.revokeRelays.length, signRelays: plan.signRelays.length }
+      if (left.revoke + left.sign + left.revokeRelays + left.signRelays === 0) return { kind: 'saved' }
+      return { kind: 'interrupted', message, done: saveRun.done, left, rows: adopted }
+    },
+    [queryClient, refresh, refetch],
   )
 
   /**
    * Saves the edited delegates: refuses an invalid split, a delegation before
-   * the budget is funded (spec/plan/voting-account.md "Decided" 1), one that
-   * would close a cycle (ADR 0017); then
-   * revokes, signs and publishes the delegations, then the relays.
+   * the account is set up and funded (spec/plan/voting-account.md "Decided"
+   * 1), one that would close a cycle (ADR 0017) and a key that cannot pay the
+   * revocations; then revokes, signs and publishes the delegations, then the
+   * relays. A step that fails after others landed ends the save
+   * `interrupted`: the chain and the indexer are read again and the steps left
+   * are counted (finding 5); a failure before any step landed is thrown.
    */
   const save = useCallback(
-    async ({ total, rows }: { total: bigint; rows: DelegateRow[] }) => {
+    async (
+      { total, rows }: { total: bigint; rows: DelegateRow[] },
+      /** Progress per step, ids as `saveSteps` names them (the profile's live panel). */
+      onProgress?: SaveProgress,
+    ): Promise<SaveOutcome> => {
       const found = query.data?.kind === 'found' ? query.data : null
       const current = found?.delegations ?? []
       const own = planDelegateChanges({ total, rows, current })
       if (own.kind === 'invalid') throw new Error(own.reason)
       const ctx = await publishable()
-      const { wallet: owner, client: c } = await ready()
-      const account = await deriveVotingAccount(DELEGATION_CHAIN_ID, owner)
+      const side = await managerSide()
 
       if (own.sign.length > 0) {
-        if (scanFrom === null) throw new Error('QuestVoteEnforcer is not deployed on this network')
-        const state = await readVotingAccountState(c, {
-          wallet: owner,
-          votingAccount: account.address,
-          multivault: INTUITION.multivault,
-          fromBlock: scanFrom,
-        })
-        if (setupStep(state) !== 'ready') throw new Error('Set up and fund your voting account before you sign a delegation.')
-        const edges = await delegationEdges(ctx)
+        const votingAccount = side.link.delegator
+        if ((await side.client.getBalance({ address: votingAccount })) === 0n) {
+          throw new Error('Set up and fund your voting account before you sign a delegation.')
+        }
+        const edges = await delegationEdgesThroughManager(ctx)
         for (const { delegate } of own.sign) {
-          const cycle = findCycle(edges, { from: owner, to: delegate })
+          const cycle = findCycle(edges, { from: side.owner, to: delegate })
           if (cycle.cycle) throw new Error(`This delegation would close a loop: ${cycle.path.join(' → ')}.`)
         }
       }
       const voices = found?.voices ?? []
       const plan = planSave({ total, rows, current, voices, relays: found?.relays ?? [] })
       if (plan.kind === 'invalid') throw new Error(plan.reason)
-      if (plan.signatures === 0 && plan.transactions === 0) throw new Error('Nothing changed.')
+      if (plan.revoke.length + plan.sign.length + plan.revokeRelays.length + plan.signRelays.length === 0) throw new Error('Nothing changed.')
+      await requireFloat(side, plan.revoke.length + plan.revokeRelays.length)
 
-      const hashes: Hex[] = []
-      if (plan.revoke.length > 0) hashes.push(await revokeAll(plan.revoke.map((d) => d.delegation)))
-      for (const { delegate, domainId, cap } of plan.sign) {
-        const unsigned = buildDelegation({
-          config: ctx.config,
-          ownerVotingAccount: account.address,
-          ownerWallet: owner,
-          delegateWallet: delegate,
-          domainId,
-          capPerQuest: cap,
-        })
-        hashes.push(...(await signAndPublish(ctx, unsigned)))
+      const saveRun: SaveRun = { hashes: [], done: 0 }
+      try {
+        if (plan.revoke.length > 0) {
+          const report = reporter(onProgress, 'revoke')
+          for (const d of plan.revoke) saveRun.hashes.push(await revokeOne(side, d.delegation, report))
+          askUnpublish(plan.revoke.map((d) => d.tripleId))
+          saveRun.done += 1
+          report?.({ phase: 'done' })
+        }
+        for (const [i, { delegate, domainId, cap }] of plan.sign.entries()) {
+          const report = reporter(onProgress, `sign:${i}`)
+          const to = await delegateSide(side, delegate)
+          const unsigned = buildDelegation({
+            config: ctx.config,
+            managerLink: side.link,
+            delegateManager: to.manager,
+            delegateLink: to.delegateLink,
+            domainId,
+            capPerQuest: cap,
+          })
+          saveRun.hashes.push(...(await signAndPublish(ctx, side, { kind: 'delegation', to: delegate, unsigned }, report)))
+          saveRun.done += 1
+          report?.({ phase: 'done' })
+        }
+        await applyRelays(ctx, side, voices, plan.revokeRelays, plan.signRelays, onProgress, saveRun)
+      } catch (error) {
+        if (saveRun.done === 0) throw error
+        const message = error instanceof Error ? error.message.split('\n')[0] : String(error)
+        return interrupted({ total, rows, before: current.map((d) => d.hash), message, saveRun })
       }
-      hashes.push(...(await applyRelays(ctx, voices, plan.revokeRelays, plan.signRelays)))
-      await refreshAfterTx(queryClient, hashes)
+      await refreshAfterTx(queryClient, saveRun.hashes)
       await refresh()
+      return { kind: 'saved' }
     },
-    [query.data, publishable, ready, scanFrom, revokeAll, signAndPublish, applyRelays, queryClient, refresh],
+    [query.data, publishable, managerSide, requireFloat, revokeOne, delegateSide, signAndPublish, applyRelays, queryClient, refresh, interrupted],
   )
 
   /**
@@ -277,17 +476,21 @@ export function useMyDelegations() {
       if (!plan) throw new Error('You have no delegate to pass it on to.')
       if (plan.skipped.length > 0) throw new Error(skippedLine(plan.skipped[0]))
       const ctx = await publishable()
+      const side = await managerSide()
+      await requireFloat(side, plan.revoke.length)
       const voices = query.data?.kind === 'found' ? query.data.voices : []
-      const hashes = await applyRelays(ctx, voices, plan.revoke, plan.sign)
+      const hashes = await applyRelays(ctx, side, voices, plan.revoke, plan.sign)
       await refreshAfterTx(queryClient, hashes)
       await refresh()
     },
-    [passOnPlan, publishable, query.data, applyRelays, queryClient, refresh],
+    [passOnPlan, publishable, managerSide, requireFloat, query.data, applyRelays, queryClient, refresh],
   )
 
   return {
     /** The domain "every quest": the collection the enforcer was deployed with. */
     collectionId: deployment.kind === 'deployed' ? deployment.config.collectionId : null,
+    /** A Quest publisher shares new delegations: they ask for no transaction (ADR 0027). */
+    publisher: deployment.kind === 'deployed' ? deployment.publisher : null,
     data: query.data,
     isLoading: query.isLoading,
     error: query.error,

@@ -15,12 +15,25 @@ import { privateKeyToAccount } from 'viem/accounts'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { multivaultV2Abi } from '../intuition/abi'
+import * as world from '../../../tests/manager-world'
+import { MANAGER_VERSIONS } from '../quest/resolution'
+import { deriveDelegationManager } from './delegation-manager'
+import { signDelegationWithKey } from './manager-key'
 import {
+  accountLinkTriples,
+  checkManagerPublication,
   DELEGATES_TO_LABEL,
+  decodeManagerPublication,
   decodePublication,
+  encodeManagerPublication,
   encodePublication,
+  prepareAccountLinks,
+  prepareManagerLinkPublication,
+  prepareManagerPublication,
   preparePublication,
   resolveDelegatesTo,
+  signsForDelegator,
+  type ManagerPublication,
   type PinThing,
 } from './publication'
 import type { GraphqlRequest } from '../quest/schedule'
@@ -97,8 +110,10 @@ describe('encodePublication / decodePublication', () => {
   it('leaves the redeemer’s args and the stored hash out of the payload', () => {
     const withArgs = { ...aToB, caveats: aToB.caveats.map((c) => ({ ...c, args: '0x1234' as Hex })) }
     const { description } = encodePublication({ chainId: CHAIN, delegation: withArgs })
-    expect(description).not.toContain('1234')
-    expect(description).not.toContain('"hash"')
+    // read the payload's fields, not its text: a random salt or signature may hold any digits
+    const payload = JSON.parse(description) as { delegation: Record<string, unknown> & { caveats: Array<Record<string, unknown>> } } // encodePublication's JSON
+    expect(payload.delegation).not.toHaveProperty('hash')
+    for (const caveat of payload.delegation.caveats) expect(caveat).not.toHaveProperty('args')
     expect(decodePublication(description)?.delegation.caveats.every((c) => c.args === '0x')).toBe(true)
   })
 
@@ -278,6 +293,265 @@ describe('preparePublication', () => {
     expect(await prepare(client, async () => 'https://example.com/x')).toEqual({
       kind: 'pin-failed',
       reason: 'The pin returned no ipfs:// URI',
+    })
+  })
+})
+
+describe('payload version 2: chains through the delegation manager (ADRs 0041, 0047)', () => {
+  let a: world.Member
+  let b: world.Member
+  let c: world.Member
+  let aToB: SignedDelegation
+  let bToC: SignedDelegation
+
+  beforeAll(async () => {
+    ;[a, b, c] = await Promise.all([world.member(0), world.member(1), world.member(2)])
+    aToB = await world.delegate(a, b)
+    bToC = await world.relay(b, aToB, c)
+  })
+
+  const check = (p: ManagerPublication, members = [a, b, c]) =>
+    checkManagerPublication(world.chainReads(members).client, world.CONFIG, p)
+
+  describe('encodeManagerPublication / decodeManagerPublication', () => {
+    it('round-trips a delegation, a relay and a manager link with their kind and both wallets', () => {
+      for (const p of [
+        world.publication('delegation', a, b, aToB),
+        world.publication('relay', b, c, bToC),
+        world.publication('manager-link', a, a, a.link),
+      ]) {
+        const thing = encodeManagerPublication(p)
+        expect(thing.description.length).toBeLessThanOrEqual(5000)
+        expect(JSON.parse(thing.description)).toMatchObject({ type: 'quest-delegation', version: 2, kind: p.kind })
+        expect(decodeManagerPublication(thing.description)).toEqual(p)
+      }
+      expect(encodeManagerPublication(world.publication('manager-link', a, a, a.link)).name).toBe(`Quest manager link ${a.link.hash}`)
+      expect(encodeManagerPublication(world.publication('relay', b, c, bToC)).name).toBe(`Quest relay ${bToC.hash}`)
+    })
+
+    it('reads a version-1 payload as unreadable (ADR 0047)', () => {
+      const v1 = encodePublication({ chainId: CHAIN, delegation: aToB }).description
+      expect(decodeManagerPublication(v1)).toBeNull()
+    })
+
+    it('reads a kind its authority contradicts, or a malformed payload, as unreadable', () => {
+      const good = JSON.parse(encodeManagerPublication(world.publication('delegation', a, b, aToB)).description)
+      const bad = [
+        JSON.stringify({ ...good, kind: 'manager-link' }),
+        JSON.stringify({ ...good, kind: 'other' }),
+        JSON.stringify({ ...good, from: 'A' }),
+        JSON.stringify({ ...good, to: undefined }),
+        JSON.stringify({ ...good, version: 3 }),
+        JSON.stringify({ ...good, delegation: { ...good.delegation, signature: '0x' } }),
+      ]
+      for (const description of bad) expect(decodeManagerPublication(description)).toBeNull()
+      const link = JSON.parse(encodeManagerPublication(world.publication('manager-link', a, a, a.link)).description)
+      expect(decodeManagerPublication(JSON.stringify({ ...link, kind: 'delegation' }))).toBeNull()
+    })
+
+    it('refuses to encode an unsigned link or a kind its authority contradicts', () => {
+      expect(() => encodeManagerPublication(world.publication('delegation', a, b, { ...aToB, signature: '0x' }))).toThrow()
+      expect(() => encodeManagerPublication(world.publication('manager-link', a, a, aToB))).toThrow()
+      expect(() => encodeManagerPublication(world.publication('relay', a, a, a.link))).toThrow()
+    })
+  })
+
+  describe('checkManagerPublication', () => {
+    it('accepts a delegation, a relay and a manager link that name the delegate’s wallet', async () => {
+      expect(await check(world.publication('delegation', a, b, aToB))).toEqual({ ok: true })
+      expect(await check(world.publication('relay', b, c, bToC))).toEqual({ ok: true })
+      expect(await check(world.publication('manager-link', a, a, a.link))).toEqual({ ok: true })
+    })
+
+    it('accepts a delegate named by a DM of a later version (v1..MANAGER_VERSIONS)', async () => {
+      const v3 = await deriveDelegationManager(CHAIN, b.wallet, 3)
+      const moved = { ...b, manager: v3 }
+      const toV3 = await world.delegate(a, moved)
+      expect(await check(world.publication('delegation', a, b, toV3))).toEqual({ ok: true })
+      const v6 = await deriveDelegationManager(CHAIN, b.wallet, MANAGER_VERSIONS + 1)
+      const tooFar = await world.delegate(a, { ...b, manager: v6 })
+      expect(await check(world.publication('delegation', a, b, tooFar))).toEqual({
+        ok: false,
+        fault: { kind: 'delegate-not-a-manager', delegate: v6.address, wallet: b.wallet },
+      })
+    })
+
+    it('refuses a delegate that is not a DM of the wallet the triple names', async () => {
+      expect(await check(world.publication('delegation', a, c, aToB))).toEqual({
+        ok: false,
+        fault: { kind: 'delegate-not-a-manager', delegate: b.manager.address, wallet: c.wallet },
+      })
+    })
+
+    it('refuses a delegator that is not a DM of the signing wallet, or a delegation whose terms name another owner', async () => {
+      expect(await check(world.publication('relay', c, c, bToC))).toEqual({
+        ok: false,
+        fault: { kind: 'delegator-not-a-manager', delegator: b.manager.address, wallet: c.wallet },
+      })
+      expect(await check({ ...world.publication('delegation', a, b, aToB), from: b.wallet })).toMatchObject({
+        ok: false,
+        fault: { kind: 'not-the-owner' },
+      })
+    })
+
+    it('refuses a bad signature: not by a signer of the delegator DM', async () => {
+      const forged = await signDelegationWithKey(c.key, aToB, CHAIN)
+      expect(await check(world.publication('delegation', a, b, forged))).toEqual({ ok: false, fault: { kind: 'bad-signature' } })
+      // an undeployed delegator DM answers nothing: a refusal
+      expect(await check(world.publication('delegation', a, b, aToB), [b, c])).toEqual({ ok: false, fault: { kind: 'bad-signature' } })
+    })
+
+    it('refuses a manager link that is not the wallet’s own, or that names another wallet as object', async () => {
+      expect(await check(world.publication('manager-link', a, b, a.link))).toMatchObject({ ok: false, fault: { kind: 'not-the-owner' } })
+      expect(await check({ ...world.publication('manager-link', b, b, a.link) })).toEqual({
+        ok: false,
+        fault: { kind: 'manager-link', reason: 'wrong-wallet' },
+      })
+    })
+
+    it('refuses a publication for another chain', async () => {
+      expect(await check({ ...world.publication('delegation', a, b, aToB), chainId: 1155 })).toEqual({
+        ok: false,
+        fault: { kind: 'other-chain', chainId: 1155 },
+      })
+    })
+  })
+
+  describe('signsForDelegator: what the publisher asks of the account that asks to publish', () => {
+    it('is true for a signer of the delegator DM (the wallet or its browser key), false for anyone else', async () => {
+      const { client } = world.chainReads([a, b, c])
+      const p = world.publication('delegation', a, b, aToB)
+      expect(await signsForDelegator(client, p, a.key.address)).toBe(true)
+      expect(await signsForDelegator(client, p, a.wallet)).toBe(true)
+      expect(await signsForDelegator(client, p, b.key.address)).toBe(false)
+    })
+
+    it('is the wallet itself for a manager link, and false where the DM does not exist', async () => {
+      const { client } = world.chainReads([b, c])
+      const link = world.publication('manager-link', a, a, a.link)
+      expect(await signsForDelegator(client, link, a.wallet)).toBe(true)
+      expect(await signsForDelegator(client, link, a.key.address)).toBe(false)
+      expect(await signsForDelegator(client, world.publication('delegation', a, b, aToB), a.key.address)).toBe(false)
+    })
+  })
+
+  describe('prepareManagerPublication', () => {
+    it('names the delegate’s wallet as the triple’s object, not its DM (ADR 0041)', async () => {
+      const { client } = vaultReads()
+      const p = world.publication('delegation', a, b, aToB)
+      const plan = await prepareManagerPublication({ client, pin: async () => URI, multivault: CONFIG.multivault, predicateId: PREDICATE, publication: p })
+      if (plan.kind !== 'ready') throw new Error('expected a plan')
+      const walletAtom = atomIdOf(stringToHex(getAddress(b.wallet)))
+      expect(decodeFunctionData({ abi: multivaultV2Abi, data: plan.calls[0].data! }).args[0]).toEqual([
+        stringToHex(URI),
+        stringToHex(getAddress(b.wallet)),
+      ])
+      expect(decodeFunctionData({ abi: multivaultV2Abi, data: plan.calls[1].data! }).args).toEqual([
+        [atomIdOf(stringToHex(URI))],
+        [PREDICATE],
+        [walletAtom],
+        [TRIPLE_COST],
+      ])
+    })
+
+    it('refuses a manager link: it goes under has delegation manager (ADR 0053)', async () => {
+      const { client } = vaultReads()
+      const link = world.publication('manager-link', a, a, a.link)
+      expect(() => prepareManagerPublication({ client, pin: async () => URI, multivault: CONFIG.multivault, predicateId: PREDICATE, publication: link })).toThrow(
+        /has delegation manager/,
+      )
+    })
+  })
+
+  describe('prepareManagerLinkPublication: (wallet, has delegation manager, L) (ADR 0053)', () => {
+    const HAS_DM: Hex = `0x${'a2'.repeat(32)}`
+
+    it('pins the v2 payload and writes the wallet as subject, the payload atom as object', async () => {
+      const { client, previews } = vaultReads()
+      const pinned: string[] = []
+      const link = world.publication('manager-link', a, a, a.link)
+      const plan = await prepareManagerLinkPublication({
+        client,
+        pin: async (thing) => {
+          pinned.push(thing.description)
+          return URI
+        },
+        multivault: CONFIG.multivault,
+        predicateId: HAS_DM,
+        publication: link,
+        stake: 7n,
+      })
+      if (plan.kind !== 'ready') throw new Error('expected a plan')
+      expect(pinned).toEqual([encodeManagerPublication(link).description])
+      const walletAtom = atomIdOf(stringToHex(getAddress(a.wallet)))
+      const linkAtom = atomIdOf(stringToHex(URI))
+      expect(plan.parts).toEqual([{ kind: 'atoms', atoms: ['delegation', 'account'] }, { kind: 'triple' }])
+      expect(plan.tripleId).toBe(keccak256(concat([walletAtom, HAS_DM, linkAtom])))
+      expect(decodeFunctionData({ abi: multivaultV2Abi, data: plan.calls[1].data! }).args).toEqual([
+        [walletAtom],
+        [HAS_DM],
+        [linkAtom],
+        [TRIPLE_COST + 7n],
+      ])
+      expect(plan.calls[1].value).toBe(TRIPLE_COST + 7n)
+      expect(previews.map((p) => p.functionName)).toEqual(['previewAtomCreate', 'previewAtomCreate', 'previewTripleCreate'])
+    })
+
+    it('refuses a delegation or relay: they go under delegates to', async () => {
+      const { client } = vaultReads()
+      const p = world.publication('delegation', a, b, aToB)
+      expect(() => prepareManagerLinkPublication({ client, pin: async () => URI, multivault: CONFIG.multivault, predicateId: HAS_DM, publication: p })).toThrow(
+        /Only a manager link/,
+      )
+    })
+  })
+
+  describe('account links: (wallet, has voting account, VA); the DM is named by the manager link (ADR 0053)', () => {
+    const HAS_VA: Hex = `0x${'a1'.repeat(32)}`
+    const HAS_DM: Hex = `0x${'a2'.repeat(32)}`
+
+    it('builds the voting-account triple when the manifest names its predicate, never a DM triple', () => {
+      expect(
+        accountLinkTriples({
+          predicates: { hasVotingAccountId: HAS_VA, hasDelegationManagerId: HAS_DM },
+          wallet: a.wallet,
+          votingAccount: a.votingAccount,
+        }),
+      ).toEqual([{ kind: 'voting-account', subject: a.wallet, predicateId: HAS_VA, object: a.votingAccount }])
+    })
+
+    it('builds nothing when the manifest does not name has voting account', () => {
+      const args = { wallet: a.wallet, votingAccount: a.votingAccount }
+      expect(accountLinkTriples({ ...args, predicates: { hasVotingAccountId: null, hasDelegationManagerId: null } })).toEqual([])
+      expect(accountLinkTriples({ ...args, predicates: { hasVotingAccountId: null, hasDelegationManagerId: HAS_DM } })).toEqual([])
+    })
+
+    it('creates the missing account atoms, then the missing triple, previewed at the costs read on chain', async () => {
+      const triples = accountLinkTriples({
+        predicates: { hasVotingAccountId: HAS_VA, hasDelegationManagerId: HAS_DM },
+        wallet: a.wallet,
+        votingAccount: a.votingAccount,
+      })
+      const data = (x: Address) => stringToHex(getAddress(x))
+      const walletAtom = atomIdOf(data(a.wallet))
+      const vaAtom = atomIdOf(data(a.votingAccount))
+      const { client, previews } = vaultReads([walletAtom])
+      const calls = await prepareAccountLinks({ client, multivault: CONFIG.multivault, triples, stake: 3n })
+      expect(calls).toHaveLength(2)
+      expect(calls[0]).toMatchObject({ to: CONFIG.multivault, value: ATOM_COST })
+      expect(decodeFunctionData({ abi: multivaultV2Abi, data: calls[0].data! })).toEqual({
+        functionName: 'createAtoms',
+        args: [[data(a.votingAccount)], [ATOM_COST]],
+      })
+      expect(calls[1].value).toBe(TRIPLE_COST + 3n)
+      expect(decodeFunctionData({ abi: multivaultV2Abi, data: calls[1].data! })).toEqual({
+        functionName: 'createTriples',
+        args: [[walletAtom], [HAS_VA], [vaAtom], [TRIPLE_COST + 3n]],
+      })
+      expect(previews.map((p) => p.functionName)).toEqual(['previewAtomCreate', 'previewTripleCreate'])
+      const vaTriple = keccak256(concat([walletAtom, HAS_VA, vaAtom]))
+      expect(await prepareAccountLinks({ client: vaultReads([walletAtom, vaAtom, vaTriple]).client, multivault: CONFIG.multivault, triples })).toEqual([])
+      expect(await prepareAccountLinks({ client, multivault: CONFIG.multivault, triples: [] })).toEqual([])
     })
   })
 })

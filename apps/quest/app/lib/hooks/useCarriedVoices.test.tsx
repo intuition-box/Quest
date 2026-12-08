@@ -14,6 +14,7 @@ vi.mock('@lib/delegation/rpc-client', async () => (await import('../../../tests/
 vi.mock('wagmi/actions', async () => (await import('../../../tests/delegation-harness')).wagmiActionsMock)
 vi.mock('@lib/intuition/multivault', async () => (await import('../../../tests/delegation-harness')).multivaultMock)
 vi.mock('@lib/intuition/graphql', async () => (await import('../../../tests/delegation-harness')).graphqlMock)
+vi.mock('@lib/delegation/manager-key-store', async (actual) => (await import('../../../tests/delegation-harness')).keyStoreMock(actual))
 
 const deployment = loadQuestVoteEnforcer(CHAIN, INTUITION.multivault)
 if (deployment.kind !== 'deployed') throw new Error('the testnet manifest ships with the app')
@@ -29,7 +30,7 @@ describe('useCarriedVoices: the voices a wallet carries, read-only (spec/plan/pr
     await waitFor(() => expect(result.current.data).toBeDefined())
     expect(result.current.data).toMatchObject({
       kind: 'found',
-      voices: [{ owner: OWNER.address, relay: false, domainId: config.collectionId, cap: parseEther('2'), budget: parseEther('7') }],
+      voices: [{ owner: OWNER.address, domainId: config.collectionId, cap: parseEther('2'), budget: parseEther('7') }],
     })
   })
 

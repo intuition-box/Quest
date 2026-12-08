@@ -3,17 +3,21 @@ import { getDelegationHashOffchain } from '@metamask/smart-accounts-kit/utils'
 import { getAddress, isAddressEqual, parseAbi, type Address, type Hex, type PublicClient } from 'viem'
 
 import { multivaultV2Abi } from '../intuition/abi'
+import { isBlocked, readCounterStakes, readSides, type CounterStake, type Side } from './counter-stake'
 import { windowStatus, type DelegationWindow } from './delegation-window'
-import { delegationTerms, expiryOf, validAfterOf } from './delegations'
+import { expiryOf, validAfterOf } from './delegations'
 import { FRAMEWORK } from './framework'
 import { readUsedFlags, type QuestVoteEnforcerConfig } from './quest-vote-enforcer'
-import { buildVotesCall, chainCap, type DepositLine, type VoiceVote } from './vote'
-import type { WalletCall } from './voting-account'
+import { simulateRedemption } from './redemption'
+import { buildVotesCall, chainCap, isManagerLink, linkTerms, type DepositLine, type RedeemCall, type VoiceVote } from './vote'
+
+export type { CounterStake } from './counter-stake'
 
 /**
  * A delegate's vote for the voices it carries (spec/plan/quest-delegation.md
  * "The delegate's vote in the app", ADRs 0012, 0013): every delegation
- * still usable on the quest, in one `redeemDelegations`, each with the
+ * still usable on the quest, in one `redeemDelegations` its delegation
+ * manager runs (spec/plan/delegation-manager.md, "Vote"), each with the
  * delegate's own split scaled down, keeping the percentages, to its chain's
  * cap and to its voting account's balance. A voice with a line under the
  * vault's minimum deposit is left out whole, its split never altered
@@ -27,7 +31,10 @@ import type { WalletCall } from './voting-account'
 /** One line of a split: TRUST staked on a term. */
 export type SplitLine = { termId: Hex; assets: bigint }
 
-/** A chain the delegate carries, verified (`verifyChain`): leaf to root, the delegate as the leaf's delegate. */
+/**
+ * A chain the delegate carries, verified (`verifyChain`): leaf to root, the
+ * delegate's DM as the leaf's delegate, the owner's manager link at the root.
+ */
 export type CarriedChain = { chain: Delegation[]; owner: Address }
 
 export type NotCastReason =
@@ -37,7 +44,10 @@ export type NotCastReason =
   | 'unscheduled'
   | 'window-not-open'
   | 'window-closed'
-  /** A link was disabled by its delegator. */
+  /**
+   * A link was disabled by its delegator, or the manager link a link names
+   * as its delegate's was disabled (`DelegateLinkDisabled`, ADR 0039).
+   */
   | 'revoked'
   /** A link's `TimestampEnforcer` expiry has passed. */
   | 'expired'
@@ -56,6 +66,12 @@ export type NotCastReason =
   | 'holds-other-side'
   /** A line, scaled to the cap and the budget, is under the vault's minimum deposit (ADR 0026). */
   | 'below-minimum'
+  /**
+   * The owner withdrew its voting account's approval on the MultiVault: the
+   * simulated call reverts `MultiVault_SenderNotApproved` with this voice
+   * (PR #21 review, finding 2).
+   */
+  | 'not-approved'
 
 /** Every reason but the minimum deposit's, which carries the minimum. */
 type PlainReason = Exclude<NotCastReason, 'below-minimum'>
@@ -64,19 +80,6 @@ export type NotCast =
   | { owner: Address; delegationHash: Hex; reason: PlainReason }
   /** `minDeposit`: the vault's minimum the line was checked against, read live. */
   | { owner: Address; delegationHash: Hex; reason: 'below-minimum'; minDeposit: bigint }
-
-/**
- * A deposit left out because its owner already holds the other side of the
- * entry: `MultiVault_HasCounterStake` would revert the call (ADR 0013).
- */
-export type CounterStake = {
-  owner: Address
-  /** The term the split stakes. */
-  termId: Hex
-  entryId: Hex
-  /** The side the owner already holds. */
-  holds: 'for' | 'against'
-}
 
 export type CarriedCast = {
   owner: Address
@@ -93,7 +96,7 @@ export type CarriedCast = {
 
 export type DelegateVoteInput = {
   config: QuestVoteEnforcerConfig
-  /** The delegate's wallet: the redeemer of every chain. */
+  /** The delegate's wallet; its DM, the leaf's delegate of every chain, redeems them. */
   wallet: Address
   slippageBps: bigint
   /** The delegate's own split, repeated on each carried vote. */
@@ -105,11 +108,16 @@ export type DelegateVoteInput = {
   /** Unix seconds, ideally the latest block's. */
   now: bigint
   carried: readonly CarriedChain[]
+  /**
+   * Deposits that run before the carried ones in the same call, the
+   * carrier's own lines (ADR 0059): the carried floors are read after them.
+   */
+  landedBefore?: readonly DepositLine[]
 }
 
 export type DelegateVote = {
-  /** Null when no carried voice is cast. */
-  call: (WalletCall & { data: Hex }) | null
+  /** The DM's redemption; null when no carried voice is cast. */
+  call: RedeemCall | null
   /** The vault's default curve, read live: every line of the vote uses it. */
   curveId: bigint
   casts: CarriedCast[]
@@ -134,12 +142,27 @@ export function scaleSplit(split: readonly SplitLine[], bound: bigint): { deposi
 
 const managerAbi = parseAbi(['function disabledDelegations(bytes32 hash) view returns (bool)'])
 
-type Reads = Pick<PublicClient, 'readContract' | 'getBalance'>
+/** `call`, when the client has it, simulates the plan's redemption from the DM (PR #21 review, finding 2). */
+type Reads = Pick<PublicClient, 'readContract' | 'getBalance'> & Partial<Pick<PublicClient, 'call'>>
 
 const rootOf = (chain: readonly Delegation[]) => chain[chain.length - 1]
 
+const hashOf = (link: Delegation) => getDelegationHashOffchain(link).toLowerCase() as Hex // lowercasing keeps hex
+
 /** Every link's hash, leaf to root, lowercased. */
-const hashesOf = (chain: readonly Delegation[]) => chain.map((link) => getDelegationHashOffchain(link).toLowerCase() as Hex) // lowercasing keeps hex
+const hashesOf = (chain: readonly Delegation[]) => chain.map(hashOf)
+
+/** The hashes of the links that carry a use flag: every one but the manager link (ADR 0033). */
+const flaggedOf = (config: QuestVoteEnforcerConfig, chain: readonly Delegation[]) =>
+  chain.filter((link) => !isManagerLink(link, config)).map(hashOf)
+
+/** The delegate links the chain's links name (ADR 0039), zero left out. */
+function delegateLinksOf(config: QuestVoteEnforcerConfig, chain: readonly Delegation[]): Hex[] {
+  return chain.flatMap((link) => {
+    const terms = linkTerms(link, config)
+    return terms?.kind === 'linked' && BigInt(terms.delegateLink) !== 0n ? [terms.delegateLink] : []
+  })
+}
 
 /**
  * Whether `questId` is in the link's domain: the collection (depth 0) or the
@@ -147,56 +170,9 @@ const hashesOf = (chain: readonly Delegation[]) => chain.map((link) => getDelega
  * can create `(quest, best of, domain)` (spec ADR 0031).
  */
 function inDomain(config: QuestVoteEnforcerConfig, questId: Hex, link: Delegation): boolean {
-  const domainId = delegationTerms(link, config)?.domainId.toLowerCase()
+  const domainId = linkTerms(link, config)?.domainId.toLowerCase()
   return domainId === config.collectionId.toLowerCase() || domainId === questId.toLowerCase()
 }
-
-type Side = { entryId: Hex; holds: CounterStake['holds']; opposite: Hex }
-
-/**
- * Each split term's entry, the side an owner would already hold to block it,
- * and that side's term: `(entry, best of, quest)` and its counter-triple.
- * A term that is neither is left to the enforcer, which refuses it.
- */
-async function sidesOf(client: Reads, input: DelegateVoteInput): Promise<Map<string, Side>> {
-  const { config, questId, entryOf, deposits } = input
-  const vault = { address: config.multivault, abi: multivaultV2Abi } as const
-  const sides = new Map<string, Side>()
-  for (const { termId } of deposits) {
-    const entryId = entryOf(termId)
-    if (!entryId || sides.has(termId.toLowerCase())) continue
-    const triple = await client.readContract({ ...vault, functionName: 'calculateTripleId', args: [entryId, config.bestOfId, questId] })
-    const counter = await client.readContract({ ...vault, functionName: 'getCounterIdFromTripleId', args: [triple] })
-    const term = termId.toLowerCase()
-    if (term === triple.toLowerCase()) sides.set(term, { entryId, holds: 'against', opposite: counter })
-    else if (term === counter.toLowerCase()) sides.set(term, { entryId, holds: 'for', opposite: triple })
-  }
-  return sides
-}
-
-/** The split terms `owner` holds the other side of, on the default curve. */
-async function counterStakes(
-  client: Reads,
-  { multivault, curveId, sides, owner, terms }: {
-    multivault: Address
-    curveId: bigint
-    sides: Map<string, Side>
-    owner: Address
-    terms: readonly Hex[]
-  },
-): Promise<CounterStake[]> {
-  const out: CounterStake[] = []
-  for (const termId of terms) {
-    const side = sides.get(termId.toLowerCase())
-    if (!side) continue
-    const shares = await client.readContract({ address: multivault, abi: multivaultV2Abi, functionName: 'getShares', args: [owner, side.opposite, curveId] })
-    if (shares > 0n) out.push({ owner, termId, entryId: side.entryId, holds: side.holds })
-  }
-  return out
-}
-
-const isDropped = (stakes: readonly CounterStake[], termId: Hex) =>
-  stakes.some((c) => c.termId.toLowerCase() === termId.toLowerCase())
 
 /** The first reason a chain cannot be used on the quest now, from chain state; null when it can. */
 async function chainState(
@@ -205,10 +181,10 @@ async function chainState(
   chain: readonly Delegation[],
 ): Promise<PlainReason | null> {
   const { config, questId, now } = input
-  const hashes = hashesOf(chain)
+  const hashes = flaggedOf(config, chain)
   const [disabled, used] = await Promise.all([
     Promise.all(
-      hashes.map((hash) =>
+      [...hashesOf(chain), ...delegateLinksOf(config, chain)].map((hash) =>
         client.readContract({ address: FRAMEWORK.delegationManager, abi: managerAbi, functionName: 'disabledDelegations', args: [hash] }),
       ),
     ),
@@ -245,13 +221,50 @@ async function chainState(
  * `preview(before + assets) - preview(before)`, lowered by the entry fee each
  * earlier deposit leaves in the vault, which raises the share price by at most
  * `(den - protocol) / (den - entry - protocol)` per deposit.
+ *
+ * With a client that can `call`, the redemption is simulated from the DM: an
+ * owner whose voting account the vault refuses as not approved is left out
+ * (`not-approved`) and the rest planned again, so one withdrawn approval does
+ * not block every other voice (PR #21 review, finding 2).
  */
 export async function planDelegateVote(client: Reads, input: DelegateVoteInput): Promise<DelegateVote> {
+  const call = client.call
+  if (!call) return planOnce(client, input)
+  const simulator = { call, getBalance: client.getBalance }
+  const refused: NotCast[] = []
+  let carried = [...input.carried]
+  // each round leaves out at least one owner, so it ends within one round per carried chain
+  for (;;) {
+    const plan = await planOnce(client, { ...input, carried })
+    const withRefused = { ...plan, notCast: [...plan.notCast, ...refused] }
+    if (!plan.call || !(await refusesApproval(simulator, plan.call))) return withRefused
+    // the revert names no voice: each cast is simulated alone, as the first deposit of its own call
+    const unapproved: CarriedCast[] = []
+    for (const cast of plan.casts) {
+      const alone = await planOnce(client, { ...input, carried: [{ chain: cast.chain, owner: cast.owner }] })
+      if (alone.call && (await refusesApproval(simulator, alone.call))) unapproved.push(cast)
+    }
+    // the batch fails for a reason no single voice shows: the cast's own simulation reports it
+    if (unapproved.length === 0) return withRefused
+    for (const cast of unapproved) refused.push({ owner: cast.owner, delegationHash: getDelegationHashOffchain(cast.chain[0]), reason: 'not-approved' })
+    carried = carried.filter((c) => !unapproved.some((u) => u.chain === c.chain))
+  }
+}
+
+/** Whether the DM's redemption reverts with the vault's `MultiVault_SenderNotApproved`. */
+async function refusesApproval(client: Pick<PublicClient, 'call' | 'getBalance'>, call: RedeemCall): Promise<boolean> {
+  const simulated = await simulateRedemption(client, call)
+  return !simulated.ok && simulated.reason === 'MultiVault_SenderNotApproved'
+}
+
+/** One plan of the carried chains as given, unsimulated. */
+async function planOnce(client: Reads, input: DelegateVoteInput): Promise<DelegateVote> {
   const { config, wallet, slippageBps, deposits, questId, entryOf, window, now, carried } = input
   const multivault = config.multivault
   const vault = { address: multivault, abi: multivaultV2Abi } as const
   const { defaultCurveId: curveId } = await client.readContract({ ...vault, functionName: 'getBondingCurveConfig' })
-  const sides = deposits.length > 0 ? await sidesOf(client, input) : new Map<string, Side>()
+  const sides =
+    deposits.length > 0 ? await readSides(client, { config, questId, entryOf, termIds: deposits.map((d) => d.termId) }) : new Map<string, Side>()
   const splitTerms = deposits.map((d) => d.termId)
   const dropped: CounterStake[] = []
   const stakesOf = new Map<Address, CounterStake[]>()
@@ -261,34 +274,32 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
     status === 'unscheduled' ? 'unscheduled' : status === 'not-open' ? 'window-not-open' : status === 'closed' ? 'window-closed' : null
 
   const notCast: NotCast[] = []
-  const usable: Array<CarriedChain & { cap: bigint; blocked: CounterStake[] }> = []
-  const seen = new Set<Hex>()
+  const usable: Array<CarriedChain & { cap: bigint; blocked: CounterStake[]; hashes: Hex[] }> = []
   for (const carriedChain of carried) {
     const { chain } = carriedChain
     const owner = getAddress(carriedChain.owner)
-    const hashes = hashesOf(chain)
+    const hashes = flaggedOf(config, chain)
     let reason: PlainReason | null = isAddressEqual(owner, wallet)
       ? 'own-voice'
       : (closed ??
         (await chainState(client, input, chain)) ??
-        (hashes.some((hash) => seen.has(hash)) ? 'shares-a-delegation' : deposits.length === 0 ? 'no-split' : null))
+        (deposits.length === 0 ? 'no-split' : null))
     let blocked: CounterStake[] = []
     if (!reason) {
       if (!stakesOf.has(owner)) {
-        const stakes = await counterStakes(client, { multivault, curveId, sides, owner, terms: splitTerms })
+        const stakes = await readCounterStakes(client, { multivault, curveId, sides, owner, terms: splitTerms })
         stakesOf.set(owner, stakes)
         dropped.push(...stakes)
       }
       blocked = stakesOf.get(owner) ?? []
       // every line blocked: the voice stays out of the call and its delegation unused
-      if (splitTerms.every((termId) => isDropped(blocked, termId))) reason = 'holds-other-side'
+      if (splitTerms.every((termId) => isBlocked(blocked, termId))) reason = 'holds-other-side'
     }
     if (reason) {
       notCast.push({ owner, delegationHash: getDelegationHashOffchain(chain[0]), reason })
       continue
     }
-    hashes.forEach((hash) => seen.add(hash))
-    usable.push({ chain, owner, cap: chainCap(chain, config) ?? 0n, blocked })
+    usable.push({ chain, owner, cap: chainCap(chain, config) ?? 0n, blocked, hashes })
   }
 
   const casts: CarriedCast[] = []
@@ -318,17 +329,24 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
       landed.set(key, { assets: prior.assets + assets, deposits: prior.deposits + 1 })
       return prior
     }
+    for (const line of input.landedBefore ?? []) land(line.termId, line.assets)
 
     // what each voting account still holds for this vote, shared by its owner's delegations
     const left = new Map<Address, bigint>()
-    for (const { chain, owner, cap, blocked } of usable) {
+    // the flagged links of the chains cast so far: a chain left out consumes none (PR #21 review, finding 6)
+    const consumed = new Set<Hex>()
+    for (const { chain, owner, cap, blocked, hashes } of usable) {
+      if (hashes.some((hash) => consumed.has(hash))) {
+        notCast.push({ owner, delegationHash: getDelegationHashOffchain(chain[0]), reason: 'shares-a-delegation' })
+        continue
+      }
       const account = getAddress(rootOf(chain).delegator)
       if (!left.has(account)) left.set(account, await client.getBalance({ address: account }))
       const balance = left.get(account) ?? 0n
       const bound = cap < balance ? cap : balance
       // scaled as the whole split, then the blocked lines left out: their share stays unspent (ADR 0013)
       const scaledSplit = scaleSplit(deposits, bound)
-      const split = { ...scaledSplit, deposits: scaledSplit.deposits.filter((line) => !isDropped(blocked, line.termId)) }
+      const split = { ...scaledSplit, deposits: scaledSplit.deposits.filter((line) => !isBlocked(blocked, line.termId)) }
       if (split.deposits.length === 0) {
         notCast.push({ owner, delegationHash: getDelegationHashOffchain(chain[0]), reason: 'empty-balance' })
         continue
@@ -336,7 +354,7 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
       // every line still cast, a line scaled to nothing included, at least the minimum: the vault
       // refuses `assets < minDeposit` and the whole call with it; the split is never altered (ADR 0026)
       const scaledTo = (termId: Hex) => scaledSplit.deposits.find((line) => line.termId === termId)?.assets ?? 0n
-      if (deposits.some((line) => !isDropped(blocked, line.termId) && scaledTo(line.termId) < minDeposit)) {
+      if (deposits.some((line) => !isBlocked(blocked, line.termId) && scaledTo(line.termId) < minDeposit)) {
         notCast.push({ owner, delegationHash: getDelegationHashOffchain(chain[0]), reason: 'below-minimum', minDeposit })
         continue
       }
@@ -348,6 +366,7 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
       }
       const stake = lines.reduce((sum, l) => sum + l.assets, 0n)
       left.set(account, balance - stake)
+      hashes.forEach((hash) => consumed.add(hash))
       casts.push({ owner, chain, deposits: lines, scaled: split.scaled, cap, balance })
     }
   }

@@ -5,6 +5,7 @@ import {
   decodeAbiParameters,
   decodeFunctionData,
   getAddress,
+  pad,
   hexToBigInt,
   parseAbi,
   parseEther,
@@ -12,6 +13,9 @@ import {
   type Address,
   type Hex,
   type PublicClient,
+  zeroAddress,
+  zeroHash,
+  encodeErrorResult,
 } from 'viem'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -20,7 +24,7 @@ import { planDelegateVote, scaleSplit, type CarriedChain, type DelegateVoteInput
 import type { DelegationWindow } from './delegation-window'
 import { buildDelegation, buildRelay } from './delegations'
 import { FRAMEWORK } from './framework'
-import { ARGS_ABI, type QuestVoteEnforcerConfig } from './quest-vote-enforcer'
+import { ARGS_ABI, encodeLinkedTerms, encodeManagerLinkTerms, type QuestVoteEnforcerConfig } from './quest-vote-enforcer'
 
 // Placeholders: QuestVoteEnforcer is deployed nowhere yet; never real ids.
 const MULTIVAULT: Address = '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91'
@@ -307,6 +311,20 @@ describe('planDelegateVote: every usable carried delegation, one call (ADRs 0012
     expect(plan.notCast).toEqual([{ owner: D, delegationHash: getDelegationHashOffchain(relay2), reason: 'shares-a-delegation' }])
   })
 
+  it('casts a voice sharing a delegation with a chain left out for another reason: only a cast chain consumes it (PR #21 review, finding 6)', async () => {
+    // both relays stand on D → B; the first, cap 0.002, scales the 0.006/0.004 split under the minimum
+    const split = [
+      { termId: T1, assets: parseEther('0.006') },
+      { termId: T2, assets: parseEther('0.004') },
+    ]
+    const low = sign(buildRelay({ config: CONFIG, parent: dToB, carrierWallet: B, nextWallet: C, capPerQuest: parseEther('0.002') }), '0d')
+    const plan = await planDelegateVote(chainReads(), input({ deposits: split, carried: [{ chain: [low, dToB], owner: D }, usable[1]] }))
+    expect(plan.notCast).toEqual([
+      { owner: D, delegationHash: getDelegationHashOffchain(low), reason: 'below-minimum', minDeposit: MIN_DEPOSIT },
+    ])
+    expect(plan.casts.map((c) => c.chain[0])).toEqual([bToC])
+  })
+
   it('reads a use or a revocation on any link of a relayed chain', async () => {
     const usedRoot = await planDelegateVote(chainReads({ used: new Set([hash(dToB)]) }), input({ carried: [usable[1]] }))
     expect(usedRoot.notCast.map((n) => n.reason)).toEqual(['used'])
@@ -496,5 +514,144 @@ describe('planDelegateVote: a carried line under the vault’s minimum deposit s
     )
     expect(plan.notCast).toEqual([])
     expect(plan.casts[0].deposits.map((l) => [l.termId, l.assets])).toEqual([[T1, parseEther('0.0012')]])
+  })
+})
+
+describe('planDelegateVote: chains through delegation managers (spec/plan/delegation-manager.md "Vote", ADRs 0033, 0039)', () => {
+  const ROOT: Hex = `0x${'ff'.repeat(32)}`
+  const dm = (w: Address): Address => getAddress(`0x${w.slice(4, 6).repeat(19)}02`)
+  const link = (delegator: Address, to: Address, authority: Hex, terms: Hex, n: string): Delegation =>
+    sign({ delegator, delegate: to, authority, caveats: [{ enforcer: CONFIG.enforcer, terms, args: '0x' }], salt: pad(`0x${n}`), signature: '0x' }, n)
+  const managerLink = (w: Address, cap = parseEther('5'), n = '21') =>
+    link(va(w), dm(w), ROOT, encodeManagerLinkTerms({ wallet: w, domainId: CONFIG.collectionId, capPerQuest: cap, manager: dm(w) }), n)
+  const linked = (owner: Address, parent: Delegation, from: Address, to: Address, n: string, over: { domainId?: Hex; cap?: bigint; delegateLink?: Hex } = {}) =>
+    link(
+      dm(from),
+      dm(to),
+      getDelegationHashOffchain(parent),
+      encodeLinkedTerms({
+        wallet: owner,
+        domainId: over.domainId ?? CONFIG.collectionId,
+        capPerQuest: over.cap ?? parseEther('1'),
+        manager: zeroAddress,
+        delegateLink: over.delegateLink ?? zeroHash,
+      }),
+      n,
+    )
+
+  const mlA = managerLink(A)
+  const mlC = managerLink(C, parseEther('5'), '22')
+  const cLink = getDelegationHashOffchain(mlC)
+  const aToC = linked(A, mlA, A, C, '23', { delegateLink: cLink })
+  const aToC2 = linked(A, mlA, A, C, '24', { domainId: QUEST, delegateLink: cLink })
+  const mlD = managerLink(D, parseEther('5'), '25')
+  const dToB = linked(D, mlD, D, B, '26', { cap: parseEther('2') })
+  const bToC = linked(D, dToB, B, C, '27', { domainId: QUEST, cap: parseEther('0.5'), delegateLink: cLink })
+
+  it('plans [delegation, managerLink] and [relay, delegation, managerLink], redeemed by the delegate’s DM', async () => {
+    const plan = await planDelegateVote(chainReads(), input({ carried: [{ chain: [aToC, mlA], owner: A }, { chain: [bToC, dToB, mlD], owner: D }] }))
+    if (!plan.call) throw new Error('expected a call')
+    expect(plan.call.redeemer).toBe(dm(C))
+    expect(executionsOf(plan.call.data).map((e) => [e.root, e.args[0]])).toEqual([
+      [va(A), A],
+      [va(D), D],
+    ])
+    // 160-byte terms: the delegation's cap binds A (1 under the manager link's 5), the relay's 0.5 and D's balance bind D
+    expect(plan.casts.map((c) => c.cap)).toEqual([parseEther('1'), parseEther('0.5')])
+    expect(plan.notCast).toEqual([])
+  })
+
+  it('casts two delegations of one owner in one call: the manager link they share carries no use flag', async () => {
+    const reads = chainReads()
+    const plan = await planDelegateVote(reads, input({ carried: [{ chain: [aToC, mlA], owner: A }, { chain: [aToC2, mlA], owner: A }] }))
+    expect(plan.casts).toHaveLength(2)
+    expect(plan.notCast).toEqual([])
+    const flagged = reads.readContract.mock.calls.filter(([c]) => c.functionName === 'isUsed').map(([c]) => (c.args as Hex[])[1].toLowerCase()) // isUsed(delegationHash, quest): both args are hashes
+    expect(flagged).not.toContain(hash(mlA))
+  })
+
+  it('reads the domain of 160-byte terms: a quest-scoped delegation stays out of another quest', async () => {
+    const other = linked(A, mlA, A, C, '28', { domainId: OTHER_QUEST, delegateLink: cLink })
+    const plan = await planDelegateVote(chainReads(), input({ carried: [{ chain: [other, mlA], owner: A }, { chain: [aToC2, mlA], owner: A }] }))
+    expect(plan.notCast).toEqual([{ owner: A, delegationHash: getDelegationHashOffchain(other), reason: 'out-of-domain' }])
+    expect(plan.casts).toHaveLength(1)
+  })
+
+  it('leaves out a voice whose delegate link is disabled (DelegateLinkDisabled, ADR 0039)', async () => {
+    const plan = await planDelegateVote(
+      chainReads({ disabled: new Set([cLink.toLowerCase()]) }),
+      input({ carried: [{ chain: [aToC, mlA], owner: A }] }),
+    )
+    expect(plan.notCast).toEqual([{ owner: A, delegationHash: getDelegationHashOffchain(aToC), reason: 'revoked' }])
+    expect(plan.call).toBeNull()
+  })
+
+  it('leaves out every voice of an owner whose manager link is disabled (revoke everything)', async () => {
+    const plan = await planDelegateVote(chainReads({ disabled: new Set([hash(mlA)]) }), input({ carried: [{ chain: [aToC, mlA], owner: A }] }))
+    expect(plan.notCast.map((n) => n.reason)).toEqual(['revoked'])
+  })
+
+  it('skips the line an owner holds the other side of, and every voice whose lines are all blocked (MultiVault_HasCounterStake)', async () => {
+    const plan = await planDelegateVote(chainReads({ held: { [`${A}:${K2}`]: 1n } }), input({ carried: [{ chain: [aToC, mlA], owner: A }] }))
+    expect(plan.dropped).toEqual([{ owner: A, termId: T2, entryId: ENTRY[T2], holds: 'against' }])
+    expect(plan.casts[0].deposits.map((l) => l.termId)).toEqual([T1])
+    const all = await planDelegateVote(
+      chainReads({ held: { [`${A}:${K1}`]: 1n, [`${A}:${K2}`]: 1n } }),
+      input({ carried: [{ chain: [aToC, mlA], owner: A }] }),
+    )
+    expect(all.notCast.map((n) => n.reason)).toEqual(['holds-other-side'])
+    expect(all.call).toBeNull()
+  })
+
+  it('casts a relay sharing a delegation with a relay whose voice is empty: only a cast chain consumes it (PR #21 review, finding 6)', async () => {
+    // both relays stand on D → B; D's voting account empties on the first, so the second is the one to cast
+    const bToC2 = linked(D, dToB, B, C, '29', { cap: parseEther('0.1'), delegateLink: cLink })
+    const reads = chainReads({ balances: { [va(D)]: parseEther('0.2') } })
+    const plan = await planDelegateVote(reads, input({ carried: [{ chain: [bToC2, dToB, mlD], owner: D }, { chain: [bToC, dToB, mlD], owner: D }] }))
+    // the first takes 0.1 of 0.2: both fit the balance, but the second shares D → B and cannot run in the same call
+    expect(plan.casts).toHaveLength(1)
+    expect(plan.notCast.map((n) => n.reason)).toEqual(['shares-a-delegation'])
+    const empty = await planDelegateVote(
+      chainReads({ balances: { [va(D)]: 0n } }),
+      input({ carried: [{ chain: [bToC2, dToB, mlD], owner: D }, { chain: [bToC, dToB, mlD], owner: D }] }),
+    )
+    // neither casts: both empty, neither refused for a delegation no cast consumes
+    expect(empty.notCast.map((n) => n.reason)).toEqual(['empty-balance', 'empty-balance'])
+  })
+})
+
+describe('planDelegateVote: an owner whose approval is withdrawn is left out, the rest cast (PR #21 review, finding 2)', () => {
+  const notApproved = encodeErrorResult({ abi: parseAbi(['error MultiVault_SenderNotApproved()']), errorName: 'MultiVault_SenderNotApproved' })
+  /** The chain's reads, and `eth_call` of the DM's redemption: a deposit from `unapproved`'s voting account reverts it whole. */
+  const simulating = (unapproved: Address[], revert: Hex = notApproved) => {
+    const reads = chainReads()
+    const call = vi.fn(async ({ data }: { account: Address; data: Hex }) => {
+      const roots = executionsOf(data).map((e) => e.root)
+      if (roots.some((root) => unapproved.some((w) => va(w) === root))) throw Object.assign(new Error('execution reverted'), { data: revert })
+      return { data: '0x' }
+    })
+    return Object.assign(reads, { call })
+  }
+
+  it('simulates the call, leaves out the owner the vault refuses as not approved, and casts the others in one call', async () => {
+    const client = simulating([D])
+    const plan = await planDelegateVote(client, input({ carried: usable }))
+    expect(plan.casts.map((c) => c.owner)).toEqual([A])
+    expect(plan.notCast).toEqual([{ owner: D, delegationHash: getDelegationHashOffchain(bToC), reason: 'not-approved' }])
+    if (!plan.call) throw new Error('expected a call')
+    expect(executionsOf(plan.call.data).map((e) => e.root)).toEqual([va(A)])
+    expect(client.call.mock.calls.every(([c]) => c.account === plan.call?.redeemer)).toBe(true)
+  })
+
+  it('has no call when every owner is refused', async () => {
+    const plan = await planDelegateVote(simulating([A, D]), input({ carried: usable }))
+    expect(plan.call).toBeNull()
+    expect(plan.notCast.map((n) => n.reason).sort()).toEqual(['not-approved', 'not-approved'])
+  })
+
+  it('keeps the plan on any other revert: the cast simulation reports it', async () => {
+    const other = encodeErrorResult({ abi: parseAbi(['error Other()']), errorName: 'Other' })
+    const plan = await planDelegateVote(simulating([D], other), input({ carried: usable }))
+    expect(plan.casts.map((c) => c.owner)).toEqual([A, D])
   })
 })

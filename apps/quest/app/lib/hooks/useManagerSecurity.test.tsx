@@ -1,0 +1,182 @@
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { decodeFunctionData, getAddress, isAddressEqual, parseEther, type Address, type Hex } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
+import { entryPoint07Abi } from 'viem/account-abstraction'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { deriveDelegationManager, type DelegationManager } from '@lib/delegation/delegation-manager'
+import { buildDelegation } from '@lib/delegation/delegations'
+import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
+import { FRAMEWORK } from '@lib/delegation/framework'
+import { signDelegationWithKey } from '@lib/delegation/manager-key'
+import { loadManagerKey, saveManagerKey, savePendingManagerKey } from '@lib/delegation/manager-key-store'
+import { buildManagerLink, delegateLinkOf, signManagerLink } from '@lib/delegation/manager-link'
+import { keepManagerLink, loadKeptManagerLink } from '@lib/delegation/manager-link-store'
+import { decodeManagerPublication, encodeManagerPublication } from '@lib/delegation/publication'
+import type { SignedDelegation } from '@lib/delegation/signing'
+import { deriveVotingAccount } from '@lib/delegation/voting-account'
+import { INTUITION } from '@lib/intuition/network'
+
+import { CHAIN, DELEGATE, memoryKeyStorage, net, OWNER, resetNet, walletClientFor, wrapper, type Sent } from '../../../tests/delegation-harness'
+import { useManagerSecurity } from './useManagerSecurity'
+
+vi.mock('wagmi', async () => (await import('../../../tests/delegation-harness')).wagmiMock)
+vi.mock('@lib/delegation/rpc-client', async () => (await import('../../../tests/delegation-harness')).rpcClientMock)
+vi.mock('wagmi/actions', async () => (await import('../../../tests/delegation-harness')).wagmiActionsMock)
+vi.mock('@lib/intuition/multivault', async () => (await import('../../../tests/delegation-harness')).multivaultMock)
+vi.mock('@lib/intuition/graphql', async () => (await import('../../../tests/delegation-harness')).graphqlMock)
+vi.mock('@lib/utils/ipfs-utils', async () => (await import('../../../tests/delegation-harness')).ipfsMock)
+vi.mock('@lib/delegation/manager-key-store', async (actual) => (await import('../../../tests/delegation-harness')).keyStoreMock(actual))
+
+const deployment = loadQuestVoteEnforcer(CHAIN, INTUITION.multivault)
+if (deployment.kind !== 'deployed') throw new Error('the 13579 manifest is the fixture')
+const { config } = deployment
+
+// Throwaway test keys (public Hardhat keys): this browser's old key and another device's.
+const OLD_KEY = { privateKey: '0x8b3a350cf5c34c9194ca85829a2df0ec3153be0318b5e2d3348e872092edffba' as Hex, address: getAddress('0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc') }
+const OTHER_DEVICE = privateKeyToAccount('0x92db14e403b83dfe3df233f83dfa3a0d7096f21ca9b0d6d6b8d88b2b4ec1564e').address
+
+let manager: DelegationManager
+let link: SignedDelegation
+let published: SignedDelegation
+let fetchBodies: unknown[]
+
+/** The chain, as the security actions move it: a transfer credits its receiver, the DM's `handleOps` swaps its keys. */
+function simulateChain(tx: Sent, _by: 'wallet' | 'key', from: Address) {
+  const value = tx.value ?? 0n
+  if (value > 0n) net.balances[getAddress(tx.to)] = (net.balances[getAddress(tx.to)] ?? 0n) + value
+  if (!isAddressEqual(tx.to, FRAMEWORK.entryPoint) || !tx.data) return
+  const decoded = decodeFunctionData({ abi: entryPoint07Abi, data: tx.data })
+  if (decoded.functionName === 'handleOps' && decoded.args[0].some((op) => isAddressEqual(op.sender, manager.address)) && from !== OWNER.address) {
+    // the new key submits the operation that adds it and removes the picked ones
+    net.signers[manager.address] = [OWNER.address, from]
+  }
+}
+
+beforeEach(async () => {
+  resetNet(OWNER.address)
+  net.onSend = simulateChain
+  manager = await deriveDelegationManager(CHAIN, OWNER.address, 1)
+  const va = (await deriveVotingAccount(CHAIN, OWNER.address)).address
+  net.owners[va] = OWNER.address
+  net.owners[manager.address] = OWNER.address
+  net.signers[manager.address] = [OWNER.address, OLD_KEY.address, OTHER_DEVICE]
+  link = await signManagerLink(walletClientFor(OWNER), await buildManagerLink({ config, wallet: OWNER.address, capPerQuest: 2n ** 256n - 1n, manager }), CHAIN)
+  await keepManagerLink(CHAIN, OWNER.address, link, memoryKeyStorage())
+  await saveManagerKey(CHAIN, OWNER.address, OLD_KEY, memoryKeyStorage())
+
+  // a delegation the old key signed, published by the wallet
+  const delegateManager = await deriveDelegationManager(CHAIN, DELEGATE.address, 1)
+  const delegateLink = await signManagerLink(
+    walletClientFor(DELEGATE),
+    await buildManagerLink({ config, wallet: DELEGATE.address, capPerQuest: 2n ** 256n - 1n, manager: delegateManager }),
+    CHAIN,
+  )
+  const shape = await delegateLinkOf(config, DELEGATE.address, delegateLink)
+  if (!shape.ok) throw new Error(shape.reason)
+  published = await signDelegationWithKey(
+    OLD_KEY,
+    buildDelegation({ config, managerLink: link, delegateManager: delegateManager.address, delegateLink: shape.delegateLink, domainId: config.collectionId, capPerQuest: parseEther('1') }),
+    CHAIN,
+  )
+  net.rows.push({
+    tripleId: `0x${'01'.padStart(64, '0')}`,
+    createdAt: new Date().toISOString(),
+    creator: OWNER.address,
+    account: DELEGATE.address,
+    description: encodeManagerPublication({ chainId: CHAIN, kind: 'delegation', from: OWNER.address, to: DELEGATE.address, delegation: published }).description,
+  })
+
+  fetchBodies = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init: RequestInit) => {
+      fetchBodies.push(JSON.parse(String(init.body)))
+      return new Response(JSON.stringify({ tripleId: `0x${'ab'.repeat(32)}`, atoms: ['delegation'], triple: true, transactions: [] }), { status: 200 })
+    }),
+  )
+})
+afterEach(() => vi.unstubAllGlobals())
+
+const loaded = async () => {
+  const hook = renderHook(() => useManagerSecurity(), { wrapper: wrapper() })
+  await waitFor(() => expect(hook.result.current.data).toBeDefined())
+  return hook
+}
+
+describe('useManagerSecurity: keys, revoke everything, recovery (ADRs 0051, 0055, 0057, 0070)', () => {
+  it('lists the manager’s browser keys, this browser’s marked, and reports a healthy linked manager', async () => {
+    const { result } = await loaded()
+    expect(result.current.data?.recovery.kind).toBe('healthy')
+    expect(result.current.data?.revocable).toBe(true)
+    expect(result.current.data?.keys.map((k) => [k.address, k.thisDevice])).toEqual([
+      [OLD_KEY.address, true],
+      [OTHER_DEVICE, false],
+    ])
+  })
+
+  it('revokes everything: the wallet sends the voting account’s disable, and the kept link is forgotten', async () => {
+    const { result } = await loaded()
+    await act(() => result.current.revokeEverything())
+    expect(net.senders).toEqual(['wallet'])
+    expect(isAddressEqual(net.sent[0].to, FRAMEWORK.entryPoint)).toBe(true)
+    expect(await loadKeptManagerLink(CHAIN, OWNER.address, memoryKeyStorage())).toBeNull()
+  })
+
+  it('after a lost key, lists what it signed with its delegate and date, recent ones flagged', async () => {
+    net.stored.clear()
+    await keepManagerLink(CHAIN, OWNER.address, link, memoryKeyStorage())
+    const { result } = await loaded()
+    expect(result.current.data?.recovery.kind).toBe('no-key')
+    const candidates = await result.current.resignCandidates()
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0]).toMatchObject({ hash: published.hash, kind: 'delegation', delegate: DELEGATE.address, cap: parseEther('1'), quest: null, recent: true })
+  })
+
+  it('recovers: the wallet funds a new key, the key swaps itself in removing the picked one, and re-signs only the ticked', async () => {
+    net.stored.clear()
+    await keepManagerLink(CHAIN, OWNER.address, link, memoryKeyStorage())
+    const { result } = await loaded()
+    const candidates = await result.current.resignCandidates()
+    const steps: string[] = []
+    await act(() =>
+      result.current.recover({ remove: [OLD_KEY.address], float: parseEther('1'), resign: [published.hash] }, candidates, (step, phase) =>
+        steps.push(`${step}:${phase}`),
+      ),
+    )
+    const newKey = await loadManagerKey(CHAIN, OWNER.address, memoryKeyStorage())
+    expect(newKey && !isAddressEqual(newKey.address, OLD_KEY.address)).toBe(true)
+    expect(net.senders).toEqual(['wallet', 'key'])
+    expect(steps).toEqual(['float:start', 'float:done', 'replace:start', 'replace:done', 'resign:start', 'resign:done'])
+    // the publisher receives the re-signed copy: same hash, a new signature
+    expect(fetchBodies).toHaveLength(1)
+    const body = fetchBodies[0] as { payload: string; version: number } // askPublisher's request body
+    const resigned = decodeManagerPublication(body.payload)?.delegation
+    expect(resigned?.hash).toBe(published.hash)
+    expect(resigned?.signature).not.toBe(published.signature)
+  })
+
+  it('re-signs nothing the user left unticked', async () => {
+    net.stored.clear()
+    await keepManagerLink(CHAIN, OWNER.address, link, memoryKeyStorage())
+    const { result } = await loaded()
+    const candidates = await result.current.resignCandidates()
+    await act(() => result.current.recover({ remove: [], float: parseEther('1'), resign: [] }, candidates))
+    expect(fetchBodies).toHaveLength(0)
+  })
+
+  it('finishes a recovery stopped after the new key was added: no popup, the pending key promoted, the ticked re-signed', async () => {
+    net.stored.clear()
+    await keepManagerLink(CHAIN, OWNER.address, link, memoryKeyStorage())
+    const pending = { privateKey: '0x4bbbf85ce3377467afe5d46f804f221813b2bb87f24d81f60f1fcdbf7cbf4356' as Hex, address: privateKeyToAccount('0x4bbbf85ce3377467afe5d46f804f221813b2bb87f24d81f60f1fcdbf7cbf4356').address }
+    await savePendingManagerKey(CHAIN, OWNER.address, pending, memoryKeyStorage())
+    net.signers[manager.address] = [OWNER.address, pending.address]
+    const { result } = await loaded()
+    expect(result.current.data?.recovery.kind).toBe('pending-key-signer')
+    const candidates = await result.current.resignCandidates()
+    await act(() => result.current.recover({ remove: [], float: 0n, resign: [published.hash] }, candidates))
+    expect(net.senders).toEqual([])
+    expect((await loadManagerKey(CHAIN, OWNER.address, memoryKeyStorage()))?.address).toBe(pending.address)
+    expect(fetchBodies).toHaveLength(1)
+  })
+})

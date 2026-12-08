@@ -12,7 +12,7 @@ export type HistoryEvent = {
   id: string
   txHash: string
   at: Date
-  /** a deposit a delegate cast from the owner's voting account; `account` is the owner (ADR 0020) */
+  /** a deposit a delegate cast from the owner's voting account; `account` is the owner (ADR 0020). False for the owner's own vote through its DM (ADR 0033) */
   delegated: boolean
   account: HistoryAccount
   amount: bigint
@@ -25,7 +25,7 @@ export type HistoryCast<E extends HistoryEvent> = {
   id: string
   txHash: string
   at: Date
-  /** the wallet that sent the transaction, or null when it could not be read */
+  /** the wallet behind the DM that redeemed the transaction (the DM itself when no candidate owns it), or null when unread */
   delegate: string | null
   /** each owner wallet once, in the order they first appear: one voice each */
   owners: HistoryAccount[]
@@ -44,9 +44,10 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 /**
  * Folds each transaction's delegated votes into one block, placed where its
- * newest vote was; `events` is newest first. The delegate is the
- * transaction's sender (`castBy`, keyed by lowercase hash), else the wallet
- * when the transaction is one it redeemed (ADR 0023), else unknown.
+ * newest vote was; `events` is newest first. The delegate is `castBy`'s,
+ * keyed by lowercase hash (the wallet behind the redeeming DM,
+ * `delegated-votes.ts` `castByOf`), else the wallet when the transaction is
+ * one its DMs redeemed (ADR 0023), else unknown.
  */
 export function groupHistory<E extends HistoryEvent>(
   events: readonly E[],

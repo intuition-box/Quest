@@ -7,7 +7,9 @@ import { FRAMEWORK } from './framework'
  * indexer files a delegated deposit under the owner's voting account and
  * wallet (ADR 0020) and keeps no transaction sender, so the delegate's own
  * redemptions come from the chain: the DelegationManager's
- * `RedeemedDelegation`, whose `redeemer` topic is indexed.
+ * `RedeemedDelegation`, whose `redeemer` topic is indexed. The redeemer is
+ * one of the delegate's DMs, never its wallet nor the browser key that sends
+ * the transaction (spec/plan/delegation-manager.md, "Reading and attribution").
  */
 
 /** Framework v1.3.0 `IDelegationManager.RedeemedDelegation`, written out: the Smart Accounts Kit exports no ABI item for it. */
@@ -19,17 +21,20 @@ export const REDEEMED_DELEGATION = parseAbiItem([
 
 /**
  * Each transaction in which `redeemer` redeemed a delegation, once and
- * lowercase as the indexer stores hashes. One `eth_getLogs` from `fromBlock`,
- * the enforcer's deployment: no redemption of ours predates it (ADR 0019).
+ * lowercase as the indexer stores hashes. `redeemer` is one address or
+ * several, matched as any of them: a wallet's DMs v1..`MANAGER_VERSIONS`
+ * (`deriveManagers`). One `eth_getLogs` from `fromBlock`, the enforcer's
+ * deployment: no redemption of ours predates it (ADR 0019).
  */
 export async function readRedeemedTxHashes(
   client: Pick<PublicClient, 'getLogs'>,
-  { redeemer, fromBlock }: { redeemer: Address; fromBlock: bigint },
+  { redeemer, fromBlock }: { redeemer: Address | readonly Address[]; fromBlock: bigint },
 ): Promise<Hex[]> {
   const logs = await client.getLogs({
     address: FRAMEWORK.delegationManager,
     event: REDEEMED_DELEGATION,
-    args: { redeemer },
+    // viem's topic filter takes a mutable array: copy the caller's
+    args: { redeemer: typeof redeemer === 'string' ? redeemer : [...redeemer] },
     fromBlock,
     toBlock: 'latest',
   })

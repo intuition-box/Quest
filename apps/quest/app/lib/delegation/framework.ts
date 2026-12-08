@@ -38,6 +38,8 @@ export function votingEnvironment(chainId: number): SmartAccountsEnvironment {
 export const FRAMEWORK: {
   delegationManager: Address
   hybridDeleGatorImpl: Address
+  /** The delegation manager's implementation (ADR 0032). */
+  multiSigDeleGatorImpl: Address
   simpleFactory: Address
   entryPoint: Address
   enforcers: {
@@ -47,6 +49,7 @@ export const FRAMEWORK: {
 } = {
   delegationManager: canonical.DelegationManager,
   hybridDeleGatorImpl: canonical.implementations.HybridDeleGatorImpl,
+  multiSigDeleGatorImpl: canonical.implementations.MultiSigDeleGatorImpl,
   simpleFactory: canonical.SimpleFactory,
   entryPoint: canonical.EntryPoint,
   enforcers: {
