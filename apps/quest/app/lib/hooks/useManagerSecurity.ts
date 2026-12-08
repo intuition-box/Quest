@@ -38,7 +38,8 @@ export type ResignCandidate = {
   kind: 'delegation' | 'relay'
   /** The delegate's wallet. */
   delegate: Address
-  domainId: Hex | null
+  /** The one quest it is scoped to; null for the whole collection or unread terms (ADR 0031). */
+  quest: Hex | null
   cap: bigint | null
   publishedAt: string
   /** Published in the days just before the recovery: unticked, "check it" (ADR 0057). */
@@ -50,8 +51,8 @@ export type SecurityView = {
   recovery: RecoveryState
   /** The manager's browser keys, this device's marked; empty while the manager is not deployed. */
   keys: ListedKey[]
-  /** A live manager link: "revoke everything" has something to revoke. */
-  linked: boolean
+  /** A live manager link, or several: "revoke everything" has something to revoke. */
+  revocable: boolean
 }
 
 /** How far back a published delegation counts as recent (ADR 0057). */
@@ -90,7 +91,7 @@ export function useManagerSecurity() {
             fromBlock: scanFrom ?? undefined,
           })
         : []
-      return { recovery, keys: keyList, linked: active.kind === 'linked' }
+      return { recovery, keys: keyList, revocable: active.kind !== 'default' }
     },
     enabled: !!wallet && !!client && deployment.kind === 'deployed',
     ...DELEGATION_QUERY,
@@ -118,7 +119,7 @@ export function useManagerSecurity() {
   /** What the lost key signed, for the user to tick (ADR 0057): the manager's own, newest first. */
   const resignCandidates = useCallback(async (): Promise<ResignCandidate[]> => {
     const recovery = query.data?.recovery
-    if (!wallet || !recovery || (recovery.kind !== 'no-key' && recovery.kind !== 'key-not-signer')) return []
+    if (!wallet || !recovery || (recovery.kind !== 'no-key' && recovery.kind !== 'key-not-signer' && recovery.kind !== 'pending-key-signer')) return []
     const reads = await published()
     if (reads.kind !== 'found') return []
     const now = Date.now()
@@ -130,7 +131,7 @@ export function useManagerSecurity() {
           hash: publication.delegation.hash,
           kind: publication.kind === 'relay' ? 'relay' : 'delegation',
           delegate: publication.to,
-          domainId: terms?.domainId ?? null,
+          quest: terms && terms.domainId.toLowerCase() !== reads.ctx.config.collectionId.toLowerCase() ? terms.domainId : null,
           cap: terms?.capPerQuest ?? null,
           publishedAt,
           recent: now - Date.parse(publishedAt) < RECENT_MS,

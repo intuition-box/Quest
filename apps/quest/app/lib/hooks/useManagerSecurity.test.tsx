@@ -9,7 +9,7 @@ import { buildDelegation } from '@lib/delegation/delegations'
 import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
 import { FRAMEWORK } from '@lib/delegation/framework'
 import { signDelegationWithKey } from '@lib/delegation/manager-key'
-import { loadManagerKey, saveManagerKey } from '@lib/delegation/manager-key-store'
+import { loadManagerKey, saveManagerKey, savePendingManagerKey } from '@lib/delegation/manager-key-store'
 import { buildManagerLink, delegateLinkOf, signManagerLink } from '@lib/delegation/manager-link'
 import { keepManagerLink, loadKeptManagerLink } from '@lib/delegation/manager-link-store'
 import { decodeManagerPublication, encodeManagerPublication } from '@lib/delegation/publication'
@@ -108,7 +108,7 @@ describe('useManagerSecurity: keys, revoke everything, recovery (ADRs 0051, 0055
   it('lists the manager’s browser keys, this browser’s marked, and reports a healthy linked manager', async () => {
     const { result } = await loaded()
     expect(result.current.data?.recovery.kind).toBe('healthy')
-    expect(result.current.data?.linked).toBe(true)
+    expect(result.current.data?.revocable).toBe(true)
     expect(result.current.data?.keys.map((k) => [k.address, k.thisDevice])).toEqual([
       [OLD_KEY.address, true],
       [OTHER_DEVICE, false],
@@ -130,7 +130,7 @@ describe('useManagerSecurity: keys, revoke everything, recovery (ADRs 0051, 0055
     expect(result.current.data?.recovery.kind).toBe('no-key')
     const candidates = await result.current.resignCandidates()
     expect(candidates).toHaveLength(1)
-    expect(candidates[0]).toMatchObject({ hash: published.hash, kind: 'delegation', delegate: DELEGATE.address, cap: parseEther('1'), recent: true })
+    expect(candidates[0]).toMatchObject({ hash: published.hash, kind: 'delegation', delegate: DELEGATE.address, cap: parseEther('1'), quest: null, recent: true })
   })
 
   it('recovers: the wallet funds a new key, the key swaps itself in removing the picked one, and re-signs only the ticked', async () => {
@@ -163,5 +163,20 @@ describe('useManagerSecurity: keys, revoke everything, recovery (ADRs 0051, 0055
     const candidates = await result.current.resignCandidates()
     await act(() => result.current.recover({ remove: [], float: parseEther('1'), resign: [] }, candidates))
     expect(fetchBodies).toHaveLength(0)
+  })
+
+  it('finishes a recovery stopped after the new key was added: no popup, the pending key promoted, the ticked re-signed', async () => {
+    net.stored.clear()
+    await keepManagerLink(CHAIN, OWNER.address, link, memoryKeyStorage())
+    const pending = { privateKey: '0x4bbbf85ce3377467afe5d46f804f221813b2bb87f24d81f60f1fcdbf7cbf4356' as Hex, address: privateKeyToAccount('0x4bbbf85ce3377467afe5d46f804f221813b2bb87f24d81f60f1fcdbf7cbf4356').address }
+    await savePendingManagerKey(CHAIN, OWNER.address, pending, memoryKeyStorage())
+    net.signers[manager.address] = [OWNER.address, pending.address]
+    const { result } = await loaded()
+    expect(result.current.data?.recovery.kind).toBe('pending-key-signer')
+    const candidates = await result.current.resignCandidates()
+    await act(() => result.current.recover({ remove: [], float: 0n, resign: [published.hash] }, candidates))
+    expect(net.senders).toEqual([])
+    expect((await loadManagerKey(CHAIN, OWNER.address, memoryKeyStorage()))?.address).toBe(pending.address)
+    expect(fetchBodies).toHaveLength(1)
   })
 })

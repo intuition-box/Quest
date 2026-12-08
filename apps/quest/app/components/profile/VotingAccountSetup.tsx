@@ -1,11 +1,13 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 
+import { ManagerSecurity, needsRecovery } from '@components/profile/ManagerSecurity'
 import { Field, inputCls, SubmitButton, TxError, useTxAction } from '@components/quest/forms'
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from '@consts/general'
 import { LOW_BALANCE_CASTS } from '@lib/delegation/delegate-split'
 import { INTUITION } from '@lib/intuition'
 import type { SetupActor, SetupProgressEvent, SetupSequenceStepId, useAccountSetup } from '@lib/hooks/useAccountSetup'
 import type { DelegationBudget } from '@lib/hooks/useDelegationBudget'
+import { useManagerSecurity } from '@lib/hooks/useManagerSecurity'
 import { formatEther, parseEther, type Address } from 'viem'
 
 type AccountSetupHook = ReturnType<typeof useAccountSetup>
@@ -239,10 +241,14 @@ const short = (a: Address) => `${a.slice(0, 6)}…${a.slice(-4)}`
  * The voting account and the delegation manager behind it
  * (spec/plan/delegation-manager.md "Setup", ADRs 0042, 0070): the setup in
  * one sequence, resumed from chain state, then the budget, the casts it
- * covers, this browser's key and its gas, top-ups and the withdrawal.
+ * covers, this browser's key and its gas, top-ups and the withdrawal, and the
+ * Security section. A lost key is recovered there, not by the setup: the
+ * recovery also removes the keys the user picks and re-signs the ticked
+ * delegations (ADR 0057).
  */
 export function VotingAccountSetup({ hook, budget }: { hook: AccountSetupHook; budget: DelegationBudget | null }) {
   const { status } = hook
+  const security = useManagerSecurity()
 
   if (status.kind === 'no-wallet') return null
   if (status.kind === 'loading') {
@@ -315,7 +321,7 @@ export function VotingAccountSetup({ hook, budget }: { hook: AccountSetupHook; b
             ? 'Your wallet is no longer a signer of your delegation manager: someone holding a browser key removed it. Revoke everything, then set up again.'
             : 'Two live manager links name your wallet. Revoke everything, then set up again.'}
         </p>
-      ) : !accountReady ? (
+      ) : !accountReady && !needsRecovery(security) ? (
         <SetupSequence hook={hook} steps={steps} popups={popups} needsBudget={state.budget === 0n} />
       ) : null}
 
@@ -348,6 +354,7 @@ export function VotingAccountSetup({ hook, budget }: { hook: AccountSetupHook; b
           that runs it.
         </p>
       )}
+      <ManagerSecurity security={security} />
     </section>
   )
 }
