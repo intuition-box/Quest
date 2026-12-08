@@ -76,16 +76,18 @@ export type PublishedDelegation =
     })
   | (Published & { usable: false; fault: PublicationFault })
 
-/** Rows read per query; a wallet with more publications sees the newest only. */
-const ROW_LIMIT = 250
-/** The whole graph for the cycle warning; documented bound on the scan. */
-const GRAPH_LIMIT = 1000
+/**
+ * Rows per indexer page. Every read pages to the end: publishing is open, so
+ * a bound would let newer junk triples push real publications out (PR #21
+ * review, finding 3). Each junk row costs its creator a triple on chain.
+ */
+const PAGE_SIZE = 250
 /** Links walked up from a relay before giving up on its parent. */
 const MAX_CHAIN_LENGTH = 8
 
 const PUBLISHED_DELEGATIONS = /* GraphQL */ `
-  query QuestDelegations($where: triples_bool_exp!, $limit: Int!, $publisher: String!) {
-    triples(where: $where, order_by: [{ created_at: desc }, { term_id: asc }], limit: $limit) {
+  query QuestDelegations($where: triples_bool_exp!, $limit: Int!, $offset: Int!, $publisher: String!) {
+    triples(where: $where, order_by: [{ created_at: desc }, { term_id: asc }], limit: $limit, offset: $offset) {
       term_id
       created_at
       creator_id
@@ -133,10 +135,29 @@ type Row = Published & {
 /** Stands in for "no Quest publisher" in the query: no position is ever held by it. */
 const NO_PUBLISHER = '0x0000000000000000000000000000000000000000'
 
-async function readRows(ctx: PublishedContext, filter: Record<string, unknown>, limit = ROW_LIMIT): Promise<Row[]> {
+/**
+ * Every row a query matches, page after page until a short one, each row
+ * once: `parse` validates a page and returns its rows with their term ids.
+ */
+async function readAllPages<T extends { term_id: string }>(
+  gql: GraphqlRequest,
+  query: string,
+  variables: Record<string, unknown>,
+  parse: (data: unknown) => T[],
+): Promise<T[]> {
+  const rows = new Map<string, T>()
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const page = parse(await gql(query, { ...variables, limit: PAGE_SIZE, offset }))
+    // a row published while paging shifts the rest by one: the term id keeps each once
+    for (const t of page) if (!rows.has(t.term_id)) rows.set(t.term_id, t)
+    if (page.length < PAGE_SIZE) return [...rows.values()]
+  }
+}
+
+async function readRows(ctx: PublishedContext, filter: Record<string, unknown>): Promise<Row[]> {
   const where = { predicate_id: { _eq: ctx.predicateId }, ...filter }
   const publisher = ctx.publisher ? getAddress(ctx.publisher) : NO_PUBLISHER
-  const { triples } = rowsSchema.parse(await ctx.gql(PUBLISHED_DELEGATIONS, { where, limit, publisher }))
+  const triples = await readAllPages(ctx.gql, PUBLISHED_DELEGATIONS, { where, publisher }, (data) => rowsSchema.parse(data).triples)
   return triples.map((t) => {
     const data = t.object?.data
     return {
@@ -317,11 +338,11 @@ export type DelegationLink = {
  * Every live publication, newest first: readable, for this chain, published
  * by its signer or the Quest publisher (ADR 0027) and not disabled. Signatures
  * are not checked here: this says who points at whom, it does not carry a
- * vote. Bounded by `GRAPH_LIMIT`.
+ * vote. Reads every publication, page by page.
  * @deprecated TODO(2026-12-08, Wieedze): removed when the hooks switch in step 5 (ADR 0047); use `delegationLinksThroughManager`.
  */
 export async function delegationLinks(ctx: PublishedContext): Promise<DelegationLink[]> {
-  const rows = (await readRows(ctx, {}, GRAPH_LIMIT)).flatMap((r) => {
+  const rows = (await readRows(ctx, {})).flatMap((r) => {
     const signer = r.publication && signerOf(ctx, r.publication.delegation)
     return !rowFault(ctx, r) && r.publication && signer ? [{ ...r, signer, delegation: r.publication.delegation }] : []
   })
@@ -395,8 +416,8 @@ export type ManagerPublishedDelegation =
 
 type ManagerRow = Row & { managerPublication: ManagerPublication | null }
 
-async function readManagerRows(ctx: PublishedContext, filter: Record<string, unknown>, limit = ROW_LIMIT): Promise<ManagerRow[]> {
-  const rows = await readRows(ctx, filter, limit)
+async function readManagerRows(ctx: PublishedContext, filter: Record<string, unknown>): Promise<ManagerRow[]> {
+  const rows = await readRows(ctx, filter)
   return rows.map((r) => ({ ...r, managerPublication: decodeManagerPublication(r.description) }))
 }
 
@@ -544,10 +565,10 @@ export async function listPublishedThroughManager(ctx: PublishedContext, wallet:
  * for this chain, published by its signer or the Quest publisher, passing
  * `checkManagerPublication` (the delegate a DM of the named wallet, the
  * delegator DM's signature) and not disabled. Chains are not rebuilt: this
- * says who points at whom, it does not carry a vote. Bounded by `GRAPH_LIMIT`.
+ * says who points at whom, it does not carry a vote. Reads every publication, page by page.
  */
 export async function delegationLinksThroughManager(ctx: PublishedContext): Promise<DelegationLink[]> {
-  const rows = (await readManagerRows(ctx, {}, GRAPH_LIMIT)).filter((r) => !isManagerLinkRow(r))
+  const rows = (await readManagerRows(ctx, {})).filter((r) => !isManagerLinkRow(r))
   const trusted = (await Promise.all(rows.map(async (r) => ({ row: r, publication: await trustedPublication(ctx, r) })))).flatMap(
     ({ row, publication }) => (publication ? [{ row, publication }] : []),
   )
@@ -584,8 +605,8 @@ export async function delegationEdgesThroughManager(ctx: PublishedContext): Prom
 }
 
 const MANAGER_LINKS = /* GraphQL */ `
-  query QuestManagerLinks($where: triples_bool_exp!, $limit: Int!, $publisher: String!) {
-    triples(where: $where, order_by: [{ created_at: desc }, { term_id: asc }], limit: $limit) {
+  query QuestManagerLinks($where: triples_bool_exp!, $limit: Int!, $offset: Int!, $publisher: String!) {
+    triples(where: $where, order_by: [{ created_at: desc }, { term_id: asc }], limit: $limit, offset: $offset) {
       term_id
       created_at
       creator_id
@@ -606,6 +627,7 @@ const MANAGER_LINKS = /* GraphQL */ `
 const managerLinkRowsSchema = z.object({
   triples: z.array(
     z.object({
+      term_id: z.string(),
       creator_id: z.string().refine((v) => isAddress(v, { strict: false }), 'not an address'),
       positions: z.array(z.object({ shares: z.string() })).default([]),
       object: z
@@ -627,7 +649,7 @@ async function managerLinksPublished(ctx: PublishedContext, wallet: Address): Pr
   const owner = getAddress(wallet)
   const where = { predicate_id: { _eq: ctx.managerPredicateId }, subject_id: { _eq: await accountAtomId(ctx, owner) } }
   const publisher = ctx.publisher ? getAddress(ctx.publisher) : NO_PUBLISHER
-  const { triples } = managerLinkRowsSchema.parse(await ctx.gql(MANAGER_LINKS, { where, limit: ROW_LIMIT, publisher }))
+  const triples = await readAllPages(ctx.gql, MANAGER_LINKS, { where, publisher }, (data) => managerLinkRowsSchema.parse(data).triples)
   const candidates = triples.flatMap((t) => {
     const p = decodeManagerPublication(t.object?.value?.thing?.description)
     if (p?.kind !== 'manager-link' || p.from !== owner || p.chainId !== ctx.config.chainId) return []

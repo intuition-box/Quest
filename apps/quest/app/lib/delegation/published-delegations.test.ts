@@ -134,7 +134,9 @@ const indexer = (rows: Row[]) => {
         subject: { value: { thing: r.description === null ? null : { description: r.description } } },
         object: { data: r.account },
       }))
-    return { triples }
+    // the indexer pages: `offset` rows skipped, at most `limit` returned
+    const offset = Number(variables.offset ?? 0)
+    return { triples: triples.slice(offset, offset + Number(variables.limit)) }
   }
   return gql
 }
@@ -266,6 +268,14 @@ describe('findCarried', () => {
     expect(await findCarried(ctx([r], [aToC.hash]), C.address)).toMatchObject([
       { usable: false, fault: { kind: 'chain', fault: { kind: 'disabled', index: 0, hash: aToC.hash } } },
     ])
+  })
+
+  it('reads past 250 newer junk publications: open publishing cannot push a real one out (PR #21 review, finding 3)', async () => {
+    const real = row(aToC, { creator: A.address, at: T1 })
+    const junk = Array.from({ length: 300 }, () => ({ ...row(aToC, { creator: B.address, at: T2 }), description: null }))
+    const found = await findCarried(ctx([real, ...junk]), C.address)
+    expect(found).toHaveLength(301)
+    expect(found.filter((v) => v.usable)).toMatchObject([{ tripleId: real.tripleId, owner: A.address }])
   })
 
   it('rejects an indexer response that is not the triples list', async () => {
@@ -412,6 +422,16 @@ describe('readers of chains through the delegation manager (ADRs 0041, 0047)', (
       if (!found.usable) throw new Error('expected a usable relay')
       expect(found.chain).toEqual([bToC, aToB, a.link])
       expect(found.wallets).toEqual([a.wallet, b.wallet, c.wallet])
+    })
+
+    it('reads past 250 newer junk publications, and past 250 junk manager links: open publishing cannot push a real voice out (PR #21 review, finding 3)', async () => {
+      const r = world.row(world.publication('delegation', a, b, aToB), { at: T1 })
+      const junk = Array.from({ length: 300 }, () => ({ ...world.row(world.publication('delegation', a, b, aToB), { creator: c.wallet, at: T2 }), description: null }))
+      // `(a, has delegation manager, junk)`: anyone can create it, newer than a's real manager link
+      const junkLinks = Array.from({ length: 300 }, () => ({ ...world.row(world.publication('manager-link', a, a, a.link), { creator: c.wallet, at: T3 }), description: null }))
+      const found = await findCarriedThroughManager(managerCtx([...links(), ...junkLinks, r, ...junk]), b.wallet)
+      expect(found).toHaveLength(301)
+      expect(found.filter((p) => p.usable)).toMatchObject([{ tripleId: r.tripleId, owner: a.wallet, chain: [aToB, a.link] }])
     })
 
     it('leaves the wallet’s own manager links out of its carried voices', async () => {

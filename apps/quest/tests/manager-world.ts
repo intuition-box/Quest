@@ -171,7 +171,8 @@ export const row = (
     predicate = p.kind === 'manager-link' ? MANAGER_PREDICATE : PREDICATE,
   }: { creator?: Address; at?: string; account?: Address; holders?: Address[]; predicate?: Hex } = {},
 ): Row => ({
-  tripleId: `0x${(++rowCount).toString(16).padStart(64, 'f')}`,
+  // a leading f keeps these ids apart from the zero-padded ones of the wallet-model tests
+  tripleId: `0xf${(++rowCount).toString(16).padStart(63, '0')}`,
   createdAt: at,
   creator,
   predicate,
@@ -225,7 +226,9 @@ export const indexer =
           object: accountIsSubject(r) ? payload : account,
         }
       })
-    return { triples }
+    // the indexer pages: `offset` rows skipped, at most `limit` returned
+    const offset = Number(variables.offset ?? 0)
+    return { triples: triples.slice(offset, offset + Number(variables.limit)) }
   }
 
 const ERC1271_MAGIC = '0x1626ba7e'
