@@ -590,3 +590,46 @@ The derivation is anchored by two SDK-computed vectors (unit) and the live 13579
 PASS for `QuestVoteEnforcer` as changed: no Critical, High or Medium in the contract. L-1 to L-3
 are to be fixed in the services step (L-2 before the redeploy of step 6); the design Medium above
 is the user's to decide before step 4 fixes the DM salt.
+
+## Testnet deployment and stress test (2026-12-08, spec ADR 0035)
+
+**Deployment.** `0x003f63F50Dc1C1d1FF75345AbC68197502b534Af` on 13579, transaction
+`0x69e4710684ee3fc4527c6161d1c137a3975864bdf71cb2cff4d7720fa2436338` (block 9657783, 2,488,001
+gas), from commit `d7aba0eb`. Read back on chain: `owner()` = `0x0478…0F74`, `isAdmin` true for
+`0x0478…0F74` and `0x868f…Daf0`, `MULTI_VAULT()` = `0x2Ece…AB91`, and `votingAccountOf(0xb466…0c0C)`
+= `0x09de…f9b2`, the live voting account the app deployed.
+
+**Stress test.** The ten OWS test wallets were onboarded on the delegation manager by script: voting
+account at its derived address, `approve(VA, 1)`, a budget, a `MultiSigDeleGator` DM (test salt)
+with a throwaway browser key added by the wallet's user operation, the key's gas float, and the
+manager link signed by the wallet. Roles: Z = account 1, Saulo = account 2, owners = accounts
+3-10. Quests are the existing 13579 quests ("Delegation E2E test quest", Y and Z with an open
+window; "Implement a feedback" before its window; "Give actionable feedback" after it). Votes and
+revocations are real user operations signed and submitted by the browser keys or the wallets with
+zero fees; revert paths are `eth_call` redemptions from the redeeming DM, decoded to the exact error.
+
+| Scenario | Result on 13579 |
+| --- | --- |
+| Own vote by each of the 10 keys on a quest whose window is closed | 10/10 succeed, shares on each wallet (wallet 9 first hit `MultiVault_HasCounterStake` on an entry where it holds AGAINST, then succeeded on another entry) |
+| 8 owners to Saulo, Saulo relays each to Z, Z casts the 8 voices in one user operation | succeeds, 4,063,869 gas (transaction `0xe6f40f53…8b79`), 8/8 owners gain shares |
+| Saulo, then Z's relay, reuse a voice on the quest it was used on | `DelegationAlreadyUsed` on the owner-to-Saulo hash |
+| The same voice on another quest; a second delegation of the same owner on the same quest | both succeed (the manager link sets no flag) |
+| Delegated vote before and after the window | `OutsideDelegationWindow` |
+| Above the delegation's cap; above the manager link's cap | `CapExceeded` with each cap |
+| A quest-scoped delegation on another quest | `QuestNotInDomain` |
+| Browser key signs a manager link as the VA; as its DM; another VA names the wallet | `InvalidERC1271Signature`; `ManagerLinkNotFromVotingAccount` (twice) |
+| A DM delegates with no manager link under it | reverts (the DM holds nothing) |
+| Another DM redeems the manager link | `InvalidDelegate` |
+| Own vote to another receiver, a transfer out, a term outside the quest | `InvalidReceiver`, `InvalidTarget`, `NotAQuestEntry` |
+| The delegate disables the delegator's delegation | `InvalidDelegator` |
+| Browser key revokes one delegation | Saulo and Z's relay get `CannotUseADisabledDelegation`; the owner's own vote still passes |
+| A carrier revokes its relay | Z blocked, Saulo keeps the parent |
+| Wallet revokes its manager link through the VA | own vote, Saulo and Z all get `CannotUseADisabledDelegation` |
+| Wallet removes the key, then adds it back | the key's delegation fails `InvalidERC1271Signature`, then passes again |
+| Browser key removes the wallet from its DM (finding above), then restores it | succeeds both ways: confirms the Medium on the real network |
+
+47/47 checks pass once the counter-stake case is read as the vault's rule.
+
+- **Info (app): counter stake.** The vault refuses a FOR deposit from a wallet that holds AGAINST
+  on the same triple, and the reverse (`MultiVault_HasCounterStake`); the own-vote and delegated
+  planners must skip or explain such entries.
