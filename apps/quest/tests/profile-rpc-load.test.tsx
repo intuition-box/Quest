@@ -1,12 +1,15 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import {
   createPublicClient,
+  decodeAbiParameters,
   decodeFunctionData,
   encodeFunctionResult,
   http,
   multicall3Abi,
   parseAbi,
   parseEther,
+  recoverAddress,
+  universalSignatureValidatorByteCode,
   type Address,
   type Hex,
   type PublicClient,
@@ -15,11 +18,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
 import { createDelegationClient } from '@lib/delegation/rpc-client'
+import { useAccountSetup } from '@lib/hooks/useAccountSetup'
 import { useCarriedVoices } from '@lib/hooks/useCarriedVoices'
 import { useDelegationBudget } from '@lib/hooks/useDelegationBudget'
 import { DELEGATION_KEY } from '@lib/hooks/useDelegationEnv'
+import { useManagerSecurity } from '@lib/hooks/useManagerSecurity'
 import { useMyDelegations } from '@lib/hooks/useMyDelegations'
-import { useVotingAccount } from '@lib/hooks/useVotingAccount'
 import { intuitionTestnet, INTUITION } from '@lib/intuition/network'
 
 import { CHAIN, DELEGATE, fakeClient, net, OTHER, OWNER, publishDelegation, newQueryClient, publishRelay, resetNet, wrapperFor } from './delegation-harness'
@@ -37,6 +41,7 @@ vi.mock('@lib/intuition/multivault', async () => (await import('./delegation-har
 vi.mock('@lib/intuition/graphql', async () => (await import('./delegation-harness')).graphqlMock)
 vi.mock('@lib/intuition/indexer', async () => (await import('./delegation-harness')).indexerMock)
 vi.mock('@lib/utils/ipfs-utils', async () => (await import('./delegation-harness')).ipfsMock)
+vi.mock('@lib/delegation/manager-key-store', async (actual) => (await import('./delegation-harness')).keyStoreMock(actual))
 vi.mock('@lib/delegation/rpc-client', async (original) => ({
   ...(await original<typeof import('@lib/delegation/rpc-client')>()),
   delegationClient: () => rpc.client,
@@ -52,6 +57,8 @@ const readAbi = parseAbi([
   'function isValidSignature(bytes32 hash, bytes signature) view returns (bytes4)',
   'function disabledDelegations(bytes32 hash) view returns (bool)',
   'function isTermCreated(bytes32 id) view returns (bool)',
+  'function isSigner(address signer) view returns (bool)',
+  'function getSigners() view returns (address[])',
 ])
 
 type RpcCall = { id: number; method: string; params: unknown[] }
@@ -75,6 +82,19 @@ async function call(to: Address, data: Hex): Promise<Hex> {
   return encodeFunctionResult({ abi: readAbi, functionName, result } as never) // the same function's result
 }
 
+/**
+ * A deployless `eth_call` of viem's universal signature validator, as
+ * `verifyTypedData` sends for the manager link's wallet signature: the
+ * constructor arguments follow the bytecode. Valid for an EOA's ECDSA signature.
+ */
+async function validate(data: Hex): Promise<Hex> {
+  if (!data.startsWith(universalSignatureValidatorByteCode)) throw new Error('a deployless call this test does not answer')
+  const args = `0x${data.slice(universalSignatureValidatorByteCode.length)}` as Hex // the validator's ABI-encoded constructor arguments
+  const [signer, hash, signature] = decodeAbiParameters([{ type: 'address' }, { type: 'bytes32' }, { type: 'bytes' }], args)
+  const valid = (await recoverAddress({ hash, signature })).toLowerCase() === signer.toLowerCase()
+  return valid ? '0x01' : '0x00'
+}
+
 const toHex = (n: bigint) => `0x${n.toString(16)}`
 
 async function answer({ id, method, params }: RpcCall) {
@@ -89,8 +109,8 @@ async function answer({ id, method, params }: RpcCall) {
     case 'eth_getLogs':
       return ok([])
     case 'eth_call': {
-      const { to, data } = params[0] as { to: Address; data: Hex } // eth_call's request object
-      return ok(await call(to, data))
+      const { to, data } = params[0] as { to?: Address; data: Hex } // eth_call's request object
+      return ok(to ? await call(to, data) : await validate(data))
     }
     default:
       return { jsonrpc: '2.0', id, error: { code: -32601, message: `no ${method}` } }
@@ -127,7 +147,8 @@ function loadProfile() {
   const queryClient = newQueryClient()
   const page = renderHook(
     () => ({
-      account: useVotingAccount(),
+      account: useAccountSetup(),
+      security: useManagerSecurity(),
       given: useMyDelegations(),
       carried: useCarriedVoices(),
       budget: useDelegationBudget(),
@@ -142,6 +163,7 @@ const settled = async ({ page }: ReturnType<typeof loadProfile>) => {
     expect(page.result.current.given.data?.kind).toBe('found')
     expect(page.result.current.carried.data?.kind).toBe('found')
     expect(page.result.current.account.status.kind).toBe('read')
+    expect(page.result.current.security.data).toBeDefined()
   })
 }
 
@@ -161,10 +183,10 @@ describe('one profile load: fewer RPC requests (testnet RPC limits)', () => {
     expect({ before: unbatchedPosts, after: { posts: rpc.posts, calls: rpc.calls } }).toMatchInlineSnapshot(`
       {
         "after": {
-          "calls": 18,
-          "posts": 12,
+          "calls": 38,
+          "posts": 17,
         },
-        "before": 34,
+        "before": 92,
       }
     `)
     expect(rpc.posts * 2).toBeLessThan(unbatchedPosts)
@@ -180,8 +202,8 @@ describe('one profile load: fewer RPC requests (testnet RPC limits)', () => {
     for (const q of queries) {
       expect(q.options).toMatchObject({ retry: 1, staleTime: 30_000, refetchOnWindowFocus: false })
     }
-    // the header badge and the page share the voting account and the delegations queries
-    expect(keys.filter((k) => k.includes('"voting-account"'))).toHaveLength(1)
+    // the header badge and the page share the setup and the delegations queries
+    expect(keys.filter((k) => k.includes('"account-setup"'))).toHaveLength(1)
     expect(keys.filter((k) => k.includes('"given"'))).toHaveLength(1)
   })
 })

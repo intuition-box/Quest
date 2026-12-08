@@ -3,10 +3,9 @@ import { parseEther } from 'viem'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
-import { deriveVotingAccount } from '@lib/delegation/voting-account'
 import { INTUITION } from '@lib/intuition/network'
 
-import { CHAIN, DELEGATE, net, OTHER, OWNER, publishDelegation, resetNet, wrapper } from '../../../tests/delegation-harness'
+import { CHAIN, DELEGATE, net, onboard, OTHER, OWNER, publishDelegation, resetNet, wrapper } from '../../../tests/delegation-harness'
 import { useDelegationBudget } from './useDelegationBudget'
 
 vi.mock('wagmi', async () => (await import('../../../tests/delegation-harness')).wagmiMock)
@@ -14,6 +13,7 @@ vi.mock('@lib/delegation/rpc-client', async () => (await import('../../../tests/
 vi.mock('wagmi/actions', async () => (await import('../../../tests/delegation-harness')).wagmiActionsMock)
 vi.mock('@lib/intuition/multivault', async () => (await import('../../../tests/delegation-harness')).multivaultMock)
 vi.mock('@lib/intuition/graphql', async () => (await import('../../../tests/delegation-harness')).graphqlMock)
+vi.mock('@lib/delegation/manager-key-store', async (actual) => (await import('../../../tests/delegation-harness')).keyStoreMock(actual))
 
 const deployment = loadQuestVoteEnforcer(CHAIN, INTUITION.multivault)
 if (deployment.kind !== 'deployed') throw new Error('the testnet manifest ships with the app')
@@ -26,7 +26,8 @@ beforeEach(async () => {
 })
 
 const budgetWith = async (balance: bigint) => {
-  net.balances[(await deriveVotingAccount(CHAIN, OWNER.address)).address] = balance
+  // OWNER is onboarded by its first delegation: the budget sits on its voting account
+  net.balances[(await onboard(config, OWNER)).votingAccount] = balance
   const { result } = renderHook(() => useDelegationBudget(), { wrapper: wrapper() })
   await waitFor(() => expect(result.current).not.toBeNull())
   return result.current
