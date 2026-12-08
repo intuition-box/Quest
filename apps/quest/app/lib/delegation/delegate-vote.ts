@@ -101,6 +101,11 @@ export type DelegateVoteInput = {
   /** Unix seconds, ideally the latest block's. */
   now: bigint
   carried: readonly CarriedChain[]
+  /**
+   * Deposits that run before the carried ones in the same call, the
+   * carrier's own lines (ADR 0059): the carried floors are read after them.
+   */
+  landedBefore?: readonly DepositLine[]
 }
 
 export type DelegateVote = {
@@ -282,6 +287,7 @@ export async function planDelegateVote(client: Reads, input: DelegateVoteInput):
       landed.set(key, { assets: prior.assets + assets, deposits: prior.deposits + 1 })
       return prior
     }
+    for (const line of input.landedBefore ?? []) land(line.termId, line.assets)
 
     // what each voting account still holds for this vote, shared by its owner's delegations
     const left = new Map<Address, bigint>()

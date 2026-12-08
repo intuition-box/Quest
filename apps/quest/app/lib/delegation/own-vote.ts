@@ -50,7 +50,15 @@ export type BlockedEntry =
   | { termId: Hex; reason: 'below-minimum'; minDeposit: bigint }
 
 /** What both paths share: the lines with their slippage floor, on the vault's default curve. */
-type Lines = { curveId: bigint; deposits: DepositLine[]; total: bigint }
+export type Lines = { curveId: bigint; deposits: DepositLine[]; total: bigint }
+
+/** The lines of an own vote ready to cast, or the lines the vault would refuse (ADR 0052). */
+export type OwnLines = (Lines & { kind: 'lines' }) | { kind: 'blocked'; blocked: BlockedEntry[] }
+
+/** The owner's DM, its manager link and the browser key that signs for it, or why the wallet votes instead. */
+export type ManagerAccess =
+  | { kind: 'manager'; manager: DelegationManager; link: SignedDelegation; key: LocalAccount }
+  | { kind: 'wallet'; reason: Exclude<WalletReason, 'float-low' | 'budget-low'> }
 
 export type OwnVotePlan =
   | (Lines & {
@@ -93,35 +101,45 @@ export type OwnVoteInput = {
 export async function planOwnVote(ctx: OwnVoteContext, input: OwnVoteInput): Promise<OwnVotePlan> {
   const { config, client } = ctx
   const wallet = getAddress(input.wallet)
-  const lines = await readLines(ctx, { ...input, wallet })
+  const lines = await readOwnLines(ctx, { ...input, wallet })
   if (lines.kind === 'blocked') return lines
 
-  const active = await activeManager(ctx, wallet)
-  if (active.kind === 'ambiguous') return { ...lines, kind: 'wallet', reason: 'ambiguous-manager-link' }
-  if (active.kind === 'default') {
-    return { ...lines, kind: 'wallet', reason: (await hasDisabledLink(ctx, wallet)) ? 'link-disabled' : 'no-manager-link' }
-  }
+  const access = await resolveManagerAccess(ctx, wallet)
+  if (access.kind === 'wallet') return { ...lines, kind: 'wallet', reason: access.reason }
+  const { manager, link, key } = access
 
-  const stored = await loadManagerKey(config.chainId, wallet, ctx.storage)
-  if (!stored) return { ...lines, kind: 'wallet', reason: 'no-key' }
-  const { keyIsSigner } = await readManagerState(client, { dm: active.manager.address, wallet, key: stored.address })
-  if (!keyIsSigner) return { ...lines, kind: 'wallet', reason: 'key-not-signer' }
-
-  const budget = await client.getBalance({ address: active.link.delegator })
+  const budget = await client.getBalance({ address: link.delegator })
   if (budget < lines.total) return { ...lines, kind: 'wallet', reason: 'budget-low', need: lines.total, have: budget }
 
   const call = buildVotesCall({
     multivault: config.multivault,
     curveId: lines.curveId,
-    voices: [{ chain: [active.link], wallet, deposits: lines.deposits }],
+    voices: [{ chain: [link], wallet, deposits: lines.deposits }],
     // an own vote: the enforcer checks no window, so no schedule witness is given (ADR 0033)
     quest: { config, questId: input.questId, entryOf: input.entryOf },
   })
-  const key = keyAccount(stored)
   const float = await floatCovers(client, { key: key.address, gas: await handleOpsGas(client, config.chainId, call, key.address) })
   if (!float.ok) return { ...lines, kind: 'wallet', reason: 'float-low', need: float.need, have: float.have }
 
-  return { ...lines, kind: 'manager', call, manager: active.manager, link: active.link, key, budget }
+  return { ...lines, kind: 'manager', call, manager, link, key, budget }
+}
+
+/**
+ * The wallet's active DM, its manager link and this browser's key for it, or
+ * the first reason the DM cannot cast: the manager link (missing, disabled,
+ * ambiguous), then the key (none kept, or not a signer of the DM).
+ */
+export async function resolveManagerAccess(ctx: OwnVoteContext, wallet: Address): Promise<ManagerAccess> {
+  const active = await activeManager(ctx, wallet)
+  if (active.kind === 'ambiguous') return { kind: 'wallet', reason: 'ambiguous-manager-link' }
+  if (active.kind === 'default') {
+    return { kind: 'wallet', reason: (await hasDisabledLink(ctx, wallet)) ? 'link-disabled' : 'no-manager-link' }
+  }
+  const stored = await loadManagerKey(ctx.config.chainId, wallet, ctx.storage)
+  if (!stored) return { kind: 'wallet', reason: 'no-key' }
+  const { keyIsSigner } = await readManagerState(ctx.client, { dm: active.manager.address, wallet, key: stored.address })
+  if (!keyIsSigner) return { kind: 'wallet', reason: 'key-not-signer' }
+  return { kind: 'manager', manager: active.manager, link: active.link, key: keyAccount(stored) }
 }
 
 /**
@@ -136,11 +154,14 @@ export function castOwnVote(
   return redeemThroughManager(client, { chainId, call: plan.call, key: plan.key, submitter })
 }
 
-/** The lines with their floor, or the lines the vault would refuse. */
-async function readLines(
+/**
+ * The lines with their floor, read as the first deposits of their call, or
+ * the lines the vault would refuse.
+ */
+export async function readOwnLines(
   { config, client }: OwnVoteContext,
   { wallet, questId, entryOf, slippageBps, entries }: OwnVoteInput,
-): Promise<(Lines & { kind: 'lines' }) | { kind: 'blocked'; blocked: BlockedEntry[] }> {
+): Promise<OwnLines> {
   if (entries.length === 0) throw new Error('Nothing to vote')
   const terms = entries.map((e) => e.termId.toLowerCase())
   if (new Set(terms).size !== terms.length) throw new Error('One line per term: each preview reads the vault before the batch')
@@ -197,7 +218,7 @@ async function hasDisabledLink({ config, client, links }: OwnVoteContext, wallet
 const UNSIGNED: Hex = `0x${'00'.repeat(65)}`
 
 /** The gas of the `handleOps` transaction the key will send for `call`, as `runUserOp` sends it. */
-async function handleOpsGas(client: Pick<PublicClient, 'readContract'>, chainId: number, call: RedeemCall, key: Address): Promise<bigint> {
+export async function handleOpsGas(client: Pick<PublicClient, 'readContract'>, chainId: number, call: RedeemCall, key: Address): Promise<bigint> {
   const op = await buildUserOp(client, { chainId, sender: call.redeemer, callData: call.data, callGasLimit: call.callGasLimit })
   return buildHandleOpsCall({ ...op, signature: UNSIGNED }, key).gas
 }

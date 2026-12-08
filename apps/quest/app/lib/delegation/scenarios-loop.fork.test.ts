@@ -54,6 +54,7 @@ import {
   type SetupContext,
   type SetupOptions,
 } from './account-setup'
+import { castCarrierVote, planCarrierVote } from './carrier-vote'
 import { findCycle } from './cycles'
 import { planDelegateVote, type CarriedChain } from './delegate-vote'
 import { readRedemptions, signalCast } from './delegated-votes'
@@ -72,7 +73,7 @@ import { redeemThroughManager } from './redemption'
 import { isDisabled, revokeDelegation } from './revocation'
 import type { SignedDelegation } from './signing'
 import { keySubmitter, type Submitter } from './user-operation'
-import { buildVotesCall, type RedeemCall, type VoiceVote } from './vote'
+import { buildVotesCall, type RedeemCall } from './vote'
 import type { WalletCall } from './voting-account'
 
 const RPC = process.env.FORK_RPC_URL
@@ -639,56 +640,55 @@ describe.skipIf(!RPC)('delegation manager scenarios A and B on a 13579 fork', { 
     const owners = [await setUp('B3 Max'), await setUp('B3 Ana'), await setUp('B3 Bob')]
     const carried = await Promise.all(owners.map(async (o) => ({ chain: [await delegate(o, carrier), o.link], owner: o.address })))
     const quest = QUESTS.Z
-    const planned = await plan(carrier, quest, carried)
-    expect(planned.notCast).toEqual([])
-    expect(planned.casts).toHaveLength(3)
+    const terms = [quest.entryA, quest.entryB]
 
-    // Saulo's own lines, on another entry so no deposit moves the price the other floors were read at
-    const own = await planOwnVote(
+    // one plan (ADR 0059): Saulo's own lines first, then each voice on the same terms,
+    // each floored after the deposits before it in the call
+    const planned = await planCarrierVote(
       { config, client, links, storage: keys },
       {
         wallet: carrier.address,
         questId: quest.id,
-        entryOf: await entryOf([quest.entryB]),
+        entryOf: await entryOf(terms),
         slippageBps: SLIPPAGE_BPS,
-        entries: [{ termId: quest.entryB, side: 'for', amount: VOTE }],
+        ownEntries: terms.map((termId) => ({ termId, side: 'for' as const, amount: VOTE })),
+        window: windowOf(quest),
+        now: await now(),
+        carried,
       },
     )
-    if (own.kind !== 'manager') throw new Error(`Own vote falls back: ${own.kind}`)
-    // no service plans the own vote and the carried ones together: the suite joins the two plans
-    // in one `buildVotesCall`, the builder both planners use
-    const voices: VoiceVote[] = [
-      ...planned.casts.map((c) => ({ chain: c.chain, wallet: c.owner, deposits: c.deposits })),
-      { chain: [carrier.link], wallet: carrier.address, deposits: own.deposits },
-    ]
-    const window = windowOf(quest)
-    const call = buildVotesCall({
-      multivault: config.multivault,
-      curveId,
-      voices,
-      quest: {
-        config,
-        questId: quest.id,
-        entryOf: await entryOf([quest.entryA, quest.entryB]),
-        startsOn: window.startsOn,
-        endsOn: window.endsOn,
-      },
-    })
-    const before = await Promise.all(owners.map((o) => Promise.all([shares(o.address, quest.entryA), balance(o.votingAccount)])))
-    const [ownBefore, ownBudget] = await Promise.all([shares(carrier.address, quest.entryB), balance(carrier.votingAccount)])
-    const hash = await redeemOk(carrier, call, 'B3 Saulo: three carried voices and his own (4 chains)')
+    if (planned.kind !== 'manager' || !planned.call) throw new Error(`Carrier vote not planned: ${planned.kind}`)
+    expect(planned.own.kind).toBe('in-call')
+    expect(planned.carried.notCast).toEqual([])
+    expect(planned.carried.casts).toHaveLength(3)
+    expect(planned.call.callGasLimit).toBe(REDEEM_BASE_GAS + 4n * GAS_PER_CHAIN)
+
+    const before = await Promise.all(
+      owners.map((o) => Promise.all([shares(o.address, quest.entryA), shares(o.address, quest.entryB), balance(o.votingAccount)])),
+    )
+    const [ownA, ownB, ownBudget] = await Promise.all([
+      shares(carrier.address, quest.entryA),
+      shares(carrier.address, quest.entryB),
+      balance(carrier.votingAccount),
+    ])
+    const result = await castCarrierVote(client, { chainId: CHAIN, plan: { ...planned, call: planned.call }, submitter: keyOf(carrier.key) })
+    expect(result, 'B3 Saulo').toMatchObject({ ok: true })
+    if (!result.ok || !result.hash) throw new Error('B3 Saulo: not sent')
+    const hash = result.hash
+    await recordGas('B3 Saulo: his own vote and three carried voices on the same terms (4 chains)', hash)
 
     for (const [i, o] of owners.entries()) {
       expect(await shares(o.address, quest.entryA)).toBeGreaterThan(before[i][0])
-      expect(await balance(o.votingAccount)).toBe(before[i][1] - VOTE)
+      expect(await shares(o.address, quest.entryB)).toBeGreaterThan(before[i][1])
+      expect(await balance(o.votingAccount)).toBe(before[i][2] - 2n * VOTE)
       expect(await castOf(o, hash)).toEqual({ kind: 'delegated', delegate: carrier.address })
     }
-    expect(await shares(carrier.address, quest.entryB)).toBeGreaterThan(ownBefore)
-    expect(await shares(carrier.address, quest.entryA)).toBe(0n)
-    expect(await balance(carrier.votingAccount)).toBe(ownBudget - VOTE)
+    expect(await shares(carrier.address, quest.entryA)).toBeGreaterThan(ownA)
+    expect(await shares(carrier.address, quest.entryB)).toBeGreaterThan(ownB)
+    expect(await balance(carrier.votingAccount)).toBe(ownBudget - 2n * VOTE)
     expect(await castOf(carrier, hash)).toEqual({ kind: 'own' })
     expect(await castsOn(quest, owners)).toEqual(owners.map((o) => [o.address, carrier.address, hash.toLowerCase()]))
-    expect(await castsOn(quest, [carrier], quest.entryB)).toEqual([])
+    expect(await castsOn(quest, [carrier])).toEqual([])
   })
 
   it('B4. two paths from Max to Saulo: the planner offers both, each usable once per quest', async () => {
