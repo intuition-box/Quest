@@ -5,6 +5,7 @@
 | `brainstorm/` | ideas being explored, open points not settled |
 | `plan/` | decided, ready to build, being built or done |
 | `adr/` | one decision per file: context, decision, alternatives, consequences |
+| `research/` | background reading the decisions draw on; not a decision or a plan |
 
 A brainstorm moves to `plan/` once its open points are settled. Done plans stay in `plan/`:
 they explain why the code looks the way it does.
@@ -26,6 +27,7 @@ they explain why the code looks the way it does.
 | [brainstorm/popup-free-delegation.md](brainstorm/popup-free-delegation.md) | brainstorm: delegating, relaying and revoking without popups, the options and their costs at scale |
 | [brainstorm/discord-notifications.md](brainstorm/discord-notifications.md) | brainstorm: a Discord bot tells owners when a delegate cast for them and when the last day opens |
 | [brainstorm/delegate-picker-signals.md](brainstorm/delegate-picker-signals.md) | brainstorm: voices carried and Atlas attestations (trust, Governance), read from the graph, in the delegate picker |
+| [research/liquid-democracy-state-2026.md](research/liquid-democracy-state-2026.md) | research, compiled 2026-06-27: the state of liquid democracy in 2025-2026, deployments, academic work, failures and trends |
 | [quest-ontology.png](quest-ontology.png) | schema of the ontology and of delegation domains, used by the delegation plan |
 | [adr/0001-delegations-spend-trust-with-a-cap-per-quest.md](adr/0001-delegations-spend-trust-with-a-cap-per-quest.md) | accepted, amended by 0003, 0004, 0006 and 0013 |
 | [adr/0002-quest-dates-are-timestamp-atoms.md](adr/0002-quest-dates-are-timestamp-atoms.md) | accepted |
