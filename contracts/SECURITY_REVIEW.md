@@ -667,3 +667,100 @@ zero link, the calling manager, a manager link carrying a disabled link. Fork
 relay's delegate disabling its link, the follow after the move. `forge test` with the fork RPC: 205
 passed. Coverage of `src/QuestVoteEnforcer.sol`: 134/134 lines, 192/192 statements, 44/44 branches,
 19/19 functions.
+
+## Reviewer pass of the delegate link (2026-12-08, commit `7d236242` against `c1e23e59`)
+
+**Reviewer:** contract-reviewer agent. Scope: `src/QuestVoteEnforcer.sol` (160-byte terms,
+`getTermsInfo`, the `DelegateLinkDisabled` check in `beforeHook`), `test/QuestVoteEnforcer.t.sol`
+and `test/fork/DelegationManager.fork.t.sol`, against ADR 0039 with ADRs 0032-0038 and
+`spec/plan/delegation-manager.md`. Framework read: `DelegationManager.disableDelegation` and
+`enableDelegation` (v1.3.0) are both `onlyDeleGator(_delegation.delegator)`.
+
+### Runs
+
+| Command | Result |
+| --- | --- |
+| `forge test --no-match-path 'test/fork/*'` | 134 passed, 0 failed; no compiler warning |
+| `INTUITION_TESTNET_RPC=<anvil fork of 13579 at :8571> forge test` | 205 passed, 0 failed (`DelegationManager` 27, `QuestVoteEnforcer` fork 35, `DeployQuestVoteEnforcer` 9, unit 127, invariant 7) |
+| `forge coverage --no-match-path 'test/fork/*'` | `src/QuestVoteEnforcer.sol` 100% lines (134/134), statements (192/192), branches (44/44), functions (19/19) |
+| `forge test --gas-report` (unit) | `beforeHook` min 29,885, median 88,599, max 137,853; `getTermsInfo` 804-1,417. The check adds one `STATICCALL` to the already warm caller and one cold `SLOAD` on it, about 2.6k gas per link that names a delegate link (estimate, not isolated by a test); nothing when the link is zero |
+| Slither 0.11.5 (command of the 2026-12-06 pass) | 33 results, same detectors and triage as before; nothing on the new call |
+
+### Threat model deltas
+
+- **Reentrancy:** clean. One new external call, `disabledDelegations` on `msg.sender`, declared
+  `view` in `IDelegationManager` and compiled to `STATICCALL`: the callee cannot write, so it cannot
+  reenter a state change. It runs before the only write (`_used`). A caller without code fails the
+  return decoding and reverts its own call.
+- **Access control:** clean. Only the delegator of the named link (the delegate's voting account,
+  driven by the delegate's wallet through ERC-1271 or a direct call) can disable or re-enable it.
+  The delegate's DM cannot make its VA call the DelegationManager: every redemption of the manager
+  link runs `_decodeVote`, which allows only the MultiVault as target. A third party cannot disable a
+  hash it is not the delegator of (preimage resistance). A delegator naming someone else's link only
+  hands that party a stop switch over the delegator's own voice; a carrier naming one on a relay only
+  over that relay and what hangs below it, which the carrier can already disable.
+- **Non-canonical callers:** clean. `beforeHook` is public; another caller gets its own answer from
+  its own `disabledDelegations`, as with the `_used` namespace, and gates nothing the canonical
+  DelegationManager redeems (`test_DelegateLink_IsReadFromTheCallingManager`). A fake manager cannot
+  execute on a voting account or DM: HybridDeleGator accepts `executeFromExecutor` only from its
+  immutable DelegationManager.
+- **Integer arithmetic:** clean. No new arithmetic.
+- **Input validation:** clean. Terms are exactly 96, 128 or 160 bytes (159 and 192 pinned). The
+  128-byte branch now decodes field by field, keeping the address-cleanliness checks of
+  `abi.decode` and the `ZeroAddress` on a zero manager. The 160-byte branch decodes the static
+  `Terms` struct, whose encoding equals the five-field tuple; a zero manager there means a
+  delegation or relay, a non-zero one a manager link with the same `votingAccountOf` check as 128
+  bytes (see L-2).
+- **Own-vote and manager-link paths:** clean. A 160-byte manager link behaves as a 128-byte one once
+  the link check passes: same `ManagerLinkNotFromVotingAccount`, same own-vote branch, no flag. A
+  manager link's own delegate is the owner's DM, which has no other manager link to name, so the app
+  has no reason to set one; if the wallet does, it can only stop its own DM's votes, and the owner
+  still votes from the wallet.
+- **Front-running / MEV:** clean. A delegate can disable its link just before a voice is used; that
+  is the intended stop and equals refusing to vote. Nothing else depends on order.
+- **Signature replay:** clean. `delegateLink` is inside the signed terms, so the delegation hash
+  covers it; a new hash means a new signature (the follow, ADR 0038).
+- **Oracles:** clean. The DelegationManager's `disabledDelegations` is the only new state read, and
+  it is the same state the manager already enforces on every chain.
+- **DoS:** clean. No loop; one call per link that names a link. A delegate stopping every voice
+  that names its link, relays below included, is the design (ADR 0039), and the follow re-signs.
+- **Upgradeability:** clean. Not upgradeable; the DelegationManager is not a proxy.
+- **Events:** clean. The check writes nothing; the manager's `DisabledDelegation` and
+  `EnabledDelegation` events are what an indexer reads to know a link's state.
+
+### Findings of this pass
+
+- **L-1 (Low) `src/QuestVoteEnforcer.sol:318-323`: stale `beforeHook` NatSpec.** The `@dev` lists the
+  checks "in spec ADR 0005 order" without the delegate-link check, and still says "External calls are
+  view calls to the immutable MultiVault"; there is now also a view call on `msg.sender`. Add the
+  check (after the mode and the terms, before check 1) and the caller read to the `@dev`.
+- **L-2 (Low) 160-byte manager links are allowed but only half pinned.** ADR 0039 says 96- and
+  128-byte terms keep their meaning; it does not say a manager link may use 160 bytes, while the
+  `Terms` NatSpec says "for either". The only unit test of a 160-byte manager link has a disabled
+  link and stops at `DelegateLinkDisabled`, so nothing pins that a 160-byte link with
+  `manager != 0` from a non-VA delegator reverts `ManagerLinkNotFromVotingAccount`, nor that its own
+  vote passes unflagged with a live or zero link (coverage is 100% because the branches are shared
+  with 128 bytes). Either add those two tests, or refuse `manager != 0` at 160 bytes; record which in
+  the next ADR.
+- **I-1 the check fails open on a wrong hash.** The enforcer cannot see that `delegateLink` is the
+  delegate's manager link: any hash never disabled, or a typo, silently removes the protection. The
+  services step should compute the hash from the delegate's full manager link and check, in a
+  vitest, `delegator == votingAccountOf(delegate wallet)`, `delegate == ` the DM this delegation
+  names, the caveat's `manager` equal to that DM, and `disabledDelegations(hash) == false` at
+  signing time.
+- **I-2 a disabled link can be re-enabled.** `enableDelegation` lets the delegate's wallet revive
+  its old link, and with it every voice naming it, also at a DM it left after a takeover. Only the
+  delegate's wallet can do it; the app's move flow must never call it on a link of a DM it left.
+- **I-3 wording.** ADR 0039 says the check "runs before any other check"; in code it follows the
+  mode check and the terms decoding, which are input validation. Harmless.
+- **I-4 test reasons.** `testFuzz_RevertWhen_DelegateLinkIsDisabled_AnyRedeemer` holds for any time
+  because the check precedes the window, which is what it pins. In
+  `test_Fork_RevertWhen_TheDelegateDisablesItsManagerLink_VoicesStopAtOnce`, the final
+  `assertFalse(_redeemOp(...))` does not pin the reason, but the two pinned `DelegateLinkDisabled`
+  reverts before it do.
+
+### Verdict
+
+PASS for `QuestVoteEnforcer` as changed in `7d236242`: no Critical, High or Medium. L-1 and L-2
+should be fixed before the 13579 redeploy ADR 0039 calls for; I-1 and I-2 belong to the services
+step.
