@@ -2,15 +2,18 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import { ExecutionMode } from '@metamask/smart-accounts-kit'
 import { getDelegationHashOffchain } from '@metamask/smart-accounts-kit/utils'
 import {
   createWalletClient,
   custom,
+  decodeAbiParameters,
   decodeFunctionData,
   encodeAbiParameters,
   encodeEventTopics,
   hashTypedData,
   isAddressEqual,
+  parseAbi,
   parseEther,
   recoverAddress,
   verifyTypedData,
@@ -25,7 +28,13 @@ import { privateKeyToAccount } from 'viem/accounts'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ManagerLinkReader } from './active-manager'
-import { addSignerCallData, deriveDelegationManager, multiSigDeleGatorAbi, replaceSignerCallData } from './delegation-manager'
+import {
+  addSignerCallData,
+  deriveDelegationManager,
+  multiSigDeleGatorAbi,
+  removeSignerCallData,
+  replaceSignerCallData,
+} from './delegation-manager'
 import { buildDelegation, buildRelay, expiryOf } from './delegations'
 import { FRAMEWORK } from './framework'
 import { createManagerKey, signDelegationWithKey, type ManagerKey } from './manager-key'
@@ -34,7 +43,8 @@ import { buildManagerLink, delegateLinkOf, signManagerLink } from './manager-lin
 import {
   buildKeyReplacementUserOp,
   detectRecovery,
-  KEY_REPLACEMENT_GAS,
+  keyReplacementGas,
+  listManagerKeys,
   planKeyReplacement,
   planResign,
   prepareNewKey,
@@ -64,7 +74,9 @@ const OWNER = OWNER_KEY.address
 const DELEGATE = privateKeyToAccount('0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a').address
 const OLD_KEY = createManagerKey()
 const NEW_KEY = createManagerKey()
+const OTHER_KEY = createManagerKey()
 const ERC1271_MAGIC = '0x1626ba7e'
+const executeAbi = parseAbi(['function execute(bytes32 _mode, bytes _executionCalldata) payable'])
 
 const walletClient = createWalletClient({
   account: OWNER_KEY,
@@ -92,6 +104,8 @@ type ChainState = {
   balances?: [Address, bigint][]
   /** Unix seconds of the latest block. */
   now?: bigint
+  /** The DM's signer events, as `getLogs` decodes them; a rejection when the RPC refuses the range. */
+  signerLogs?: { eventName: 'AddedSigner' | 'ReplacedSigner'; args: Record<string, Address>; blockNumber: bigint }[] | 'refused'
 }
 
 const has = (list: Address[] | undefined, addr: Address) => (list ?? []).some((a) => isAddressEqual(a, addr))
@@ -106,6 +120,7 @@ function clientOf(chain: ChainState) {
     if (functionName === 'isSigner') return has(chain.signers, args?.[0] as Address)
     if (functionName === 'disabledDelegations') return (chain.disabled ?? []).includes(args?.[0] as Hex)
     if (functionName === 'getNonce') return 3n
+    if (functionName === 'getSigners') return chain.signers ?? []
     if (functionName === 'isValidSignature') {
       // a signature as the hook hands it in, hex bytes
       const signer = await recoverAddress({ hash: args?.[0] as Hex, signature: args?.[1] as Hex })
@@ -119,12 +134,13 @@ function clientOf(chain: ChainState) {
       async ({ address }: { address: Address }) => chain.balances?.find(([a]) => isAddressEqual(a, address))?.[1] ?? 0n,
     ),
     estimateFeesPerGas: vi.fn(async () => ({ maxFeePerGas: 1_000_000_000n, maxPriorityFeePerGas: 0n })),
+    getLogs: vi.fn(async () => (chain.signerLogs === 'refused' ? Promise.reject(new Error('range too wide')) : (chain.signerLogs ?? []))),
     getBlock: vi.fn(async () => ({ timestamp: chain.now ?? 1_800_000_000n })),
     readContract,
     verifyTypedData: vi.fn(verifyTypedData),
   }
   // the recovery reads only these: code, balances, fees, the latest block, contract views and the link's signature
-  return { client: client as unknown as PublicClient, readContract }
+  return { client: client as unknown as PublicClient, readContract, getLogs: client.getLogs }
 }
 
 const readerOf = (links: SignedDelegation[]): ManagerLinkReader => ({ managerLinksOf: vi.fn(async () => links) })
@@ -138,13 +154,13 @@ async function signedLink(salt: Hex = '0x01'): Promise<SignedDelegation> {
 
 async function detect(
   chain: ChainState,
-  { key, pending, links, lostKey }: { key?: ManagerKey; pending?: ManagerKey; links?: SignedDelegation[]; lostKey?: Address } = {},
+  { key, pending, links }: { key?: ManagerKey; pending?: ManagerKey; links?: SignedDelegation[] } = {},
 ) {
   const keys = memoryStorage()
   if (key) await saveManagerKey(CHAIN, OWNER, key, keys)
   if (pending) await savePendingManagerKey(CHAIN, OWNER, pending, keys)
   const { client } = clientOf(chain)
-  return detectRecovery({ config: CONFIG, client, keys, links: readerOf(links ?? [await signedLink()]) }, OWNER, { lostKey })
+  return detectRecovery({ config: CONFIG, client, keys, links: readerOf(links ?? [await signedLink()]) }, OWNER)
 }
 
 describe('detectRecovery', () => {
@@ -159,31 +175,15 @@ describe('detectRecovery', () => {
 
   it('finds no key in this browser while the wallet still signs', async () => {
     const dm = await dmOf()
-    expect(await detect({ code: [dm.address], signers: [OWNER, OLD_KEY.address] })).toEqual({
-      kind: 'no-key',
-      manager: dm,
-      lostKey: null,
-    })
-  })
-
-  it('reads whether a lost key the user named is still a signer', async () => {
-    const dm = await dmOf()
-    expect(await detect({ code: [dm.address], signers: [OWNER, OLD_KEY.address] }, { lostKey: OLD_KEY.address })).toMatchObject({
-      kind: 'no-key',
-      lostKey: { address: OLD_KEY.address, isSigner: true },
-    })
-    expect(await detect({ code: [dm.address], signers: [OWNER] }, { lostKey: OLD_KEY.address })).toMatchObject({
-      kind: 'no-key',
-      lostKey: { address: OLD_KEY.address, isSigner: false },
-    })
+    expect(await detect({ code: [dm.address], signers: [OWNER, OLD_KEY.address] })).toEqual({ kind: 'no-key', manager: dm })
   })
 
   it('finds a stored key the DM does not count a signer', async () => {
     const dm = await dmOf()
-    expect(await detect({ code: [dm.address], signers: [OWNER] }, { key: OLD_KEY, lostKey: NEW_KEY.address })).toEqual({
+    expect(await detect({ code: [dm.address], signers: [OWNER] }, { key: OLD_KEY })).toEqual({
       kind: 'key-not-signer',
       manager: dm,
-      lostKey: { address: OLD_KEY.address, isSigner: false },
+      storedKey: OLD_KEY.address,
     })
   })
 
@@ -227,35 +227,104 @@ describe('detectRecovery', () => {
   })
 })
 
-async function noKeyState(lostKey: RecoverableState['lostKey']): Promise<RecoverableState> {
-  return { kind: 'no-key', manager: await dmOf(), lostKey }
+async function noKeyState(): Promise<RecoverableState> {
+  return { kind: 'no-key', manager: await dmOf() }
 }
 
-describe('planKeyReplacement', () => {
-  it('replaces the old key when it is known and still a signer', async () => {
-    const plan = planKeyReplacement(await noKeyState({ address: OLD_KEY.address, isSigner: true }), NEW_KEY.address)
-    expect(plan).toEqual({ kind: 'replace-signer', callData: replaceSignerCallData(OLD_KEY.address, NEW_KEY.address) })
+/** The calls of a batch `execute(mode, executions)`: target, value, callData each. */
+function batchOf(callData: Hex) {
+  const { functionName, args } = decodeFunctionData({ abi: executeAbi, data: callData })
+  expect(functionName).toBe('execute')
+  expect(args[0]).toBe(ExecutionMode.BatchDefault)
+  const [executions] = decodeAbiParameters(
+    [{ type: 'tuple[]', components: [{ name: 'target', type: 'address' }, { name: 'value', type: 'uint256' }, { name: 'callData', type: 'bytes' }] }],
+    args[1],
+  )
+  return executions
+}
+
+describe('listManagerKeys', () => {
+  it('lists the DM’s signers less the wallet, this browser’s key marked', async () => {
+    const dm = await dmOf()
+    const { client, getLogs } = clientOf({ signers: [OWNER, OLD_KEY.address, OTHER_KEY.address] })
+    expect(await listManagerKeys(client, dm, { thisDeviceKey: OTHER_KEY.address })).toEqual([
+      { address: OLD_KEY.address, thisDevice: false, addedAt: null },
+      { address: OTHER_KEY.address, thisDevice: true, addedAt: null },
+    ])
+    // without a first block, no log range is scanned
+    expect(getLogs).not.toHaveBeenCalled()
   })
 
-  it('adds the new key when the old one is unknown or no longer a signer', async () => {
-    const added = { kind: 'add-signer', callData: addSignerCallData(NEW_KEY.address) }
-    expect(planKeyReplacement(await noKeyState(null), NEW_KEY.address)).toEqual(added)
-    expect(planKeyReplacement(await noKeyState({ address: OLD_KEY.address, isSigner: false }), NEW_KEY.address)).toEqual(added)
-    const notSigner: RecoverableState = { kind: 'key-not-signer', manager: await dmOf(), lostKey: { address: OLD_KEY.address, isSigner: false } }
+  it('dates each key by the latest event that made it a signer', async () => {
+    const dm = await dmOf()
+    const { client } = clientOf({
+      signers: [OWNER, OLD_KEY.address, OTHER_KEY.address],
+      signerLogs: [
+        { eventName: 'AddedSigner', args: { signer: OWNER }, blockNumber: 10n },
+        { eventName: 'AddedSigner', args: { signer: OLD_KEY.address }, blockNumber: 12n },
+        { eventName: 'ReplacedSigner', args: { oldSigner: NEW_KEY.address, newSigner: OTHER_KEY.address }, blockNumber: 20n },
+      ],
+    })
+    expect(await listManagerKeys(client, dm, { fromBlock: 1n })).toEqual([
+      { address: OLD_KEY.address, thisDevice: false, addedAt: 12n },
+      { address: OTHER_KEY.address, thisDevice: false, addedAt: 20n },
+    ])
+  })
+
+  it('lists the keys undated when the RPC refuses the log range', async () => {
+    const dm = await dmOf()
+    const { client } = clientOf({ signers: [OWNER, OLD_KEY.address], signerLogs: 'refused' })
+    expect(await listManagerKeys(client, dm, { fromBlock: 1n })).toEqual([{ address: OLD_KEY.address, thisDevice: false, addedAt: null }])
+  })
+})
+
+describe('planKeyReplacement', () => {
+  it('adds the new key alone when no key is picked', async () => {
+    const added = { kind: 'add-signer', callData: addSignerCallData(NEW_KEY.address), removed: [] }
+    expect(planKeyReplacement(await noKeyState(), NEW_KEY.address)).toEqual(added)
+    expect(planKeyReplacement(await noKeyState(), NEW_KEY.address, [])).toEqual(added)
+    const notSigner: RecoverableState = { kind: 'key-not-signer', manager: await dmOf(), storedKey: OLD_KEY.address }
     expect(planKeyReplacement(notSigner, NEW_KEY.address)).toEqual(added)
   })
 
-  it('refuses the lost key as the new one', async () => {
-    const state = await noKeyState({ address: OLD_KEY.address, isSigner: true })
-    expect(() => planKeyReplacement(state, OLD_KEY.address)).toThrow(/lost/)
+  it('replaces the one picked key in a batch of one call to the DM itself', async () => {
+    const dm = await dmOf()
+    const plan = planKeyReplacement(await noKeyState(), NEW_KEY.address, [OLD_KEY.address])
+    expect(plan.kind).toBe('replace-and-remove')
+    expect(plan.removed).toEqual([OLD_KEY.address])
+    expect(batchOf(plan.callData)).toEqual([
+      { target: dm.address, value: 0n, callData: replaceSignerCallData(OLD_KEY.address, NEW_KEY.address) },
+    ])
   })
 
-  it('is the DM’s own user operation, with no initCode', async () => {
+  it('replaces the first picked key and removes the others, in one batch', async () => {
+    const dm = await dmOf()
+    const third = createManagerKey().address
+    const plan = planKeyReplacement(await noKeyState(), NEW_KEY.address, [OLD_KEY.address, OTHER_KEY.address, third])
+    expect(batchOf(plan.callData)).toEqual([
+      { target: dm.address, value: 0n, callData: replaceSignerCallData(OLD_KEY.address, NEW_KEY.address) },
+      { target: dm.address, value: 0n, callData: removeSignerCallData(OTHER_KEY.address) },
+      { target: dm.address, value: 0n, callData: removeSignerCallData(third) },
+    ])
+    expect(plan.removed).toEqual([OLD_KEY.address, OTHER_KEY.address, third])
+  })
+
+  it('refuses to remove the wallet, the new key, or a key picked twice', async () => {
+    const state = await noKeyState()
+    expect(() => planKeyReplacement(state, NEW_KEY.address, [OLD_KEY.address, OWNER])).toThrow(/wallet/)
+    expect(() => planKeyReplacement(state, NEW_KEY.address, [OWNER.toLowerCase() as Address])).toThrow(/wallet/) // a lowercased address is still an Address
+    expect(() => planKeyReplacement(state, NEW_KEY.address, [NEW_KEY.address])).toThrow(/new key/)
+    expect(() => planKeyReplacement(state, NEW_KEY.address, [OLD_KEY.address, OLD_KEY.address])).toThrow(/twice/)
+  })
+
+  it('is the DM’s own user operation, with no initCode, its call gas growing with each removal', async () => {
     const dm = await dmOf()
     const { client } = clientOf({})
-    const replacement = planKeyReplacement(await noKeyState(null), NEW_KEY.address)
-    const op = await buildKeyReplacementUserOp(client, { chainId: CHAIN, manager: dm, replacement })
-    expect(op).toMatchObject({ sender: dm.address, nonce: 3n, initCode: '0x', callData: replacement.callData })
+    const one = planKeyReplacement(await noKeyState(), NEW_KEY.address)
+    const op = await buildKeyReplacementUserOp(client, { chainId: CHAIN, manager: dm, replacement: one })
+    expect(op).toMatchObject({ sender: dm.address, nonce: 3n, initCode: '0x', callData: one.callData })
+    const three = planKeyReplacement(await noKeyState(), NEW_KEY.address, [OLD_KEY.address, OTHER_KEY.address])
+    expect(keyReplacementGas(three)).toBeGreaterThan(keyReplacementGas(one))
   })
 })
 
@@ -297,7 +366,14 @@ function submitterOf(address: Address, success: boolean) {
 }
 
 async function recover(
-  { success = true, submitterAddress = OWNER, float = 0n, keys = memoryStorage(), pending = true } = {},
+  {
+    success = true,
+    submitterAddress = OWNER,
+    float = 0n,
+    keys = memoryStorage(),
+    pending = true,
+    remove = [OLD_KEY.address] as Address[],
+  } = {},
   state?: RecoverableState,
 ) {
   const dm = await dmOf()
@@ -308,15 +384,16 @@ async function recover(
     ctx: { config: CONFIG, keys },
     client,
     wallet: walletClient,
-    state: state ?? (await noKeyState({ address: OLD_KEY.address, isSigner: true })),
+    state: state ?? (await noKeyState()),
     newKey: NEW_KEY,
+    remove,
     submitter,
   })
   return { result, sent, keys, dm }
 }
 
 describe('recoverKey', () => {
-  it('sends the wallet-signed replaceSigner operation to the EntryPoint and keeps the new key', async () => {
+  it('sends the wallet-signed operation replacing the picked key to the EntryPoint and keeps the new key', async () => {
     const { result, sent, keys, dm } = await recover()
     expect(result).toEqual({ ok: true, hash: '0xfeed' })
     expect(sent).toHaveLength(1)
@@ -327,7 +404,7 @@ describe('recoverKey', () => {
     ] // handleOps(ops, beneficiary)
     expect(beneficiary).toBe(OWNER)
     expect(op.sender).toBe(dm.address)
-    expect(op.callData).toBe(replaceSignerCallData(OLD_KEY.address, NEW_KEY.address))
+    expect(op.callData).toBe(planKeyReplacement(await noKeyState(), NEW_KEY.address, [OLD_KEY.address]).callData)
     // the wallet signs on the MultiSigDeleGator domain of the DM
     const expected = await signUserOpWithWallet(walletClient, { ...op, signature: '0x' }, { chainId: CHAIN, accountName: 'MultiSigDeleGator' })
     expect(op.signature).toBe(expected.signature)
@@ -361,7 +438,7 @@ describe('recoverKey', () => {
   })
 
   it('lets the new key submit once its float covers the gas', async () => {
-    const { result, sent } = await recover({ submitterAddress: NEW_KEY.address, float: KEY_REPLACEMENT_GAS * 1_000_000_000n })
+    const { result, sent } = await recover({ submitterAddress: NEW_KEY.address, float: keyReplacementGas(planKeyReplacement(await noKeyState(), NEW_KEY.address, [OLD_KEY.address])) * 1_000_000_000n })
     expect(result).toEqual({ ok: true, hash: '0xfeed' })
     expect(sent).toHaveLength(1)
   })
@@ -383,8 +460,14 @@ describe('recoverKey', () => {
     expect(await prepareNewKey(CHAIN, OWNER, keys)).toEqual(key)
   })
 
-  it('adds the key when the old one is unknown', async () => {
-    const { sent } = await recover({}, await noKeyState(null))
+  it('refuses a picked key the DM does not hold, before the wallet signs', async () => {
+    const { result, sent } = await recover({ remove: [OTHER_KEY.address] })
+    expect(result).toMatchObject({ ok: false, reason: 'not-a-signer' })
+    expect(sent).toHaveLength(0)
+  })
+
+  it('adds the key alone when nothing is picked', async () => {
+    const { sent } = await recover({ remove: [] })
     const [[op]] = decodeFunctionData({ abi: entryPoint07Abi, data: sent[0].data }).args as readonly [readonly PackedUserOp[], Address] // handleOps(ops, beneficiary)
     expect(decodeFunctionData({ abi: multiSigDeleGatorAbi, data: op.callData })).toEqual({
       functionName: 'addSigner',
@@ -490,6 +573,10 @@ describe('the manager link is kept', () => {
     const { sent } = await recover()
     expect(sent.every((call) => isAddressEqual(call.to, FRAMEWORK.entryPoint))).toBe(true)
     const [[op]] = decodeFunctionData({ abi: entryPoint07Abi, data: sent[0].data }).args as readonly [readonly PackedUserOp[], Address] // handleOps(ops, beneficiary)
-    expect(['addSigner', 'replaceSigner']).toContain(decodeFunctionData({ abi: multiSigDeleGatorAbi, data: op.callData }).functionName)
+    const calls = batchOf(op.callData)
+    for (const call of calls) {
+      expect(isAddressEqual(call.target, op.sender)).toBe(true)
+      expect(['addSigner', 'replaceSigner', 'removeSigner']).toContain(decodeFunctionData({ abi: multiSigDeleGatorAbi, data: call.callData }).functionName)
+    }
   })
 })

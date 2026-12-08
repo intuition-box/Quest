@@ -1,6 +1,7 @@
-import type { Delegation } from '@metamask/smart-accounts-kit'
-import { getDelegationHashOffchain } from '@metamask/smart-accounts-kit/utils'
+import { ExecutionMode, type Delegation } from '@metamask/smart-accounts-kit'
+import { encodeBatchExecution, getDelegationHashOffchain } from '@metamask/smart-accounts-kit/utils'
 import {
+  encodeFunctionData,
   hashTypedData,
   isAddressEqual,
   parseAbi,
@@ -14,7 +15,14 @@ import {
 } from 'viem'
 
 import { activeManager, type ManagerLinkReader } from './active-manager'
-import { addSignerCallData, readManagerState, replaceSignerCallData, type DelegationManager } from './delegation-manager'
+import {
+  addSignerCallData,
+  multiSigDeleGatorAbi,
+  readManagerState,
+  removeSignerCallData,
+  replaceSignerCallData,
+  type DelegationManager,
+} from './delegation-manager'
 import { expiryOf } from './delegations'
 import { FRAMEWORK } from './framework'
 import { createManagerKey, signDelegationWithKey, type ManagerKey } from './manager-key'
@@ -67,16 +75,13 @@ export type RecoveryContext = {
   links: ManagerLinkReader
 }
 
-/** The old key named by the plan: its address and whether the DM still counts it a signer. */
-export type LostKey = { address: Address; isSigner: boolean }
-
 export type RecoveryState =
   /** The browser holds a key the DM counts a signer: nothing to recover. */
   | { kind: 'healthy'; manager: DelegationManager; key: Address }
   /** No key in this browser's store; the DM exists and the wallet still signs for it. */
-  | { kind: 'no-key'; manager: DelegationManager; lostKey: LostKey | null }
+  | { kind: 'no-key'; manager: DelegationManager }
   /** The browser's stored key is not a signer of the DM (removed, or never added). */
-  | { kind: 'key-not-signer'; manager: DelegationManager; lostKey: LostKey }
+  | { kind: 'key-not-signer'; manager: DelegationManager; storedKey: Address }
   /** An earlier recovery's pending key is already a signer (its operation landed, the promotion did not): promote it, no new operation. */
   | { kind: 'pending-key-signer'; manager: DelegationManager; key: ManagerKey }
   /** The DM exists and the wallet is no longer its signer: ADR 0036's move to a new DM, not handled here. */
@@ -89,18 +94,8 @@ export type RecoveryState =
 /** A state the key replacement applies to. */
 export type RecoverableState = Extract<RecoveryState, { kind: 'no-key' | 'key-not-signer' }>
 
-/**
- * Where the wallet's recovery stands. `lostKey` names the old key when the
- * caller knows it though the browser lost it (the user picks it among the
- * DM's signers): with it still a signer, the plan replaces it rather than
- * adding a key beside it. A stored key that is not a signer is the old key
- * itself, and `lostKey` is then ignored.
- */
-export async function detectRecovery(
-  ctx: RecoveryContext,
-  wallet: Address,
-  { lostKey }: { lostKey?: Address } = {},
-): Promise<RecoveryState> {
+/** Where the wallet's recovery stands; which other keys to remove is the user's pick (`listManagerKeys`, ADR 0055). */
+export async function detectRecovery(ctx: RecoveryContext, wallet: Address): Promise<RecoveryState> {
   const [active, stored, pending] = await Promise.all([
     activeManager({ config: ctx.config, client: ctx.client, links: ctx.links }, wallet),
     loadManagerKey(ctx.config.chainId, wallet, ctx.keys),
@@ -110,8 +105,7 @@ export async function detectRecovery(
   const { manager } = active
   if (active.kind === 'default') return { kind: 'not-set-up', manager }
 
-  const asked = stored?.address ?? lostKey
-  const state = await readManagerState(ctx.client, { dm: manager.address, wallet, key: asked })
+  const state = await readManagerState(ctx.client, { dm: manager.address, wallet, key: stored?.address })
   if (!state.deployed) return { kind: 'not-set-up', manager }
   if (!state.walletIsSigner) return { kind: 'taken-over', manager }
   if (stored && state.keyIsSigner) return { kind: 'healthy', manager, key: stored.address }
@@ -119,17 +113,67 @@ export async function detectRecovery(
     const { keyIsSigner } = await readManagerState(ctx.client, { dm: manager.address, wallet, key: pending.address })
     if (keyIsSigner) return { kind: 'pending-key-signer', manager, key: pending }
   }
-  if (stored) {
-    return { kind: 'key-not-signer', manager, lostKey: { address: stored.address, isSigner: false } }
+  if (stored) return { kind: 'key-not-signer', manager, storedKey: stored.address }
+  return { kind: 'no-key', manager }
+}
+
+/** One of the DM's browser keys, as the recovery lists them for the user to pick (ADR 0055). */
+export type ListedKey = {
+  address: Address
+  /** The key this browser holds. */
+  thisDevice: boolean
+  /** The block of the `AddedSigner` or `ReplacedSigner` that made it a signer; null when not read. */
+  addedAt: bigint | null
+}
+
+/**
+ * The DM's signers less the wallet (`getSigners`), the one this browser
+ * holds marked. With `fromBlock` (the DM's deployment block, or the
+ * enforcer's), each key's date is read from the DM's signer events in one
+ * `getLogs`; without it, or when the RPC refuses the range, dates are null.
+ */
+export async function listManagerKeys(
+  client: Pick<PublicClient, 'readContract' | 'getLogs'>,
+  dm: DelegationManager,
+  { thisDeviceKey, fromBlock }: { thisDeviceKey?: Address; fromBlock?: bigint } = {},
+): Promise<ListedKey[]> {
+  const [signers, added] = await Promise.all([
+    client.readContract({ address: dm.address, abi: multiSigDeleGatorAbi, functionName: 'getSigners' }),
+    fromBlock === undefined ? Promise.resolve(new Map<string, bigint>()) : addedBlocks(client, dm.address, fromBlock),
+  ])
+  return signers
+    .filter((signer) => !isAddressEqual(signer, dm.wallet))
+    .map((address) => ({
+      address,
+      thisDevice: !!thisDeviceKey && isAddressEqual(address, thisDeviceKey),
+      addedAt: added.get(address.toLowerCase()) ?? null,
+    }))
+}
+
+const signerEvents = multiSigDeleGatorAbi.filter(
+  (item) => item.type === 'event' && (item.name === 'AddedSigner' || item.name === 'ReplacedSigner'),
+)
+
+/** The latest block at which each address became a signer, lowercased; empty when the logs cannot be read. */
+async function addedBlocks(client: Pick<PublicClient, 'getLogs'>, dm: Address, fromBlock: bigint): Promise<Map<string, bigint>> {
+  const blocks = new Map<string, bigint>()
+  const logs = await client.getLogs({ address: dm, events: signerEvents, fromBlock, toBlock: 'latest' }).catch(() => null)
+  // a refused range only loses the dates: the list itself comes from getSigners
+  for (const log of logs ?? []) {
+    if (log.blockNumber === null) continue
+    const signer = log.eventName === 'AddedSigner' ? log.args.signer : log.eventName === 'ReplacedSigner' ? log.args.newSigner : undefined
+    if (signer) blocks.set(signer.toLowerCase(), log.blockNumber)
   }
-  return { kind: 'no-key', manager, lostKey: lostKey ? { address: lostKey, isSigner: state.keyIsSigner } : null }
+  return blocks
 }
 
 export type KeyReplacement = {
-  /** `replace-signer` swaps the old key for the new; `add-signer` adds the new one when the old is unknown or already gone. */
-  kind: 'replace-signer' | 'add-signer'
+  /** `add-signer`: the new key alone; `replace-and-remove`: one batch replacing the first picked key and removing the others. */
+  kind: 'add-signer' | 'replace-and-remove'
   /** The DM's user operation callData. */
   callData: Hex
+  /** The keys the operation removes, in order. */
+  removed: Address[]
 }
 
 /**
@@ -145,16 +189,52 @@ export async function prepareNewKey(chainId: number, wallet: Address, keys: KeyS
   return key
 }
 
-/** The DM's call that puts `newKey` in: `replaceSigner(old, new)` when the old key is known and still a signer, else `addSigner(new)`. */
-export function planKeyReplacement(state: RecoverableState, newKey: Address): KeyReplacement {
-  const { lostKey } = state
-  if (lostKey && isAddressEqual(lostKey.address, newKey)) throw new Error('The new key is the lost one')
-  if (lostKey?.isSigner) return { kind: 'replace-signer', callData: replaceSignerCallData(lostKey.address, newKey) }
-  return { kind: 'add-signer', callData: addSignerCallData(newKey) }
+/** `DeleGatorCore.execute(ModeCode, bytes)` v1.3.0: `onlyEntryPoint`, each call made by the DM itself. */
+const executeAbi = parseAbi(['function execute(bytes32 _mode, bytes _executionCalldata) payable'])
+
+/**
+ * The DM's call that adds `newKey` and removes the keys the user picked (ADR
+ * 0055), in one operation the wallet signs. With nothing picked it is
+ * `addSigner(new)`. Otherwise it is one batch execution (`execute` in batch
+ * mode, every call to the DM itself, so the signer functions'
+ * `onlyEntryPointOrSelf` passes): `replaceSigner(first, new)`, then
+ * `removeSigner` of each other. The new key is in before anything is removed,
+ * and the wallet is never removed, so the DM always keeps the wallet and the
+ * new key. A batch reverts whole.
+ */
+export function planKeyReplacement(state: RecoverableState, newKey: Address, remove: readonly Address[] = []): KeyReplacement {
+  const dm = state.manager
+  const seen = new Set<string>()
+  for (const key of remove) {
+    if (isAddressEqual(key, dm.wallet)) throw new Error('The wallet is never removed from its delegation manager')
+    if (isAddressEqual(key, newKey)) throw new Error('The new key cannot be one of the keys removed')
+    if (seen.has(key.toLowerCase())) throw new Error(`${key} is picked twice`)
+    seen.add(key.toLowerCase())
+  }
+  if (remove.length > MAX_SIGNERS) throw new Error(`A delegation manager holds at most ${MAX_SIGNERS} signers`)
+  const [first, ...others] = remove
+  if (!first) return { kind: 'add-signer', callData: addSignerCallData(newKey), removed: [] }
+  const calls = [replaceSignerCallData(first, newKey), ...others.map(removeSignerCallData)]
+  const callData = encodeFunctionData({
+    abi: executeAbi,
+    functionName: 'execute',
+    args: [ExecutionMode.BatchDefault, encodeBatchExecution(calls.map((data) => ({ target: dm.address, value: 0n, callData: data })))],
+  })
+  return { kind: 'replace-and-remove', callData, removed: [...remove] }
 }
 
-/** Call gas of `addSigner` or `replaceSigner`, as `addSigner` ran on 13579 (step 4 stress test). */
+/** `MultiSigDeleGator.MAX_NUMBER_OF_SIGNERS` (v1.3.0): bounds the picked list. */
+const MAX_SIGNERS = 30
+
+/** Call gas of the first signer change, as `addSigner` ran on 13579 (step 4 stress test), then of each further removal. */
 const SIGNER_CHANGE_CALL_GAS = 300_000n
+const REMOVAL_CALL_GAS = 100_000n
+
+/** Call gas of the replacement's operation. */
+function callGasOf(replacement: KeyReplacement): bigint {
+  const further = BigInt(Math.max(replacement.removed.length - 1, 0))
+  return SIGNER_CHANGE_CALL_GAS + REMOVAL_CALL_GAS * further
+}
 
 /** The DM's unsigned operation for the replacement; the DM exists, so no initCode. */
 export function buildKeyReplacementUserOp(
@@ -165,12 +245,14 @@ export function buildKeyReplacementUserOp(
     chainId,
     sender: manager.address,
     callData: replacement.callData,
-    callGasLimit: SIGNER_CHANGE_CALL_GAS,
+    callGasLimit: callGasOf(replacement),
   })
 }
 
 /** Gas of the replacement's `handleOps` transaction, what the new key's float must cover when it submits. */
-export const KEY_REPLACEMENT_GAS = VERIFICATION_GAS + SIGNER_CHANGE_CALL_GAS + PRE_VERIFICATION_GAS + HANDLE_OPS_OVERHEAD
+export function keyReplacementGas(replacement: KeyReplacement): bigint {
+  return VERIFICATION_GAS + callGasOf(replacement) + PRE_VERIFICATION_GAS + HANDLE_OPS_OVERHEAD
+}
 
 export type RecoveryResult =
   | { ok: true; hash: Hex }
@@ -197,6 +279,7 @@ export async function recoverKey({
   wallet,
   state,
   newKey,
+  remove = [],
   submitter,
 }: {
   ctx: Pick<RecoveryContext, 'config' | 'keys'>
@@ -204,6 +287,8 @@ export async function recoverKey({
   wallet: WalletClient<Transport, Chain | undefined, Account>
   state: RecoverableState
   newKey: ManagerKey
+  /** The keys the user picked to remove (`listManagerKeys`); none by default. */
+  remove?: readonly Address[]
   submitter: Submitter
 }): Promise<RecoveryResult> {
   const { chainId } = ctx.config
@@ -212,13 +297,23 @@ export async function recoverKey({
   if (!pending || !isAddressEqual(pending.address, newKey.address)) {
     return { ok: false, reason: 'key-not-pending', message: 'The new key is not the pending one: prepare it first' }
   }
+  const replacement = planKeyReplacement(state, newKey.address, remove)
+  const notSigners = await Promise.all(
+    remove.map(async (key) =>
+      (await client.readContract({ address: state.manager.address, abi: multiSigDeleGatorAbi, functionName: 'isSigner', args: [key] }))
+        ? null
+        : key,
+    ),
+  )
+  const notSigner = notSigners.find((key) => key !== null)
+  // the batch would revert NotASigner whole: said before the wallet signs
+  if (notSigner) return { ok: false, reason: 'not-a-signer', message: `${notSigner} is not a key of this delegation manager` }
   if (isAddressEqual(submitter.address, newKey.address)) {
-    const float = await floatCovers(client, { key: newKey.address, gas: KEY_REPLACEMENT_GAS })
+    const float = await floatCovers(client, { key: newKey.address, gas: keyReplacementGas(replacement) })
     if (!float.ok) {
       return { ok: false, reason: 'float-too-low', message: `The new key holds ${float.have} wei; it needs ${float.need}` }
     }
   }
-  const replacement = planKeyReplacement(state, newKey.address)
   const op = await buildKeyReplacementUserOp(client, { chainId, manager: state.manager, replacement })
   const result: UserOpResult = await runUserOp({
     chainId,

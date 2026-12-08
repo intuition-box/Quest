@@ -37,6 +37,10 @@ export const multiSigDeleGatorAbi = parseAbi([
   'function removeSigner(address _oldSigner)',
   'function replaceSigner(address _oldSigner, address _newSigner)',
   'function isSigner(address _addr) view returns (bool)',
+  'function getSigners() view returns (address[])',
+  'event AddedSigner(address indexed signer)',
+  'event ReplacedSigner(address indexed oldSigner, address indexed newSigner)',
+  'event RemovedSigner(address indexed signer)',
 ])
 
 /** `SimpleFactory.deploy`: CREATE2 of `_bytecode` under `_salt`. */
