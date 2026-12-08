@@ -38,19 +38,16 @@ export type DelegateLinkResult =
 
 const delegationManagerAbi = parseAbi(['function disabledDelegations(bytes32 hash) view returns (bool)'])
 
-/** The unsigned manager link of `wallet` to its DM `manager` (any version, ADR 0036). */
+/** The unsigned manager link of `wallet` to its DM `manager` (any version, ADR 0036); its domain is the collection (spec "Chains"). */
 export async function buildManagerLink({
   config,
   wallet,
-  domainId,
   capPerQuest,
   manager,
   salt = freshSalt(),
 }: {
   config: QuestVoteEnforcerConfig
   wallet: Address
-  /** The collection (spec "Chains"). */
-  domainId: Hex
   /** The owner's total per quest, in wei: it bounds each delegated execution through the link (ADR 0033). */
   capPerQuest: bigint
   /** The wallet's DM, derived by `deriveDelegationManager`. */
@@ -68,7 +65,7 @@ export async function buildManagerLink({
     caveats: [
       {
         enforcer: config.enforcer,
-        terms: encodeManagerLinkTerms({ wallet, domainId, capPerQuest, manager: manager.address }),
+        terms: encodeManagerLinkTerms({ wallet, domainId: config.collectionId, capPerQuest, manager: manager.address }),
         args: '0x',
       },
     ],

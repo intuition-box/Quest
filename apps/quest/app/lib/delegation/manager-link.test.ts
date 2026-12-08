@@ -77,7 +77,6 @@ async function ownerLink(salt?: Hex): Promise<Delegation> {
   return buildManagerLink({
     config: CONFIG,
     wallet: OWNER.address,
-    domainId: CONFIG.collectionId,
     capPerQuest: parseEther('1'),
     manager: await deriveDelegationManager(CHAIN, OWNER.address),
     salt,
@@ -115,7 +114,6 @@ describe('buildManagerLink', () => {
     const link = await buildManagerLink({
       config: CONFIG,
       wallet: OWNER.address,
-      domainId: CONFIG.collectionId,
       capPerQuest: 1n,
       manager: v2,
     })
@@ -128,7 +126,6 @@ describe('buildManagerLink', () => {
     const link = await buildManagerLink({
       config: CONFIG,
       wallet: REFERENCE.wallet,
-      domainId: CONFIG.collectionId,
       capPerQuest: REFERENCE.capPerQuest,
       manager: await deriveDelegationManager(CHAIN, REFERENCE.wallet),
       salt: REFERENCE.salt,
@@ -148,7 +145,6 @@ describe('buildManagerLink', () => {
       buildManagerLink({
         config: CONFIG,
         wallet: OWNER.address,
-        domainId: CONFIG.collectionId,
         capPerQuest: 1n,
         manager: await deriveDelegationManager(CHAIN, OTHER.address),
       }),
@@ -160,7 +156,6 @@ describe('buildManagerLink', () => {
       buildManagerLink({
         config: CONFIG,
         wallet: OWNER.address,
-        domainId: CONFIG.collectionId,
         capPerQuest: 0n,
         manager: await deriveDelegationManager(CHAIN, OWNER.address),
       }),
@@ -190,7 +185,6 @@ describe('signManagerLink', () => {
     const link = await buildManagerLink({
       config: CONFIG,
       wallet: REFERENCE.wallet,
-      domainId: CONFIG.collectionId,
       capPerQuest: REFERENCE.capPerQuest,
       manager: await deriveDelegationManager(CHAIN, REFERENCE.wallet),
       salt: REFERENCE.salt,
