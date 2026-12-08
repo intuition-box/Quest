@@ -117,8 +117,8 @@ const has = (list: Address[] | undefined, addr: Address) => (list ?? []).some((a
 function clientOf(chain: ChainState) {
   const readContract = vi.fn(async ({ functionName, args }: { functionName: string; args?: readonly unknown[] }) => {
     // the arguments are the ones each read encodes: an address, a hash, a signature
-    if (functionName === 'isSigner') return has(chain.signers, args?.[0] as Address)
-    if (functionName === 'disabledDelegations') return (chain.disabled ?? []).includes(args?.[0] as Hex)
+    if (functionName === 'isSigner') return has(chain.signers, args?.[0] as Address) // isSigner(address): its arg is an address
+    if (functionName === 'disabledDelegations') return (chain.disabled ?? []).includes(args?.[0] as Hex) // disabledDelegations(bytes32): its arg is a delegation hash
     if (functionName === 'getNonce') return 3n
     if (functionName === 'getSigners') return chain.signers ?? []
     if (functionName === 'isValidSignature') {
@@ -372,7 +372,7 @@ async function recover(
     float = 0n,
     keys = memoryStorage(),
     pending = true,
-    remove = [OLD_KEY.address] as Address[],
+    remove = [OLD_KEY.address] as Address[], // typed default for the removed keys
   } = {},
   state?: RecoverableState,
 ) {

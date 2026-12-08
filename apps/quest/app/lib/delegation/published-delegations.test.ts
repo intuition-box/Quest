@@ -376,7 +376,7 @@ describe('readers of chains through the delegation manager (ADRs 0041, 0047)', (
     world.row(world.publication('manager-link', a, a, a.link), { at: T1 }),
     world.row(world.publication('manager-link', c, c, c.link), { at: T1 }),
   ]
-  const managerCtx = (rows: world.Row[], { disabled = [] as Hex[], publisher = null as Address | null } = {}): PublishedContext => ({
+  const managerCtx = (rows: world.Row[], { disabled = [] as Hex[], publisher = null as Address | null } = {}): PublishedContext => ({ // typed defaults for the options
     gql: world.indexer(rows),
     client: world.chainReads([a, b, c, d], { disabled }).client,
     config: world.CONFIG,

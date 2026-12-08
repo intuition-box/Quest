@@ -551,7 +551,7 @@ describe('planDelegateVote: chains through delegation managers (spec/plan/delega
     const plan = await planDelegateVote(reads, input({ carried: [{ chain: [aToC, mlA], owner: A }, { chain: [aToC2, mlA], owner: A }] }))
     expect(plan.casts).toHaveLength(2)
     expect(plan.notCast).toEqual([])
-    const flagged = reads.readContract.mock.calls.filter(([c]) => c.functionName === 'isUsed').map(([c]) => (c.args as Hex[])[1].toLowerCase())
+    const flagged = reads.readContract.mock.calls.filter(([c]) => c.functionName === 'isUsed').map(([c]) => (c.args as Hex[])[1].toLowerCase()) // isUsed(delegationHash, quest): both args are hashes
     expect(flagged).not.toContain(hash(mlA))
   })
 

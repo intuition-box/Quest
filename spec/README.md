@@ -23,7 +23,7 @@ they explain why the code looks the way it does.
 | [plan/delegate-phase.md](plan/delegate-phase.md) | plan, built (step 5), testnet check pending: the delegate's vote in phase 2 |
 | [brainstorm/onboarding.md](brainstorm/onboarding.md) | brainstorm: onboarding tutorial and phase indicator |
 | [plan/resolution.md](plan/resolution.md) | plan, built (step 7): the resolution script, run on testnet quest 1 (provisional) |
-| [plan/delegation-manager.md](plan/delegation-manager.md) | plan, decided (user, 2026-12-08), being built (steps 2-3 done, enforcer on 13579): a delegation manager per wallet driven by a browser key, popup-free delegation and own votes (ADRs 0032-0064) |
+| [plan/delegation-manager.md](plan/delegation-manager.md) | plan, decided (user, 2026-12-08), being built (steps 2-4 done, enforcer on 13579; step 4 carrier vote awaiting its 13579 run): a delegation manager per wallet driven by a browser key, popup-free delegation and own votes (ADRs 0032-0064) |
 | [plan/delegation-manager-scenarios.md](plan/delegation-manager-scenarios.md) | plan, decided (user, 2026-12-08), being built: the vote and chain scenarios the fork suites run, from the playground's story and its edge cases |
 | [brainstorm/auto-refill.md](brainstorm/auto-refill.md) | brainstorm, later: MetaMask auto-refill of the voting account |
 | [brainstorm/popup-free-delegation.md](brainstorm/popup-free-delegation.md) | brainstorm: delegating, relaying and revoking without popups, the options and their costs at scale |

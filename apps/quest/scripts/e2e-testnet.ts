@@ -167,6 +167,8 @@ const RELAY_CAP = parseEther('0.002')
 /** Wallet numbers of the parties (see the header). */
 const PARTIES = { A: 3, B: 4, C: 5, D: 6, E: 7, F: 8 } as const
 type PartyName = keyof typeof PARTIES
+// Object.keys widens to string[]; PARTIES is a literal object, so its keys are exactly PartyName.
+const PARTY_NAMES = Object.keys(PARTIES) as PartyName[]
 
 /**
  * The quest the votes are simulated on when no quest is named for deposits:
@@ -313,6 +315,7 @@ async function waitUntil<T>(what: string, probe: () => Promise<T | null | false>
 // ------------------------------------------------------------------ OWS wallets
 
 const requireCjs = createRequire(import.meta.url)
+// require returns any; the shape below is the subset of @open-wallet-standard/core this script calls.
 const ows = requireCjs(`${execSync('npm root -g').toString().trim()}/@open-wallet-standard/core`) as {
   signHash: (wallet: string, chain: string, hash: string, passphrase?: string, index?: number) => { signature: string; recoveryId: number }
   listWallets: () => Array<{ name: string; accounts: Array<{ chainId: string; address: string; derivationPath?: string }> }>
@@ -371,6 +374,7 @@ async function selfTest(wallets: Wallet[]): Promise<void> {
   log(`OWS self-test: ${wallets.length} wallets sign as their own address`)
 }
 
+// fromEntries loses the key type; the entries map every PartyName, so the record is complete.
 const wallets = Object.fromEntries(Object.entries(PARTIES).map(([p, n]) => [p, owsWallet(n)])) as Record<PartyName, Wallet>
 
 // ------------------------------------------------------------------ keys, links, sending
@@ -559,7 +563,7 @@ async function delegatedVote(delegate: PartyName, owner: PartyName, chain: Signe
 
 /** The resolution's attribution of the delegated votes on the quest since `fromBlock`. */
 async function castsOn(q: Quest, owner: PartyName, fromBlock: bigint) {
-  const names = Object.keys(PARTIES) as PartyName[]
+  const names = PARTY_NAMES
   const events = await readDelegationEvents(client, {
     multivault: config.multivault,
     enforcer: config.enforcer,
@@ -692,14 +696,14 @@ async function main(): Promise<void> {
   }
   const startBlock = await client.getBlockNumber()
 
-  for (const p of Object.keys(PARTIES) as PartyName[]) {
+  for (const p of PARTY_NAMES) {
     await step(`1${p}`, `setup of ${p} (wallet ${PARTIES[p]}), both popup savers`, () => setUp(p))
   }
-  for (const p of Object.keys(PARTIES) as PartyName[]) {
+  for (const p of PARTY_NAMES) {
     await step(`2${p}`, `${p}'s manager link published, its DM active`, () => publishLink(p))
   }
 
-  for (const p of Object.keys(PARTIES) as PartyName[]) {
+  for (const p of PARTY_NAMES) {
     await step(`3${p}`, `${p}’s own vote through its manager link (no window, ADR 0033)`, async () => {
       const o = party(p)
       const q = ownQuest ?? simQuest
@@ -723,7 +727,7 @@ async function main(): Promise<void> {
       const cast = signalCast(
         { deposit: { sender_id: o.votingAccount, receiver_id: o.wallet, receiver: null } },
         (await readRedemptions(client, [hash]))[hash.toLowerCase()],
-        await deriveManagers(CHAIN_ID, (Object.keys(PARTIES) as PartyName[]).map((x) => wallets[x].account.address)),
+        await deriveManagers(CHAIN_ID, PARTY_NAMES.map((x) => wallets[x].account.address)),
       )
       assert('signalCast reads it as own', cast.kind === 'own', json(cast))
     })
@@ -784,7 +788,7 @@ async function main(): Promise<void> {
     const cast = signalCast(
       { deposit: { sender_id: party('A').votingAccount, receiver_id: party('A').wallet, receiver: null } },
       (await readRedemptions(client, [bHash]))[bHash.toLowerCase()],
-      await deriveManagers(CHAIN_ID, (Object.keys(PARTIES) as PartyName[]).map((p) => wallets[p].account.address)),
+      await deriveManagers(CHAIN_ID, PARTY_NAMES.map((p) => wallets[p].account.address)),
     )
     assert('signalCast credits B', cast.kind === 'delegated' && !!cast.delegate && isAddressEqual(cast.delegate, party('B').wallet), json(cast))
     if (q1 && q2 && q1.id === q2.id) {

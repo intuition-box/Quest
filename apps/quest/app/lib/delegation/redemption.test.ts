@@ -58,7 +58,7 @@ function chain(revert?: Hex | 'empty', balances: Record<Address, bigint> = {}) {
   })
   // the module reaches the chain through these reads only
   return {
-    client: { call, readContract, getBalance } as unknown as Pick<PublicClient, 'call' | 'readContract' | 'getBalance'>,
+    client: { call, readContract, getBalance } as unknown as Pick<PublicClient, 'call' | 'readContract' | 'getBalance'>, // the mock implements only the three methods the service calls
     call,
     readContract,
     getBalance,

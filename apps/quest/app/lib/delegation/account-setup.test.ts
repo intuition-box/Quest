@@ -87,8 +87,8 @@ function clientOf(chain: Chain) {
   const has = (list: Address[] | undefined, addr: Address) => (list ?? []).some((a) => isAddressEqual(a, addr))
   const readContract = vi.fn(async ({ functionName, args }: { functionName: string; args?: readonly unknown[] }) => {
     // the arguments are the ones each read encodes: an address, then a hash
-    if (functionName === 'isSigner') return has(chain.signers, args?.[0] as Address)
-    if (functionName === 'disabledDelegations') return (chain.disabled ?? []).includes(args?.[0] as Hex)
+    if (functionName === 'isSigner') return has(chain.signers, args?.[0] as Address) // isSigner(address): its arg is an address
+    if (functionName === 'disabledDelegations') return (chain.disabled ?? []).includes(args?.[0] as Hex) // disabledDelegations(bytes32): its arg is a delegation hash
     if (functionName === 'getNonce') return 0n
     throw new Error(`unexpected read ${functionName}`)
   })
@@ -121,7 +121,7 @@ async function signedLink(): Promise<SignedDelegation> {
   return signManagerLink(walletClient, link, CHAIN)
 }
 
-async function stateOf(chain: Chain, { key = false, links = [] as SignedDelegation[] } = {}) {
+async function stateOf(chain: Chain, { key = false, links = [] as SignedDelegation[] } = {}) { // typed default for an empty array
   const keys = memoryStorage()
   if (key) await saveManagerKey(CHAIN, OWNER, KEY, keys)
   const { client } = clientOf(chain)

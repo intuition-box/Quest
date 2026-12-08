@@ -64,7 +64,7 @@ vi.mock('./pin', () => ({
   },
 }))
 vi.mock('@lib/intuition/graphql', () => ({
-  gqlRequest: (query: string, variables: Record<string, unknown>) => (state.gql as (q: string, v: Record<string, unknown>) => Promise<unknown>)(query, variables),
+  gqlRequest: (query: string, variables: Record<string, unknown>) => (state.gql as (q: string, v: Record<string, unknown>) => Promise<unknown>)(query, variables), // the test sets state.gql to this signature before each case
 }))
 vi.mock('node:module', () => ({
   createRequire: () => () => ({
@@ -85,7 +85,7 @@ const accountAtom = (wallet: Address) => atomId(stringToHex(getAddress(wallet)))
  * The chain: the world's accounts and DMs, plus the MultiVault's costs, ids
  * and existence, and the publisher's balance and transactions.
  */
-function chain(members: world.Member[], { existing = [] as Hex[], balance = parseEther('1'), disabled = [] as Hex[] } = {}) {
+function chain(members: world.Member[], { existing = [] as Hex[], balance = parseEther('1'), disabled = [] as Hex[] } = {}) { // typed defaults for empty arrays
   const base = world.chainReads(members, { disabled }).client
   const client = {
     getCode: base.getCode,
@@ -162,8 +162,8 @@ const linkRow = (m: world.Member) => world.row(linkOf(m), { creator: world.PUBLI
 
 const setup = ({
   predicates = { hasVotingAccountId: null, hasDelegationManagerId: world.MANAGER_PREDICATE } as AccountPredicates,
-  rows = [] as world.Row[],
-  existing = [] as Hex[],
+  rows = [] as world.Row[], // typed default for an empty array
+  existing = [] as Hex[], // typed defaults for empty arrays
   balance,
   disabled,
 }: { predicates?: AccountPredicates; rows?: world.Row[]; existing?: Hex[]; balance?: bigint; disabled?: Hex[] } = {}) => {
