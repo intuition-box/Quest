@@ -13,6 +13,7 @@ import {
     MODE_DEFAULT
 } from "@erc7579/lib/ModeLib.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {IDelegationManager} from "@delegation-framework/interfaces/IDelegationManager.sol";
 
 import {QuestVoteEnforcer} from "../src/QuestVoteEnforcer.sol";
 import {IMultiVault} from "../src/interfaces/IMultiVault.sol";
@@ -47,6 +48,7 @@ contract QuestVoteEnforcerTest is Test {
     uint256 internal constant END = START + 7 days;
 
     bytes32 internal constant HASH = keccak256("delegation hash");
+    bytes32 internal constant LINK = keccak256("the delegate's manager link");
     bytes32 internal constant OTHER_HASH = keccak256("other delegation hash");
 
     bytes32 internal bestOf = keccak256("best of");
@@ -131,6 +133,15 @@ contract QuestVoteEnforcerTest is Test {
     /// delegation manager.
     function _managerTerms(bytes32 domainId, uint256 cap) internal view returns (bytes memory) {
         return abi.encode(wallet, domainId, cap, dm);
+    }
+
+    /// A delegation's terms naming the delegate's manager link (spec ADR 0039).
+    function _linkedTerms(bytes32 link) internal view returns (bytes memory) {
+        return abi.encode(wallet, collection, CAP, address(0), link);
+    }
+
+    function _mockLink(bytes32 link, bool disabled) internal {
+        vm.mockCall(manager, abi.encodeCall(IDelegationManager.disabledDelegations, (link)), abi.encode(disabled));
     }
 
     /// Drives the hook as the DelegationManager does for a manager link: its delegator is `delegator`.
@@ -433,10 +444,80 @@ contract QuestVoteEnforcerTest is Test {
         enforcer.getTermsInfo(terms);
     }
 
-    function test_RevertWhen_TermsAreLongerThanAManagerLink() public {
-        bytes memory terms = abi.encodePacked(_managerTerms(collection, CAP), bytes32(0));
-        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.InvalidTermsLength.selector, 160));
+    function test_RevertWhen_TermsAreLongerThanALinkCheckedDelegation() public {
+        bytes memory terms = abi.encodePacked(_linkedTerms(LINK), bytes32(0));
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.InvalidTermsLength.selector, 192));
         enforcer.getTermsInfo(terms);
+    }
+
+    function test_RevertWhen_TermsHaveLengthBetweenAManagerLinkAndALinkCheckedDelegation() public {
+        bytes memory terms = abi.encodePacked(_managerTerms(collection, CAP), bytes31(0));
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.InvalidTermsLength.selector, 159));
+        enforcer.getTermsInfo(terms);
+    }
+
+    ////////////////////////////// The delegate's manager link (spec ADR 0039) //////////////////////////////
+
+    function test_DecodesLinkCheckedTerms() public view {
+        QuestVoteEnforcer.Terms memory t = enforcer.getTermsInfo(_linkedTerms(LINK));
+        assertEq(t.wallet, wallet);
+        assertEq(t.domainId, collection);
+        assertEq(t.capPerQuest, CAP);
+        assertEq(t.manager, address(0));
+        assertEq(t.delegateLink, LINK);
+    }
+
+    function test_DecodesShorterTermsWithNoDelegateLink() public view {
+        assertEq(enforcer.getTermsInfo(_terms()).delegateLink, bytes32(0));
+        assertEq(enforcer.getTermsInfo(_managerTerms(collection, CAP)).delegateLink, bytes32(0));
+    }
+
+    /// A live delegate link: the delegated vote passes and uses the delegation as before.
+    function test_DelegateLink_LiveLetsTheVotePass() public {
+        _toWindow();
+        _mockLink(LINK, false);
+        vm.expectCall(manager, abi.encodeCall(IDelegationManager.disabledDelegations, (LINK)));
+        _hook(_linkedTerms(LINK), _args(quest, entryA), _deposit(wallet, tripleA, STAKE), delegate);
+        assertTrue(enforcer.isUsed(manager, HASH, quest));
+    }
+
+    /// The delegate disabled its manager link: every redemption through this link stops.
+    function test_RevertWhen_DelegateLinkIsDisabled() public {
+        _toWindow();
+        _mockLink(LINK, true);
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.DelegateLinkDisabled.selector, LINK));
+        _hook(_linkedTerms(LINK), _args(quest, entryA), _deposit(wallet, tripleA, STAKE), delegate);
+    }
+
+    /// The check does not depend on who redeems, nor on the window.
+    function testFuzz_RevertWhen_DelegateLinkIsDisabled_AnyRedeemer(address redeemer, uint256 at) public {
+        vm.warp(bound(at, 1, type(uint64).max));
+        _mockLink(LINK, true);
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.DelegateLinkDisabled.selector, LINK));
+        _hook(_linkedTerms(LINK), _args(quest, entryA), _deposit(wallet, tripleA, STAKE), redeemer);
+    }
+
+    /// A zero link checks nothing: the manager is not called (it has no code in this suite).
+    function test_DelegateLink_ZeroChecksNothing() public {
+        _toWindow();
+        _hook(_linkedTerms(bytes32(0)), _args(quest, entryA), _deposit(wallet, tripleA, STAKE), delegate);
+        assertTrue(enforcer.isUsed(manager, HASH, quest));
+    }
+
+    /// The link is checked on the calling manager: another manager's state does not count.
+    function test_DelegateLink_IsReadFromTheCallingManager() public {
+        _toWindow();
+        _mockLink(LINK, false);
+        vm.mockCall(otherManager, abi.encodeCall(IDelegationManager.disabledDelegations, (LINK)), abi.encode(true));
+        _hook(_linkedTerms(LINK), _args(quest, entryA), _deposit(wallet, tripleA, STAKE), delegate);
+    }
+
+    /// A manager link may carry a delegate link too; a disabled one stops the own vote.
+    function test_RevertWhen_ManagerLinkCarriesADisabledDelegateLink() public {
+        _mockLink(LINK, true);
+        bytes memory terms = abi.encode(wallet, collection, CAP, dm, LINK);
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.DelegateLinkDisabled.selector, LINK));
+        _hookLink(terms, _args(quest, entryA), _deposit(wallet, tripleA, STAKE), va, dm);
     }
 
     function test_RevertWhen_ManagerTermsNameNoManager() public {

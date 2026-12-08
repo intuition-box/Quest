@@ -638,3 +638,32 @@ zero fees; revert paths are `eth_call` redemptions from the redeeming DM, decode
 - **Info (app): counter stake.** The vault refuses a FOR deposit from a wallet that holds AGAINST
   on the same triple, and the reverse (`MultiVault_HasCounterStake`); the own-vote and delegated
   planners must skip or explain such entries.
+
+## The delegate's manager link (2026-12-08, spec ADR 0039)
+
+**Change.** Terms of 160 bytes, `abi.encode(wallet, domainId, capPerQuest, manager, delegateLink)`,
+name the hash of the delegate's manager link. When it is non-zero, `beforeHook` first asks the
+calling DelegationManager `disabledDelegations(delegateLink)` and reverts `DelegateLinkDisabled`
+if true, whoever redeems. 96- and 128-byte terms are unchanged.
+
+**Checklist deltas.** Reentrancy: one new external call, a `view` on `msg.sender` (compiled to
+`STATICCALL`), before the only write; a caller other than the canonical DelegationManager can only
+answer for its own namespace, and its answer gates nothing on the real one
+(`test_DelegateLink_IsReadFromTheCallingManager`). Access control: the hash is chosen and signed by
+the delegator; only the delegate's wallet, through its voting account, can disable that link, and a
+disabled hash cannot be re-enabled by anyone but its delegator (the voting account). Input
+validation: `InvalidTermsLength` for every length other than 96, 128 and 160 (159 and 192 pinned).
+
+**Effect, pinned on the fork.** When a delegate's DM is taken over and the delegate's wallet disables
+its manager link, every voice naming that link stops at once: the holder of the DM gets
+`DelegateLinkDisabled`, and so does the next delegate of a relay below it, while the delegator's own
+vote and its other delegations go on. This closes the exposure ADR 0037 describes for delegations
+that carry the link; delegations signed with `delegateLink = 0` (delegate not onboarded) keep it
+until the follow (ADR 0038) re-signs them.
+
+**Tests.** Unit: decoding, lengths 159 and 192, live and disabled links, a fuzzed redeemer and time,
+zero link, the calling manager, a manager link carrying a disabled link. Fork
+(`DelegationManager.fork.t.sol`, 27 tests): linked chain votes, takeover then link disabled, the
+relay's delegate disabling its link, the follow after the move. `forge test` with the fork RPC: 205
+passed. Coverage of `src/QuestVoteEnforcer.sol`: 134/134 lines, 192/192 statements, 44/44 branches,
+19/19 functions.

@@ -32,8 +32,8 @@ contract DelegationManagerForkTest is Test {
     address internal constant MULTISIG_IMPL = 0x56a9EdB16a0105eb5a4C54f4C062e2868844f3A7;
     IEntryPoint internal constant ENTRY_POINT = IEntryPoint(0x0000000071727De22E5E9d8BAf0edAc6f37da032);
 
-    /// The DM's CREATE2 salt. Test-only: the app's value is fixed in the services step.
-    bytes32 internal constant DM_SALT = keccak256("quest.delegation-manager");
+    /// The DM's CREATE2 salt, version 1 (spec ADR 0036).
+    bytes32 internal constant DM_SALT = keccak256("quest.delegation-manager.v1");
     /// Length of the ERC1967Proxy creation code at the head of `votingAccountInitCode`.
     uint256 internal constant PROXY_CODE_LENGTH = 1008;
     bytes32 internal constant ROOT_AUTHORITY = bytes32(type(uint256).max);
@@ -486,6 +486,68 @@ contract DelegationManagerForkTest is Test {
         _redeemAs(max.dm, ctx, _asList(exec));
     }
 
+    ////////////////////////////// The delegate's manager link (spec ADR 0039) //////////////////////////////
+
+    /// Max's voice names Saulo's manager link; Saulo relays to Z naming Z's. While both links live,
+    /// Saulo and Z vote.
+    function test_Fork_LinkedDelegation_VotesWhileTheDelegateLinkLives() public {
+        Delegation memory toSaulo = _delegateLinked(max, saulo, COLLECTION, CAP, 1);
+        Delegation memory toZ = _relayLinked(saulo, toSaulo, z, COLLECTION, CAP, 2);
+        assertTrue(_redeemOp(saulo, _asList(_context(_chain2(toSaulo, _link(max)), _args(quest))), _asList(_depositExec(max.wallet, triple1, VOTE))));
+        assertTrue(_redeemOp(z, _asList(_context(_chain3(toZ, toSaulo, _link(max)), _args(quest2))), _asList(_depositExec(max.wallet, quest2Triple, VOTE))));
+    }
+
+    /// Saulo's DM is taken over; Saulo's wallet disables its manager link. At once, the holder of
+    /// Saulo's DM cannot use Max's voice, nor can Z through Saulo's relay; Max's own vote and Max's
+    /// other delegations go on.
+    function test_Fork_RevertWhen_TheDelegateDisablesItsManagerLink_VoicesStopAtOnce() public {
+        Delegation memory toSaulo = _delegateLinked(max, saulo, COLLECTION, CAP, 1);
+        Delegation memory toZ = _relayLinked(saulo, toSaulo, z, COLLECTION, CAP, 2);
+        Delegation memory maxToZ = _delegateLinked(max, z, COLLECTION, CAP, 3);
+        assertTrue(_op(saulo.dm, saulo.keyPk, abi.encodeCall(MultiSigDeleGator.removeSigner, (saulo.wallet)), makeAddr("thief")));
+        assertTrue(_op(saulo.va, saulo.pk, abi.encodeCall(DeleGatorCore.disableDelegation, (_link(saulo))), saulo.wallet));
+
+        bytes32 sauloLink = _hash(_link(saulo));
+        bytes memory exec = _depositExec(max.wallet, triple1, VOTE);
+        bytes[] memory ctx = _asList(_context(_chain2(toSaulo, _link(max)), _args(quest)));
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.DelegateLinkDisabled.selector, sauloLink));
+        _redeemAs(saulo.dm, ctx, _asList(exec));
+        ctx = _asList(_context(_chain3(toZ, toSaulo, _link(max)), _args(quest)));
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.DelegateLinkDisabled.selector, sauloLink));
+        _redeemAs(z.dm, ctx, _asList(exec));
+        // A failed user operation from the thief's side reports the failure, nothing lands.
+        assertFalse(_redeemOp(saulo, _asList(_context(_chain2(toSaulo, _link(max)), _args(quest))), _asList(exec)));
+        assertEq(VAULT.getShares(max.wallet, triple1, curveId), 0);
+
+        _redeemAs(z.dm, _asList(_context(_chain2(maxToZ, _link(max)), _args(quest))), _asList(exec));
+        _redeemAs(max.dm, _asList(_context(_chain1(_link(max)), _args(quest))), _asList(exec));
+    }
+
+    /// The next delegate disables its link: the relay naming it stops, the parent stays usable.
+    function test_Fork_RevertWhen_TheRelaysDelegateDisablesItsLink() public {
+        Delegation memory toSaulo = _delegateLinked(max, saulo, COLLECTION, CAP, 1);
+        Delegation memory toZ = _relayLinked(saulo, toSaulo, z, COLLECTION, CAP, 2);
+        assertTrue(_op(z.va, z.pk, abi.encodeCall(DeleGatorCore.disableDelegation, (_link(z))), z.wallet));
+        bytes memory exec = _depositExec(max.wallet, triple1, VOTE);
+        bytes[] memory ctx = _asList(_context(_chain3(toZ, toSaulo, _link(max)), _args(quest)));
+        vm.expectRevert(abi.encodeWithSelector(QuestVoteEnforcer.DelegateLinkDisabled.selector, _hash(_link(z))));
+        _redeemAs(z.dm, ctx, _asList(exec));
+        _redeemAs(saulo.dm, _asList(_context(_chain2(toSaulo, _link(max)), _args(quest))), _asList(exec));
+    }
+
+    /// The follow (ADR 0038): after Saulo moves to a new link, Max signs the same voice naming it and
+    /// Saulo votes again.
+    function test_Fork_AfterTheMove_ANewDelegationNamingTheNewLinkVotes() public {
+        Delegation memory old = _delegateLinked(max, saulo, COLLECTION, CAP, 1);
+        assertTrue(_op(saulo.va, saulo.pk, abi.encodeCall(DeleGatorCore.disableDelegation, (_link(saulo))), saulo.wallet));
+        managerLinkOf[saulo.wallet] = abi.encode(
+            _sign(saulo.pk, _delegation(saulo.va, saulo.dm, ROOT_AUTHORITY, _only(_managerQve(saulo.wallet, saulo.dm)), 1))
+        );
+        assertTrue(_op(max.dm, max.keyPk, abi.encodeCall(DeleGatorCore.disableDelegation, (old)), max.key));
+        Delegation memory followed = _delegateLinked(max, saulo, COLLECTION, CAP, 2);
+        assertTrue(_redeemOp(saulo, _asList(_context(_chain2(followed, _link(max)), _args(quest))), _asList(_depositExec(max.wallet, triple1, VOTE))));
+    }
+
     ////////////////////////////// Setup helpers //////////////////////////////
 
     function _onboard(User storage u, string memory name) internal {
@@ -608,6 +670,33 @@ contract DelegationManagerForkTest is Test {
         address wallet = enforcer.getTermsInfo(parent.caveats[0].terms).wallet;
         return _sign(
             carrier.keyPk, _delegation(carrier.dm, nextDm, _hash(parent), _only(_qve(wallet, domain, cap)), salt)
+        );
+    }
+
+    /// Like `_delegate`, naming the delegate's manager link (spec ADR 0039).
+    function _delegateLinked(User storage from, User storage to, bytes32 domain, uint256 cap, uint256 salt)
+        internal
+        view
+        returns (Delegation memory)
+    {
+        bytes memory terms = abi.encode(from.wallet, domain, cap, address(0), _hash(_link(to)));
+        return _sign(
+            from.keyPk,
+            _delegation(from.dm, to.dm, _hash(_link(from)), _only(Caveat({enforcer: address(enforcer), terms: terms, args: ""})), salt)
+        );
+    }
+
+    /// Like `_relay`, naming the next delegate's manager link (spec ADR 0039).
+    function _relayLinked(User storage carrier, Delegation memory parent, User storage to, bytes32 domain, uint256 cap, uint256 salt)
+        internal
+        view
+        returns (Delegation memory)
+    {
+        address wallet = enforcer.getTermsInfo(parent.caveats[0].terms).wallet;
+        bytes memory terms = abi.encode(wallet, domain, cap, address(0), _hash(_link(to)));
+        return _sign(
+            carrier.keyPk,
+            _delegation(carrier.dm, to.dm, _hash(parent), _only(Caveat({enforcer: address(enforcer), terms: terms, args: ""})), salt)
         );
     }
 

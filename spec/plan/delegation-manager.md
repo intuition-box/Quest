@@ -47,6 +47,8 @@ voting account only deposits), "revoke everything", and adding or removing a bro
 - **Manager link**: VA to the owner's DM, signed once by the wallet (through the VA, ERC-1271).
   Its terms name the owner's wallet, the collection as domain, the owner's total per quest as cap,
   and the DM.
+- **Delegate link**: every delegation and relay names the hash of its delegate's live manager link
+  (zero if the delegate has not onboarded); once that link is disabled the voice stops (ADR 0039).
 - **Delegation**: the owner's DM to a delegate's DM, signed by the browser key, `authority` = the
   manager link's hash. Domain: the collection or one quest (ADR 0031); its own cap per quest.
 - **Relay**: a carrier's DM to the next DM, signed by the carrier's browser key, `authority` = the

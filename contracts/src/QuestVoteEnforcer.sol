@@ -4,6 +4,7 @@ pragma solidity 0.8.23;
 
 import {CaveatEnforcer} from "@delegation-framework/enforcers/CaveatEnforcer.sol";
 import {ModeCode} from "@delegation-framework/utils/Types.sol";
+import {IDelegationManager} from "@delegation-framework/interfaces/IDelegationManager.sol";
 import {ExecutionLib} from "@erc7579/lib/ExecutionLib.sol";
 import {ModeLib, CallType, ExecType, CALLTYPE_SINGLE, EXECTYPE_DEFAULT} from "@erc7579/lib/ModeLib.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
@@ -33,18 +34,23 @@ contract QuestVoteEnforcer is CaveatEnforcer, Ownable2Step {
     ////////////////////////////// Types //////////////////////////////
 
     /// @notice Signed caveat terms: `abi.encode(wallet, domainId, capPerQuest)` for a delegation or a
-    ///         relay, `abi.encode(wallet, domainId, capPerQuest, manager)` for a manager link (spec ADR 0033).
+    ///         relay, `abi.encode(wallet, domainId, capPerQuest, manager)` for a manager link (spec ADR 0033),
+    ///         `abi.encode(wallet, domainId, capPerQuest, manager, delegateLink)` for either with the
+    ///         delegate's manager link checked (spec ADR 0039).
     /// @param wallet The owner's wallet: the only receiver allowed; a redeemer equal to it is the owner.
     /// @param domainId The domain atom: the collection (depth 0, every quest) or one quest (depth 1,
     ///        that quest only) (spec ADRs 0004, 0031).
     /// @param capPerQuest The most TRUST, in wei, one delegated execution may deposit on a quest.
     /// @param manager The owner's delegation manager on a manager link (the voting account to
     ///        delegation manager link); zero on a delegation or a relay.
+    /// @param delegateLink The hash of the delegate's manager link: once the DelegationManager reports
+    ///        it disabled, this link stops; zero checks nothing.
     struct Terms {
         address wallet;
         bytes32 domainId;
         uint256 capPerQuest;
         address manager;
+        bytes32 delegateLink;
     }
 
     /// @notice A redeemer's witness for one schedule triple `(quest, starts_on | ends_on, atom)`.
@@ -99,7 +105,7 @@ contract QuestVoteEnforcer is CaveatEnforcer, Ownable2Step {
     error RenounceDisabled();
     /// @notice The execution is not a single call in default execution mode.
     error InvalidExecutionMode(ModeCode mode);
-    /// @notice The terms are neither `TERMS_LENGTH` nor `MANAGER_TERMS_LENGTH` bytes.
+    /// @notice The terms are not `TERMS_LENGTH`, `MANAGER_TERMS_LENGTH` or `LINKED_TERMS_LENGTH` bytes.
     error InvalidTermsLength(uint256 length);
     /// @notice The execution does not target the MultiVault.
     error InvalidTarget(address target);
@@ -143,6 +149,8 @@ contract QuestVoteEnforcer is CaveatEnforcer, Ownable2Step {
     error DelegationAlreadyUsed(bytes32 delegationHash, bytes32 questId);
     /// @notice A manager link's delegator is not the voting account of the wallet its terms name (spec ADR 0033).
     error ManagerLinkNotFromVotingAccount(address delegator, address votingAccount);
+    /// @notice The delegate's manager link this link names was disabled (spec ADR 0039).
+    error DelegateLinkDisabled(bytes32 delegateLink);
 
     ////////////////////////////// Events //////////////////////////////
 
@@ -171,6 +179,9 @@ contract QuestVoteEnforcer is CaveatEnforcer, Ownable2Step {
     uint256 public constant TERMS_LENGTH = 96;
     /// @notice Byte length of a manager link's terms, `abi.encode(wallet, domainId, capPerQuest, manager)`.
     uint256 public constant MANAGER_TERMS_LENGTH = 128;
+    /// @notice Byte length of terms naming the delegate's manager link,
+    ///         `abi.encode(wallet, domainId, capPerQuest, manager, delegateLink)` (spec ADR 0039).
+    uint256 public constant LINKED_TERMS_LENGTH = 160;
     /// @notice The Delegation Framework v1.3.0 SimpleFactory that deploys voting accounts, at its
     ///         canonical CREATE2 address on 13579 and 1155.
     address public constant SIMPLE_FACTORY = 0x69Aa2f9fe1572F1B640E1bbc512f5c3a734fc77c;
@@ -332,6 +343,10 @@ contract QuestVoteEnforcer is CaveatEnforcer, Ownable2Step {
     ) public override {
         _validateMode(_mode);
         Terms memory terms_ = getTermsInfo(_terms);
+        // Read on the calling manager, whose `disabledDelegations` gates every chain it redeems.
+        if (terms_.delegateLink != bytes32(0) && IDelegationManager(msg.sender).disabledDelegations(terms_.delegateLink)) {
+            revert DelegateLinkDisabled(terms_.delegateLink);
+        }
         (bool isDeposit_, uint256 value_, bytes32[] memory termIds_, uint256[] memory curveIds_) =
             _decodeVote(_executionCalldata, terms_.wallet);
         Args memory args_ = getArgsInfo(_args);
@@ -374,8 +389,11 @@ contract QuestVoteEnforcer is CaveatEnforcer, Ownable2Step {
         if (_terms.length == TERMS_LENGTH) {
             (terms_.wallet, terms_.domainId, terms_.capPerQuest) = abi.decode(_terms, (address, bytes32, uint256));
         } else if (_terms.length == MANAGER_TERMS_LENGTH) {
-            terms_ = abi.decode(_terms, (Terms));
+            (terms_.wallet, terms_.domainId, terms_.capPerQuest, terms_.manager) =
+                abi.decode(_terms, (address, bytes32, uint256, address));
             if (terms_.manager == address(0)) revert ZeroAddress();
+        } else if (_terms.length == LINKED_TERMS_LENGTH) {
+            terms_ = abi.decode(_terms, (Terms));
         } else {
             revert InvalidTermsLength(_terms.length);
         }
