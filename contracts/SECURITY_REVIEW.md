@@ -770,3 +770,22 @@ delegate-link check and the view call on the caller. Low 2 fixed by tests, keepi
 links allowed (ADR 0039's terms carry `manager`): `test_RevertWhen_LinkedManagerLinkIsNotFromTheVotingAccount`
 and `test_LinkedManagerLink_OwnVotePassesWithALiveOrZeroLink`. The Info items on a wrong hash and on
 `enableDelegation` go to step 4 (plan, step 4 check).
+
+## Testnet redeployment with the delegate link and stress test (2026-12-08, spec ADR 0039)
+
+**Deployment.** `0xEF4bf8cD70729BD1121011D25b58830fD52328C6` on 13579, transaction
+`0x1d6dd9eb7ef423675f5c09cc759fba6f3da05564873530083bac028a8267b596` (block 9659862, 2,564,160
+gas), from commit `6c10dda4`; read back: owner `0x0478…0F74`, admins `0x0478…0F74` and
+`0x868f…Daf0`, `LINKED_TERMS_LENGTH()` = 160. It replaces `0x003f…34Af` in the manifest.
+
+**Stress test, second run.** The ten OWS wallets re-onboarded on it with DM v1 (salt
+`quest.delegation-manager.v1`, ADR 0036) and new manager links; every delegation and relay names
+its delegate's manager link. The first run's scenarios (S1-S13) all pass again, wallet 9 voting on
+an entry where it holds no AGAINST position. Two new scenarios on the real network:
+
+| Scenario | Result on 13579 |
+| --- | --- |
+| S14 Saulo's browser key removes Saulo's wallet from its DM; Saulo's wallet disables its manager link | the DM's holder, Z through Saulo's relay, and a real user operation by the thief all hit `DelegateLinkDisabled`; owners keep their own votes |
+| S15 Saulo's wallet deploys DM v2 (salt v2), adds a new key, signs a new manager link; owner 4's key revokes the old delegation and signs it to DM v2 naming the new link | Saulo's new key votes owner 4's voice from DM v2, shares on owner 4's wallet |
+
+56/56 checks pass. Z's eight relayed voices in one user operation: 4,072,745 gas.
