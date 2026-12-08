@@ -29,7 +29,7 @@ import { preflightCall } from '@lib/delegation/vote'
 import { buildFundCall, buildWithdrawBudgetUserOp, deriveVotingAccount } from '@lib/delegation/voting-account'
 import { hashDataToIPFS } from '@lib/utils/ipfs-utils'
 import { useQuery } from '@tanstack/react-query'
-import type { Address, Hex } from 'viem'
+import { maxUint256, type Address, type Hex } from 'viem'
 
 import { DELEGATION_CHAIN_ID, DELEGATION_KEY, DELEGATION_QUERY, useDelegationEnv, type TxProgress } from './useDelegationEnv'
 
@@ -75,12 +75,15 @@ export type AccountSetupStatus =
 export type SetupProgressEvent = { phase: 'start' } | { phase: 'confirming'; hash: Hex } | { phase: 'done'; hash?: Hex } | { phase: 'failed'; message: string }
 export type SetupProgress = (id: SetupSequenceStepId, event: SetupProgressEvent) => void
 
+/** The amounts the user typed: the budget and the key's float (spec "Setup"). */
+export type SetupInput = { amounts: SetupAmounts }
+
 /**
- * The amounts the user typed: budget and float (spec "Setup"), and the
- * manager link's cap per quest. With no cap the sequence stops before the
- * link: the cap's source is an open question to the user (ADR 0072).
+ * The manager link's cap per quest: no limit (ADR 0073). The voting
+ * account's budget bounds what goes through the link, and an own vote
+ * carries no cap anyway (ADR 0033).
  */
-export type SetupInput = { amounts: SetupAmounts; linkCap: bigint | null }
+export const MANAGER_LINK_CAP = maxUint256
 
 /** The sequence's steps: the plan's, then the link's publication while it is not published. */
 function sequenceOf(plan: SetupPlan, kept: KeptManagerLink | null): SetupSequenceStep[] {
@@ -181,7 +184,7 @@ export function useAccountSetup() {
    * re-reads the chain and starts from there.
    */
   const run = useCallback(
-    async ({ amounts, linkCap }: SetupInput, onProgress?: SetupProgress) => {
+    async ({ amounts }: SetupInput, onProgress?: SetupProgress) => {
       const { wallet: owner, walletClient } = await ready()
       const ctx = await context()
       const plan = planSetup(await readSetupState(ctx, owner), DEFAULT_SETUP_OPTIONS, amounts)
@@ -198,7 +201,6 @@ export function useAccountSetup() {
       const on = (id: SetupSequenceStepId): TxProgress => ({ submitted: (hash) => onProgress?.(id, { phase: 'confirming', hash }) })
       try {
         for (const step of steps) {
-          if (linkCap === null && (step.id === 'sign-manager-link' || step.id === 'publish-manager-link')) break
           current = step.id
           onProgress?.(step.id, { phase: 'start' })
           const state = await readSetupState(ctx, owner)
@@ -234,8 +236,7 @@ export function useAccountSetup() {
             return result.hash
           }
           case 'sign-manager-link': {
-            if (linkCap === null) throw new Error('No cap for the manager link')
-            const unsigned = await buildManagerLink({ config: ctx.config, wallet: owner, capPerQuest: linkCap, manager: state.manager })
+            const unsigned = await buildManagerLink({ config: ctx.config, wallet: owner, capPerQuest: MANAGER_LINK_CAP, manager: state.manager })
             await keepManagerLink(DELEGATION_CHAIN_ID, owner, await signManagerLink(walletClient, unsigned, DELEGATION_CHAIN_ID), keys)
             return undefined
           }

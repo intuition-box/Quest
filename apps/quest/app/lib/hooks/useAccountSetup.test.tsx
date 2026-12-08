@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { decodeFunctionData, getAddress, isAddressEqual, parseAbi, parseEther, type Address } from 'viem'
+import { decodeFunctionData, getAddress, isAddressEqual, maxUint256, parseAbi, parseEther, type Address } from 'viem'
 import { entryPoint07Abi } from 'viem/account-abstraction'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -7,6 +7,7 @@ import { deriveDelegationManager } from '@lib/delegation/delegation-manager'
 import { FRAMEWORK } from '@lib/delegation/framework'
 import { loadManagerKey } from '@lib/delegation/manager-key-store'
 import { loadKeptManagerLink } from '@lib/delegation/manager-link-store'
+import { decodeEnforcerTerms } from '@lib/delegation/quest-vote-enforcer'
 import { deriveVotingAccount } from '@lib/delegation/voting-account'
 import { INTUITION } from '@lib/intuition/network'
 
@@ -22,7 +23,6 @@ vi.mock('@lib/utils/ipfs-utils', async () => (await import('../../../tests/deleg
 vi.mock('@lib/delegation/manager-key-store', async (actual) => (await import('../../../tests/delegation-harness')).keyStoreMock(actual))
 
 const AMOUNTS = { budget: parseEther('5'), float: parseEther('1') }
-const LINK_CAP = parseEther('2')
 const approveAbi = parseAbi(['function approve(address sender, uint8 approvalType)'])
 
 let va: Address
@@ -101,7 +101,7 @@ describe('useAccountSetup: the one-time setup in one guided sequence (ADRs 0042,
     const { result } = await loaded()
     const events: Array<[string, string]> = []
     const onProgress: SetupProgress = (id, event) => events.push([id, event.phase])
-    await act(() => result.current.run({ amounts: AMOUNTS, linkCap: LINK_CAP }, onProgress))
+    await act(() => result.current.run({ amounts: AMOUNTS}, onProgress))
 
     expect(net.senders).toEqual(['wallet', 'key', 'key', 'wallet', 'key'])
     expect(net.sent[0]).toMatchObject({ value: AMOUNTS.budget + AMOUNTS.float })
@@ -134,7 +134,7 @@ describe('useAccountSetup: the one-time setup in one guided sequence (ADRs 0042,
       // the approval is the fifth transaction: it is refused before the wallet sends it
       if (net.sent.length === 3) net.callError = new Error('execution reverted: refused')
     }
-    await expect(result.current.run({ amounts: AMOUNTS, linkCap: LINK_CAP })).rejects.toThrow('refused')
+    await expect(result.current.run({ amounts: AMOUNTS})).rejects.toThrow('refused')
     net.callError = null
     net.onSend = failing
 
@@ -145,17 +145,17 @@ describe('useAccountSetup: the one-time setup in one guided sequence (ADRs 0042,
     expect(status.setup.popups).toBe(3)
   })
 
-  it('stops before the manager link when no cap is given', async () => {
+  it('signs the manager link with no cap per quest: the budget is the bound (ADR 0073)', async () => {
     const { result } = await loaded()
-    await result.current.run({ amounts: AMOUNTS, linkCap: null })
-    expect(await loadKeptManagerLink(CHAIN, OWNER.address, memoryKeyStorage())).toBeNull()
-    const again = await loaded()
-    expect(again.result.current.status).toMatchObject({ setup: { steps: [{ id: 'sign-manager-link' }, { id: 'publish-manager-link' }], popups: 1 } })
+    await result.current.run({ amounts: AMOUNTS })
+    const kept = await loadKeptManagerLink(CHAIN, OWNER.address, memoryKeyStorage())
+    const terms = kept ? decodeEnforcerTerms(kept.link.caveats[0].terms) : null
+    expect(terms).toMatchObject({ kind: 'manager-link', capPerQuest: maxUint256, wallet: OWNER.address, manager: dm })
   })
 
   it('tops up the key from the wallet: one transfer', async () => {
     const { result } = await loaded()
-    await act(() => result.current.run({ amounts: AMOUNTS, linkCap: LINK_CAP }))
+    await act(() => result.current.run({ amounts: AMOUNTS}))
     const key = await storedKey()
     if (!key) throw new Error('no key')
     const before = net.sent.length
