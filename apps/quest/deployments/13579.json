@@ -1,7 +1,7 @@
 {
   "chainId": 13579,
   "multivault": "0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91",
-  "questVoteEnforcer": "0x003f63F50Dc1C1d1FF75345AbC68197502b534Af",
+  "questVoteEnforcer": "0xEF4bf8cD70729BD1121011D25b58830fD52328C6",
   "collectionId": "0xae2a10b4b578a90f843ca9b13ec2d6ee5471e0d67d9290852717e60ecab68659",
   "bestOfId": "0xda00c8b305eda3350956f78c2d14b6cd7d794cadac6d2bb23d4d425abf002313",
   "startsOnId": "0x2cb1ffb607e726d6e4b375acc63c114b6b9f84d8eae1a2da64cfa6d5de308d5c",
@@ -10,7 +10,7 @@
   "delegateCloses": 86400,
   "owner": "0x0478C3b20204AB3ab93241dFF3a04fA178Ae0F74",
   "admins": ["0x0478C3b20204AB3ab93241dFF3a04fA178Ae0F74", "0x868fE5943fc9F1f515b72601951eFA20B693Daf0"],
-  "deployTx": "0x69e4710684ee3fc4527c6161d1c137a3975864bdf71cb2cff4d7720fa2436338",
-  "deployBlock": 9657783,
+  "deployTx": "0x1d6dd9eb7ef423675f5c09cc759fba6f3da05564873530083bac028a8267b596",
+  "deployBlock": 9659862,
   "publisher": "0x0bCA5Bd498d089e4585c6e2D02dD73AAaE28A234"
 }
