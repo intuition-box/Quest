@@ -1,19 +1,27 @@
 import { getUser } from '@server/auth'
-import { PublisherError, publishDelegation } from '@server/publisher'
+import { PublisherError, publishDelegation, publishThroughManager } from '@server/publisher'
 import { json, type ActionFunctionArgs } from '@remix-run/node'
 import { getAddress } from 'viem'
 import { z } from 'zod'
 
 const bodySchema = z.object({
-  /** The publication's JSON, as `encodePublication` writes it in the pinned Thing's description. */
+  /** The publication's JSON, as `encodeManagerPublication` (or, deprecated, `encodePublication`) writes it in the pinned Thing's description. */
   payload: z.string().min(2).max(20_000),
+  /**
+   * 2: a link of a chain through the delegation manager (ADRs 0041, 0050,
+   * 0053). Absent: the wallet model, for today's hooks.
+   * TODO(2026-12-08, Wieedze): the version-1 path goes when the hooks switch in step 5 (ADR 0047).
+   */
+  version: z.literal(2).optional(),
 })
 
 /**
- * POST { payload } → { publisher, tripleId, atoms, triple, transactions }
- * The Quest publisher shares a signed delegation or relay on the graph with
- * its own wallet (ADR 0027). 503 when it is not available here: the app then
- * publishes from the signer's wallet, as before.
+ * POST { payload, version? } → { publisher, tripleId, atoms, triple, transactions[, accountLinks] }
+ * The Quest publisher shares a signed delegation, relay or manager link on the
+ * graph with its own wallet (ADR 0027). A refusal of a version-2 payload
+ * comes back as { error, refusal } with a 4xx status, `refusal` a typed
+ * reason the client shows. 503 when the publisher is not available here: the
+ * app then publishes from the signer's wallet, as before.
  */
 export async function action({ request }: ActionFunctionArgs) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, { status: 405 })
@@ -21,8 +29,14 @@ export async function action({ request }: ActionFunctionArgs) {
   if (!user) return json({ error: 'Connect your wallet first.' }, { status: 401 })
   const parsed = bodySchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return json({ error: 'Invalid request.' }, { status: 400 })
+  const requester = getAddress(user.wallet.address)
   try {
-    return json(await publishDelegation(parsed.data.payload, getAddress(user.wallet.address)))
+    if (parsed.data.version === 2) {
+      const outcome = await publishThroughManager(parsed.data.payload, requester)
+      if (!outcome.ok) return json({ error: outcome.message, refusal: outcome.refusal }, { status: outcome.status })
+      return json(outcome.result)
+    }
+    return json(await publishDelegation(parsed.data.payload, requester))
   } catch (e) {
     if (e instanceof PublisherError) return json({ error: e.message }, { status: e.status })
     console.error('[publisher] publish failed', e)

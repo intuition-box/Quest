@@ -99,6 +99,7 @@ describe('voices carried through the delegation manager, keyed by wallet (ADRs 0
       client,
       config: world.CONFIG,
       predicateId: world.PREDICATE,
+      managerPredicateId: world.MANAGER_PREDICATE,
     }
     return { ctx, client }
   }

@@ -34,8 +34,9 @@ import type { WalletCall } from './voting-account'
  * account atom by `(delegation, <delegates to>, account)`. Payload version 2
  * carries the chains through the delegation manager, the triple naming the
  * delegate's wallet (ADR 0041); version 1 is the wallet model, unreadable to
- * the version-2 readers (ADR 0047). The account-link triples tie a wallet to
- * its voting account and DM (spec/plan/delegation-manager.md "Ontology").
+ * the version-2 readers (ADR 0047). A manager link is published as `(wallet,
+ * has delegation manager, L)` instead (ADR 0053). The account-link triple ties
+ * a wallet to its voting account (spec/plan/delegation-manager.md "Ontology").
  */
 
 /** The predicate's label, a placeholder until Jérémy names it (plan, open point 1). */
@@ -396,18 +397,35 @@ export function preparePublication({ publication, ...args }: PrepareArgs & { pub
 }
 
 /**
- * The transactions that publish a link of a chain through the delegation
+ * The transactions that publish a delegation or relay through the delegation
  * manager, as `preparePublication`, the triple's object being the wallet the
- * publication names (`to`), never a DM (ADR 0041).
+ * publication names (`to`), never a DM (ADR 0041). A manager link is
+ * published by `prepareManagerLinkPublication` (ADR 0053).
  */
 export function prepareManagerPublication({ publication, ...args }: PrepareArgs & { publication: ManagerPublication }): Promise<PublishPlan> {
-  return prepareClaim(args, encodeManagerPublication(publication), publication.to)
+  if (publication.kind === 'manager-link') throw new Error('A manager link is published under has delegation manager (ADR 0053)')
+  return prepareClaim(args, encodeManagerPublication(publication), publication.to, 'thing-first')
 }
+
+/**
+ * The transactions that publish a wallet's manager link as `(wallet, has
+ * delegation manager, L)`, `L` the atom of its pinned v2 payload (ADR 0053):
+ * `predicateId` is the manifest's `has delegation manager`. Pinned, created
+ * and previewed as `preparePublication`.
+ */
+export function prepareManagerLinkPublication({ publication, ...args }: PrepareArgs & { publication: ManagerPublication }): Promise<PublishPlan> {
+  if (publication.kind !== 'manager-link') throw new Error('Only a manager link is published under has delegation manager (ADR 0053)')
+  return prepareClaim(args, encodeManagerPublication(publication), publication.from, 'account-first')
+}
+
+/** Which side of the triple the payload's atom stands on: subject (`delegates to`) or object (`has delegation manager`). */
+type ClaimOrder = 'thing-first' | 'account-first'
 
 async function prepareClaim(
   { client, pin, multivault, predicateId, stake = 0n }: PrepareArgs,
   thing: PinnableDelegation,
-  object: Address,
+  account: Address,
+  order: ClaimOrder = 'thing-first',
 ): Promise<PublishPlan> {
   let uri: string
   try {
@@ -418,17 +436,18 @@ async function prepareClaim(
   if (!uri.startsWith('ipfs://')) return { kind: 'pin-failed', reason: 'The pin returned no ipfs:// URI' }
 
   const vault = { address: multivault, abi: multivaultV2Abi } as const
-  const atomDatas = [stringToHex(uri), stringToHex(getAddress(object))]
+  const atomDatas = [stringToHex(uri), stringToHex(getAddress(account))]
   const [atomCost, tripleCost, ...atomIds] = await Promise.all([
     client.readContract({ ...vault, functionName: 'getAtomCost' }),
     client.readContract({ ...vault, functionName: 'getTripleCost' }),
     ...atomDatas.map((data) => client.readContract({ ...vault, functionName: 'calculateAtomId', args: [data] })),
   ])
   const [delegationAtomId, accountAtomId] = atomIds
+  const [subjectId, objectId] = order === 'thing-first' ? [delegationAtomId, accountAtomId] : [accountAtomId, delegationAtomId]
   const tripleId = await client.readContract({
     ...vault,
     functionName: 'calculateTripleId',
-    args: [delegationAtomId, predicateId, accountAtomId],
+    args: [subjectId, predicateId, objectId],
   })
   const [delegationExists, accountExists, tripleExists] = await Promise.all(
     [delegationAtomId, accountAtomId, tripleId].map((id) =>
@@ -470,7 +489,7 @@ async function prepareClaim(
       data: encodeFunctionData({
         abi: multivaultV2Abi,
         functionName: 'createTriples',
-        args: [[delegationAtomId], [predicateId], [accountAtomId], [tripleCost + stake]],
+        args: [[subjectId], [predicateId], [objectId], [tripleCost + stake]],
       }),
       value: tripleCost + stake,
     })
@@ -480,36 +499,29 @@ async function prepareClaim(
 
 /** A triple tying a wallet to one of its accounts (spec/plan/delegation-manager.md "Ontology"). */
 export type AccountLinkTriple = {
-  kind: 'voting-account' | 'delegation-manager'
+  kind: 'voting-account'
   subject: Address
   predicateId: Hex
   object: Address
 }
 
 /**
- * `(wallet, has voting account, VA)` and `(wallet, has delegation manager,
- * DM)`, each only when the manifest names its predicate (`deployed.predicates`):
- * the app never invents a term id.
+ * `(wallet, has voting account, VA)`, only when the manifest names its
+ * predicate (`deployed.predicates`): the app never invents a term id. The DM
+ * is named by the published manager link, `(wallet, has delegation manager,
+ * L)`, not by a triple of its own (ADR 0053).
  */
 export function accountLinkTriples({
   predicates,
   wallet,
   votingAccount,
-  manager,
 }: {
   predicates: AccountPredicates
   wallet: Address
   votingAccount: Address
-  manager: Address
 }): AccountLinkTriple[] {
-  const triples: AccountLinkTriple[] = []
-  if (predicates.hasVotingAccountId) {
-    triples.push({ kind: 'voting-account', subject: getAddress(wallet), predicateId: predicates.hasVotingAccountId, object: getAddress(votingAccount) })
-  }
-  if (predicates.hasDelegationManagerId) {
-    triples.push({ kind: 'delegation-manager', subject: getAddress(wallet), predicateId: predicates.hasDelegationManagerId, object: getAddress(manager) })
-  }
-  return triples
+  if (!predicates.hasVotingAccountId) return []
+  return [{ kind: 'voting-account', subject: getAddress(wallet), predicateId: predicates.hasVotingAccountId, object: getAddress(votingAccount) }]
 }
 
 /**

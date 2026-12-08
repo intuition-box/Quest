@@ -45,6 +45,8 @@ export const CONFIG: QuestVoteEnforcerConfig = {
   endsOnId: `0x${'e0'.repeat(32)}`,
 }
 export const PREDICATE: Hex = `0x${'d7'.repeat(32)}`
+/** The `has delegation manager` predicate a manager link is published under (ADR 0053). */
+export const MANAGER_PREDICATE: Hex = `0x${'a2'.repeat(32)}`
 /** The Quest publisher (ADR 0027): a wallet with no delegation of its own. */
 export const PUBLISHER = getAddress('0x0bCA5Bd498d089e4585c6e2D02dD73AAaE28A234')
 
@@ -139,33 +141,49 @@ export const publication = (kind: PublicationKind, from: Member, to: Member, del
 
 export const atomOf = (wallet: Address) => keccak256(stringToHex(getAddress(wallet)))
 
-/** One triple `(delegation, delegates to, account)` as the indexer holds it. */
+/**
+ * One published triple as the indexer holds it: `(payload, delegates to,
+ * account)` for a delegation or relay, `(account, has delegation manager,
+ * payload)` for a manager link (ADR 0053).
+ */
 export type Row = {
   tripleId: Hex
   createdAt: string
   creator: Address
+  predicate: Hex
+  /** The account atom's wallet, the object under `delegates to`, the subject under `has delegation manager`. */
   account: Address
   description: string | null
   /** Wallets holding a position on the triple. */
   holders: Address[]
 }
 
+const accountIsSubject = (r: Row) => r.predicate === MANAGER_PREDICATE
+
 let rowCount = 0
 export const row = (
   p: ManagerPublication,
-  { creator = p.from, at = '2026-12-08T10:00:00+00:00', account = p.to, holders = [] }: { creator?: Address; at?: string; account?: Address; holders?: Address[] } = {},
+  {
+    creator = p.from,
+    at = '2026-12-08T10:00:00+00:00',
+    account = p.to,
+    holders = [],
+    predicate = p.kind === 'manager-link' ? MANAGER_PREDICATE : PREDICATE,
+  }: { creator?: Address; at?: string; account?: Address; holders?: Address[]; predicate?: Hex } = {},
 ): Row => ({
   tripleId: `0x${(++rowCount).toString(16).padStart(64, 'f')}`,
   createdAt: at,
   creator,
+  predicate,
   account,
   holders,
   description: encodeManagerPublication(p).description,
 })
 
-/** The documents' only filters: predicate, object, creator, a description pattern, and `_or` of them. */
+/** The documents' only filters: predicate, subject, object, creator, a description pattern, and `_or` of them. */
 type Where = {
   predicate_id?: { _eq: string }
+  subject_id?: { _eq: string }
   object_id?: { _eq: string }
   creator_id?: { _eq: string }
   subject?: { value: { thing: { description: { _ilike: string } } } }
@@ -173,9 +191,12 @@ type Where = {
 }
 
 const matches = (r: Row, where: Where): boolean => {
-  if (where.object_id && atomOf(r.account) !== where.object_id._eq) return false
+  if (where.predicate_id && r.predicate !== where.predicate_id._eq) return false
+  if (where.object_id && (accountIsSubject(r) || atomOf(r.account) !== where.object_id._eq)) return false
+  if (where.subject_id && (!accountIsSubject(r) || atomOf(r.account) !== where.subject_id._eq)) return false
   if (where.creator_id && r.creator !== where.creator_id._eq) return false
   if (where.subject) {
+    if (accountIsSubject(r)) return false
     const text = where.subject.value.thing.description._ilike.replaceAll('%', '').toLowerCase()
     if (!r.description?.toLowerCase().includes(text)) return false
   }
@@ -187,19 +208,23 @@ export const indexer =
   (rows: Row[]): GraphqlRequest =>
   async (_query, variables) => {
     const where = variables.where as Where // the documents' variables, typed above
-    expect(where.predicate_id?._eq).toBe(PREDICATE)
+    expect([PREDICATE, MANAGER_PREDICATE]).toContain(where.predicate_id?._eq)
     const publisher = variables.publisher as Address // the documents' variables
     const triples = rows
       .filter((r) => matches(r, where))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .map((r) => ({
-        term_id: r.tripleId,
-        created_at: r.createdAt,
-        creator_id: r.creator,
-        positions: r.holders.includes(publisher) ? [{ shares: '1' }] : [],
-        subject: { value: { thing: r.description === null ? null : { description: r.description } } },
-        object: { data: r.account },
-      }))
+      .map((r) => {
+        const payload = { data: null, value: { thing: r.description === null ? null : { description: r.description } } }
+        const account = { data: r.account, value: null }
+        return {
+          term_id: r.tripleId,
+          created_at: r.createdAt,
+          creator_id: r.creator,
+          positions: r.holders.includes(publisher) ? [{ shares: '1' }] : [],
+          subject: accountIsSubject(r) ? account : payload,
+          object: accountIsSubject(r) ? payload : account,
+        }
+      })
     return { triples }
   }
 

@@ -41,6 +41,13 @@ export type PublishedContext = {
    * signer's own publication, while it holds a position on the triple.
    */
   publisher?: Address | null
+  /**
+   * The `has delegation manager` predicate's term_id (the manifest's
+   * `predicates.hasDelegationManagerId`): manager links are published as
+   * `(wallet, has delegation manager, L)` (ADR 0053). Without it no manager
+   * link is read, so no chain through the delegation manager rebuilds.
+   */
+  managerPredicateId?: Hex | null
 }
 
 export type PublicationFault =
@@ -432,14 +439,19 @@ async function managerChainOf(
   while (link.kind !== 'manager-link') {
     if (chain.length >= MAX_CHAIN_LENGTH) return null
     const authority = link.delegation.authority.toLowerCase()
-    const wanted = (kind: PublicationKind) => (link.kind === 'delegation' ? kind === 'manager-link' : kind !== 'manager-link')
-    const candidates = (await readManagerRows(ctx, { object_id: { _eq: await accountAtomId(ctx, link.from) } })).filter(
-      (r) => r.managerPublication && wanted(r.managerPublication.kind) && r.managerPublication.delegation.hash.toLowerCase() === authority,
-    )
+    const isParent = (p: ManagerPublication | null) => !!p && p.delegation.hash.toLowerCase() === authority
     let parent: ManagerPublication | null = null
-    for (const candidate of candidates) {
-      parent = await trustedPublication(ctx, candidate)
-      if (parent) break
+    if (link.kind === 'delegation') {
+      // a delegation stands on its owner's manager link, published under has delegation manager (ADR 0053)
+      parent = (await managerLinksPublished(ctx, link.from)).find(isParent) ?? null
+    } else {
+      const candidates = (await readManagerRows(ctx, { object_id: { _eq: await accountAtomId(ctx, link.from) } })).filter(
+        (r) => r.managerPublication?.kind !== 'manager-link' && isParent(r.managerPublication),
+      )
+      for (const candidate of candidates) {
+        parent = await trustedPublication(ctx, candidate)
+        if (parent) break
+      }
     }
     if (!parent) return null
     chain.push(parent.delegation)
@@ -571,19 +583,72 @@ export async function delegationEdgesThroughManager(ctx: PublishedContext): Prom
   return (await delegationLinksThroughManager(ctx)).map(({ from, to }) => ({ from, to }))
 }
 
+const MANAGER_LINKS = /* GraphQL */ `
+  query QuestManagerLinks($where: triples_bool_exp!, $limit: Int!, $publisher: String!) {
+    triples(where: $where, order_by: [{ created_at: desc }, { term_id: asc }], limit: $limit) {
+      term_id
+      created_at
+      creator_id
+      positions(where: { account_id: { _eq: $publisher }, shares: { _gt: "0" } }, limit: 1) {
+        shares
+      }
+      object {
+        value {
+          thing {
+            description
+          }
+        }
+      }
+    }
+  }
+`
+
+const managerLinkRowsSchema = z.object({
+  triples: z.array(
+    z.object({
+      creator_id: z.string().refine((v) => isAddress(v, { strict: false }), 'not an address'),
+      positions: z.array(z.object({ shares: z.string() })).default([]),
+      object: z
+        .object({ value: z.object({ thing: z.object({ description: z.string().nullable() }).nullable() }).nullable() })
+        .nullable(),
+    }),
+  ),
+})
+
+/**
+ * The manager links published for `wallet`, newest first: the objects of its
+ * `(wallet, has delegation manager, L)` triples (ADR 0053) whose payload is a
+ * manager link signed by that wallet, published by it or by the Quest
+ * publisher holding a position (ADR 0027), and passing
+ * `checkManagerPublication`. None without the predicate's term_id.
+ */
+async function managerLinksPublished(ctx: PublishedContext, wallet: Address): Promise<ManagerPublication[]> {
+  if (!ctx.managerPredicateId) return []
+  const owner = getAddress(wallet)
+  const where = { predicate_id: { _eq: ctx.managerPredicateId }, subject_id: { _eq: await accountAtomId(ctx, owner) } }
+  const publisher = ctx.publisher ? getAddress(ctx.publisher) : NO_PUBLISHER
+  const { triples } = managerLinkRowsSchema.parse(await ctx.gql(MANAGER_LINKS, { where, limit: ROW_LIMIT, publisher }))
+  const candidates = triples.flatMap((t) => {
+    const p = decodeManagerPublication(t.object?.value?.thing?.description)
+    if (p?.kind !== 'manager-link' || p.from !== owner || p.chainId !== ctx.config.chainId) return []
+    const creator = getAddress(t.creator_id)
+    const stands = creator === owner || (isPublisher(ctx, creator) && t.positions.length > 0)
+    return stands ? [p] : []
+  })
+  const checked = await Promise.all(candidates.map((p) => checkManagerPublication(ctx.client, ctx.config, p)))
+  return candidates.filter((_, i) => checked[i].ok)
+}
+
 /**
  * The `ManagerLinkReader` `activeManager` takes (ADR 0036): the manager links
- * published to a wallet by itself or the Quest publisher, each naming one of
- * its DMs. `activeManager` checks the wallet's signature and that the link is live.
+ * published for a wallet under `has delegation manager` (ADR 0053), each
+ * naming one of its DMs. `activeManager` checks the wallet's signature and
+ * that the link is live.
  */
 export function managerLinkReader(ctx: PublishedContext): ManagerLinkReader {
   return {
     async managerLinksOf(wallet) {
-      const rows = (await readManagerRows(ctx, { object_id: { _eq: await accountAtomId(ctx, wallet) } })).filter(
-        (r) => isManagerLinkRow(r) && r.managerPublication?.from === getAddress(wallet),
-      )
-      const links = await Promise.all(rows.map((r) => trustedPublication(ctx, r)))
-      return links.flatMap((p) => (p ? [p.delegation] : []))
+      return (await managerLinksPublished(ctx, wallet)).map((p) => p.delegation)
     },
   }
 }

@@ -2,13 +2,30 @@ import { createRequire } from 'node:module'
 
 import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
 import { FRAMEWORK } from '@lib/delegation/framework'
-import { decodePublication, preparePublication, resolveDelegatesTo, type PublishPart } from '@lib/delegation/publication'
+import type { ChainFault } from '@lib/delegation/chain-verification'
+import {
+  accountLinkTriples,
+  decodeManagerPublication,
+  decodePublication,
+  prepareAccountLinks,
+  prepareManagerLinkPublication,
+  prepareManagerPublication,
+  preparePublication,
+  resolveDelegatesTo,
+  signsForDelegator,
+  type ManagerPublication,
+  type ManagerPublicationFault,
+  type PublishPart,
+  type PublishPlan,
+} from '@lib/delegation/publication'
 import {
   checkPublication,
+  checkPublicationThroughManager,
   publicationSigner,
   type PublicationFault,
   type PublishedContext,
 } from '@lib/delegation/published-delegations'
+import type { AccountPredicates } from '@lib/delegation/quest-vote-enforcer'
 import { multivaultV2Abi } from '@lib/intuition/abi'
 import { gqlRequest } from '@lib/intuition/graphql'
 import { INTUITION } from '@lib/intuition/network'
@@ -82,7 +99,7 @@ function deployment() {
   const d = loadQuestVoteEnforcer(INTUITION.chain.id, INTUITION.multivault)
   if (d.kind !== 'deployed') throw new PublisherError('QuestVoteEnforcer is not deployed on this network.', 503)
   if (!d.publisher) throw new PublisherError('This network has no Quest publisher.', 503)
-  return { config: d.config, publisher: d.publisher }
+  return { config: d.config, publisher: d.publisher, predicates: d.predicates }
 }
 
 type Signer = { wallet: string; token: string | null; vaultPath: string | null; address: Address }
@@ -144,12 +161,19 @@ function send(s: Signer, call: Call): Promise<Hex> {
 }
 
 async function readContext(publisher: Address): Promise<PublishedContext> {
-  const { config } = deployment()
+  const { config, predicates } = deployment()
   const predicate = await resolveDelegatesTo((q, v) => gqlRequest(q, v))
   if (predicate.kind === 'predicate-missing') {
     throw new PublisherError(`No “${predicate.label}” predicate on this network: delegations cannot be published yet.`, 503)
   }
-  return { gql: (q, v) => gqlRequest(q, v), client: publicClient, config, predicateId: predicate.predicateId, publisher }
+  return {
+    gql: (q, v) => gqlRequest(q, v),
+    client: publicClient,
+    config,
+    predicateId: predicate.predicateId,
+    managerPredicateId: predicates.hasDelegationManagerId,
+    publisher,
+  }
 }
 
 const FAULT_TEXT: Record<PublicationFault['kind'], string> = {
@@ -165,14 +189,19 @@ const FAULT_TEXT: Record<PublicationFault['kind'], string> = {
 /** Publications per wallet per hour: each one costs the publisher an atom and a triple. */
 const RATE = { max: 40, windowMs: 60 * 60_000 }
 const recent = new Map<string, number[]>()
-function rateLimit(wallet: Address) {
+/** Counts one publication for `wallet`; false when it already reached the hour's limit. */
+function withinRate(wallet: Address): boolean {
   const now = Date.now()
   const times = (recent.get(wallet) ?? []).filter((t) => now - t < RATE.windowMs)
-  if (times.length >= RATE.max) throw new PublisherError('Too many publications from this wallet: try again later.', 429)
+  if (times.length >= RATE.max) return false
   recent.set(wallet, [...times, now])
+  return true
+}
+function rateLimit(wallet: Address) {
+  if (!withinRate(wallet)) throw new PublisherError('Too many publications from this wallet: try again later.', 429)
 }
 
-export type PublishedTx = { part: PublishPart['kind'] | 'stake'; hash: Hex }
+export type PublishedTx = { part: PublishPart['kind'] | 'stake' | 'account-links'; hash: Hex }
 
 export type PublishResult = {
   publisher: Address
@@ -184,11 +213,14 @@ export type PublishResult = {
 }
 
 /**
- * Publishes the signed delegation or relay a wallet sends: decoded, signed by
+ * Publishes the version-1 (wallet model) delegation or relay a wallet sends: decoded, signed by
  * `requester` (the cookie's wallet, a rate-limit key, not a proof), verified
  * on chain with its published parents, then pinned and created with the
  * publisher's wallet, which keeps a position on the triple. An existing
  * triple the publisher holds nothing on gets that position.
+ */
+/**
+ * @deprecated TODO(2026-12-08, Wieedze): removed when the hooks switch in step 5 (ADR 0047); use `publishThroughManager`.
  */
 export async function publishDelegation(payload: string, requester: Address): Promise<PublishResult> {
   const { publisher } = deployment()
@@ -249,6 +281,181 @@ export async function publishDelegation(payload: string, requester: Address): Pr
     atoms: atoms?.kind === 'atoms' ? atoms.atoms : null,
     triple,
     transactions,
+  }
+}
+
+/**
+ * Why the Quest publisher refuses a version-2 publication: final, shown to the
+ * user as is (ADR 0027). Being unavailable (not configured, out of funds,
+ * down) is a `PublisherError` instead: the app then falls back to the signer.
+ */
+export type PublishRefusal =
+  /** Not a version-2 Quest payload; a version-1 payload included (ADR 0047). */
+  | { kind: 'unreadable' }
+  /** The account asking is not a signer of the delegator DM, nor the wallet for its manager link (plan, "Reading and attribution"). */
+  | { kind: 'not-a-signer'; account: Address }
+  /** The payload says what the signed delegation is not (`checkManagerPublication`). */
+  | { kind: 'publication'; fault: ManagerPublicationFault }
+  /** A delegation whose owner's manager link, or a relay whose parent, is not published. */
+  | { kind: 'parent-missing' }
+  /** The rebuilt chain does not verify on chain (`verifyManagerChain`). */
+  | { kind: 'chain'; fault: ChainFault }
+  /** A manager link on a chain whose manifest names no `has delegation manager` predicate yet (ADR 0053). */
+  | { kind: 'predicate-missing'; label: string }
+  | { kind: 'rate-limited' }
+
+const REFUSAL_STATUS: Record<PublishRefusal['kind'], number> = {
+  unreadable: 400,
+  'not-a-signer': 403,
+  publication: 422,
+  'parent-missing': 422,
+  chain: 422,
+  'predicate-missing': 422,
+  'rate-limited': 429,
+}
+
+const PUBLICATION_FAULT_TEXT: Record<ManagerPublicationFault['kind'], string> = {
+  'other-chain': 'it was signed for another chain',
+  terms: 'its terms are not this deployment’s Quest terms',
+  'manager-link': 'it is not a valid manager link for this wallet',
+  'not-the-owner': 'it does not name its owner’s wallet',
+  'delegate-not-a-manager': 'its delegate is not a delegation manager of the wallet it names',
+  'delegator-not-a-manager': 'its delegator is not a delegation manager of the wallet that signs',
+  'bad-signature': 'its signature is not accepted by the delegation manager',
+}
+
+function refusalText(refusal: PublishRefusal): string {
+  switch (refusal.kind) {
+    case 'unreadable':
+      return 'Not published: it is not a Quest delegation of the current format.'
+    case 'not-a-signer':
+      return 'Only a signer of the delegation manager that signed it can ask for its publication.'
+    case 'publication':
+      return `Not published: ${PUBLICATION_FAULT_TEXT[refusal.fault.kind]}.`
+    case 'parent-missing':
+      return 'Not published: the manager link or delegation it stands on is not published.'
+    case 'chain':
+      return `Not published: it does not verify on chain (${refusal.fault.kind}).`
+    case 'predicate-missing':
+      return `Not published: no “${refusal.label}” predicate on this network yet.`
+    case 'rate-limited':
+      return 'Too many publications from this wallet: try again later.'
+  }
+}
+
+export type ManagerPublishResult = PublishResult & {
+  /** The account-link triples written with a manager link (`(wallet, has voting account, VA)`), when the manifest names their predicate. */
+  accountLinks: PublishedTx[]
+}
+
+export type ManagerPublishOutcome =
+  | { ok: true; result: ManagerPublishResult }
+  | { ok: false; refusal: PublishRefusal; message: string; status: number }
+
+const refuse = (refusal: PublishRefusal): ManagerPublishOutcome => ({
+  ok: false,
+  refusal,
+  message: refusalText(refusal),
+  status: REFUSAL_STATUS[refusal.kind],
+})
+
+/** The `has delegation manager` predicate's label, for the refusal; its term id comes from the manifest (ADR 0053). */
+const HAS_DELEGATION_MANAGER_LABEL = 'has delegation manager'
+
+/** Sends a publishing plan's calls, then stands behind an existing triple it holds nothing on (ADR 0027). */
+async function sendPlan(s: Signer, multivault: Address, plan: Extract<PublishPlan, { kind: 'ready' }>, stake: bigint, curveId: bigint): Promise<PublishedTx[]> {
+  const transactions: PublishedTx[] = []
+  for (const [i, call] of plan.calls.entries()) {
+    transactions.push({ part: plan.parts[i].kind, hash: await send(s, call) })
+  }
+  if (!plan.parts.some((p) => p.kind === 'triple')) {
+    // someone else created it: the publisher still stands behind it with a position of its own
+    const vault = { address: multivault, abi: multivaultV2Abi } as const
+    const shares = await publicClient.readContract({ ...vault, functionName: 'getShares', args: [s.address, plan.tripleId, curveId] })
+    if (shares === 0n) {
+      const data = encodeFunctionData({ abi: multivaultV2Abi, functionName: 'deposit', args: [s.address, plan.tripleId, curveId, 0n] })
+      transactions.push({ part: 'stake', hash: await send(s, { to: multivault, data, value: stake }) })
+    }
+  }
+  return transactions
+}
+
+/** `(wallet, has voting account, VA)` for a published manager link, when the manifest names the predicate; nothing otherwise. */
+async function sendAccountLinks(s: Signer, multivault: Address, predicates: AccountPredicates, link: ManagerPublication, stake: bigint): Promise<PublishedTx[]> {
+  // the manager link's delegator is the owner's voting account: verifyManagerChain checked it
+  const triples = accountLinkTriples({ predicates, wallet: link.from, votingAccount: getAddress(link.delegation.delegator) })
+  const calls = await prepareAccountLinks({ client: publicClient, multivault, triples, stake })
+  const out: PublishedTx[] = []
+  for (const call of calls) out.push({ part: 'account-links', hash: await send(s, call) })
+  return out
+}
+
+/**
+ * Publishes a link of a chain through the delegation manager (payload version
+ * 2, ADRs 0041, 0050, 0053). `requester` is the connected wallet (the cookie,
+ * as for version 1): it must sign for the publication's delegator
+ * (`signsForDelegator`: a signer of the delegator DM, the wallet itself for
+ * its manager link). The publication is checked and its chain rebuilt and
+ * verified on chain (`checkPublicationThroughManager`), then pinned and
+ * written with the publisher's wallet: a delegation or relay as
+ * `(L, delegates to, to)`, a manager link as `(wallet, has delegation
+ * manager, L)` with the wallet's account links. A refusal is a typed value;
+ * the publisher being unavailable throws `PublisherError`.
+ */
+export async function publishThroughManager(payload: string, requester: Address): Promise<ManagerPublishOutcome> {
+  const { publisher, predicates } = deployment()
+  const s = signer(publisher)
+  const publication = decodeManagerPublication(payload)
+  if (!publication) return refuse({ kind: 'unreadable' })
+  const isLink = publication.kind === 'manager-link'
+  if (isLink && !predicates.hasDelegationManagerId) return refuse({ kind: 'predicate-missing', label: HAS_DELEGATION_MANAGER_LABEL })
+  if (!(await signsForDelegator(publicClient, publication, getAddress(requester)))) {
+    return refuse({ kind: 'not-a-signer', account: getAddress(requester) })
+  }
+  const ctx = await readContext(s.address)
+  const verdict = await checkPublicationThroughManager(ctx, publication)
+  if (!verdict.ok) {
+    const { fault } = verdict
+    if (fault.kind === 'publication') return refuse({ kind: 'publication', fault: fault.fault })
+    if (fault.kind === 'chain') return refuse({ kind: 'chain', fault: fault.fault })
+    if (fault.kind === 'parent-missing') return refuse({ kind: 'parent-missing' })
+    // the row faults (unreadable, withdrawn…) belong to rows read from the graph, never to this check
+    throw new Error(`Unexpected publication fault ${fault.kind}`)
+  }
+  if (!withinRate(publication.from)) return refuse({ kind: 'rate-limited' })
+
+  const balance = await publicClient.getBalance({ address: s.address })
+  if (balance < MIN_BALANCE) {
+    console.error('[publisher] low balance', formatEther(balance))
+    throw new PublisherError('The Quest publisher is out of funds.', 503)
+  }
+
+  const multivault = ctx.config.multivault
+  const vault = { address: multivault, abi: multivaultV2Abi } as const
+  const [{ minDeposit }, { defaultCurveId }] = await Promise.all([
+    publicClient.readContract({ ...vault, functionName: 'getGeneralConfig' }),
+    publicClient.readContract({ ...vault, functionName: 'getBondingCurveConfig' }),
+  ])
+  const args = { client: publicClient, pin: pinThing, multivault, publication, stake: minDeposit }
+  const plan =
+    isLink && predicates.hasDelegationManagerId
+      ? await prepareManagerLinkPublication({ ...args, predicateId: predicates.hasDelegationManagerId })
+      : await prepareManagerPublication({ ...args, predicateId: ctx.predicateId })
+  if (plan.kind === 'pin-failed') throw new PublisherError(`Could not pin the delegation: ${plan.reason}`, 502)
+
+  const transactions = await sendPlan(s, multivault, plan, minDeposit, defaultCurveId)
+  const accountLinks = isLink ? await sendAccountLinks(s, multivault, predicates, publication, minDeposit) : []
+  const atoms = plan.parts.find((p) => p.kind === 'atoms')
+  return {
+    ok: true,
+    result: {
+      publisher: s.address,
+      tripleId: plan.tripleId,
+      atoms: atoms?.kind === 'atoms' ? atoms.atoms : null,
+      triple: plan.parts.some((p) => p.kind === 'triple'),
+      transactions,
+      accountLinks,
+    },
   }
 }
 

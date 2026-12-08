@@ -381,6 +381,7 @@ describe('readers of chains through the delegation manager (ADRs 0041, 0047)', (
     client: world.chainReads([a, b, c, d], { disabled }).client,
     config: world.CONFIG,
     predicateId: world.PREDICATE,
+    managerPredicateId: world.MANAGER_PREDICATE,
     publisher,
   })
 
@@ -441,6 +442,12 @@ describe('readers of chains through the delegation manager (ADRs 0041, 0047)', (
       ])
     })
 
+    it('is parent-missing when the owner’s manager link is published under delegates to (ADR 0053)', async () => {
+      const old = world.row(world.publication('manager-link', a, a, a.link), { predicate: world.PREDICATE })
+      const r = world.row(world.publication('delegation', a, b, aToB))
+      expect(await findCarriedThroughManager(managerCtx([old, r]), b.wallet)).toMatchObject([{ usable: false, fault: { kind: 'parent-missing' } }])
+    })
+
     it('is parent-missing without the owner’s published manager link', async () => {
       const r = world.row(world.publication('delegation', a, b, aToB))
       expect(await findCarriedThroughManager(managerCtx([r]), b.wallet)).toMatchObject([{ usable: false, fault: { kind: 'parent-missing' } }])
@@ -490,6 +497,23 @@ describe('readers of chains through the delegation manager (ADRs 0041, 0047)', (
       expect(await reader.managerLinksOf(a.wallet)).toEqual([a.link])
       expect(await reader.managerLinksOf(c.wallet)).toEqual([c.link])
       expect(await reader.managerLinksOf(b.wallet)).toEqual([])
+    })
+
+    it('reads only (wallet, has delegation manager, L) of the wallet itself: not delegates to, not another subject (ADR 0053)', async () => {
+      const underDelegatesTo = world.row(world.publication('manager-link', a, a, a.link), { predicate: world.PREDICATE })
+      const onAnotherWallet = world.row(world.publication('manager-link', a, a, a.link), { account: b.wallet })
+      const reader = managerLinkReader(managerCtx([underDelegatesTo, onAnotherWallet]))
+      expect(await reader.managerLinksOf(a.wallet)).toEqual([])
+      expect(await reader.managerLinksOf(b.wallet)).toEqual([])
+    })
+
+    it('reads no manager link where the manifest names no has delegation manager predicate', async () => {
+      const ctx = { ...managerCtx(links()), managerPredicateId: null }
+      expect(await managerLinkReader(ctx).managerLinksOf(a.wallet)).toEqual([])
+      const r = world.row(world.publication('delegation', a, b, aToB))
+      expect(await findCarriedThroughManager({ ...managerCtx([...links(), r]), managerPredicateId: null }, b.wallet)).toMatchObject([
+        { usable: false, fault: { kind: 'parent-missing' } },
+      ])
     })
 
     it('feeds activeManager, which picks the wallet’s linked DM', async () => {

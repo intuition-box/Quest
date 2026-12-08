@@ -28,6 +28,7 @@ import {
   encodeManagerPublication,
   encodePublication,
   prepareAccountLinks,
+  prepareManagerLinkPublication,
   prepareManagerPublication,
   preparePublication,
   resolveDelegatesTo,
@@ -450,60 +451,104 @@ describe('payload version 2: chains through the delegation manager (ADRs 0041, 0
         [TRIPLE_COST],
       ])
     })
+
+    it('refuses a manager link: it goes under has delegation manager (ADR 0053)', async () => {
+      const { client } = vaultReads()
+      const link = world.publication('manager-link', a, a, a.link)
+      expect(() => prepareManagerPublication({ client, pin: async () => URI, multivault: CONFIG.multivault, predicateId: PREDICATE, publication: link })).toThrow(
+        /has delegation manager/,
+      )
+    })
   })
 
-  describe('account links: (wallet, has voting account, VA) and (wallet, has delegation manager, DM)', () => {
+  describe('prepareManagerLinkPublication: (wallet, has delegation manager, L) (ADR 0053)', () => {
+    const HAS_DM: Hex = `0x${'a2'.repeat(32)}`
+
+    it('pins the v2 payload and writes the wallet as subject, the payload atom as object', async () => {
+      const { client, previews } = vaultReads()
+      const pinned: string[] = []
+      const link = world.publication('manager-link', a, a, a.link)
+      const plan = await prepareManagerLinkPublication({
+        client,
+        pin: async (thing) => {
+          pinned.push(thing.description)
+          return URI
+        },
+        multivault: CONFIG.multivault,
+        predicateId: HAS_DM,
+        publication: link,
+        stake: 7n,
+      })
+      if (plan.kind !== 'ready') throw new Error('expected a plan')
+      expect(pinned).toEqual([encodeManagerPublication(link).description])
+      const walletAtom = atomIdOf(stringToHex(getAddress(a.wallet)))
+      const linkAtom = atomIdOf(stringToHex(URI))
+      expect(plan.parts).toEqual([{ kind: 'atoms', atoms: ['delegation', 'account'] }, { kind: 'triple' }])
+      expect(plan.tripleId).toBe(keccak256(concat([walletAtom, HAS_DM, linkAtom])))
+      expect(decodeFunctionData({ abi: multivaultV2Abi, data: plan.calls[1].data! }).args).toEqual([
+        [walletAtom],
+        [HAS_DM],
+        [linkAtom],
+        [TRIPLE_COST + 7n],
+      ])
+      expect(plan.calls[1].value).toBe(TRIPLE_COST + 7n)
+      expect(previews.map((p) => p.functionName)).toEqual(['previewAtomCreate', 'previewAtomCreate', 'previewTripleCreate'])
+    })
+
+    it('refuses a delegation or relay: they go under delegates to', async () => {
+      const { client } = vaultReads()
+      const p = world.publication('delegation', a, b, aToB)
+      expect(() => prepareManagerLinkPublication({ client, pin: async () => URI, multivault: CONFIG.multivault, predicateId: HAS_DM, publication: p })).toThrow(
+        /Only a manager link/,
+      )
+    })
+  })
+
+  describe('account links: (wallet, has voting account, VA); the DM is named by the manager link (ADR 0053)', () => {
     const HAS_VA: Hex = `0x${'a1'.repeat(32)}`
     const HAS_DM: Hex = `0x${'a2'.repeat(32)}`
 
-    it('builds both triples when the manifest names both predicates', () => {
+    it('builds the voting-account triple when the manifest names its predicate, never a DM triple', () => {
       expect(
         accountLinkTriples({
           predicates: { hasVotingAccountId: HAS_VA, hasDelegationManagerId: HAS_DM },
           wallet: a.wallet,
           votingAccount: a.votingAccount,
-          manager: a.manager.address,
         }),
-      ).toEqual([
-        { kind: 'voting-account', subject: a.wallet, predicateId: HAS_VA, object: a.votingAccount },
-        { kind: 'delegation-manager', subject: a.wallet, predicateId: HAS_DM, object: a.manager.address },
-      ])
+      ).toEqual([{ kind: 'voting-account', subject: a.wallet, predicateId: HAS_VA, object: a.votingAccount }])
     })
 
-    it('builds nothing for a predicate the manifest does not name', () => {
-      const args = { wallet: a.wallet, votingAccount: a.votingAccount, manager: a.manager.address }
+    it('builds nothing when the manifest does not name has voting account', () => {
+      const args = { wallet: a.wallet, votingAccount: a.votingAccount }
       expect(accountLinkTriples({ ...args, predicates: { hasVotingAccountId: null, hasDelegationManagerId: null } })).toEqual([])
-      expect(accountLinkTriples({ ...args, predicates: { hasVotingAccountId: null, hasDelegationManagerId: HAS_DM } })).toEqual([
-        { kind: 'delegation-manager', subject: a.wallet, predicateId: HAS_DM, object: a.manager.address },
-      ])
+      expect(accountLinkTriples({ ...args, predicates: { hasVotingAccountId: null, hasDelegationManagerId: HAS_DM } })).toEqual([])
     })
 
-    it('creates the missing account atoms, then the missing triples, previewed at the costs read on chain', async () => {
+    it('creates the missing account atoms, then the missing triple, previewed at the costs read on chain', async () => {
       const triples = accountLinkTriples({
         predicates: { hasVotingAccountId: HAS_VA, hasDelegationManagerId: HAS_DM },
         wallet: a.wallet,
         votingAccount: a.votingAccount,
-        manager: a.manager.address,
       })
       const data = (x: Address) => stringToHex(getAddress(x))
       const walletAtom = atomIdOf(data(a.wallet))
       const vaAtom = atomIdOf(data(a.votingAccount))
-      const dmAtom = atomIdOf(data(a.manager.address))
-      const vaTriple = keccak256(concat([walletAtom, HAS_VA, vaAtom]))
-      const { client, previews } = vaultReads([walletAtom, vaTriple])
-      const calls = await prepareAccountLinks({ client, multivault: CONFIG.multivault, triples })
+      const { client, previews } = vaultReads([walletAtom])
+      const calls = await prepareAccountLinks({ client, multivault: CONFIG.multivault, triples, stake: 3n })
       expect(calls).toHaveLength(2)
-      expect(calls[0]).toMatchObject({ to: CONFIG.multivault, value: 2n * ATOM_COST })
+      expect(calls[0]).toMatchObject({ to: CONFIG.multivault, value: ATOM_COST })
       expect(decodeFunctionData({ abi: multivaultV2Abi, data: calls[0].data! })).toEqual({
         functionName: 'createAtoms',
-        args: [[data(a.votingAccount), data(a.manager.address)], [ATOM_COST, ATOM_COST]],
+        args: [[data(a.votingAccount)], [ATOM_COST]],
       })
-      expect(calls[1].value).toBe(TRIPLE_COST)
+      expect(calls[1].value).toBe(TRIPLE_COST + 3n)
       expect(decodeFunctionData({ abi: multivaultV2Abi, data: calls[1].data! })).toEqual({
         functionName: 'createTriples',
-        args: [[walletAtom], [HAS_DM], [dmAtom], [TRIPLE_COST]],
+        args: [[walletAtom], [HAS_VA], [vaAtom], [TRIPLE_COST + 3n]],
       })
-      expect(previews.map((p) => p.functionName)).toEqual(['previewAtomCreate', 'previewAtomCreate', 'previewTripleCreate'])
+      expect(previews.map((p) => p.functionName)).toEqual(['previewAtomCreate', 'previewTripleCreate'])
+      const vaTriple = keccak256(concat([walletAtom, HAS_VA, vaAtom]))
+      expect(await prepareAccountLinks({ client: vaultReads([walletAtom, vaAtom, vaTriple]).client, multivault: CONFIG.multivault, triples })).toEqual([])
       expect(await prepareAccountLinks({ client, multivault: CONFIG.multivault, triples: [] })).toEqual([])
     })
   })
