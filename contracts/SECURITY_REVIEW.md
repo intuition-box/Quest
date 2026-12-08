@@ -974,7 +974,7 @@ branch `feat/dm-live` (code of `feat/delegation-manager` `7a7548d6`), against th
 `0xEF4b…28C6` and the manifest's MultiVault `0x2Ece…AB91`. Wallets 3-8 (OWS, HD index =
 account - 1) and wallet 13 (`trust-testing-account13`, its own seed, resolved by name) signed
 through OWS only; browser keys are throwaway testnet keys kept outside the repo. No schedule
-triple or quest data was created or moved. The R steps ask the app's publisher routes first, as
+triple or quest definition was created or moved (the votes deposited on quest entries). The R steps ask the app's publisher routes first, as
 the hooks do, against the app built from `7a7548d6` and served locally on 13579 without
 `QUEST_PUBLISHER_WALLET`. Command:
 `bun --env-file=apps/quest/.env scripts/scenarios-testnet.ts --state=<file> --only=R1,…,R5 --app=http://localhost:<port>`.
@@ -995,7 +995,10 @@ publications (the manager link in R2, three delegations in R3, the re-signed one
 asked `/resources/publish-delegation` with the version-2 payload and the wallet cookie, as the
 hooks do: the route answered 503 ("The Quest publisher is not configured on this server."),
 `askPublisher` returned `unavailable`, and the wallet published (atoms, then triple, hashes
-above). The revocation in R3 asked `/resources/unpublish-delegations`, which answered 503. The
+above). The revocation in R3 asked `/resources/unpublish-delegations`, which answered 503
+(`askUnpublish` is fire-and-forget: the 503 is read from the server log). The server log holds
+one more 503 on `/resources/publish-delegation`, before the runs: a manual `curl` probe of the
+route with the wallet cookie and an empty payload. The
 publisher's own publishing path (a configured OWS publisher wallet) was not run: wallet 11 is
 reserved for it and does not exist.
 

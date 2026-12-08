@@ -294,7 +294,7 @@ async function relink(n: number, link: SignedDelegation): Promise<Member> {
   return next
 }
 
-const keyOf = async (m: Member): Promise<ManagerKey> => {
+const keyOf = async (m: Pick<Member, 'n' | 'wallet'>): Promise<ManagerKey> => {
   const key = await loadManagerKey(CHAIN_ID, m.wallet, keys)
   if (!key) throw new Error(`Wallet ${m.n} has no browser key`)
   return key
@@ -679,7 +679,6 @@ async function withdrawBudget(m: Member, amount: bigint, what: string): Promise<
   const outcome = accountOpOutcome((await client.getTransactionReceipt({ hash })).logs, accountUserOpHash(CHAIN_ID, op))
   assert(`${what}: the voting account's operation succeeded`, outcome.ok, outcome.ok ? '' : outcome.reason)
 }
-
 
 // ------------------------------------------------------------------ the app's save, publisher and recovery paths (R steps)
 
@@ -1579,7 +1578,6 @@ async function main(): Promise<void> {
     assert('the resolution: Max credited to Saulo only', json(await castsIn(Y, [m, s], hash, [term], [m.wallet, s.wallet])) === json([[m.wallet, s.wallet]]))
   })
 
-
   // ---------------------------------------------------------------- R. remaining checks (PR #35)
 
   await step('R1', 'wallet 3 withdraws its voting account’s approval: Saulo’s plan leaves that voice out (not-approved) and casts the others in one operation; wallet 3 approves again (ADR 0069)', async () => {
@@ -1615,10 +1613,11 @@ async function main(): Promise<void> {
     const wallet = w.account.address
     let link = state.links[FRESH] ?? null
     if (!link) {
-      link = await setUp({ n: FRESH, wallet, w }, maxUint256)
-      if (!link) throw new Error('The setup signed no manager link')
-      state.links[FRESH] = link
+      const signed = await setUp({ n: FRESH, wallet, w }, maxUint256)
+      if (!signed) throw new Error('The setup signed no manager link')
+      state.links[FRESH] = signed
       save()
+      link = signed
     }
     const caveat = link.caveats.find((c) => isAddressEqual(c.enforcer, config.enforcer))
     const terms = caveat ? decodeEnforcerTerms(caveat.terms) : null
