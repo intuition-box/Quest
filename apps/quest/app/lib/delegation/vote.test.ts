@@ -5,6 +5,7 @@ import { decodePermissionContexts, getDelegationHashOffchain } from '@metamask/s
 import {
   BaseError,
   getAddress,
+  pad,
   decodeFunctionData,
   encodeErrorResult,
   encodeFunctionData,
@@ -312,7 +313,7 @@ describe('buildVotesCall: the delegation manager redeems (spec/plan/delegation-m
     delegate,
     authority,
     caveats: [{ enforcer: CONFIG.enforcer, terms, args: '0x' }],
-    salt: BigInt(`0x${n}`),
+    salt: pad(`0x${n}`),
     signature: `0x${n.repeat(65)}`,
   })
   const managerLink = (wallet: Address, va: Address, dm: Address, cap: bigint, n: string) =>

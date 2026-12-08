@@ -5,6 +5,7 @@ import {
   decodeAbiParameters,
   decodeFunctionData,
   getAddress,
+  pad,
   hexToBigInt,
   parseAbi,
   parseEther,
@@ -505,7 +506,7 @@ describe('planDelegateVote: chains through delegation managers (spec/plan/delega
   const ROOT: Hex = `0x${'ff'.repeat(32)}`
   const dm = (w: Address): Address => getAddress(`0x${w.slice(4, 6).repeat(19)}02`)
   const link = (delegator: Address, to: Address, authority: Hex, terms: Hex, n: string): Delegation =>
-    sign({ delegator, delegate: to, authority, caveats: [{ enforcer: CONFIG.enforcer, terms, args: '0x' }], salt: BigInt(`0x${n}`), signature: '0x' }, n)
+    sign({ delegator, delegate: to, authority, caveats: [{ enforcer: CONFIG.enforcer, terms, args: '0x' }], salt: pad(`0x${n}`), signature: '0x' }, n)
   const managerLink = (w: Address, cap = parseEther('5'), n = '21') =>
     link(va(w), dm(w), ROOT, encodeManagerLinkTerms({ wallet: w, domainId: CONFIG.collectionId, capPerQuest: cap, manager: dm(w) }), n)
   const linked = (owner: Address, parent: Delegation, from: Address, to: Address, n: string, over: { domainId?: Hex; cap?: bigint; delegateLink?: Hex } = {}) =>

@@ -49,7 +49,7 @@ function chain(revert?: Hex) {
 
 /** A submitter whose transaction lands with the EntryPoint's events for the operation. */
 function submitter(logs: (op: PackedUserOp) => Log[] = () => []) {
-  const send = vi.fn(async ({ data }: { data: Hex }) => {
+  const send = vi.fn(async ({ data }: { to: Address; data: Hex }) => {
     const { args } = decodeFunctionData({ abi: entryPoint07Abi, data })
     if (args === undefined || !Array.isArray(args[0])) throw new Error('not handleOps')
     const [op] = args[0] as readonly PackedUserOp[] // handleOps(ops, beneficiary)
