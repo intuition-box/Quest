@@ -424,7 +424,7 @@ export function story(s: State): Step[] {
   const voterEOA = eoa(voter)
   const leaf = links[links.length - 1].to
   const viaAccount = leaf.endsWith('BA')
-  const checks = [...links].reverse().map((l) => m('dm', l.from, `${l.sig === 'P-256' ? 'isValidSignature (P-256, ~250k)' : l.from.endsWith('EOA') ? 'ecrecover' : 'isValidSignature (owner)'} · link ${l.n}`, 'read'))
+  const checks = [...links].reverse().map((l) => m('dm', l.from, `${l.sig === 'P-256' ? 'isValidSignature (P-256, precompile)' : l.from.endsWith('EOA') ? 'ecrecover' : 'isValidSignature (owner)'} · link ${l.n}`, 'read'))
   steps.push({
     who: voter,
     title: 'Vote on quest #1, with Max’s voice',
@@ -501,7 +501,7 @@ export function story(s: State): Step[] {
       ? {
           popups: [tx('EntryPoint.handleOps', 'sends the revocation this browser signed', 'you pay the gas')],
           silent: ['browser key signs the revocation (P-256)'],
-          msgs: [m('maxB', 'maxB', 'browser key signs (P-256)', 'sign'), m('maxEOA', 'ep', 'handleOps([disable])', 'tx'), m('ep', 'maxVA', 'validate (P-256, ~250k)', 'call'), m('maxVA', 'dm', 'disableDelegation(link 2)', 'call')],
+          msgs: [m('maxB', 'maxB', 'browser key signs (P-256)', 'sign'), m('maxEOA', 'ep', 'handleOps([disable])', 'tx'), m('ep', 'maxVA', 'validate (P-256)', 'call'), m('maxVA', 'dm', 'disableDelegation(link 2)', 'call')],
         }
       : {
           popups: [],

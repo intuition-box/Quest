@@ -377,13 +377,13 @@ function compareShell() {
         <label class="toggle"><span>Network</span><select data-key="network">${Object.entries(NET)
           .map(([k, n]) => `<option value="${k}" ${state.network === k ? 'selected' : ''}>${n.label} (${n.gwei} gwei)</option>`)
           .join('')}</select></label>
-        ${toggle('rip7212', 'RIP-7212 precompile on Intuition', 'P-256 at ~3.5k gas instead of ~250k')}
+        ${toggle('rip7212', 'P-256 precompile (RIP-7212)', 'on: Intuition testnet and mainnet · off: a plain anvil fork, +213k per check')}
       </div>
       <div class="stats" id="stats"></div>
       <details><summary>Assumptions (edit)</summary><div class="controls">
         ${slider('base', 'One link, wallet-signed (measured ≈ 411k)', 200_000, 800_000, 10_000)}
         ${slider('extraLink', 'Each extra link (estimate)', 20_000, 300_000, 10_000)}
-        ${slider('p256', 'P-256 check without precompile (measured ≈ 250k)', 100_000, 400_000, 10_000)}
+        ${slider('p256', 'Extra gas of a key-signed link, with the precompile (estimate ≈ 37k)', 0, 150_000, 1_000)}
       </div></details>
     </section>
     <section class="card"><h2>If Max’s browser key is stolen <small id="stolen-opt"></small></h2><div id="stolen"></div></section>

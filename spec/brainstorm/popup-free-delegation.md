@@ -51,8 +51,8 @@ The browser's P-256 key is registered on the voting account (HybridDeleGator `ad
   - The key is a full signer (review, point 1): it can `transferOwnership`, add keys,
     `upgradeToAndCall`, and deposit through the MultiVault approval outside `QuestVoteEnforcer`.
     An XSS, a malicious dependency or a stolen browser profile takes the account for good.
-  - Each key-signed delegation costs its delegates about 250k gas per vote (no P-256 precompile
-    on 13579).
+  - A key-signed delegation costs its delegates a little more gas per vote than a wallet-signed
+    one (the P-256 check goes through the chain's precompile, see "Cost at scale").
   - Relays and the delegate side are unchanged: Saulo still signs each relay.
 - **Hardening if kept:**
   - a strict CSP;
@@ -116,7 +116,8 @@ its owner.
     at accounts nobody controls.
   - Voting: the leaf browser account must call `redeemDelegations`, through a user operation the
     delegate's wallet sends (fee 0 in the operation).
-  - Every browser-signed link adds a P-256 check (about 250k gas) to each vote.
+  - Every browser-signed link adds a P-256 check to each vote (cheap: the chain has the
+    precompile).
   - Discovery must map browser accounts to people.
 
 ## Option 4: Option 2, plus a hand-off from the delegate's wallet to the delegate's browser account
@@ -208,19 +209,25 @@ review) becomes part of the UX.
 
 ## Cross-cutting: cost at scale
 
-- **Gas per vote.** Every voice a delegate carries is a chain to redeem on each vote. One carried
-  vote measured 661k gas on the fork with a key-signed delegation (about 250k of it is P-256); a
-  wallet-signed one is roughly 400k.
+- **Gas per vote.** Every voice a delegate carries is a chain to redeem on each vote. A
+  wallet-signed voice is roughly 400k gas. A key-signed one is expected at about 448k: it measured
+  661k on a plain anvil fork, which lacks the P-256 precompile, and the precompile saves 213k per
+  check (see "P-256" below). Not measured end to end with the precompile.
 - **Limits (read from `ArbGasInfo.getGasAccountingParams`, 2026-12-07, same on 13579 and 1155).**
   Intuition is an Arbitrum Orbit chain: 32M gas per transaction, 7M gas per second sustained (the
-  reported block limit of 2^50 is not the real one). One transaction redeems about 48 key-signed
-  voices or about 78 wallet-signed ones; a delegate with 100 voices needs 2 or 3 transactions.
+  reported block limit of 2^50 is not the real one). One transaction redeems about 71 key-signed
+  voices or about 78 wallet-signed ones; a delegate with 100 voices needs 2 transactions.
 - **Price.** The minimum base fee is 0.1 gwei on testnet and 0.01 gwei on mainnet: a key-signed
-  voice costs about 0.000066 TRUST on testnet and 0.0000066 on mainnet (its P-256 part about 40%
-  of that). That is under 1 % of the 0.001 minimum deposit on mainnet. Above 7M gas per second
+  voice costs about 0.000045 TRUST on testnet and 0.0000045 on mainnet. That is under 0.5 % of the
+  0.001 minimum deposit on mainnet. Above 7M gas per second
   the base fee rises: many delegates voting in the last minutes of a quest would pay more.
-- **RIP-7212.** A P-256 precompile on Intuition would bring each check to a few thousand gas,
-  making browser-key links nearly free. The cheapest lever: ask Intuition.
+- **P-256 (corrected 2026-12-08).** Both chains already have the RIP-7212 precompile at `0x100`
+  (a valid signature returns 1 on 13579 and 1155, checked 2026-12-07), and the framework's
+  verifier uses it. A whole `isValidSignature` call with the browser key is estimated at 40,181
+  gas on a fork with the precompile (`anvil --odyssey`), against 253,340 on a plain anvil fork.
+  The earlier "about 250k per check" in this document came from plain forks and was wrong for the
+  chain. Browser-key links are nearly as cheap as wallet-signed ones: gas is no longer an argument
+  against them. Fork tests must run with `--odyssey` to see the chain's gas.
 - **Batching.** Batch redemptions, and skip voices whose line is too small (ADR 0026 already does
   this under the minimum deposit). Measure the enforcer's own cost per link.
 - **Discovery.** The 250- and 1000-row limits in `published-delegations.ts` will be hit by popular
@@ -233,12 +240,13 @@ review) becomes part of the UX.
   agents; an app-specific delegate account (Option 3) only helps people clicking in a browser.
   Option 4 costs a popup per voice and the longest chains.
 - Delegator side: keep Option 1, hardened, on testnet. Decide between Option 1 and Option 2
-  before mainnet, after the enforcer checks and the RIP-7212 question.
+  before mainnet, after the enforcer checks.
 - The publisher sends `handleOps` once that choice is made.
 
 ## Open points [DRAFT - input wanted]
 
-1. Can Intuition enable RIP-7212 on 13579 and 1155?
+1. ~~Can Intuition enable RIP-7212 on 13579 and 1155?~~ Closed 2026-12-08: both chains have it
+   (see "P-256"). Left to do: measure a whole carried vote on a fork with the precompile.
 2. `QuestVoteEnforcer`: a multi-domain root link, caps per link, cost per link. Is Option 2 possible
    without a contract change?
 3. The agent skill: a dedicated delegate wallet, or the main wallet under an OWS policy? What does

@@ -6,7 +6,8 @@
  * the account's ERC-1271 check, its user operation revokes the delegation; the
  * wallet removes the key and its signatures stop passing.
  *
- *   anvil --fork-url https://testnet.rpc.intuition.systems/http --gas-limit 30000000 --port 8548
+ *   anvil --odyssey --fork-url https://testnet.rpc.intuition.systems/http --gas-limit 30000000 --port 8548
+ *   (--odyssey gives the fork the chain's P-256 precompile, which the browser key's checks need)
  *   FORK_RPC_URL=http://127.0.0.1:8548 bunx vitest run browser-key.fork
  *
  * Skipped without FORK_RPC_URL. Writes only to the fork.

@@ -6,7 +6,8 @@
  * TimestampEnforcer, with `QuestVoteEnforcer` compiled from `contracts/` and
  * deployed on the fork.
  *
- *   anvil --fork-url https://testnet.rpc.intuition.systems/http --gas-limit 30000000 --port 8548
+ *   anvil --odyssey --fork-url https://testnet.rpc.intuition.systems/http --gas-limit 30000000 --port 8548
+ *   (--odyssey gives the fork the chain's P-256 precompile, which the browser key's checks need)
  *   (cd contracts && forge build)
  *   FORK_RPC_URL=http://127.0.0.1:8548 bunx vitest run delegation.fork
  *

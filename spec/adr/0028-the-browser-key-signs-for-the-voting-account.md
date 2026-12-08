@@ -30,10 +30,16 @@ same `_isValidSignature` for ERC-1271 and for its user operations.
 - **Signature format** (`HybridDeleGator._isValidSignature`, 96 bytes):
   `abi.encode(keccak256(keyId), r, s)` over `sha256(hash)`, with `s` folded to `n − s` above
   `n/2` (the verifier refuses high `s`).
-- **Verification gas.** 13579 has no P-256 precompile (RIP-7212): the Solidity verifier runs,
-  about 250k gas per check (fork test). A user operation the key signs gets 600k verification
-  gas. A delegate redeeming a key-signed delegation pays that check (a carried vote measured
-  661k gas on the fork).
+- **Verification gas** (corrected 2026-12-08). 13579 and 1155 both have the P-256 precompile
+  (RIP-7212, address `0x100`; a valid signature returns 1 on each, checked 2026-12-07), and the
+  framework's verifier uses it. A whole `isValidSignature` call with the key is estimated at
+  40,181 gas on a fork with the precompile (`anvil --odyssey`), against 253,340 on a plain anvil
+  fork, which lacks it and runs the Solidity verifier. The first version of this ADR took the
+  plain-fork figure ("no precompile, about 250k per check") for the chain's: it was wrong.
+  A user operation the key signs still gets 600k verification gas in the code, far more than it
+  needs. A delegate redeeming a key-signed delegation pays the check: a carried vote measured
+  661k gas on a plain fork, so about 448k is expected on the chain (661k minus the 213k the
+  precompile saves; not measured end to end).
 - **Removal.** "Remove this browser's key": the key signs `removeKey` for itself, the wallet sends
   it, then the key is deleted here. A key kept here but no longer registered reads `unregistered`
   and is offered again or removed.
@@ -58,5 +64,6 @@ same `_isValidSignature` for ERC-1271 and for its user operations.
   balance should stay what the delegates need.
 - Each browser has its own key; clearing the site's data loses it, and the wallet should remove
   it from the account then.
-- Delegates pay about 250k more gas per key-signed link they redeem; a P-256 precompile on the
-  chain would bring it to a few thousand.
+- Delegates pay little more for a key-signed link than for a wallet-signed one: the P-256 check
+  goes through the chain's precompile (corrected 2026-12-08, see "Verification gas"). Fork tests
+  must run with `anvil --odyssey` to see the chain's gas.

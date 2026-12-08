@@ -1,9 +1,12 @@
 /**
  * Shared state and the cost model of the playground (spec/brainstorm/popup-free-delegation.md).
  *
- * Measured: 661k gas for a carried vote with a key-signed delegation (fork test), of which about
- * 250k is the P-256 check; 32M gas per transaction and 7M gas/s (ArbGasInfo, 13579 and 1155);
- * minimum base fee 0.1 gwei (testnet), 0.01 gwei (mainnet). Estimated: the cost of an extra link.
+ * Measured: 661k gas for a carried vote with a key-signed delegation on a plain anvil fork, which
+ * lacks the P-256 precompile. Both chains have it (RIP-7212 at 0x100): a whole isValidSignature
+ * with the browser key is 40,181 gas with it, 253,340 without, so it saves 213k per check.
+ * 32M gas per transaction and 7M gas/s (ArbGasInfo, 13579 and 1155); minimum base fee 0.1 gwei
+ * (testnet), 0.01 gwei (mainnet). Estimated: the cost of an extra link; a key-signed link's
+ * extra gas with the precompile (661k - 213k - 411k = 37k, not measured end to end).
  */
 
 export type OptionId = 'opt1' | 'opt1p' | 'opt2' | 'opt3' | 'opt4'
@@ -44,7 +47,8 @@ export const NET = {
 }
 export const TX_GAS_CAP = 32_000_000
 export const TX_OVERHEAD = 60_000 // handleOps / redeemDelegations envelope, estimated
-export const RIP7212_GAS = 3_450
+/** What the P-256 precompile saves per check: 253,340 - 40,181 gas (fork tests, 2026-12-08). */
+export const NO_PRECOMPILE_EXTRA = 213_000
 
 export const state = {
   tab: 'play' as 'play' | 'compare',
@@ -57,12 +61,12 @@ export const state = {
   speed: 650,
   network: 'mainnet' as keyof typeof NET,
   congestion: 1,
-  rip7212: false,
+  rip7212: true, // the chain has the precompile; off = a plain anvil fork
   voices: 50,
   keyShare: 80,
   base: 411_000,
   extraLink: 80_000,
-  p256: 250_000,
+  p256: 37_000, // extra gas of a key-signed link, with the precompile
 }
 export type State = typeof state
 
@@ -101,7 +105,7 @@ export function chainLinks(s: State, maxBrowser = s.maxBrowser): ChainLink[] {
 
 export function voiceGas(s: State, maxBrowser: boolean) {
   const links = chainLinks(s, maxBrowser)
-  const p256 = s.rip7212 ? RIP7212_GAS : s.p256
+  const p256 = s.rip7212 ? s.p256 : s.p256 + NO_PRECOMPILE_EXTRA
   const p256Links = links.filter((l) => l.sig === 'P-256').length
   return { gas: s.base + (links.length - 1) * s.extraLink + p256Links * p256, links: links.length, p256Links }
 }
