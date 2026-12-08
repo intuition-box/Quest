@@ -27,14 +27,15 @@ voting account only deposits), "revoke everything", and adding or removing a bro
 | Account | Type | Address | Signers | Holds |
 | --- | --- | --- | --- | --- |
 | Voting account (VA) | `HybridDeleGator` | from the wallet: SimpleFactory, salt `0x`, owner = wallet (ADR 0012) | the wallet | the delegation budget; approved `DEPOSIT` only on the MultiVault |
-| Delegation manager (DM) | `MultiSigDeleGator`, threshold 1 | from the wallet: SimpleFactory, its own fixed salt, initial signers `[wallet]` | the wallet (recovery) and one secp256k1 key per browser | nothing |
+| Delegation manager (DM) | `MultiSigDeleGator`, threshold 1 | from the wallet: SimpleFactory, versioned salt `keccak256("quest.delegation-manager.v<n>")` (ADR 0036), initial signers `[wallet]` | the wallet (recovery) and one secp256k1 key per browser | nothing |
 | Browser key | EOA | random, generated in the browser | itself | a small TRUST float for its gas |
 
 - `MultiSigDeleGatorImpl` is the framework's canonical `0x56a9EdB16a0105eb5a4C54f4C062e2868844f3A7`
   (vendored `mms-smart-accounts-kit` skill); code present on 13579 and 1155 (`cast codesize`,
   2026-12-08).
-- The DM's address is known before its owner onboards, so anyone can delegate to a wallet that
-  has not set up yet.
+- The DM's address is known before its owner onboards (v1), so anyone can delegate to a wallet
+  that has not set up yet. The active DM of a wallet is the one its live manager link names; with
+  none, v1 (ADR 0036).
 - The browser key signs alone: delegations and relays (ERC-1271 through the DM), and the DM's
   user operations (revocations, votes), which it submits itself to the EntryPoint (`handleOps`)
   and pays from its float. No server sends anything for the DM.
@@ -88,7 +89,9 @@ the fork and shown to the user before the screen is fixed.
 - Revoking one delegation: the DM's `disableDelegation`, a user operation the key signs and sends.
 - Revoke everything: the VA disables the manager link (wallet signs), which kills every chain
   through that DM. "Lost or copied key": the wallet removes the key from the DM, adds a new one and
-  signs a new manager link.
+  signs a new manager link. If the key took the DM over (removed the wallet), the wallet disables
+  the manager link and moves to DM v`n+1`; delegators whose delegation names the old DM see
+  "<name> moved to a new account: delegate again" (ADR 0036).
 
 ### Vote
 
@@ -102,8 +105,8 @@ the fork and shown to the user before the screen is fixed.
 ## Reading and attribution
 
 - `RedeemedDelegation(rootDelegator, redeemer, …)`: the root is the owner's VA; the redeemer is a
-  DM. A DM maps to its wallet by recomputing the DM address of candidate wallets, or by its
-  signers (`getSigners`).
+  DM. A DM maps to its wallet by the manager link that names it, or by recomputing the DM
+  addresses (v1..v`n`) of candidate wallets.
 - An execution redeemed by the owner's own DM is the owner's own vote, not a delegated one: the
   activity feed, the History, the "cast by" view and the resolution script count it as the
   owner's (today they treat every VA deposit as delegated, ADR 0020).

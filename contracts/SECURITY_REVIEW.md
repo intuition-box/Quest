@@ -470,8 +470,8 @@ each stop the chains they should and no others.
   chain rooted at the owner's VA stops. What the owner cannot take back is the DM itself: its
   address is derived from the wallet with a fixed salt, so voices other people delegated to that
   DM stay usable by the thief (within their caps, domains and windows) until each delegator
-  revokes. Mitigations to decide (user): a versioned DM salt so the owner moves to a new DM, and
-  the app warning the owner's delegators.
+  revokes. Mitigation decided (user, 2026-12-08, ADR 0036): versioned DM salts, the active DM
+  named by the wallet's live manager link, and the app warning delegators when a delegate moves.
 - **Low (design): a stolen key spends the budget as own votes.** Own votes have no cap and no
   window: the key can deposit the whole VA budget on entries of collection quests, always for the
   wallet (receiver checked; transfers out and redeems refused, pinned by
