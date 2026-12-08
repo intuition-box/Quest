@@ -1,8 +1,10 @@
 # Delegation manager
 
-Status: decided (user, 2026-12-08), being built: steps 2-3 done, the enforcer deployed on 13579 ahead of steps 4-5 (ADR 0035). Decisions: ADRs 0032 (the delegation manager and
+Status: decided (user, 2026-12-08), being built: steps 2-3 done, the enforcer deployed on 13579 ahead of steps 4-5 (ADR 0035) and redeployed with the delegate link (ADR 0039). Decisions: ADRs 0032 (the delegation manager and
 its browser key), 0033 (the manager link in `QuestVoteEnforcer`, own votes through it), 0034
-(onboarding and the delegate picker). Source: the user and Jérémy's brief of 2026-12-08 and the
+(onboarding and the delegate picker), 0035 (early testnet deployment), 0036 (versioned DMs, the
+active DM), 0037 (a taken-over DM keeps its delegators' voices until revoked), 0038 (the automatic
+follow), 0039 (a delegation names its delegate's manager link and stops with it). Source: the user and Jérémy's brief of 2026-12-08 and the
 design session that followed. Builds on [quest-delegation.md](quest-delegation.md); where the two
 differ, this plan and its ADRs win.
 
@@ -133,7 +135,7 @@ label). Creating them on 1155 needs the user's confirmation in the session.
 | 3 | Fork test of the brief: Max hands 5 to 10 delegations to Saulo, who relays them to Z; Z and Saulo vote; Max votes his own | passes on an anvil fork of 13579; blockers listed |
 | 4 | Services: DM derivation, setup, key store, signing, user operations sent by the key, attribution | vitest at the network boundary; fork tests. Carried from the enforcer review and the stress test (`contracts/SECURITY_REVIEW.md`): the manager link is built in one place with `delegate == terms.manager`, pinned by a vitest; a vitest of `voting-account.ts` pins the two SDK addresses of `votingAccountOf`; the planners skip or explain entries where the wallet holds the opposite side (`MultiVault_HasCounterStake`); the delegate-link hash is built from the delegate's full manager link (delegator = its voting account, delegate and `manager` = the DM named, not disabled when signing), pinned by a vitest; the move flow never calls `enableDelegation` on an old manager link |
 | 5 | UI: the onboarding steps, revoke everything and lost key, own vote without popup, picker (ADR 0034) | `ui-reviewer` |
-| 6 | Redeploy on 13579 with admins `0x0478…0F74` and `0x868f…Daf0`, predicate atoms, manifest | Blockscout verified and polled; `scripts/e2e-testnet.ts` passes against it. The enforcer is deployed ahead of steps 4-5 (ADR 0035): `0x003f…34Af`, stress-tested with the ten test wallets |
+| 6 | Redeploy on 13579 with admins `0x0478…0F74` and `0x868f…Daf0`, predicate atoms, manifest | Blockscout verified and polled; `scripts/e2e-testnet.ts` passes against it. The enforcer is deployed ahead of steps 4-5: first `0x003f…34Af` (ADR 0035), then `0xEF4b…28C6` with the delegate link (ADR 0039), Blockscout verified, stress-tested with the ten test wallets (56/56) |
 
 The base branch is `feat/delegation-manager`, PR #27 rebased on `dev`; it replaces #27. Testnet
 delegations signed against the current enforcer are signed again after step 6.
