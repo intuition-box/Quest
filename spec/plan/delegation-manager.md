@@ -88,6 +88,9 @@ for itself.
 The budget and the gas float are amounts the user types. The whole sequence runs at the first
 action (ADR 0042). Two changes save a popup each, kept once the fork confirms them: the float is sent
 before `addSigner`, and the DM is deployed by the `addSigner` user operation's `initCode` (ADR 0045).
+Two more, on once a fresh wallet passes on 13579: the key deploys the voting account through the
+SimpleFactory, and the wallet sends budget and float to the key in one transfer, the key forwarding
+the budget (ADR 0065); a fresh wallet then opens 4 popups.
 
 ### Delegate, relay, revoke
 
