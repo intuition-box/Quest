@@ -25,7 +25,7 @@ import {
   type PublicationFault,
   type PublishedContext,
 } from '@lib/delegation/published-delegations'
-import type { AccountPredicates } from '@lib/delegation/quest-vote-enforcer'
+import { decodeEnforcerTerms, type AccountPredicates } from '@lib/delegation/quest-vote-enforcer'
 import { multivaultV2Abi } from '@lib/intuition/abi'
 import { gqlRequest } from '@lib/intuition/graphql'
 import { INTUITION } from '@lib/intuition/network'
@@ -33,14 +33,17 @@ import {
   encodeFunctionData,
   formatEther,
   getAddress,
+  isAddressEqual,
   isHex,
   parseAbi,
   parseEther,
   serializeTransaction,
   size,
+  zeroHash,
   type Address,
   type Hex,
 } from 'viem'
+import { z } from 'zod'
 
 import { pinThing } from './pin'
 import { publicClient } from './viem'
@@ -470,18 +473,67 @@ const TRIPLE_PAYLOAD = /* GraphQL */ `
           }
         }
       }
+      object {
+        value {
+          thing {
+            description
+          }
+        }
+      }
     }
   }
 `
 
+const payloadSide = z
+  .object({ value: z.object({ thing: z.object({ description: z.string().nullable() }).nullable() }).nullable() })
+  .nullable()
+  .optional()
+const triplePayloadSchema = z.object({
+  triple: z.object({ predicate_id: z.string(), subject: payloadSide, object: payloadSide }).nullable(),
+})
+
 const disabledAbi = parseAbi(['function disabledDelegations(bytes32 hash) view returns (bool)'])
+
+/**
+ * The hashes whose disabling revokes a claim: its delegation's own hash, and
+ * for a version-2 delegation or relay the delegate link its terms name (ADR
+ * 0039). Null when the triple carries no Quest payload where its predicate
+ * puts it: v1 or a v2 delegation or relay as the subject of `delegates to`, a
+ * v2 manager link as the object of `has delegation manager` (ADR 0053).
+ */
+function revocationHashes(
+  ctx: PublishedContext,
+  triple: z.infer<typeof triplePayloadSchema>['triple'],
+): Hex[] | null {
+  if (!triple) return null
+  const predicate = triple.predicate_id.toLowerCase()
+  if (predicate === ctx.predicateId.toLowerCase()) {
+    const description = triple.subject?.value?.thing?.description
+    const v1 = decodePublication(description)
+    if (v1) return [v1.delegation.hash]
+    const v2 = decodeManagerPublication(description)
+    if (!v2 || v2.kind === 'manager-link') return null
+    const [caveat] = v2.delegation.caveats
+    const terms = caveat && isAddressEqual(caveat.enforcer, ctx.config.enforcer) ? decodeEnforcerTerms(caveat.terms) : null
+    const delegateLink = terms?.kind === 'linked' && terms.delegateLink !== zeroHash ? [terms.delegateLink] : []
+    return [v2.delegation.hash, ...delegateLink]
+  }
+  if (ctx.managerPredicateId && predicate === ctx.managerPredicateId.toLowerCase()) {
+    const link = decodeManagerPublication(triple.object?.value?.thing?.description)
+    return link?.kind === 'manager-link' ? [link.delegation.hash] : null
+  }
+  return null
+}
 
 export type Withdrawal = { tripleId: Hex; hash: Hex | null; reason: 'withdrawn' | 'still-active' | 'no-position' | 'not-a-delegation' }
 
 /**
- * Withdraws the publisher's position from each listed triple whose delegation
- * the DelegationManager has disabled: the claim then stops counting (ADR
- * 0027). Anyone may ask; only a revocation on chain makes it act.
+ * Withdraws the publisher's position from each listed triple whose claim the
+ * DelegationManager has revoked (ADR 0027): its delegation disabled, or, for
+ * a version-2 delegation or relay, the delegate link it names (ADR 0039). A
+ * claim whose signature no longer verifies but whose hash is live is not
+ * revoked: a re-signed delegation keeps its hash (ADR 0054). Anyone may ask;
+ * only a revocation on chain makes it act.
  */
 export async function withdrawRevoked(tripleIds: Hex[]): Promise<Withdrawal[]> {
   const { publisher } = deployment()
@@ -493,24 +545,18 @@ export async function withdrawRevoked(tripleIds: Hex[]): Promise<Withdrawal[]> {
   const out: Withdrawal[] = []
   for (const tripleId of tripleIds) {
     if (!isHex(tripleId) || size(tripleId) !== 32) continue
-    const read = await gqlRequest<{
-      triple: { predicate_id: string; subject: { value: { thing: { description: string | null } | null } | null } | null } | null
-    }>(TRIPLE_PAYLOAD, { id: tripleId.toLowerCase() })
-    const publication =
-      read.triple?.predicate_id.toLowerCase() === ctx.predicateId.toLowerCase()
-        ? decodePublication(read.triple.subject?.value?.thing?.description)
-        : null
-    if (!publication) {
+    const read = triplePayloadSchema.parse(await gqlRequest(TRIPLE_PAYLOAD, { id: tripleId.toLowerCase() }))
+    const hashes = revocationHashes(ctx, read.triple)
+    if (!hashes) {
       out.push({ tripleId, hash: null, reason: 'not-a-delegation' })
       continue
     }
-    const disabled = await publicClient.readContract({
-      address: FRAMEWORK.delegationManager,
-      abi: disabledAbi,
-      functionName: 'disabledDelegations',
-      args: [publication.delegation.hash],
-    })
-    if (!disabled) {
+    const disabled = await Promise.all(
+      hashes.map((hash) =>
+        publicClient.readContract({ address: FRAMEWORK.delegationManager, abi: disabledAbi, functionName: 'disabledDelegations', args: [hash] }),
+      ),
+    )
+    if (!disabled.some(Boolean)) {
       out.push({ tripleId, hash: null, reason: 'still-active' })
       continue
     }

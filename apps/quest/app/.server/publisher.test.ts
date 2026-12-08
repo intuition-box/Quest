@@ -42,6 +42,8 @@ const state = vi.hoisted(() => ({
   sent: [] as string[],
   pinned: [] as string[],
   owsAddress: '0x0bCA5Bd498d089e4585c6e2D02dD73AAaE28A234',
+  /** The publisher's shares per triple id (lowercase). */
+  shares: {} as Record<string, bigint>,
 }))
 
 vi.mock('@lib/delegation/deployments', async () => {
@@ -74,7 +76,7 @@ vi.mock('node:module', () => ({
   }),
 }))
 
-const { publishThroughManager, PublisherError } = await import('./publisher')
+const { publishThroughManager, PublisherError, withdrawRevoked } = await import('./publisher')
 
 const atomId = (data: Hex) => keccak256(data)
 const accountAtom = (wallet: Address) => atomId(stringToHex(getAddress(wallet)))
@@ -111,7 +113,7 @@ function chain(members: world.Member[], { existing = [] as Hex[], balance = pars
         case 'previewTripleCreate':
           return [0n, 0n, 0n]
         case 'getShares':
-          return 0n
+          return state.shares[(args[1] as Hex).toLowerCase()] ?? 0n // the term id
         default:
           return base.readContract({ ...call, args })
       }
@@ -125,6 +127,14 @@ function indexer(rows: world.Row[], { delegatesTo = true } = {}) {
   const triples = world.indexer(rows)
   return async (_query: string, variables: Record<string, unknown>) => {
     if ('label' in variables) return { atoms: delegatesTo ? [{ term_id: DELEGATES_TO, type: 'Thing' }] : [] }
+    if ('id' in variables) {
+      // one triple by term id, with the payload on the side the predicate puts it
+      const r = rows.find((x) => x.tripleId.toLowerCase() === variables.id)
+      if (!r) return { triple: null }
+      const thing = { value: { thing: { description: r.description } } }
+      const isLink = r.predicate === world.MANAGER_PREDICATE
+      return { triple: { predicate_id: r.predicate, subject: isLink ? { value: null } : thing, object: isLink ? thing : { value: null } } }
+    }
     return triples(_query, variables)
   }
 }
@@ -167,6 +177,7 @@ beforeEach(() => {
   state.sent = []
   state.pinned = []
   state.owsAddress = world.PUBLISHER
+  state.shares = {}
 })
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -322,5 +333,71 @@ describe('publishThroughManager: unavailable is not a refusal (ADR 0027)', () =>
     state.owsAddress = b.wallet
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     await expect(publishThroughManager(payload(linkOf(a)), a.wallet)).rejects.toMatchObject({ status: 503 })
+  })
+})
+
+describe('withdrawRevoked: version-2 claims (ADRs 0027, 0039, 0053, 0054)', () => {
+  const held = (...rows: world.Row[]) => {
+    for (const r of rows) state.shares[r.tripleId.toLowerCase()] = 5n
+  }
+  const redeemed = () =>
+    sentCalls().map(({ call }) => {
+      expect(call.functionName).toBe('redeem')
+      return call.args[1] // the term id
+    })
+
+  it('withdraws from a delegation whose hash is disabled, and leaves a live one', async () => {
+    const aToC = await world.delegate(a, c)
+    const revoked = world.row(world.publication('delegation', a, b, aToB), { creator: world.PUBLISHER })
+    const live = world.row(world.publication('delegation', a, c, aToC), { creator: world.PUBLISHER })
+    setup({ rows: [revoked, live], disabled: [aToB.hash] })
+    held(revoked, live)
+    expect(await withdrawRevoked([revoked.tripleId, live.tripleId])).toMatchObject([
+      { tripleId: revoked.tripleId, reason: 'withdrawn' },
+      { tripleId: live.tripleId, reason: 'still-active', hash: null },
+    ])
+    expect(redeemed()).toEqual([revoked.tripleId])
+    expect(sentCalls()[0].call.args).toEqual([world.PUBLISHER, revoked.tripleId, CURVE, 5n, 0n])
+  })
+
+  it('withdraws from a delegation or relay whose delegate link is disabled (ADR 0039)', async () => {
+    const bToC = await world.relay(b, aToB, c)
+    const delegation = world.row(world.publication('delegation', a, b, aToB), { creator: world.PUBLISHER })
+    const relayed = world.row(world.publication('relay', b, c, bToC), { creator: world.PUBLISHER })
+    setup({ rows: [delegation, relayed], disabled: [c.link.hash] })
+    held(delegation, relayed)
+    expect((await withdrawRevoked([delegation.tripleId, relayed.tripleId])).map((w) => w.reason)).toEqual(['still-active', 'withdrawn'])
+    expect(redeemed()).toEqual([relayed.tripleId])
+  })
+
+  it('withdraws from a manager link published under has delegation manager once it is disabled', async () => {
+    const link = linkRow(a)
+    setup({ rows: [link], disabled: [a.link.hash] })
+    held(link)
+    expect(await withdrawRevoked([link.tripleId])).toMatchObject([{ reason: 'withdrawn' }])
+    expect(redeemed()).toEqual([link.tripleId])
+  })
+
+  it('does not withdraw a row whose signature is void but whose hash is live: a re-signed delegation keeps its hash (ADR 0054)', async () => {
+    const void_ = { ...aToB, signature: (await world.delegate(c, b)).signature }
+    const stale = world.row(world.publication('delegation', a, b, void_), { creator: world.PUBLISHER })
+    setup({ rows: [stale] })
+    held(stale)
+    expect(await withdrawRevoked([stale.tripleId])).toMatchObject([{ reason: 'still-active' }])
+    expect(state.sent).toEqual([])
+  })
+
+  it('reports no-position, and not-a-delegation for a payload on the wrong side or under another predicate', async () => {
+    const revoked = world.row(world.publication('delegation', a, b, aToB), { creator: world.PUBLISHER })
+    const linkUnderDelegatesTo = world.row(linkOf(a), { predicate: DELEGATES_TO })
+    const delegationUnderManager = world.row(world.publication('delegation', a, b, aToB), { predicate: world.MANAGER_PREDICATE })
+    setup({ rows: [revoked, linkUnderDelegatesTo, delegationUnderManager], disabled: [aToB.hash, a.link.hash] })
+    held(linkUnderDelegatesTo, delegationUnderManager)
+    expect((await withdrawRevoked([revoked.tripleId, linkUnderDelegatesTo.tripleId, delegationUnderManager.tripleId])).map((w) => w.reason)).toEqual([
+      'no-position',
+      'not-a-delegation',
+      'not-a-delegation',
+    ])
+    expect(state.sent).toEqual([])
   })
 })
