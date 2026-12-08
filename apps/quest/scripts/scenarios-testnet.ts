@@ -7,7 +7,7 @@
  * OWS; the browser keys are throwaway testnet keys kept in the state file.
  *
  *   cd apps/quest && bun --env-file=<path to apps/quest/.env> scripts/scenarios-testnet.ts \
- *     --state=<file outside the repo> [--dry-run] [--only=<scenario ids>]
+ *     --state=<file outside the repo> [--dry-run] [--only=<scenario ids>] [--app=<url>]
  *
  * Needs INTUITION_PIN_API_KEY (the publications are pinned). The state file
  * holds the wallets' browser keys and the manager links not on the indexer
@@ -29,6 +29,15 @@
  * (D2, D3) and is left unlinked; 10 is the delegate not set up (D4), then
  * holds two live links (D8, the second disabled after); 2 is taken over on
  * DM v2 and moves to DM v3 (D7); 7 and 6 replace their keys (D5, D6).
+ *
+ * The R steps prove on 13579 the paths the step 5 hooks call: wallet 3
+ * withdraws its MultiVault approval of its voting account (R1, ADR 0069);
+ * wallet 13 (its own OWS seed) sets up with the uncapped manager link (R2, ADR
+ * 0073), saves its delegates through an interrupted then resumed save (R3,
+ * `adoptSigned`), carries a delegated vote (R4) and recovers a lost key from
+ * the tick list `listSignedByThroughManager` feeds (R5). They ask the app's
+ * publisher routes first, as the hooks do: `--app` is the app served locally
+ * against 13579.
  */
 import { ANY_BENEFICIARY, type Delegation } from '@metamask/smart-accounts-kit'
 import { encodeSingleExecution, getDelegationHashOffchain } from '@metamask/smart-accounts-kit/utils'
@@ -39,6 +48,7 @@ import {
   getAddress,
   hexToBigInt,
   isAddressEqual,
+  maxUint256,
   parseAbi,
   parseEther,
   slice,
@@ -67,6 +77,7 @@ import { activeManager } from '../app/lib/delegation/active-manager'
 import { castCarrierVote, planCarrierVote } from '../app/lib/delegation/carrier-vote'
 import { verifyManagerChain } from '../app/lib/delegation/chain-verification'
 import { findCycle } from '../app/lib/delegation/cycles'
+import type { CurrentDelegation, DelegateRow } from '../app/lib/delegation/delegate-split'
 import { planDelegateVote, type CarriedChain, type SplitLine } from '../app/lib/delegation/delegate-vote'
 import { readRedemptions, signalCast } from '../app/lib/delegation/delegated-votes'
 import {
@@ -76,7 +87,7 @@ import {
   removeSignerCallData,
   type DelegationManager,
 } from '../app/lib/delegation/delegation-manager'
-import { buildDelegation, buildRelay } from '../app/lib/delegation/delegations'
+import { buildDelegation, buildRelay, delegationTerms } from '../app/lib/delegation/delegations'
 import { planFollow, runFollow } from '../app/lib/delegation/follow'
 import { FRAMEWORK } from '../app/lib/delegation/framework'
 import { MANAGER_VERSIONS, deriveManagers } from '../app/lib/delegation/manager-attribution'
@@ -96,15 +107,31 @@ import {
   signsForDelegator,
   type ManagerPublication,
 } from '../app/lib/delegation/publication'
-import { checkPublicationThroughManager, findCarriedThroughManager } from '../app/lib/delegation/published-delegations'
+import {
+  checkPublicationThroughManager,
+  delegationEdgesThroughManager,
+  findCarriedThroughManager,
+  listPublishedThroughManager,
+  listSignedByThroughManager,
+} from '../app/lib/delegation/published-delegations'
+import { askPublisher, askUnpublish } from '../app/lib/delegation/publisher-client'
 import { decodeEnforcerTerms, encodeLinkedTerms, readUsedFlags } from '../app/lib/delegation/quest-vote-enforcer'
 import { redeemThroughManager, simulateRedemption, type RedemptionResult } from '../app/lib/delegation/redemption'
+import { planSave } from '../app/lib/delegation/relay-plan'
 import { BUDGET_SHORT_MESSAGE } from '../app/lib/delegation/revert-messages'
 import { isDisabled, revokeDelegation, revokeManagerLink } from '../app/lib/delegation/revocation'
+import { adoptSigned } from '../app/lib/delegation/save-resume'
 import { signDelegation, type SignedDelegation } from '../app/lib/delegation/signing'
 import { buildUserOp, runUserOp, signUserOpWithKey } from '../app/lib/delegation/user-operation'
 import { buildVotesCall, preflightCall, type RedeemCall } from '../app/lib/delegation/vote'
-import { buildFundCall, buildWithdrawBudgetUserOp, deriveVotingAccount, type WalletCall } from '../app/lib/delegation/voting-account'
+import {
+  buildApproveCall,
+  buildFundCall,
+  buildWithdrawBudgetUserOp,
+  deriveVotingAccount,
+  readVotingAccountState,
+  type WalletCall,
+} from '../app/lib/delegation/voting-account'
 import { multivaultV2Abi } from '../app/lib/intuition/abi'
 import { matchDelegatedCasts } from '../app/lib/quest/resolution'
 import { readDelegationEvents } from '../app/lib/quest/resolution-reads'
@@ -127,6 +154,7 @@ import {
   pin,
   predicates,
   publishedContext,
+  publisher,
   readQuest,
   selfTest,
   sleep,
@@ -138,7 +166,9 @@ import {
 
 // ------------------------------------------------------------------ configuration
 
-const { dry: DRY, stateFile: STATE_FILE, only: ONLY } = cliFlags(process.argv.slice(2))
+const { dry: DRY, stateFile: STATE_FILE, only: ONLY, flag } = cliFlags(process.argv.slice(2))
+/** The Quest app served locally against 13579 (`--app=http://localhost:<port>`): the R steps ask its publisher routes. */
+const APP_URL = flag('app')
 
 /** The setup's amounts for a new key's float (spec "Setup"), as the earlier runs typed them. */
 const FLOAT = parseEther('0.01')
@@ -208,7 +238,9 @@ const { state, save, step, assert, note, keys } = run
 type Member = { n: number; wallet: Address; w: Wallet; va: Address; link: SignedDelegation; manager: DelegationManager }
 
 const NUMBERS = [2, 3, 4, 5, 6, 7, 8, 9, 10] as const
-const wallets = new Map<number, Wallet>(NUMBERS.map((n) => [n, owsWallet(n)]))
+/** Wallet 13 (its own OWS seed, resolved by name): the fresh setup with the uncapped manager link (R2-R5). */
+const FRESH = 13
+const wallets = new Map<number, Wallet>([...NUMBERS, FRESH].map((n) => [n, owsWallet(n)]))
 const members = new Map<number, Member>()
 const { published, links } = await publishedContext()
 
@@ -409,13 +441,16 @@ async function redeem(redeemer: Member, call: RedeemCall, what: string, key?: Ma
 }
 
 /**
- * Plans and casts the carrier's vote for `carried`: every voice cast, each
- * owner's shares up on each line, its voting account down by what it
- * deposited, the carrier's own positions unchanged.
+ * Plans and casts the carrier's vote for `carried`: every voice cast but the
+ * `leftOut` ones, each owner's shares up on each line, its voting account
+ * down by what it deposited (a left-out owner's by nothing, its shares
+ * unchanged), the carrier's own positions unchanged.
  */
-async function voteCarried(label: string, carrier: Member, q: Q, carried: CarriedChain[], split?: SplitLine[]) {
+async function voteCarried(label: string, carrier: Member, q: Q, carried: CarriedChain[], split?: SplitLine[], leftOut: Array<{ owner: Address; reason: string }> = []) {
   const planned = await plan(carrier, q, carried, split)
-  assert(`${label}: the planner casts every voice`, planned.notCast.length === 0 && !!planned.call, json(planned.notCast))
+  const out = planned.notCast.map((n) => ({ owner: n.owner, reason: n.reason }))
+  const what = leftOut.length === 0 ? 'the planner casts every voice' : `the planner leaves out ${leftOut.map((l) => `${short(l.owner)} (${l.reason})`).join(', ')} and casts the rest`
+  assert(`${label}: ${what}`, json(out) === json(leftOut) && !!planned.call, json(planned.notCast))
   if (!planned.call) throw new Error('No call planned')
   const owners = [...new Map(carried.map((c) => [c.owner.toLowerCase(), getAddress(c.owner)])).values()]
   const terms = [...new Set(planned.casts.flatMap((c) => c.deposits.map((d) => d.termId)))]
@@ -429,7 +464,8 @@ async function voteCarried(label: string, carrier: Member, q: Q, carried: Carrie
     const spent = planned.casts.filter((c) => isAddressEqual(c.owner, b.o)).reduce((sum, c) => sum + c.deposits.reduce((s, d) => s + d.assets, 0n), 0n)
     const after = await Promise.all(terms.map((t) => shares(b.o, t)))
     const touched = terms.filter((t) => planned.casts.some((c) => isAddressEqual(c.owner, b.o) && c.deposits.some((d) => d.termId === t)))
-    assert(`${label}: shares on ${short(b.o)}'s wallet`, touched.every((t) => after[terms.indexOf(t)] > b.s[terms.indexOf(t)]))
+    if (leftOut.some((l) => isAddressEqual(l.owner, b.o))) assert(`${label}: no shares moved on ${short(b.o)}'s wallet`, touched.length === 0 && after.every((s, i) => s === b.s[i]))
+    else assert(`${label}: shares on ${short(b.o)}'s wallet`, touched.every((t) => after[terms.indexOf(t)] > b.s[terms.indexOf(t)]))
     const va = await balance((await deriveVotingAccount(CHAIN_ID, b.o)).address)
     assert(`${label}: ${short(b.o)}'s voting account paid ${formatEther(spent)}`, va === b.va - spent, `${formatEther(b.va)} -> ${formatEther(va)}`)
   }
@@ -586,8 +622,12 @@ async function publishClaim(by: Member, publication: ManagerPublication): Promis
   return prepared.tripleId
 }
 
-/** Runs `planSetup`'s steps as the app does, both popup savers on (ADR 0056); returns the signed manager link, if one was signed. */
-async function setUp(m: Member): Promise<SignedDelegation | null> {
+/**
+ * Runs `planSetup`'s steps as the app does, both popup savers on (ADR 0056);
+ * returns the signed manager link, if one was signed. `linkCap` is the link's
+ * cap per quest: the app signs `maxUint256` (ADR 0073).
+ */
+async function setUp(m: Pick<Member, 'n' | 'wallet' | 'w'>, linkCap: bigint = LINK_CAP): Promise<SignedDelegation | null> {
   const ctx: SetupContext = { config, client, keys, links, fromBlock: deployBlock }
   const amounts = { budget: parseEther('0.01'), float: FLOAT }
   const planned = planSetup(await readSetupState(ctx, m.wallet), DEFAULT_SETUP_OPTIONS, amounts)
@@ -612,7 +652,7 @@ async function setUp(m: Member): Promise<SignedDelegation | null> {
         expectOk(await submitAddSigner({ chainId: CHAIN_ID, op: signedOp, submitter: run.keyOf(await keyOf(m), `wallet ${m.n}: addSigner(key)`) }), 'addSigner')
         break
       case 'sign-manager-link':
-        link = await signManagerLink(m.w, await buildManagerLink({ config, wallet: m.wallet, capPerQuest: LINK_CAP, manager: st.manager }), CHAIN_ID)
+        link = await signManagerLink(m.w, await buildManagerLink({ config, wallet: m.wallet, capPerQuest: linkCap, manager: st.manager }), CHAIN_ID)
         break
       case 'forward-budget':
       case 'deploy-voting-account': {
@@ -640,6 +680,118 @@ async function withdrawBudget(m: Member, amount: bigint, what: string): Promise<
   assert(`${what}: the voting account's operation succeeded`, outcome.ok, outcome.ok ? '' : outcome.reason)
 }
 
+
+// ------------------------------------------------------------------ the app's save, publisher and recovery paths (R steps)
+
+const lower = (h: string) => h.toLowerCase()
+
+/**
+ * The browser's `fetch` of the app's relative routes, sent to the app served
+ * locally against 13579 (`--app`) with the wallet cookie the browser sets on
+ * connect (`bp-wallet`).
+ */
+function appFetch(wallet: Address): typeof fetch {
+  const base = APP_URL
+  if (!base) throw new Error('--app=<the app served locally against 13579> is required for the R steps')
+  const call = (input: RequestInfo | URL, init?: RequestInit) =>
+    fetch(new URL(String(input), base), { ...init, headers: { ...Object.fromEntries(new Headers(init?.headers)), cookie: `bp-wallet=${wallet}` } })
+  // the publisher client only calls it, never `fetch.preconnect`
+  return call as typeof fetch
+}
+
+/**
+ * The hooks' order (ADR 0027): the Quest publisher first when the manifest
+ * names one. The local app runs without QUEST_PUBLISHER_WALLET, so it must
+ * answer `unavailable`: the signer's wallet then publishes.
+ */
+async function askPublisherFirst(by: Pick<Member, 'n' | 'wallet'>, publication: ManagerPublication): Promise<void> {
+  if (!publisher) {
+    note('the manifest names no publisher: the wallet publishes')
+    return
+  }
+  const asked = await askPublisher(publication, appFetch(by.wallet))
+  assert(`wallet ${by.n}: askPublisher (payload v2, ${publication.kind}) answers unavailable (no QUEST_PUBLISHER_WALLET): the wallet publishes`, asked.kind === 'unavailable', json(asked))
+}
+
+type Given = CurrentDelegation & { delegation: SignedDelegation; tripleId: Hex }
+
+/** The wallet's live delegations as "My delegates" reads them (`useMyDelegations`, the relays below left out). */
+async function givenBy(wallet: Address): Promise<Given[]> {
+  const seen = new Set<string>()
+  const given: Given[] = []
+  for (const p of await listPublishedThroughManager(published, wallet)) {
+    if (!p.usable || p.kind !== 'delegation' || !isAddressEqual(p.from, wallet)) continue
+    const delegation = p.chain[0]
+    const terms = delegationTerms(delegation, config)
+    if (!terms || seen.has(lower(delegation.hash))) continue
+    seen.add(lower(delegation.hash))
+    given.push({ hash: delegation.hash, delegate: p.delegate, domainId: terms.domainId, cap: terms.capPerQuest, delegation, tripleId: p.tripleId })
+  }
+  return given
+}
+
+type SaveRun = { done: number; signed: SignedDelegation[]; stoppedBy: string | null }
+
+/**
+ * "My delegates"' save (`useMyDelegations.save`) for a wallet that carries no
+ * voice: the loop check, the revocations by the key, then each new
+ * delegation signed by the key and published. With `stopAfter`, the save
+ * stops once that many steps landed, as a closed tab would (PR #21 review,
+ * finding 5); like the hook, a stop before any step landed throws.
+ */
+async function saveDelegates(m: Member, { total, rows, current }: { total: bigint; rows: DelegateRow[]; current: Given[] }, label: string, stopAfter?: number): Promise<SaveRun> {
+  const planned = planSave({ total, rows, current, voices: [], relays: [] })
+  if (planned.kind === 'invalid') throw new Error(planned.reason)
+  const edges = await delegationEdgesThroughManager(published)
+  for (const { delegate } of planned.sign) assert(`${label}: no loop through ${short(delegate)}`, !findCycle(edges, { from: m.wallet, to: delegate }).cycle)
+  const key = await keyOf(m)
+  const saved: SaveRun = { done: 0, signed: [], stoppedBy: null }
+  const stop = () => {
+    if (stopAfter !== undefined && saved.done >= stopAfter) throw new Error(`the run stops the save after ${saved.done} steps`)
+  }
+  try {
+    if (planned.revoke.length > 0) {
+      for (const d of planned.revoke) {
+        const revoked = await revokeDelegation(client, { chainId: CHAIN_ID, manager: m.manager.address, delegation: d.delegation, key: keyAccount(key), submitter: run.keyOf(key, `${label}: revoke ${short(d.hash)}`) })
+        expectOk(revoked, 'revoke')
+      }
+      askUnpublish(planned.revoke.map((d) => d.tripleId), appFetch(m.wallet))
+      saved.done += 1
+    }
+    for (const s of planned.sign) {
+      stop()
+      const to = await activeManager({ config, client, links }, s.delegate)
+      if (to.kind === 'ambiguous') throw new Error(`${s.delegate} has two live manager links`)
+      const unsigned = buildDelegation({
+        config,
+        managerLink: m.link,
+        delegateManager: to.manager.address,
+        delegateLink: to.kind === 'linked' ? to.delegateLink : null,
+        domainId: s.domainId,
+        capPerQuest: s.cap,
+      })
+      const signed = await signDelegationWithKey(key, unsigned, CHAIN_ID)
+      const publication: ManagerPublication = { chainId: CHAIN_ID, kind: 'delegation', from: m.wallet, to: s.delegate, delegation: signed }
+      await askPublisherFirst(m, publication)
+      await publishClaim(m, publication)
+      saved.signed.push(signed)
+      saved.done += 1
+    }
+  } catch (error) {
+    if (saved.done === 0 || error instanceof DrySkip) throw error
+    saved.stoppedBy = error instanceof Error ? error.message : String(error)
+    note(`${label}: stopped (${saved.stoppedBy})`)
+  }
+  return saved
+}
+
+/** Wallet 13 once set up (R2); a dry run stops before the steps that need it. */
+const fresh = (): Member => {
+  const m = members.get(FRESH)
+  if (m) return m
+  throw DRY ? new DrySkip(`wallet ${FRESH} is set up by R2`) : new Error(`Wallet ${FRESH} not set up: run R2 first`)
+}
+
 // ------------------------------------------------------------------ scenarios
 
 const ids = (r: Array<{ reason: string }>) => r.map((x) => x.reason).join()
@@ -661,6 +813,8 @@ async function main(): Promise<void> {
     save()
   }
   for (const n of NUMBERS) await loadMember(n)
+  const freshWallet = wallets.get(FRESH)?.account.address
+  if (freshWallet && (state.links[FRESH] || (await activeManager({ config, client, links }, freshWallet)).kind === 'linked')) await loadMember(FRESH)
   for (const m of members.values()) run.log(`wallet ${m.n} ${m.wallet}: DM ${m.manager.address} v${m.manager.version}, VA ${formatEther(await balance(m.va))}`)
   const { E2E, Y, Z, IMPL, GIVE } = quests
   const at = (q: Q, i: number) => q.entries[i]
@@ -1423,6 +1577,166 @@ async function main(): Promise<void> {
     assert('Saulo’s reads own', json(signalCast({ deposit: { sender_id: s.va, receiver_id: s.wallet, receiver: null } }, redemptions, managers)) === json({ kind: 'own' }))
     assert('Max’s reads delegated to Saulo', json(signalCast({ deposit: { sender_id: m.va, receiver_id: m.wallet, receiver: null } }, redemptions, managers)) === json({ kind: 'delegated', delegate: s.wallet }))
     assert('the resolution: Max credited to Saulo only', json(await castsIn(Y, [m, s], hash, [term], [m.wallet, s.wallet])) === json([[m.wallet, s.wallet]]))
+  })
+
+
+  // ---------------------------------------------------------------- R. remaining checks (PR #35)
+
+  await step('R1', 'wallet 3 withdraws its voting account’s approval: Saulo’s plan leaves that voice out (not-approved) and casts the others in one operation; wallet 3 approves again (ADR 0069)', async () => {
+    const [max, saulo, zet, d6] = [M(3), M(4), M(5), M(6)]
+    const approval = async () => (await readVotingAccountState(client, { wallet: max.wallet, votingAccount: max.va, multivault: config.multivault, fromBlock: deployBlock })).approval
+    assert('wallet 3’s voting account is approved for deposits', (await approval()) === 'deposit')
+    const chainOf = async (owner: Member, name: string) => [keep(`R1.${name}`, await delegate(owner, saulo)), owner.link]
+    const chains = { max: await chainOf(max, 'max'), zet: await chainOf(zet, 'zet'), d6: await chainOf(d6, 'd6') }
+    const carried: CarriedChain[] = [
+      { chain: chains.max, owner: max.wallet },
+      { chain: chains.zet, owner: zet.wallet },
+      { chain: chains.d6, owner: d6.wallet },
+    ]
+    const none: WalletCall = { to: config.multivault, data: encodeFunctionData({ abi: multivaultV2Abi, functionName: 'approve', args: [max.va, 0] }), value: 0n }
+    await run.sendFromWallet(max.w, none, 'R1 wallet 3 withdraws its voting account’s approval (approve NONE)')
+    try {
+      assert('the approval reads none', (await approval()) === 'none')
+      await expectRefused('R1 Saulo votes wallet 3’s voice alone', saulo, max.wallet, chains.max, Z, null, 'MultiVault_SenderNotApproved')
+      const { hash } = await voteCarried('R1 Saulo votes the voices of wallets 3, 5 and 6 on Z', saulo, Z, carried, undefined, [{ owner: max.wallet, reason: 'not-approved' }])
+      const credited = await castsIn(Z, [max, zet, d6], hash)
+      assert('the resolution credits Saulo with wallets 5 and 6 only', json(credited) === json([[zet.wallet, saulo.wallet], [d6.wallet, saulo.wallet]]), json(credited))
+    } finally {
+      if (!DRY && (await approval()) !== 'deposit') await run.sendFromWallet(max.w, buildApproveCall(config.multivault, max.va), 'R1 wallet 3 approves its voting account again (DEPOSIT)')
+    }
+    assert('the approval reads deposit again', (await approval()) === 'deposit')
+    const again = await simulateRedemption(client, { ...forcedCall(max.wallet, chains.max, Z), redeemer: saulo.manager.address })
+    assert('wallet 3’s voice passes again (simulated from Saulo’s DM, not sent)', again.ok, again.ok ? '' : again.reason)
+  })
+
+  await step('R2', 'wallet 13 sets up fresh and signs the manager link with capPerQuest = maxUint256 (ADR 0073); the enforcer accepts it for an own vote', async () => {
+    const w = wallets.get(FRESH)
+    if (!w) throw new Error(`No wallet ${FRESH}`)
+    const wallet = w.account.address
+    let link = state.links[FRESH] ?? null
+    if (!link) {
+      link = await setUp({ n: FRESH, wallet, w }, maxUint256)
+      if (!link) throw new Error('The setup signed no manager link')
+      state.links[FRESH] = link
+      save()
+    }
+    const caveat = link.caveats.find((c) => isAddressEqual(c.enforcer, config.enforcer))
+    const terms = caveat ? decodeEnforcerTerms(caveat.terms) : null
+    assert('the manager link’s cap per quest is maxUint256', terms?.kind === 'manager-link' && terms.capPerQuest === maxUint256, json(terms))
+    const pending: Member = { n: FRESH, wallet, w, va: (await deriveVotingAccount(CHAIN_ID, wallet)).address, link, manager: await managerNamed(wallet, link) }
+    if (!(await links.managerLinksOf(wallet)).some((l) => hashOf(l) === hashOf(pending.link))) {
+      await askPublisherFirst(pending, { chainId: CHAIN_ID, kind: 'manager-link', from: wallet, to: wallet, delegation: link })
+      await publishManagerLink(pending, link)
+    }
+    const m = await loadMember(FRESH)
+    assert('activeManager: wallet 13 linked through the uncapped link', hashOf(m.link) === hashOf(link))
+    await ownVote('R2 wallet 13 votes its own on IMPL through the uncapped link', m, IMPL, at(IMPL, 1))
+  })
+
+  await step('R3', 'wallet 13 saves its delegates as "My delegates" does; a save stopped after its revocation and first signature resumes through adoptSigned and finishes only what is left', async () => {
+    const m = fresh()
+    const [a, b, c] = [M(5), M(8), M(7)]
+    assert('wallet 13 carries no voice: no relay to plan', (await findCarriedThroughManager(published, m.wallet)).length === 0)
+    const total = 6n * VOTE
+    const every = config.collectionId
+    if (!state.facts['R3.first']) {
+      assert('wallet 13 gives nothing yet', (await givenBy(m.wallet)).length === 0)
+      const first = await saveDelegates(m, { total, rows: [{ delegate: a.wallet, percent: 100, domainId: every }], current: [] }, 'R3 first save')
+      assert('first save: one delegation, to wallet 5', first.stoppedBy === null && first.signed.length === 1)
+      state.facts['R3.first'] = first.signed[0].hash
+      save()
+    }
+    const firstHash = state.facts['R3.first']
+    const current = await waitUntil('wallet 13’s delegation to wallet 5 on the indexer', async () => {
+      const g = await givenBy(m.wallet)
+      return g.some((x) => lower(x.hash) === lower(firstHash)) ? g : null
+    })
+    assert('read: wallet 5 at the whole total', current.length === 1 && isAddressEqual(current[0].delegate, a.wallet) && current[0].cap === total, json(current))
+    const rows: DelegateRow[] = [
+      { delegate: b.wallet, percent: 50, domainId: every },
+      { delegate: c.wallet, percent: 50, domainId: every },
+    ]
+    const whole = planSave({ total, rows, current, voices: [], relays: [] })
+    assert('the edit plans one revocation and two signatures', whole.kind === 'ok' && whole.revoke.length === 1 && whole.sign.length === 2, json(whole))
+    const stopped = await saveDelegates(m, { total, rows, current }, 'R3 edit', 2)
+    assert('the save stopped after the revocation and the first signature', stopped.done === 2 && stopped.signed.length === 1 && stopped.stoppedBy !== null, json(stopped))
+    assert('wallet 5’s delegation is disabled', await isDisabled(client, hashOf(current[0].delegation)))
+    const signedB = keep('R3.b', stopped.signed[0])
+    const after = await waitUntil('the delegation to wallet 8 on the indexer', async () => {
+      const g = await givenBy(m.wallet)
+      return g.some((x) => lower(x.hash) === lower(signedB.hash)) ? g : null
+    })
+    assert('read again: wallet 8’s live, wallet 5’s gone', json(after.map((g) => g.delegate)) === json([b.wallet]), json(after))
+    const adopted = adoptSigned({ total, rows, before: current.map((d) => d.hash), current: after })
+    assert('adoptSigned: wallet 8’s row takes the delegation the save signed, wallet 7’s has none', lower(adopted[0].current ?? '') === lower(signedB.hash) && adopted[1].current === undefined, json(adopted))
+    const left = planSave({ total, rows: adopted, current: after, voices: [], relays: [] })
+    assert(
+      'left: one signature (wallet 7), no revocation, no relay',
+      left.kind === 'ok' && left.revoke.length === 0 && left.sign.length === 1 && isAddressEqual(left.sign[0].delegate, c.wallet) && left.revokeRelays.length === 0 && left.signRelays.length === 0,
+      json(left),
+    )
+    const resumed = await saveDelegates(m, { total, rows: adopted, current: after }, 'R3 resume')
+    assert('the resume signs wallet 7’s only', resumed.stoppedBy === null && resumed.done === 1 && resumed.signed.length === 1, json(resumed))
+    const signedC = keep('R3.c', resumed.signed[0])
+    const final = await waitUntil('both delegations on the indexer', async () => {
+      const g = await givenBy(m.wallet)
+      return g.length === 2 ? g : null
+    })
+    const lines = final.map((g) => [lower(g.hash), g.delegate, g.cap]).sort((x, y) => String(x[0]).localeCompare(String(y[0])))
+    const expected = [[lower(signedB.hash), b.wallet, total / 2n], [lower(signedC.hash), c.wallet, total / 2n]].sort((x, y) => String(x[0]).localeCompare(String(y[0])))
+    assert('final: wallets 8 and 7, half the total each', json(lines) === json(expected), json(lines))
+  })
+
+  await step('R4', 'wallet 8 votes wallet 13’s voice on Y: the uncapped manager link at the root of a delegated chain (ADR 0073)', async () => {
+    const [m, b] = [fresh(), M(8)]
+    const toB = kept('R3.b')
+    const { hash } = await voteCarried('R4 wallet 8 votes wallet 13 on Y (2 links, uncapped link)', b, Y, [{ chain: [toB, m.link], owner: m.wallet }])
+    assert('the resolution credits wallet 8', json(await castsIn(Y, [m], hash)) === json([[m.wallet, b.wallet]]))
+  })
+
+  await step('R5', 'wallet 13 loses its key: listSignedByThroughManager feeds the tick list, the recovery re-signs only the ticked one, the unticked stays void', async () => {
+    const [m, b, c] = [fresh(), M(8), M(7)]
+    const [toB, toC] = [kept('R3.b'), kept('R3.c')]
+    const toA = state.facts['R3.first']
+    await deleteManagerKey(CHAIN_ID, m.wallet, keys)
+    const recoveryCtx = { config, client, keys, links: linksWithState }
+    const lost = await detectRecovery(recoveryCtx, m.wallet)
+    if (lost.kind !== 'no-key') throw new Error(`Not a lost key: ${lost.kind}`)
+    // useManagerSecurity.resignCandidates: what the wallet published, signed by this DM
+    const candidates = (await listSignedByThroughManager(published, m.wallet)).filter(({ publication }) => isAddressEqual(publication.delegation.delegator, lost.manager.address))
+    const listed = candidates.map((x) => lower(x.publication.delegation.hash)).sort()
+    assert('the tick list: the three delegations wallet 13 signed', json(listed) === json([toA, toB.hash, toC.hash].map(lower).sort()), json(listed))
+    const onDm = await listManagerKeys(client, m.manager, { fromBlock: deployBlock })
+    const newKey = await prepareNewKey(CHAIN_ID, m.wallet, keys)
+    await run.sendFromWallet(m.w, { to: newKey.address, value: FLOAT }, 'R5 wallet 13 floats its new key')
+    const recovered = await recoverKey({ ctx: recoveryCtx, client, wallet: m.w, state: lost, newKey, remove: onDm.map((k) => k.address), submitter: run.keyOf(newKey, 'R5 wallet 13 replaces its lost key (wallet-signed)') })
+    await gasOf('R5 wallet 13 replaces its lost key', expectOk(recovered, 'recoverKey'))
+    assert('recovery healthy', (await detectRecovery(recoveryCtx, m.wallet)).kind === 'healthy')
+    const everything = await planResign({ config, client }, { manager: m.manager.address, signed: candidates.map((x) => x.publication.delegation) })
+    assert(
+      'planResign over the whole list: wallet 5’s skipped (disabled), wallets 8 and 7 to re-sign',
+      json(everything.skipped.map((x) => [lower(x.hash), x.reason])) === json([[lower(toA), 'disabled']]) &&
+        json(everything.replacements.map((r) => lower(r.old.hash)).sort()) === json([toB.hash, toC.hash].map(lower).sort()),
+      json({ skipped: everything.skipped, replacements: everything.replacements.map((r) => r.old.hash) }),
+    )
+    // the user ticks wallet 8's only
+    const ticked = candidates.filter((x) => lower(x.publication.delegation.hash) === lower(toB.hash))
+    const resignPlan = await planResign({ config, client }, { manager: ticked[0].publication.delegation.delegator, signed: ticked.map((t) => t.publication.delegation) })
+    const [resigned] = await runResign(newKey, CHAIN_ID, resignPlan)
+    assert('one re-signed, same hash, new signature', resignPlan.replacements.length === 1 && hashOf(resigned) === hashOf(toB) && resigned.signature !== toB.signature)
+    keep('R5.b', resigned)
+    const publication: ManagerPublication = { ...ticked[0].publication, delegation: resigned }
+    await askPublisherFirst(m, publication)
+    await publishClaim(m, publication)
+    await waitUntil('the re-signed delegation usable for wallet 8', async () =>
+      (await findCarriedThroughManager(published, b.wallet)).find((r) => r.usable && lower(r.chain[0].hash) === lower(toB.hash) && r.chain[0].signature === resigned.signature) ?? null,
+    )
+    const unticked = await verifyManagerChain(client, [toC, m.link], { redeemer: c.manager.address, config })
+    assert('the unticked delegation to wallet 7: bad signature', !unticked.ok && unticked.fault.kind === 'bad-signature', json(unticked))
+    const rowsForC = (await findCarriedThroughManager(published, c.wallet)).filter((r) => r.usable && lower(r.chain[0].hash) === lower(toC.hash))
+    assert('wallet 7’s reader finds it unusable', rowsForC.length === 0)
+    await expectRefused('R5 wallet 7 votes wallet 13 through the unticked delegation', c, m.wallet, [toC, m.link], Z, null, 'InvalidERC1271Signature')
+    await voteCarried('R5 wallet 8 votes wallet 13 on Z through the re-signed delegation', b, Z, [{ chain: [resigned, m.link], owner: m.wallet }])
   })
 
   // ---------------------------------------------------------------- final state
