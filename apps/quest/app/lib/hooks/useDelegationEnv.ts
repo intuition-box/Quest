@@ -1,11 +1,16 @@
 import { useCallback, useMemo } from 'react'
 
 import { accountOpOutcome, accountUserOpHash, buildHandleOpsCall, signAccountUserOp } from '@lib/delegation/account-operation'
+import type { ManagerLinkReader } from '@lib/delegation/active-manager'
 import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
+import type { ManagerKey } from '@lib/delegation/manager-key'
+import { indexedDbKeyStorage } from '@lib/delegation/manager-key-store'
+import { keptLinkReader } from '@lib/delegation/manager-link-store'
 import { resolveDelegatesTo } from '@lib/delegation/publication'
 import { signAccountUserOpWithKey, type BrowserKey } from '@lib/delegation/browser-key'
-import type { PublishedContext } from '@lib/delegation/published-delegations'
-import { delegationClient } from '@lib/delegation/rpc-client'
+import { managerLinkReader, type PublishedContext } from '@lib/delegation/published-delegations'
+import { delegationClient, managerKeySubmitter } from '@lib/delegation/rpc-client'
+import type { Submitter } from '@lib/delegation/user-operation'
 import { preflightCall } from '@lib/delegation/vote'
 import type { WalletCall } from '@lib/delegation/voting-account'
 import { walletFailure } from '@lib/delegation/wallet-errors'
@@ -66,6 +71,8 @@ export function useDelegationEnv() {
   const deployment = useMemo(() => loadQuestVoteEnforcer(DELEGATION_CHAIN_ID, INTUITION.multivault), [])
   /** Where log scans start: the enforcer's deployment block; null where it is not deployed. */
   const scanFrom = deployment.kind === 'deployed' ? deployment.deployBlock : null
+  /** Where this browser keeps its manager key and its signed manager link (ADRs 0032, 0071). */
+  const keys = useMemo(() => indexedDbKeyStorage(), [])
 
   /** The reads of what was published on the graph, or why there are none. */
   const published = useCallback(async (): Promise<Published> => {
@@ -75,9 +82,27 @@ export function useDelegationEnv() {
     if (predicate.kind === 'predicate-missing') return predicate
     return {
       kind: 'found',
-      ctx: { gql: indexerRequest, client, config: deployment.config, predicateId: predicate.predicateId, publisher: deployment.publisher },
+      ctx: {
+        gql: indexerRequest,
+        client,
+        config: deployment.config,
+        predicateId: predicate.predicateId,
+        publisher: deployment.publisher,
+        managerPredicateId: deployment.predicates.hasDelegationManagerId,
+      },
     }
   }, [client, deployment])
+
+  /**
+   * A wallet's manager links as `activeManager` reads them: those published
+   * under `has delegation manager` (ADR 0053), plus the one this browser keeps
+   * until the indexer serves it (ADR 0071).
+   */
+  const managerLinks = useCallback(async (): Promise<ManagerLinkReader> => {
+    const reads = await published()
+    const indexed: ManagerLinkReader = reads.kind === 'found' ? managerLinkReader(reads.ctx) : { managerLinksOf: async () => [] }
+    return keptLinkReader(indexed, { chainId: DELEGATION_CHAIN_ID, storage: keys })
+  }, [published, keys])
 
   /**
    * Re-authorizes the site and moves the wallet to the Intuition chain, as
@@ -150,6 +175,18 @@ export function useDelegationEnv() {
     [ready, send],
   )
 
+  /** The wallet as `handleOps` sender: each operation it submits is one transaction popup. */
+  const walletSubmitter = useCallback(
+    async (on?: TxProgress): Promise<Submitter> => {
+      const { wallet: from } = await ready()
+      return { address: from, send: (call) => send(call, on) }
+    },
+    [ready, send],
+  )
+
+  /** This browser's key as `handleOps` sender: no popup, its float pays the gas. */
+  const keySubmitter = useCallback((key: Pick<ManagerKey, 'privateKey'>): Submitter => managerKeySubmitter(key), [])
+
   /** Refetches every delegation read after a write. */
   const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey: DELEGATION_KEY }), [queryClient])
 
@@ -158,10 +195,14 @@ export function useDelegationEnv() {
     client,
     deployment,
     scanFrom,
+    keys,
     published,
+    managerLinks,
     ready,
     send,
     runAccountOp,
+    walletSubmitter,
+    keySubmitter,
     refresh,
   }
 }

@@ -5,16 +5,22 @@ import {
   concat,
   createWalletClient,
   custom,
+  decodeFunctionData,
+  encodeAbiParameters,
+  encodeEventTopics,
   getAddress,
   isAddressEqual,
   keccak256,
   recoverAddress,
   stringToHex,
+  verifyTypedData,
+  zeroAddress,
   type Address,
   type Hex,
   type Log,
   type PublicClient,
 } from 'viem'
+import { entryPoint07Abi } from 'viem/account-abstraction'
 import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts'
 
 import { buildDelegation, buildRelay } from '@lib/delegation/delegations'
@@ -22,6 +28,8 @@ import { FRAMEWORK } from '@lib/delegation/framework'
 import { encodePublication } from '@lib/delegation/publication'
 import type { QuestVoteEnforcerConfig } from '@lib/delegation/quest-vote-enforcer'
 import { signDelegation, type SignedDelegation } from '@lib/delegation/signing'
+import type { KeyStorage } from '@lib/delegation/manager-key-store'
+import { userOpHash } from '@lib/delegation/user-operation'
 import { deriveVotingAccount } from '@lib/delegation/voting-account'
 
 /**
@@ -80,6 +88,21 @@ export const net = {
   sent: [] as Sent[],
   pinned: [] as unknown[],
   block: 1_800_000_000n,
+  /** This browser's IndexedDB: the key store's records, by id. */
+  stored: new Map<string, string>(),
+  /** Delegation manager → its signers, for `isSigner` and `getSigners`. */
+  signers: {} as Record<Address, Address[]>,
+  /** Manager-link rows on the indexer: `(wallet, has delegation manager, L)` triples. */
+  managerLinkRows: [] as Array<{ creator: Address; description: string }>,
+  /** Each user operation sent through `handleOps` succeeds unless this says otherwise; null: the EntryPoint logs no event. */
+  userOpSucceeds: true as boolean | null,
+  /** Transaction hash (lowercase) → its receipt logs. */
+  txLogs: {} as Record<string, Log[]>,
+  /** Who sent each transaction, in order: the wallet or the key. */
+  senders: [] as Array<'wallet' | 'key'>,
+  maxFeePerGas: 1n,
+  /** Called on every transaction sent: a test moves its faked chain here. */
+  onSend: undefined as ((tx: Sent, by: 'wallet' | 'key', from: Address) => void) | undefined,
 }
 
 export function resetNet(wallet: Address | undefined) {
@@ -109,7 +132,49 @@ export function resetNet(wallet: Address | undefined) {
     callError: null,
     sent: [],
     pinned: [],
+    stored: new Map<string, string>(),
+    signers: {},
+    managerLinkRows: [],
+    userOpSucceeds: true,
+    txLogs: {},
+    senders: [],
+    maxFeePerGas: 1n,
+    onSend: undefined,
   })
+}
+
+/**
+ * The EntryPoint's events for a `handleOps` transaction: one
+ * `UserOperationEvent` per operation it carries, its success as
+ * `net.userOpSucceeds` says. Any other transaction emits nothing.
+ */
+function entryPointLogs(tx: Sent): Log[] {
+  if (net.userOpSucceeds === null || !tx.data || !isAddressEqual(tx.to, FRAMEWORK.entryPoint)) return []
+  const { functionName, args } = decodeFunctionData({ abi: entryPoint07Abi, data: tx.data })
+  if (functionName !== 'handleOps') return []
+  return args[0].map(
+    (op) =>
+      // a receipt log: only address, topics and data are read
+      ({
+        address: FRAMEWORK.entryPoint,
+        topics: encodeEventTopics({
+          abi: entryPoint07Abi,
+          eventName: 'UserOperationEvent',
+          args: { userOpHash: userOpHash(CHAIN, op), sender: op.sender, paymaster: zeroAddress },
+        }),
+        data: encodeAbiParameters([{ type: 'uint256' }, { type: 'bool' }, { type: 'uint256' }, { type: 'uint256' }], [op.nonce, net.userOpSucceeds === true, 0n, 0n]),
+      }) as unknown as Log,
+  )
+}
+
+/** Records a sent transaction, its hash and its receipt logs (those a test set, else the EntryPoint's). */
+function record(tx: Sent, by: 'wallet' | 'key', from: Address): Hex {
+  net.sent.push({ to: tx.to, data: tx.data, value: tx.value, gas: tx.gas })
+  net.onSend?.(tx, by, from)
+  net.senders.push(by)
+  const hash = `0x${net.sent.length.toString(16).padStart(64, '0')}` as Hex // a transaction hash
+  net.txLogs[hash] = net.receiptLogs.length > 0 ? net.receiptLogs : entryPointLogs(tx)
+  return hash
 }
 
 export const atomOf = (data: Hex) => keccak256(data)
@@ -149,7 +214,10 @@ export const fakeClient = {
     if (net.callError) throw net.callError
     return { data: '0x' }
   },
-  waitForTransactionReceipt: async () => ({ status: 'success', logs: net.receiptLogs }),
+  waitForTransactionReceipt: async ({ hash }: { hash: Hex }) => ({ status: 'success', logs: net.txLogs[hash] ?? net.receiptLogs }),
+  verifyTypedData: (args: Parameters<typeof verifyTypedData>[0]) => verifyTypedData(args),
+  estimateGas: async () => 21_000n,
+  estimateFeesPerGas: async () => ({ maxFeePerGas: net.maxFeePerGas, maxPriorityFeePerGas: 0n }),
   readContract: async (r: ReadArgs) => {
     const args = r.args ?? []
     if (net.reads[r.functionName]) return net.reads[r.functionName](r)
@@ -164,6 +232,12 @@ export const fakeClient = {
         const owner = ownerOf(r.address)
         return owner && signer && isAddressEqual(owner, signer) ? '0x1626ba7e' : '0xffffffff'
       }
+      case 'isSigner':
+        return (net.signers[getAddress(r.address)] ?? []).some((a) => isAddressEqual(a, args[0] as Address)) // the signer argument
+      case 'getSigners':
+        return net.signers[getAddress(r.address)] ?? []
+      case 'getPackedUserOperationTypedDataHash':
+        return keccak256(stringToHex(`op:${r.address}`))
       case 'disabledDelegations':
         return net.disabled.has((args[0] as Hex).toLowerCase()) // the hash argument
       case 'getNonce':
@@ -202,6 +276,15 @@ export async function fakeGql(query: string, variables: Record<string, unknown>)
       }))
     return { triples }
   }
+  if (query.includes('QuestManagerLinks')) {
+    return {
+      triples: net.managerLinkRows.map((row) => ({
+        creator_id: row.creator,
+        positions: [],
+        object: { value: { thing: { description: row.description } } },
+      })),
+    }
+  }
   if (query.includes('MembershipClaims')) return { triples: net.claims }
   if (query.includes('QuestEntries')) {
     net.entryQueries.push(variables)
@@ -222,10 +305,7 @@ export const walletClientFor = (account: PrivateKeyAccount) =>
       }),
     }),
     {
-      sendTransaction: async (tx: Sent) => {
-        net.sent.push({ to: tx.to, data: tx.data, value: tx.value, gas: tx.gas })
-        return `0x${net.sent.length.toString(16).padStart(64, '0')}` as Hex // a transaction hash
-      },
+      sendTransaction: async (tx: Sent) => record(tx, 'wallet', account.address),
     },
   )
 
@@ -245,14 +325,24 @@ export const rpcClientMock = {
   delegationClient: () => fakeClient,
   MULTICALL3: '0xcA11bde05977b3631167028862bE2a173976CA11',
   /** The browser key as sender: records what it sends, as the wallet does. */
-  managerKeySubmitter: () => ({
-    address: OTHER.address,
+  managerKeySubmitter: (key: { privateKey: Hex }) => ({
+    address: privateKeyToAccount(key.privateKey).address,
     send: async (tx: Sent) => {
-      net.sent.push({ to: tx.to, data: tx.data, value: tx.value, gas: tx.gas })
-      return { hash: `0x${net.sent.length.toString(16).padStart(64, '0')}` as Hex, receipt: { status: 'success', logs: net.receiptLogs } }
+      const hash = record(tx, 'key', privateKeyToAccount(key.privateKey).address)
+      return { hash, receipt: { status: 'success', logs: net.txLogs[hash] } }
     },
   }),
 }
+/** IndexedDB, faked: the key store's records live in `net.stored`. */
+export const memoryKeyStorage = (): KeyStorage => ({
+  get: async (id) => net.stored.get(id) ?? null,
+  set: async (id, value) => void net.stored.set(id, value),
+  delete: async (id) => void net.stored.delete(id),
+})
+export const keyStoreMock = async (actual: () => Promise<Record<string, unknown>>) => ({
+  ...(await actual()),
+  indexedDbKeyStorage: memoryKeyStorage,
+})
 export const graphqlMock = { gqlRequest: (query: string, variables: Record<string, unknown>) => fakeGql(query, variables) }
 export const indexerMock = { refreshAfterTx: async () => {} }
 export const ipfsMock = {
