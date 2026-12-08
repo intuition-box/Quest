@@ -791,3 +791,38 @@ an entry where it holds no AGAINST position. Two new scenarios on the real netwo
 | S15 Saulo's wallet deploys DM v2 (salt v2), adds a new key, signs a new manager link; owner 4's key revokes the old delegation and signs it to DM v2 naming the new link | Saulo's new key votes owner 4's voice from DM v2, shares on owner 4's wallet |
 
 56/56 checks pass. Z's eight relayed voices in one user operation: 4,072,745 gas.
+
+## Step 4 testnet run (2026-12-08, `apps/quest/scripts/e2e-testnet.ts`)
+
+The step 4 services driven end to end on 13579 against `0xEF4b…28C6`, every call built by
+`app/lib/delegation/`, the wallets signing through OWS only, the browser keys throwaway keys
+from `createManagerKey`. Parties: A, B, C = wallets 3, 4, 5; D, E, F = wallets 6, 7, 8 (wallet 2,
+its DM v1 taken over, and wallet 9, AGAINST on a quest entry, left out). Predicate atoms created
+first: `has voting account` `0x91f9…595e` (tx `0x4054fd0c…7497dc`), `has delegation manager`
+`0xbc43…7a87` (tx `0x012be3e3…183431`), recorded in `deployments/13579.json`.
+
+**Quests.** By the user's rule the run deposits only on a real quest, named by term id. The
+collection's quests on 13579 (indexer, by the manifest's `best of` and collection ids): three
+test quests of ours (E2E, Y, Z), two by Jérémy's `0x868f…Daf0`, "Give actionable feedback"
+`0x1c60…18f8` (delegation window closed 2026-12-07 23:59:59 UTC) and "Implement a feedback"
+`0xc69e…4538` (window 2026-12-12 00:00:00 .. 2026-12-14 23:59:59 UTC), and four unscheduled
+proposals with no entry. No real quest has an open window, and the two with entries were named
+as excluded, so every vote was an `eth_call` simulation of the DM's redemption on
+`0xc69e…4538`, entry `0x9fa5…c2de`: nothing was deposited.
+
+| Step | Outcome on 13579 | Transactions (gas) |
+| --- | --- | --- |
+| 1 Setup A..F, both popup savers (ADR 0056), fresh key store | pass: 6/6; DMs v1 already deployed by the stress test, so the plan was create key, float, sign `addSigner`, key submits, sign link: 3 popups planned = 3 opened; wallet and key signers, VA approved and funded | float 21,000 each; `addSigner` user op 122,514-122,526 each (A `0x15b094ed…85434b`, B `0x9b88336f…2191aa`, C `0x86218532…72f785`, D `0xed045c55…69af01`, E `0xc82b08ff…ff2c81`, F `0xc1651671…873f76`) |
+| 2 Manager links published (wallet as creator), `(wallet, has voting account, VA)` | pass: 6/6; `checkManagerPublication`, `signsForDelegator` and `checkPublicationThroughManager` pass; the indexer's `managerLinkReader` serves each link and `activeManager` picks DM v1 | link atoms 351,097, link triple 526,942, VA atom 328,216, VA triple ~526,940 per wallet (A triple `0xf22a7fbc…a60ddb`) |
+| 3 A's own vote through its manager link | blocked (no quest to deposit on): `planOwnVote` = manager, the DM's redemption simulates ok | none |
+| 4a A→B delegation, B→C relay (keys sign) | fail in this run, script error: the delegation passes the publisher's checks; the relay was refused `parent-missing` because the run publishes no delegation, which is the publisher's rule. The script now asserts that refusal | none |
+| 4b B and C vote A's voice, attribution | blocked: simulation reverts `OutsideDelegationWindow(0xc69e…4538, 1796774400, 1797379199, now)` | none |
+| 5 B revokes its relay; B disables its manager link | pass: relay disabled, C's vote `CannotUseADisabledDelegation`; B's link disabled by a wallet-signed HybridDeleGator op, `activeManager` falls back to default, B's vote of A `DelegateLinkDisabled(0x7161…02bc8)` | revoke `0x3a8ed0d1…8082b9` (120,841); disable link `0x83909c76…689a12` (117,241) |
+| 6 D loses its key | pass up to the vote: other device's key added, key store cleared, `detectRecovery` no-key, `listManagerKeys` lists both, new key floated, replaceSigner + removeSigner in one wallet-signed op, healthy, old and other keys gone; F's vote under the old signature `InvalidERC1271Signature`; `runResign` keeps the hash with a new signature. F's vote below it: blocked, `OutsideDelegationWindow` (the signature check passed) | addSigner `0x0591561e…16e719` (125,026); float `0xdedd9d07…179918`; recovery `0x08918407…86b8e6` (124,677) |
+| 7 B moves to DM v2, A follows | pass up to the vote: v2 `0x4E78…B89A` deployed by the `addSigner` op's initCode, v2 link published, `activeManager` = v2; `planFollow` follows, `runFollow` revokes A→B v1 and re-signs to v2. B v2's vote: blocked, `OutsideDelegationWindow` | initCode + addSigner `0x22517f37…af3428` (370,164); v2 link atoms `0xda28e135…c049e1bfd4`, triple `0xb46d7f20…b53446`; follow revoke `0xbf138a2e…832f7e` (120,865) |
+
+12 steps pass, 1 failed on the script's own assertion (fixed), 5 blocked by the delegation
+window. Not yet shown on the real chain: a cast own vote, the delegated and relayed votes, the
+resolution's attribution of them, and a relay voting below a re-signed delegation; they need a
+real quest with an open window (next: "Implement a feedback", from 2026-12-12 00:00:00 UTC) and
+the user's go to deposit on it (`--deposit-quest` and `--deposit-entry`). Step 4 stays open.
