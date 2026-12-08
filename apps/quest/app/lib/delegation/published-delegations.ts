@@ -6,7 +6,7 @@ import { multivaultV2Abi } from '../intuition/abi'
 import type { GraphqlRequest } from '../quest/schedule'
 import { verifyChain, type ChainFault } from './chain-verification'
 import type { DelegationEdge } from './cycles'
-import { delegationTerms } from './delegations'
+import { delegationTerms, expiryOf } from './delegations'
 import { FRAMEWORK } from './framework'
 import { decodePublication, type Publication } from './publication'
 import type { QuestVoteEnforcerConfig } from './quest-vote-enforcer'
@@ -206,19 +206,31 @@ export async function listPublishedBy(ctx: PublishedContext, wallet: Address): P
   return Promise.all(rows.map((r) => assess(ctx, r)))
 }
 
-const disabledAbi = parseAbi(['function disabledDelegations(bytes32 hash) view returns (bool)'])
+/** One live publication: who hands a voice on, to whom, whose voice it is and within what limits. */
+export type DelegationLink = {
+  /** The wallet that hands the voice on: the owner of a delegation, the carrier of a relay. */
+  from: Address
+  to: Address
+  kind: 'delegation' | 'relay'
+  /** The wallet whose voice it is, as the link's terms name it; null when the terms do not decode. */
+  owner: Address | null
+  /** The collection (every quest) or one quest's atom. */
+  domainId: Hex | null
+  /** The most TRUST, in wei, one vote through it deposits on a quest. */
+  capPerQuest: bigint | null
+  /** Unix seconds; null without an expiry. */
+  expiresAt: bigint | null
+  publishedAt: string
+}
 
 /**
- * The graph the cycle warning walks (ADR 0004): one edge per live
- * publication, from the wallet that hands the voice on (the owner of a
- * delegation, the carrier of a relay) to the delegate. A publication counts
- * when it is readable, for this chain, published by its signer and not
- * disabled. Signatures are not checked here: a warning needs who points at
- * whom, not a vote.
+ * Every live publication, newest first: readable, for this chain, published
+ * by its signer and not disabled. Signatures are not checked here: this says
+ * who points at whom, it does not carry a vote. Bounded by `GRAPH_LIMIT`.
  */
-export async function delegationEdges(ctx: PublishedContext): Promise<DelegationEdge[]> {
+export async function delegationLinks(ctx: PublishedContext): Promise<DelegationLink[]> {
   const rows = (await readRows(ctx, {}, GRAPH_LIMIT)).flatMap((r) =>
-    !rowFault(ctx, r) && r.publication ? [{ publisher: r.publisher, delegation: r.publication.delegation }] : [],
+    !rowFault(ctx, r) && r.publication ? [{ ...r, delegation: r.publication.delegation }] : [],
   )
   const disabled = await Promise.all(
     rows.map((r) =>
@@ -230,6 +242,31 @@ export async function delegationEdges(ctx: PublishedContext): Promise<Delegation
       }),
     ),
   )
-  // rowFault passed: the publisher is the signer
-  return rows.filter((_, i) => !disabled[i]).map((r) => ({ from: r.publisher, to: getAddress(r.delegation.delegate) }))
+  return rows
+    .filter((_, i) => !disabled[i])
+    .map((r) => {
+      const terms = delegationTerms(r.delegation, ctx.config)
+      return {
+        // rowFault passed: the publisher is the signer
+        from: r.publisher,
+        to: getAddress(r.delegation.delegate),
+        kind: isRelay(r.delegation) ? ('relay' as const) : ('delegation' as const),
+        owner: terms ? getAddress(terms.wallet) : null,
+        domainId: terms?.domainId ?? null,
+        capPerQuest: terms?.capPerQuest ?? null,
+        expiresAt: expiryOf(r.delegation),
+        publishedAt: r.publishedAt,
+      }
+    })
+}
+
+const disabledAbi = parseAbi(['function disabledDelegations(bytes32 hash) view returns (bool)'])
+
+/**
+ * The graph the cycle warning walks (ADR 0004): one edge per live
+ * publication (`delegationLinks`), from the wallet that hands the voice on
+ * (the owner of a delegation, the carrier of a relay) to the delegate.
+ */
+export async function delegationEdges(ctx: PublishedContext): Promise<DelegationEdge[]> {
+  return (await delegationLinks(ctx)).map(({ from, to }) => ({ from, to }))
 }
