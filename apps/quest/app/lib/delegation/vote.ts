@@ -7,6 +7,7 @@ import {
 import {
   BaseError,
   encodeFunctionData,
+  ExecutionRevertedError,
   isAddressEqual,
   isHex,
   parseAbi,
@@ -266,8 +267,13 @@ export function refusal(data: Hex): Preflight & { ok: false } {
   return { ok: false, reason, message: revertMessage(data) ?? reason }
 }
 
+/** Whether a failed call is a revert with no data: the node's `execution reverted` with nothing to decode. */
+export function isEmptyRevert(error: unknown): boolean {
+  return error instanceof BaseError && revertData(error) === null && error.walk((e) => e instanceof ExecutionRevertedError) !== null
+}
+
 /** The refusal of a failed call: its decoded revert, else viem's message. */
-function failedCall(error: unknown): Preflight & { ok: false } {
+export function failedCall(error: unknown): Preflight & { ok: false } {
   const data = revertData(error)
   if (data) return refusal(data)
   const reason =

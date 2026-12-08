@@ -1,11 +1,16 @@
 // @vitest-environment node
+import { ExecutionMode } from '@metamask/smart-accounts-kit'
+import { encodePermissionContexts, encodeSingleExecution } from '@metamask/smart-accounts-kit/utils'
 import {
   BaseError,
   decodeFunctionData,
+  encodeFunctionData,
   encodeAbiParameters,
   encodeErrorResult,
   encodeEventTopics,
+  ExecutionRevertedError,
   parseAbi,
+  parseEther,
   type Address,
   type Hex,
   type Log,
@@ -19,6 +24,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { FRAMEWORK } from './framework'
 import { questVoteEnforcerErrorsAbi } from './quest-vote-enforcer'
 import { redeemThroughManager, simulateRedemption } from './redemption'
+import { BUDGET_SHORT_MESSAGE } from './revert-messages'
 import { userOpHash, type PackedUserOp, type Submitter } from './user-operation'
 import type { RedeemCall } from './vote'
 
@@ -32,19 +38,31 @@ const CALL: RedeemCall = { to: FRAMEWORK.delegationManager, value: 0n, data: '0x
 const delegateLinkDisabled = encodeErrorResult({ abi: questVoteEnforcerErrorsAbi, errorName: 'DelegateLinkDisabled', args: [LINK] })
 const disabledDelegation = encodeErrorResult({ abi: parseAbi(['error CannotUseADisabledDelegation()']), errorName: 'CannotUseADisabledDelegation' })
 
-/** The chain at the network boundary: the simulated call (reverting with `revert` when given) and the DM's reads. */
-function chain(revert?: Hex) {
+/**
+ * The chain at the network boundary: the simulated call (reverting with
+ * `revert` when given, `'empty'` for a revert with no data, as viem reports
+ * the node's `execution reverted` with data `0x`), the DM's reads and the
+ * voting accounts' balances.
+ */
+function chain(revert?: Hex | 'empty', balances: Record<Address, bigint> = {}) {
   const call = vi.fn(async (_: { account: Address; to: Address; data: Hex; value: bigint }) => {
+    if (revert === 'empty') throw new BaseError('call reverted', { cause: new ExecutionRevertedError({}) })
     if (revert) throw new BaseError('call reverted', { cause: Object.assign(new Error('raw'), { data: revert }) })
     return { data: '0x' as Hex }
   })
+  const getBalance = vi.fn(async ({ address }: { address: Address }) => balances[address] ?? 0n)
   const readContract = vi.fn(async ({ functionName }: { functionName: string }) => {
     if (functionName === 'getNonce') return 3n
     if (functionName === 'getPackedUserOperationTypedDataHash') return DIGEST
     throw new Error(`unexpected read ${functionName}`)
   })
-  // the module reaches the chain through these two reads only
-  return { client: { call, readContract } as unknown as Pick<PublicClient, 'call' | 'readContract'>, call, readContract }
+  // the module reaches the chain through these reads only
+  return {
+    client: { call, readContract, getBalance } as unknown as Pick<PublicClient, 'call' | 'readContract' | 'getBalance'>,
+    call,
+    readContract,
+    getBalance,
+  }
 }
 
 /** A submitter whose transaction lands with the EntryPoint's events for the operation. */
@@ -97,6 +115,65 @@ describe('simulateRedemption: the DelegationManager call as the DM makes it', ()
       reason: 'CannotUseADisabledDelegation',
       message: 'This delegation was revoked.',
     })
+  })
+})
+
+const VA_1: Address = '0x1111111111111111111111111111111111111111'
+const VA_2: Address = '0x2222222222222222222222222222222222222222'
+const redeemAbi = parseAbi(['function redeemDelegations(bytes[] permissionContexts, bytes32[] modes, bytes[] executionCallDatas)'])
+
+/** A redemption of one chain per root voting account, each execution sending `value` to the vault. */
+function votesCall(voices: { root: Address; value: bigint }[]): RedeemCall {
+  const link = (delegator: Address) => ({
+    delegate: DM,
+    delegator,
+    authority: `0x${'ff'.repeat(32)}` as Hex,
+    caveats: [],
+    salt: '0x01' as Hex,
+    signature: '0x' as Hex,
+  })
+  const data = encodeFunctionData({
+    abi: redeemAbi,
+    functionName: 'redeemDelegations',
+    args: [
+      encodePermissionContexts(voices.map((v) => [link(v.root)])),
+      voices.map(() => ExecutionMode.SingleDefault),
+      voices.map((v) => encodeSingleExecution({ target: FRAMEWORK.delegationManager, value: v.value, callData: '0x' })),
+    ],
+  })
+  return { ...CALL, data }
+}
+
+describe('simulateRedemption: an empty revert of a vote above the owner’s budget (finding C7)', () => {
+  it('names the budget when a root voting account holds less than its executions send', async () => {
+    const call = votesCall([
+      { root: VA_1, value: parseEther('0.2') },
+      { root: VA_2, value: parseEther('0.2') },
+      { root: VA_2, value: parseEther('0.2') },
+    ])
+    // VA_2 covers each execution alone, not both
+    const { client } = chain('empty', { [VA_1]: parseEther('1'), [VA_2]: parseEther('0.3') })
+    expect(await simulateRedemption(client, call)).toEqual({
+      ok: false,
+      reason: 'budget-low',
+      message: BUDGET_SHORT_MESSAGE,
+      votingAccount: VA_2,
+      need: parseEther('0.4'),
+      have: parseEther('0.3'),
+    })
+  })
+
+  it('keeps the unknown reason when every budget covers its executions', async () => {
+    const call = votesCall([{ root: VA_1, value: parseEther('0.2') }])
+    const { client } = chain('empty', { [VA_1]: parseEther('1') })
+    // the call's own message, as before: the budget is not the cause
+    expect(await simulateRedemption(client, call)).toEqual({ ok: false, reason: 'call reverted', message: 'call reverted' })
+  })
+
+  it('reads no balance on a revert that names its cause', async () => {
+    const { client, getBalance } = chain(disabledDelegation)
+    expect(await simulateRedemption(client, votesCall([{ root: VA_1, value: 1n }]))).toMatchObject({ reason: 'CannotUseADisabledDelegation' })
+    expect(getBalance).not.toHaveBeenCalled()
   })
 })
 

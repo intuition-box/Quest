@@ -148,7 +148,7 @@ export async function resolveManagerAccess(ctx: OwnVoteContext, wallet: Address)
  * simulation returns its decoded reason and sends nothing.
  */
 export function castOwnVote(
-  client: Pick<PublicClient, 'call' | 'readContract'>,
+  client: Pick<PublicClient, 'call' | 'readContract' | 'getBalance'>,
   { chainId, plan, submitter }: { chainId: number; plan: OwnVotePlan & { kind: 'manager' }; submitter: Submitter },
 ): Promise<RedemptionResult> {
   return redeemThroughManager(client, { chainId, call: plan.call, key: plan.key, submitter })

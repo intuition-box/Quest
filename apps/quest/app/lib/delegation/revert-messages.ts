@@ -186,3 +186,10 @@ export function revertMessage(data: Hex): string | null {
   }
   return CUSTOM[decoded.errorName]?.(decoded.args) ?? null
 }
+
+/**
+ * The cause of a redemption that reverts with no data while a root voting
+ * account holds less than its executions send: the account's value transfer
+ * fails without a reason (finding C7, `simulateRedemption`).
+ */
+export const BUDGET_SHORT_MESSAGE = 'The owner’s budget no longer covers this vote.'

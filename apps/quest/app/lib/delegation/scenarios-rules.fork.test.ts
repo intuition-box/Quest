@@ -74,6 +74,7 @@ import {
   type QuestVoteEnforcerConfig,
 } from './quest-vote-enforcer'
 import { redeemThroughManager, type RedemptionResult } from './redemption'
+import { BUDGET_SHORT_MESSAGE } from './revert-messages'
 import type { SignedDelegation } from './signing'
 import { keySubmitter } from './user-operation'
 import { buildVotesCall, type RedeemCall } from './vote'
@@ -647,10 +648,18 @@ describe.skipIf(!RPC)('delegation manager scenarios C: the enforcer’s rules, o
       const chain = [maxToSaulo, max.link]
       const cut = await plan(saulo, quest, chain, [{ termId: quest.entryA, assets: VOTE }])
       expect(cut.casts.map((c) => [c.scaled, c.balance, c.deposits[0].assets])).toEqual([[true, low, low]])
-      // more than it holds: refused, nothing sent; the voting account's call fails with no revert data,
-      // so no cause is named (only a balance dropping between plan and send reaches it)
+      // more than it holds (only a balance dropping between plan and send reaches it): refused, nothing
+      // sent; the voting account's call fails with no revert data, and the simulation names the budget
       const refused = await redeem(saulo, await forcedCall(quest, chain, quest.entryA))
-      expect(refused).toMatchObject({ ok: false, reason: 'Execution reverted for an unknown reason.', hash: null })
+      expect(refused).toEqual({
+        ok: false,
+        reason: 'budget-low',
+        message: BUDGET_SHORT_MESSAGE,
+        votingAccount: max.votingAccount,
+        need: VOTE,
+        have: low,
+        hash: null,
+      })
 
       // an empty voting account: the voice is left out
       await anvil.setBalance({ address: max.votingAccount, value: 0n })
