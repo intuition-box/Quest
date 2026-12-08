@@ -23,7 +23,7 @@ they explain why the code looks the way it does.
 | [plan/delegate-phase.md](plan/delegate-phase.md) | plan, built (step 5), testnet check pending: the delegate's vote in phase 2 |
 | [brainstorm/onboarding.md](brainstorm/onboarding.md) | brainstorm: onboarding tutorial and phase indicator |
 | [plan/resolution.md](plan/resolution.md) | plan, built (step 7): the resolution script, run on testnet quest 1 (provisional) |
-| [plan/delegation-manager.md](plan/delegation-manager.md) | plan, decided (user, 2026-12-08), being built (steps 2-3 done, enforcer on 13579): a delegation manager per wallet driven by a browser key, popup-free delegation and own votes (ADRs 0032-0043) |
+| [plan/delegation-manager.md](plan/delegation-manager.md) | plan, decided (user, 2026-12-08), being built (steps 2-3 done, enforcer on 13579): a delegation manager per wallet driven by a browser key, popup-free delegation and own votes (ADRs 0032-0044) |
 | [brainstorm/auto-refill.md](brainstorm/auto-refill.md) | brainstorm, later: MetaMask auto-refill of the voting account |
 | [brainstorm/popup-free-delegation.md](brainstorm/popup-free-delegation.md) | brainstorm: delegating, relaying and revoking without popups, the options and their costs at scale |
 | [brainstorm/discord-notifications.md](brainstorm/discord-notifications.md) | brainstorm: a Discord bot tells owners when a delegate cast for them and when the last day opens |
@@ -71,3 +71,4 @@ they explain why the code looks the way it does.
 | [adr/0041-a-published-delegation-names-the-delegates-wallet.md](adr/0041-a-published-delegation-names-the-delegates-wallet.md) | accepted (user, 2026-12-08): the published triple names the delegate's wallet; readers check the delegate is one of its DMs; payload v2 |
 | [adr/0042-the-setup-runs-in-one-sequence-at-the-first-action.md](adr/0042-the-setup-runs-in-one-sequence-at-the-first-action.md) | accepted (user, 2026-12-08): the whole setup runs in one guided sequence at the first action |
 | [adr/0043-the-delegation-rules-file-follows-the-delegation-manager.md](adr/0043-the-delegation-rules-file-follows-the-delegation-manager.md) | accepted (user, 2026-12-08): the agents' delegation rules file is rewritten to ADRs 0032-0039 |
+| [adr/0044-readers-recognise-delegation-manager-versions-1-to-5.md](adr/0044-readers-recognise-delegation-manager-versions-1-to-5.md) | accepted (Claude, 2026-12-08): readers derive DM versions 1 to 5; a cast by another DM keeps its address |
