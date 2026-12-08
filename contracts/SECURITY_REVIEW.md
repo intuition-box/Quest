@@ -412,7 +412,9 @@ After the fixes: `forge test --force` 102 passed, 2 fork suites skipped, 0 warni
   domains will need hops attested by stake, as Mission 10's `GraphDomainScope` does.
 - **Deployed code affected.** `0xc57Aa2D55c7633BbE3A7AA8596754AF122fda16D` on 13579 carries the
   old check; it is replaced by a redeployment and the delegations signed against it are signed
-  again. Nothing is deployed on 1155.
+  again. The redeploy is deferred by the user (2026-12-08, ADR 0031) to the delegation-manager
+  enforcer change, one migration instead of two; until then the 13579 deployment, holding test
+  TRUST only, keeps the escape. Nothing is deployed on 1155.
 - **Reviewer pass (contract-reviewer, 2026-12-08): PASS.** L-1 fixed: fork tests
   `test_Fork_RevertWhen_QuestDelegationLinksAnotherQuest` and
   `test_Fork_RevertWhen_RelayLinksAnotherQuestUnderItsNarrowedDomain` create the triple on the
