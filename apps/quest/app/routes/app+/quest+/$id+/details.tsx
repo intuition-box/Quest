@@ -4,6 +4,7 @@ import { Skeleton } from '@0xintuition/buildproof_ui'
 
 import { BEST_OF, BLOCK_EXPLORER_URL, META } from '@consts/general'
 import { adminMetaValue } from '@lib/quest/ontology'
+import { parseAmount } from '@lib/quest/reward'
 import {
   COUNT_TRIPLES_TO_OBJECT,
   useIntuitionQuery,
@@ -43,15 +44,6 @@ const relative = (from: Date, to: Date) => {
   if (abs >= 60) return rtf.format(Math.round(days / 30), 'month')
   if (abs >= 14) return rtf.format(Math.round(days / 7), 'week')
   return rtf.format(days, 'day')
-}
-
-/** "4000 USDC" → { amount: 4000, unit: "USDC" } */
-const parseAmount = (label?: string) => {
-  if (!label) return null
-  const m = label.replace(/,/g, '').match(/^\s*([\d.]+)\s*(.*)$/)
-  if (!m) return null
-  const amount = Number(m[1])
-  return Number.isFinite(amount) ? { amount, unit: m[2].trim() } : null
 }
 
 const formatAmount = (n: number) =>
@@ -235,7 +227,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
               relative="path"
               className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60"
             >
-              Vote on entries
+              {sched.phase === 'ended' ? 'See the entries' : 'Vote on entries'}
               <span aria-hidden>→</span>
             </Link>
             </div>
@@ -328,6 +320,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
                 total={splitBase}
                 unit={unit}
                 status={schedStatus}
+                end={end}
               />
             </>
           ) : (

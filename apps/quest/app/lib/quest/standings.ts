@@ -104,6 +104,8 @@ export function useQuestStandings(questId: string | undefined) {
 
   return {
     standings,
+    /** the entries' triples with the members' positions, as scored */
+    triples: q.data?.triples ?? [],
     members,
     /** members who voted on at least one entry of this quest */
     memberVoters: [...totals.values()].filter((v) => v > 0).length,
