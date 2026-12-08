@@ -847,3 +847,40 @@ With the first run's steps 1, 2 and 5 and the second run's 3, 4a, 4b, 6 and 7, e
 scenario passes on 13579. The same delegated scenario replays on "Implement a feedback" when its
 window opens (2026-12-12 00:00:00 UTC) with `--delegated`; on a single quest C's relayed vote is
 then expected to be refused `DelegationAlreadyUsed`, which the script asserts.
+
+## Setup savers on 13579 (2026-12-08, spec ADR 0065)
+
+A fresh wallet set up through `planSetup` with every saver on (`floatFirst`, `deployByInitCode`,
+`keyDeploysVotingAccount`, `oneTransfer`), by `apps/quest/scripts/e2e-testnet.ts --setup-fresh=12`
+against the enforcer `0xEF4b…28C6`. Wallet: OWS `trust-testing-account12`
+`0x23F62e497019A52808BcD932CC69b11b20d993aa` (its own seed, resolved by name), signing through
+OWS only; the browser key a throwaway `createManagerKey` key, `0x775B…9E56`. Before the run its
+voting account `0x8Bb1F07f872904EFFf1cf893420dE24B37FbeEFe` and DM v1
+`0xe64b41fF803a8137dbeF710E4f8AE01f613ef021` had no code.
+
+Planned and run: create key (key), send float and budget (wallet tx), deploy the voting account
+(key), forward the budget (key), approve DEPOSIT (wallet tx), sign `addSigner` with initCode
+(wallet signature), the key submits it, sign the manager link (wallet signature).
+**Popups planned 4, opened 4** (2 wallet transactions, 2 wallet signatures), against 6 with ADR
+0056's savers alone.
+
+| Step | Sender (read back with `eth_getTransactionByHash`) | Transaction (gas) |
+| --- | --- | --- |
+| Float and budget in one transfer | wallet → key | `0x43fb3fdc67cb65310ac47ecf034c52ea234201f9bfa2907faacf2c3781f8cc31` (21,000), block 9664859 |
+| Voting account deployed through `SimpleFactory.deploy` | key → `0x69Aa…c77c` | `0xd25d02ebf42698a4df1ed9a9da8e2345d403a962083328555c4dda9e20dcf67a` (186,725), block 9664860 |
+| Budget forwarded | key → voting account | `0x90daa37ff203f08a04322797423c37627253c7253f8f8f62d4e8d021665aef3b` (25,933), block 9664862 |
+| `approve(VA, DEPOSIT)` | wallet → MultiVault `0x2Ece…AB91` (the manifest's) | `0x186d2ce7cbc66247faee6a73b771106c9423fa8fe9eddd0c3640977515e3284a` (51,291), block 9664864 |
+| DM deployed by initCode + `addSigner(key)`, wallet-signed op | key → EntryPoint | `0x6f43c4a03e511a8e28e2f2e712d76ed719e7c0b5acb7ddce7cd536a9be648748` (370,152), block 9664865 |
+| Own vote through the manager on Y (`0xa825…66d3`, entry `0xb7f1…95e9`, `minDeposit`) | key → EntryPoint | `0xef95aa8509a9426ed3810f8e93cfa99f816b1ddcf4b5d43cde67cfcc4bab9d52` (417,570), block 9664870 |
+
+Checks, all pass:
+
+- The key-deployed voting account's `owner()` is the wallet `0x23F6…93aa`: the factory deploys
+  the same initcode and salt whoever sends it, at the derived address.
+- DM v1 deployed, the wallet and the key its signers; DEPOSIT approved; the budget on the
+  voting account equals the typed budget; the key keeps a float after paying the deployment, the
+  forward and `addSigner`.
+- The own vote: `planOwnVote` = manager (the manager link read from the browser's copy, not yet
+  published); shares on the wallet; the voting account paid exactly the vote.
+
+The budget sat on the browser key for blocks 9664859 to 9664862 (ADR 0065's accepted tradeoff).

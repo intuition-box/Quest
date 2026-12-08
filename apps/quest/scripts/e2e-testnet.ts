@@ -343,9 +343,10 @@ function owsWallet(n: number): Wallet {
   const found = ows.listWallets().find((w) => w.name === name)
   const evm = found?.accounts.find((a) => a.chainId.startsWith('eip155:'))
   if (!evm) throw new Error(`OWS wallet ${name} not found`)
-  // the test wallets share one mnemonic: OWS signs at the account's own HD index (account n = index n - 1)
+  // wallets 1..10 share one mnemonic: OWS signs at the account's own HD index (account n = index n - 1);
+  // 12 and 13 each have their own seed, resolved by name, at the index OWS lists
   const index = Number((evm.derivationPath ?? '').split('/').pop())
-  if (index !== n - 1) throw new Error(`${name} is at HD index ${index}, expected ${n - 1}`)
+  if (n <= 10 && index !== n - 1) throw new Error(`${name} is at HD index ${index}, expected ${n - 1}`)
   const sign = (hash: Hex) => {
     const r = ows.signHash(name, `eip155:${CHAIN_ID}`, hash, undefined, index)
     const rs = r.signature.replace(/^0x/, '').slice(0, 128)
@@ -830,7 +831,8 @@ async function main(): Promise<void> {
   }
   if (SETUP_FRESH) {
     const n = Number(SETUP_FRESH)
-    if (!Number.isInteger(n) || n < 1 || n > 10) throw new Error('--setup-fresh takes an OWS wallet number 1..10')
+    // 11 is reserved for the Quest publisher
+    if (!Number.isInteger(n) || !((n >= 1 && n <= 10) || n === 12 || n === 13)) throw new Error('--setup-fresh takes an OWS wallet number 1..10, 12 or 13')
     await step('F1', `setup of wallet ${n} from scratch, every popup saver (ADRs 0056, 0065)`, () => setUpFresh(n))
     await step('F2', `wallet ${n}'s own vote through its manager`, freshOwnVote)
     return
