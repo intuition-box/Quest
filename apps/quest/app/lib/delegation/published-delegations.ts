@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { multivaultV2Abi } from '../intuition/abi'
 import type { GraphqlRequest } from '../quest/schedule'
 import type { ManagerLinkReader } from './active-manager'
-import { verifyChain, type ChainCheck, type ChainFault } from './chain-verification'
+import { verifyChain, verifyManagerChain, type ChainFault } from './chain-verification'
 import type { DelegationEdge } from './cycles'
 import { delegationTerms, expiryOf } from './delegations'
 import { FRAMEWORK } from './framework'
@@ -25,7 +25,8 @@ import type { SignedDelegation } from './signing'
  * Discovery of the delegations and relays published on the graph
  * (spec/plan/quest-delegation.md "Delegations", ADRs 0004, 0014): the chains
  * a wallet can carry, what a wallet published, and the edges the cycle
- * warning walks. Nothing published is trusted before `verifyChain`.
+ * warning walks. Nothing published is trusted before `verifyChain` (wallet
+ * model) or `verifyManagerChain` (chains through the delegation manager).
  */
 
 /** What every read here needs: the indexer, chain reads, the chain's enforcer and the predicate. */
@@ -362,20 +363,6 @@ export async function delegationEdges(ctx: PublishedContext): Promise<Delegation
  * only, every triple naming a wallet, every result keyed by wallet.
  */
 
-/**
- * The full check of a chain `[relay…, delegation, manager link]` before use,
- * injected: `verifyManagerChain` (chain-verification.ts), whose signature this
- * is. `verifyChain` checks the wallet model's chains, which these readers no
- * longer read (ADR 0047).
- */
-export type ChainVerifier = (
-  client: Pick<PublicClient, 'getCode' | 'readContract'>,
-  chain: SignedDelegation[],
-  options: { redeemer: Address; config: QuestVoteEnforcerConfig },
-) => Promise<ChainCheck>
-
-export type ManagerPublishedContext = PublishedContext & { verify: ChainVerifier }
-
 export type ManagerPublishedFault =
   | PublicationFault
   /** The payload says what the signed delegation is not (`checkManagerPublication`). */
@@ -474,19 +461,19 @@ export type ManagerPublicationVerdict =
  * before it publishes (ADR 0027).
  */
 export async function checkPublicationThroughManager(
-  ctx: ManagerPublishedContext,
+  ctx: PublishedContext,
   publication: ManagerPublication,
 ): Promise<ManagerPublicationVerdict> {
   const check = await checkManagerPublication(ctx.client, ctx.config, publication)
   if (!check.ok) return { ok: false, fault: { kind: 'publication', fault: check.fault } }
   const rebuilt = await managerChainOf(ctx, publication)
   if (!rebuilt) return { ok: false, fault: { kind: 'parent-missing' } }
-  const verdict = await ctx.verify(ctx.client, rebuilt.chain, { redeemer: publication.delegation.delegate, config: ctx.config })
+  const verdict = await verifyManagerChain(ctx.client, rebuilt.chain, { redeemer: publication.delegation.delegate, config: ctx.config })
   if (!verdict.ok) return { ok: false, fault: { kind: 'chain', fault: verdict.fault } }
   return { ok: true, owner: verdict.owner, ...rebuilt }
 }
 
-async function assessThroughManager(ctx: ManagerPublishedContext, row: ManagerRow): Promise<ManagerPublishedDelegation> {
+async function assessThroughManager(ctx: PublishedContext, row: ManagerRow): Promise<ManagerPublishedDelegation> {
   const base: Published = { tripleId: row.tripleId, publishedAt: row.publishedAt, delegate: row.delegate }
   const fault = managerRowFault(ctx, row)
   const publication = row.managerPublication
@@ -514,7 +501,7 @@ const isManagerLinkRow = (r: ManagerRow) => r.managerPublication?.kind === 'mana
  * wallet, each checked and its chain rebuilt and verified; unusable ones come
  * back with their fault, the wallet's own manager links are left out. Newest first.
  */
-export async function findCarriedThroughManager(ctx: ManagerPublishedContext, wallet: Address): Promise<ManagerPublishedDelegation[]> {
+export async function findCarriedThroughManager(ctx: PublishedContext, wallet: Address): Promise<ManagerPublishedDelegation[]> {
   const rows = await readManagerRows(ctx, { object_id: { _eq: await accountAtomId(ctx, wallet) } })
   return Promise.all(rows.filter((r) => !isManagerLinkRow(r)).map((r) => assessThroughManager(ctx, r)))
 }
@@ -524,7 +511,7 @@ export async function findCarriedThroughManager(ctx: ManagerPublishedContext, wa
  * publications and the Quest publisher's whose payload names it as `from`
  * (ADR 0027). Manager links are not listed: they are not a voice handed on.
  */
-export async function listPublishedThroughManager(ctx: ManagerPublishedContext, wallet: Address): Promise<ManagerPublishedDelegation[]> {
+export async function listPublishedThroughManager(ctx: PublishedContext, wallet: Address): Promise<ManagerPublishedDelegation[]> {
   const signer = getAddress(wallet)
   const byPublisher = ctx.publisher
     ? [
@@ -547,7 +534,7 @@ export async function listPublishedThroughManager(ctx: ManagerPublishedContext, 
  * delegator DM's signature) and not disabled. Chains are not rebuilt: this
  * says who points at whom, it does not carry a vote. Bounded by `GRAPH_LIMIT`.
  */
-export async function delegationLinksThroughManager(ctx: ManagerPublishedContext): Promise<DelegationLink[]> {
+export async function delegationLinksThroughManager(ctx: PublishedContext): Promise<DelegationLink[]> {
   const rows = (await readManagerRows(ctx, {}, GRAPH_LIMIT)).filter((r) => !isManagerLinkRow(r))
   const trusted = (await Promise.all(rows.map(async (r) => ({ row: r, publication: await trustedPublication(ctx, r) })))).flatMap(
     ({ row, publication }) => (publication ? [{ row, publication }] : []),
@@ -580,7 +567,7 @@ export async function delegationLinksThroughManager(ctx: ManagerPublishedContext
 }
 
 /** The graph the cycle warning walks (ADR 0004), wallet to wallet: one edge per live link (`delegationLinksThroughManager`). */
-export async function delegationEdgesThroughManager(ctx: ManagerPublishedContext): Promise<DelegationEdge[]> {
+export async function delegationEdgesThroughManager(ctx: PublishedContext): Promise<DelegationEdge[]> {
   return (await delegationLinksThroughManager(ctx)).map(({ from, to }) => ({ from, to }))
 }
 

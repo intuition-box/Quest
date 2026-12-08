@@ -4,7 +4,6 @@ import { delegationTerms, expiryOf } from './delegations'
 import {
   findCarried,
   findCarriedThroughManager,
-  type ManagerPublishedContext,
   type ManagerPublishedDelegation,
   type PublishedContext,
   type PublishedDelegation,
@@ -112,7 +111,7 @@ export function liveRelaysOf(
  * voting account holds now.
  */
 export async function readCarriedVoicesThroughManager(
-  ctx: ManagerPublishedContext,
+  ctx: PublishedContext,
   client: Pick<PublicClient, 'getBalance'>,
   wallet: Address,
   now: bigint,

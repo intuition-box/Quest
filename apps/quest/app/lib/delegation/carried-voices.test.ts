@@ -19,7 +19,7 @@ import {
 import * as world from '../../../tests/manager-world'
 import { liveRelaysOf, liveRelaysThroughManager, readCarriedVoices, readCarriedVoicesThroughManager } from './carried-voices'
 import { loadQuestVoteEnforcer } from './deployments'
-import { listPublishedBy, listPublishedThroughManager, type ManagerPublishedContext, type PublishedContext } from './published-delegations'
+import { listPublishedBy, listPublishedThroughManager, type PublishedContext } from './published-delegations'
 import { deriveVotingAccount } from './voting-account'
 
 const deployment = loadQuestVoteEnforcer(CHAIN, INTUITION.multivault)
@@ -94,12 +94,11 @@ describe('voices carried through the delegation manager, keyed by wallet (ADRs 0
 
   const managerCtx = (rows: world.Row[], disabled: Hex[] = []) => {
     const { client } = world.chainReads([a, b, c], { disabled, balances: { [a.votingAccount]: parseEther('7') } })
-    const ctx: ManagerPublishedContext = {
+    const ctx: PublishedContext = {
       gql: world.indexer(rows),
       client,
       config: world.CONFIG,
       predicateId: world.PREDICATE,
-      verify: world.verifierOf(disabled),
     }
     return { ctx, client }
   }

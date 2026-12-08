@@ -14,15 +14,13 @@ import {
 import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts'
 import { expect } from 'vitest'
 
-import type { ChainCheck } from '@lib/delegation/chain-verification'
 import { deriveDelegationManager, type DelegationManager } from '@lib/delegation/delegation-manager'
 import { buildDelegation, buildRelay } from '@lib/delegation/delegations'
 import { FRAMEWORK } from '@lib/delegation/framework'
 import { signDelegationWithKey, type ManagerKey } from '@lib/delegation/manager-key'
 import { buildManagerLink, delegateLinkOf, signManagerLink, type DelegateLink } from '@lib/delegation/manager-link'
 import { encodeManagerPublication, type ManagerPublication, type PublicationKind } from '@lib/delegation/publication'
-import type { ChainVerifier } from '@lib/delegation/published-delegations'
-import { decodeEnforcerTerms, type QuestVoteEnforcerConfig } from '@lib/delegation/quest-vote-enforcer'
+import type { QuestVoteEnforcerConfig } from '@lib/delegation/quest-vote-enforcer'
 import type { SignedDelegation } from '@lib/delegation/signing'
 import type { GraphqlRequest } from '@lib/quest/schedule'
 import { deriveVotingAccount } from '@lib/delegation/voting-account'
@@ -248,20 +246,3 @@ export function chainReads(members: Member[], { disabled = [], balances = {} }: 
   // only `getCode`, `getBalance` and `readContract` are reached
   return { client: client as unknown as PublicClient, reads }
 }
-
-/**
- * Stands in for `verifyManagerChain` (chain-verification.ts, unit U10, not on
- * this branch yet): the root is a manager link and no link is disabled. The
- * readers' own checks are what these tests pin.
- */
-export const verifierOf =
-  (disabled: Hex[] = []): ChainVerifier =>
-  async (_client, chain) => {
-    const root = chain[chain.length - 1]
-    const terms = root ? decodeEnforcerTerms(root.caveats[0]?.terms ?? '0x') : null
-    if (terms?.kind !== 'manager-link') return { ok: false, fault: { kind: 'not-rooted' } } satisfies ChainCheck
-    const hashes = chain.map((link) => (link as SignedDelegation).hash) // the readers hand signed links
-    const index = hashes.findIndex((h) => disabled.some((d) => d.toLowerCase() === h.toLowerCase()))
-    if (index >= 0) return { ok: false, fault: { kind: 'disabled', index, hash: hashes[index] } }
-    return { ok: true, owner: getAddress(terms.wallet), hashes }
-  }

@@ -31,7 +31,7 @@ import {
   listPublishedBy,
   listPublishedThroughManager,
   managerLinkReader,
-  type ManagerPublishedContext,
+  type PublishedContext,
 } from './published-delegations'
 import type { QuestVoteEnforcerConfig } from './quest-vote-enforcer'
 import { signDelegation, type SignedDelegation } from './signing'
@@ -376,13 +376,12 @@ describe('readers of chains through the delegation manager (ADRs 0041, 0047)', (
     world.row(world.publication('manager-link', a, a, a.link), { at: T1 }),
     world.row(world.publication('manager-link', c, c, c.link), { at: T1 }),
   ]
-  const managerCtx = (rows: world.Row[], { disabled = [] as Hex[], publisher = null as Address | null } = {}): ManagerPublishedContext => ({
+  const managerCtx = (rows: world.Row[], { disabled = [] as Hex[], publisher = null as Address | null } = {}): PublishedContext => ({
     gql: world.indexer(rows),
     client: world.chainReads([a, b, c, d], { disabled }).client,
     config: world.CONFIG,
     predicateId: world.PREDICATE,
     publisher,
-    verify: world.verifierOf(disabled),
   })
 
   describe('findCarriedThroughManager', () => {
