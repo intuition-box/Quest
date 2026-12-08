@@ -1,0 +1,8 @@
+{
+  "name": "quest-brainstorm-playground",
+  "private": true,
+  "description": "Playground for spec/brainstorm/popup-free-delegation.md: the options, their popups, gas and risks.",
+  "scripts": {
+    "dev": "bun --port 4400 playground/index.html"
+  }
+}

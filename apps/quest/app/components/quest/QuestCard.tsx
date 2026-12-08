@@ -16,11 +16,11 @@ const STATUS: Record<Quest['status'], { label: string; cls: string }> = {
   },
 }
 
-const formatDate = (value: string) => {
+const formatDate = (value: string, timeZone?: string) => {
   const d = new Date(value)
   return Number.isNaN(d.getTime())
     ? value
-    : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+    : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone })
 }
 
 /** One quest in the list: image, status, title, reward and dates. */
@@ -65,7 +65,7 @@ export function QuestCard({ quest }: { quest: Quest }) {
           </span>
           {quest.startDate && (
             <span className="font-mono text-xs tabular-nums text-white/50">
-              {formatDate(quest.startDate)} → {formatDate(quest.endDate)}
+              {formatDate(quest.startDate, quest.timeZone)} → {formatDate(quest.endDate, quest.timeZone)}
             </span>
           )}
         </div>

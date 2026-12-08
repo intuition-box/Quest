@@ -69,6 +69,7 @@ export function AccountPicker({
   onChange,
   statusOf,
   invalid,
+  membersFirst = false,
 }: {
   id: string
   /** selected address (checksummed) or the raw text typed */
@@ -76,6 +77,8 @@ export function AccountPicker({
   onChange: (value: string) => void
   statusOf: (address: string) => AccountStatus
   invalid?: boolean
+  /** suggest approved members first, as the delegate picker does (ADR 0013) */
+  membersFirst?: boolean
 }) {
   const listId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -102,13 +105,13 @@ export function AccountPicker({
         if (a?.id && isAddress(a.id) && !seen.has(getAddress(a.id))) seen.set(getAddress(a.id), { ...a, id: getAddress(a.id) })
       }
     }
-    // not yet nominated first, then named accounts
+    // not yet nominated first (members first for a delegate), then named accounts
+    const rank = (a: Account) =>
+      membersFirst ? Number(statusOf(a.id) !== 'member') : Number(!!statusOf(a.id))
     return [...seen.values()].sort(
-      (a, b) =>
-        Number(!!statusOf(a.id)) - Number(!!statusOf(b.id)) ||
-        Number(!accountName(a.label)) - Number(!accountName(b.label)),
+      (a, b) => rank(a) - rank(b) || Number(!accountName(a.label)) - Number(!accountName(b.label)),
     )
-  }, [active.data, statusOf])
+  }, [active.data, statusOf, membersFirst])
 
   const options: Account[] = useMemo(() => {
     if (!searching) return suggestions

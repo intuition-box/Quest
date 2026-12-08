@@ -4,6 +4,7 @@ import { Skeleton } from '@0xintuition/buildproof_ui'
 
 import { BEST_OF, BLOCK_EXPLORER_URL, META } from '@consts/general'
 import { adminMetaValue } from '@lib/quest/ontology'
+import { parseAmount } from '@lib/quest/reward'
 import {
   COUNT_TRIPLES_TO_OBJECT,
   useIntuitionQuery,
@@ -27,11 +28,12 @@ export async function loader() {
 
 const DAY = 24 * 60 * 60 * 1000
 
-const formatDate = (d: Date) =>
+const formatDate = (d: Date, timeZone?: string) =>
   d.toLocaleDateString(undefined, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
+    timeZone,
   })
 
 /** "in 12 days", "3 weeks ago"… */
@@ -42,15 +44,6 @@ const relative = (from: Date, to: Date) => {
   if (abs >= 60) return rtf.format(Math.round(days / 30), 'month')
   if (abs >= 14) return rtf.format(Math.round(days / 7), 'week')
   return rtf.format(days, 'day')
-}
-
-/** "4000 USDC" → { amount: 4000, unit: "USDC" } */
-const parseAmount = (label?: string) => {
-  if (!label) return null
-  const m = label.replace(/,/g, '').match(/^\s*([\d.]+)\s*(.*)$/)
-  if (!m) return null
-  const amount = Number(m[1])
-  return Number.isFinite(amount) ? { amount, unit: m[2].trim() } : null
 }
 
 const formatAmount = (n: number) =>
@@ -168,7 +161,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
   const description = ipfs?.description
   const image = ipfsToGatewayUrl(atom.image) || ipfsToGatewayUrl(ipfs?.image)
   const briefUrl = ipfs?.url
-  const { start = null, end = null, status: schedStatus } = questSchedule(meta)
+  const { start = null, end = null, status: schedStatus, timeZone } = questSchedule(meta)
   const now = new Date()
   const sched = schedule(start, end, now)
 
@@ -234,7 +227,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
               relative="path"
               className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60"
             >
-              Vote on entries
+              {sched.phase === 'ended' ? 'See the entries' : 'Vote on entries'}
               <span aria-hidden>→</span>
             </Link>
             </div>
@@ -286,7 +279,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
             <div className="mt-8 flex justify-between font-mono text-sm tabular-nums">
               <div>
                 <div className={eyebrow}>Starts</div>
-                <div className="mt-1 text-white/90">{formatDate(start)}</div>
+                <div className="mt-1 text-white/90">{formatDate(start, timeZone)}</div>
               </div>
               <div className="text-center">
                 <div className={eyebrow}>Duration</div>
@@ -296,7 +289,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
               </div>
               <div className="text-right">
                 <div className={eyebrow}>Ends</div>
-                <div className="mt-1 text-white/90">{formatDate(end)}</div>
+                <div className="mt-1 text-white/90">{formatDate(end, timeZone)}</div>
               </div>
             </div>
           </>
@@ -327,6 +320,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
                 total={splitBase}
                 unit={unit}
                 status={schedStatus}
+                end={end}
               />
             </>
           ) : (

@@ -1,4 +1,6 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+
+import { useReorder } from '@components/vote/useReorder'
 
 import {
   ClaimPosition,
@@ -79,6 +81,12 @@ interface VotingPageViewProps {
   setDebouncedSliderValues: (values: { [key: string]: number }) => void
   userAddress: string
   isSubmitting?: boolean
+  /** The vote has ended: same cards and percentages, nothing to move or submit. */
+  readOnly?: boolean
+  /** Extra content at the bottom of each card (e.g. the members' breakdown). */
+  renderExtra?: (item: VoteItem) => ReactNode
+  /** Read-only cards: content beside the percentage (e.g. the entry's reward). */
+  renderBeside?: (item: VoteItem) => ReactNode
 }
 
 export const VotingPageView = ({
@@ -111,6 +119,9 @@ export const VotingPageView = ({
   setDebouncedSliderValues,
   userAddress,
   isSubmitting = false,
+  readOnly = false,
+  renderExtra,
+  renderBeside,
 }: VotingPageViewProps) => {
   // Same "predicate → object" on every claim (e.g. all entries of one quest):
   // say it once above the list instead of on each card.
@@ -202,13 +213,15 @@ export const VotingPageView = ({
         <div className="space-y-6 px-0 py-4 sm:p-4">
 
           {/* Currency Toggle et Reset */}
-          <CurrencyToggle
-            currency={currency}
-            ethAmount={ethAmount}
-            setEthAmount={setEthAmount}
-            totalAbsoluteValue={totalAbsoluteValue}
-            resetAllSliders={resetAllSliders}
-          />
+          {!readOnly && (
+            <CurrencyToggle
+              currency={currency}
+              ethAmount={ethAmount}
+              setEthAmount={setEthAmount}
+              totalAbsoluteValue={totalAbsoluteValue}
+              resetAllSliders={resetAllSliders}
+            />
+          )}
 
           {shared && <SharedClaim predicate={shared.predicate} object={shared.object} hint={claimHint} />}
 
@@ -216,8 +229,8 @@ export const VotingPageView = ({
           <div className="space-y-4">
             {sortedItems.map((item, index) => {
               const hasPosition = !!item.userPosition
-              const hasSlider = (sliderValues[item.id] || 0) !== 0
-              const canDrag = !!onMoveItem && sortedItems.length > 1
+              const hasSlider = !readOnly && (sliderValues[item.id] || 0) !== 0
+              const canDrag = !readOnly && !!onMoveItem && sortedItems.length > 1
               return (
               <div
                 key={item.id}
@@ -279,6 +292,13 @@ export const VotingPageView = ({
                     <EntryHeading item={item} showRelation={!shared} />
                     <div className="flex items-center gap-4">
                       <div className="flex-1">
+                        {readOnly ? (
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                            <ShareBar value={sliderValues[item.id] ?? 0} />
+                            {renderBeside?.(item)}
+                          </div>
+                        ) : (
+                        <>
                         <MultiSlider
                           slider={{
                             id: item.id,
@@ -305,8 +325,11 @@ export const VotingPageView = ({
                             {`${((Math.abs(sliderValues[item.id]) / 100) * Number(ethAmount)).toFixed(6)} ${currency} ${sliderValues[item.id] > 0 ? 'FOR' : 'AGAINST'}`}
                           </div>
                         )}
+                        </>
+                        )}
                       </div>
                     </div>
+                    {renderExtra?.(item)}
                   </div>
                 </ClaimRow>
               </div>
@@ -318,8 +341,8 @@ export const VotingPageView = ({
         {/* Fixed container at bottom */}
         <div className="sticky bottom-0 z-30 p-4 bg-gradient-to-t from-black via-black/95 to-black/0">
           <div className="max-w-4xl mx-auto">
-            {operationsPanel}
-            <div className="flex justify-center mb-4">
+            {!readOnly && operationsPanel}
+            <div className={readOnly ? 'hidden' : 'flex justify-center mb-4'}>
               <button
                 type="button"
                 disabled={!canSubmit || isSubmitting}
@@ -399,6 +422,22 @@ export const VotingPageView = ({
         totalShares={redeemModalState.shares}
         currency={currency}
       />
+    </div>
+  )
+}
+
+/** The percentage as the slider shows it, with nothing to move: the vote has ended. */
+function ShareBar({ value }: { value: number }) {
+  const shown = Math.round(value * 100) / 100
+  return (
+    <div
+      className={cn(
+        'inline-flex min-w-[84px] items-center justify-center rounded px-2 py-1 text-sm font-semibold tabular-nums',
+        shown === 0 ? 'bg-gray-700 text-white' : shown > 0 ? 'bg-for text-black/85' : 'bg-against text-black/85',
+      )}
+    >
+      {shown}
+      <span className="ml-0.5 font-medium">%</span>
     </div>
   )
 }
@@ -485,72 +524,6 @@ function ClaimActions({
       </div>
     </TooltipProvider>
   )
-}
-
-
-/**
- * Pointer-based list reordering (mouse and touch) with keyboard fallback.
- * The dragged row follows the pointer; rows in between slide out of its way.
- */
-function useReorder(count: number, onMove: (from: number, to: number) => void) {
-  const rows = useRef<(HTMLDivElement | null)[]>([])
-  const start = useRef<{ y: number; rects: DOMRect[] } | null>(null)
-  const [drag, setDrag] = useState<{ from: number; over: number; dy: number } | null>(null)
-
-  const targetIndex = (from: number, pointerY: number, rects: DOMRect[]) => {
-    let to = 0
-    rects.forEach((r, i) => {
-      if (i !== from && pointerY > r.top + r.height / 2) to++
-    })
-    return to
-  }
-
-  const handleProps = (index: number) => ({
-    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
-      if (e.button !== 0) return
-      e.preventDefault()
-      e.currentTarget.setPointerCapture(e.pointerId)
-      const rects = rows.current.slice(0, count).map((el) => el!.getBoundingClientRect())
-      start.current = { y: e.clientY, rects }
-      setDrag({ from: index, over: index, dy: 0 })
-    },
-    onPointerMove: (e: React.PointerEvent<HTMLButtonElement>) => {
-      if (!start.current || !drag) return
-      const dy = e.clientY - start.current.y
-      setDrag({ ...drag, dy, over: targetIndex(drag.from, e.clientY, start.current.rects) })
-    },
-    onPointerUp: () => {
-      if (drag && drag.over !== drag.from) onMove(drag.from, drag.over)
-      start.current = null
-      setDrag(null)
-    },
-    onPointerCancel: () => {
-      start.current = null
-      setDrag(null)
-    },
-    onKeyDown: (e: React.KeyboardEvent) => {
-      if (e.key === 'ArrowUp' && index > 0) {
-        e.preventDefault()
-        onMove(index, index - 1)
-      } else if (e.key === 'ArrowDown' && index < count - 1) {
-        e.preventDefault()
-        onMove(index, index + 1)
-      }
-    },
-  })
-
-  const style = (index: number): React.CSSProperties | undefined => {
-    if (!drag || !start.current) return undefined
-    const { from, over, dy } = drag
-    if (index === from) return { transform: `translateY(${dy}px)` }
-    const rects = start.current.rects
-    const shift = rects[from].height + 16 // row height + space-y-4
-    if (from < over && index > from && index <= over) return { transform: `translateY(${-shift}px)` }
-    if (over < from && index >= over && index < from) return { transform: `translateY(${shift}px)` }
-    return undefined
-  }
-
-  return { rows, handleProps, style, dragging: drag?.from ?? null }
 }
 
 

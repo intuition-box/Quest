@@ -1,0 +1,45 @@
+import { renderHook, waitFor } from '@testing-library/react'
+import { parseEther } from 'viem'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
+import { deriveVotingAccount } from '@lib/delegation/voting-account'
+import { INTUITION } from '@lib/intuition/network'
+
+import { CHAIN, DELEGATE, net, OTHER, OWNER, publishDelegation, resetNet, wrapper } from '../../../tests/delegation-harness'
+import { useCarriedVoices } from './useCarriedVoices'
+
+vi.mock('wagmi', async () => (await import('../../../tests/delegation-harness')).wagmiMock)
+vi.mock('@lib/delegation/rpc-client', async () => (await import('../../../tests/delegation-harness')).rpcClientMock)
+vi.mock('wagmi/actions', async () => (await import('../../../tests/delegation-harness')).wagmiActionsMock)
+vi.mock('@lib/intuition/multivault', async () => (await import('../../../tests/delegation-harness')).multivaultMock)
+vi.mock('@lib/intuition/graphql', async () => (await import('../../../tests/delegation-harness')).graphqlMock)
+vi.mock('@lib/delegation/manager-key-store', async (actual) => (await import('../../../tests/delegation-harness')).keyStoreMock(actual))
+
+const deployment = loadQuestVoteEnforcer(CHAIN, INTUITION.multivault)
+if (deployment.kind !== 'deployed') throw new Error('the testnet manifest ships with the app')
+const config = deployment.config
+
+beforeEach(() => resetNet(DELEGATE.address))
+
+describe('useCarriedVoices: the voices a wallet carries, read-only (spec/plan/profile.md "Decided" 6)', () => {
+  it('lists each owner with domain, cap and the budget left on its voting account', async () => {
+    await publishDelegation(config, OWNER, DELEGATE.address, { cap: parseEther('2') })
+    net.balances[(await deriveVotingAccount(CHAIN, OWNER.address)).address] = parseEther('7')
+    const { result } = renderHook(() => useCarriedVoices(), { wrapper: wrapper() })
+    await waitFor(() => expect(result.current.data).toBeDefined())
+    expect(result.current.data).toMatchObject({
+      kind: 'found',
+      voices: [{ owner: OWNER.address, domainId: config.collectionId, cap: parseEther('2'), budget: parseEther('7') }],
+    })
+  })
+
+  it('does not show a revoked or an expired voice (spec/plan/delegate-phase.md "Flow" 4)', async () => {
+    const revoked = await publishDelegation(config, OWNER, DELEGATE.address)
+    net.disabled.add(revoked.hash.toLowerCase())
+    await publishDelegation(config, OTHER, DELEGATE.address, { expiresAt: 1n })
+    const { result } = renderHook(() => useCarriedVoices(), { wrapper: wrapper() })
+    await waitFor(() => expect(result.current.data).toBeDefined())
+    expect(result.current.data).toEqual({ kind: 'found', voices: [] })
+  })
+})

@@ -3,9 +3,14 @@ import { useMemo } from 'react'
 import { sharesOf } from '@lib/intuition'
 import { useAuth } from '@lib/hooks/useAuth'
 
+import { CarriedVoices } from '@components/vote/CarriedVoices'
 import { StakeDistribution, type RowStats } from '@components/vote/StakeDistribution'
+import { MemberBreakdown, useMemberNames } from '@components/quest/MemberBreakdown'
+import { useQuestOutcome } from '@lib/hooks/useQuestOutcome'
+import { questSchedule, useQuestAtom } from '@lib/hooks/useQuests'
 import { useQuestTriples } from '@lib/hooks/useQuestTriples'
-import { useQuestStandings } from '@lib/quest/standings'
+import { questReward } from '@lib/quest/reward'
+import { wholePercents } from '@lib/quest/score-standings'
 import { json, LoaderFunctionArgs } from '@remix-run/node'
 import { Link, useLoaderData, useParams, useSearchParams } from '@remix-run/react'
 import { getUser } from '@server/auth'
@@ -18,6 +23,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 type Perspective = 'global' | 'members' | 'mine'
 
+const PLACES = ['1st', '2nd', '3rd']
+const fmtAmount = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 })
+
 /** Percentages with 2 decimals, rounded toward 0 so the total never exceeds 100. */
 const pct = (x: number) => Math.trunc(x * 10000) / 100
 
@@ -29,7 +37,17 @@ export default function VotePage() {
     questId: id,
     userAddress,
   })
-  const members = useQuestStandings(id)
+  // an ended quest: same page, read-only, the members' votes as they stood at the close
+  const { atom } = useQuestAtom(id)
+  const { status, end, timeZone } = questSchedule(atom?.as_subject_triples)
+  const closed = status === 'past'
+  const members = useQuestOutcome({ questId: id, end })
+  const nameOf = useMemberNames()
+  // what each winning entry gets: its place, its share of the reward and the amount
+  const reward = questReward(atom?.as_subject_triples)
+  const winners = members.standings.filter((s) => s.split > 0)
+  const winnerPercents = wholePercents(winners.map((w) => w.split))
+  const prizes = new Map(winners.map((w, i) => [w.tripleId, { place: PLACES[i], percent: winnerPercents[i], amount: reward ? reward.amount * w.split : null }]))
   const { authenticated } = useAuth()
   const hasVoted = (triplesData?.triples ?? []).some(
     (t) => sharesOf(t.positions) > 0n || sharesOf(t.counter_positions) > 0n,
@@ -42,9 +60,11 @@ export default function VotePage() {
   const perspective: Perspective =
     view === 'members' || view === 'global' || (view === 'mine' && authenticated)
       ? (view as Perspective)
-      : authenticated && hasVoted
-        ? 'mine'
-        : 'global'
+      : closed
+        ? 'members' // the ranking that decided the reward
+        : authenticated && hasVoted
+          ? 'mine'
+          : 'global'
   const setPerspective = (p: Perspective) =>
     setParams(
       (prev) => {
@@ -129,15 +149,49 @@ export default function VotePage() {
 
   return (
     <div className="mt-2 flex flex-col gap-4">
+      {closed && (
+        <div role="status" className="mx-auto w-full max-w-4xl rounded-2xl border border-white/15 bg-ib-card px-4 py-3 text-sm text-white/75">
+          <span className="font-medium text-white">Voting is closed</span>
+          {end && (
+            <>
+              {' '}
+              since{' '}
+              <span className="font-mono tabular-nums">
+                {end.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone })}
+              </span>
+            </>
+          )}
+          . New stakes no longer count; you can still redeem yours.{' '}
+          <Link to="../overview" relative="path" className="text-ib-brand hover:underline">
+            See the results
+          </Link>
+        </div>
+      )}
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-white/55">
-          {perspective === 'mine' ? (
+          {closed ? (
+            perspective === 'mine' ? (
+              'Your stake on this quest, as it stands now.'
+            ) : perspective === 'global' ? (
+              'Everyone’s stakes on this quest, as they stand now.'
+            ) : (
+              <>
+                How {members.memberVoters} of {members.memberCount} members voted, one vote each
+                {members.source === 'snapshot' ? ', counted at the close' : ', from current positions'}. Each card shows the
+                members’ total and how much of their vote each member gave it. This ranking decided the{' '}
+                <Link to="../overview" relative="path" className="text-ib-brand hover:underline">
+                  reward split
+                </Link>
+                .
+              </>
+            )
+          ) : perspective === 'mine' ? (
             'Your current vote. Adjust the sliders and update it.'
           ) : perspective === 'global' ? (
             'Everyone’s votes, as a starting point: adjust the sliders to make them yours, then vote.'
           ) : (
             <>
-              How {members.memberVoters} of {members.members.length} members voted, one
+              How {members.memberVoters} of {members.memberCount} members voted, one
               vote each, as a starting point. This ranking decides the{' '}
               <Link to="../details" relative="path" className="text-ib-brand hover:underline">
                 reward split
@@ -160,10 +214,41 @@ export default function VotePage() {
         </label>
       </div>
       <StakeDistribution
+        questId={id}
         triplesData={triplesData}
         userAddress={userAddress}
         ranking={ranking}
+        closed={closed}
+        renderBeside={
+          closed && !members.isLoading
+            ? (tripleId) => {
+                const prize = prizes.get(tripleId)
+                return prize ? (
+                  <span className="inline-flex flex-wrap items-baseline gap-x-2 text-sm">
+                    <span className="rounded-full border border-ib-brand/40 bg-ib-brand/10 px-2.5 py-0.5 text-xs font-medium text-ib-brand">
+                      {prize.place} place
+                    </span>
+                    {prize.amount !== null && reward && (
+                      <span className="font-mono text-base font-semibold tabular-nums text-white">
+                        {fmtAmount(prize.amount)} <span className="text-sm font-normal text-white/55">{reward.unit}</span>
+                      </span>
+                    )}
+                    <span className="text-white/50">{prize.percent}% of the reward</span>
+                  </span>
+                ) : (
+                  <span className="text-sm text-white/40">Not in the top 3: no reward</span>
+                )
+              }
+            : undefined
+        }
+        renderExtra={
+          closed && perspective === 'members' && !members.isLoading
+            ? (tripleId) => <MemberBreakdown votes={members.votes.byEntry.get(tripleId)} nameOf={nameOf} />
+            : undefined
+        }
       />
+      {/* the delegate's voices, after its own vote (spec/plan/delegate-phase.md) */}
+      {id && authenticated && !closed && <CarriedVoices questId={id} triples={triplesData.triples} />}
     </div>
   )
 }
