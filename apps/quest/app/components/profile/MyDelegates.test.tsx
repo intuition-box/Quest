@@ -124,6 +124,7 @@ describe('MyDelegates: the editor’s rows (PR #21 review, finding 10)', () => {
     }))
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const props = { funded: true, quests: [], isMember: () => false, signalSource: { quests: [], curveId: '1' } }
+    // the empty hook with a save that stops: same shape, another mock
     const view = render(<MyDelegates hook={{ ...hook, save } as typeof hook} {...props} />)
     // wallet A picks B, saves, and the save stops midway
     add(B)
@@ -131,13 +132,34 @@ describe('MyDelegates: the editor’s rows (PR #21 review, finding 10)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign and publish' }))
     await waitFor(() => expect(screen.getAllByText('Stopped: network down').length).toBeGreaterThan(0))
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-    // the user switches to wallet B, which has no delegation either
-    // the same empty hook, read for wallet B
+    // the user switches to wallet B, which has no delegation either: the same empty hook, read for B
     const other = { ...hook, save, data: { ...hook.data, wallet: B } } as unknown as typeof hook
     view.rerender(<MyDelegates hook={other} {...props} />)
     expect(screen.queryAllByLabelText('Quests')).toHaveLength(0)
     expect(screen.queryByText(/Stopped: network down/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Retry the remaining steps' })).toBeNull()
-    expect((screen.getByLabelText(/Total per quest/) as HTMLInputElement).value).toBe('')
+    expect(screen.getByLabelText(/Total per quest/)).toHaveProperty('value', '')
+  })
+
+  it('refuses the connected wallet as its own delegate, before any save', () => {
+    render(<MyDelegates hook={hook} funded quests={[]} isMember={() => false} signalSource={{ quests: [], curveId: '1' }} />)
+    fireEvent.change(screen.getByLabelText('Add a delegate'), { target: { value: A } })
+    expect(screen.getByText('You can’t delegate to yourself.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Add' })).toHaveProperty('disabled', true)
+  })
+
+  it('after a wallet with a live delegation, shows no row for the next wallet, through its loading (PR #35 review)', () => {
+    const given = { hash: `0x${'a'.repeat(64)}`, delegate: B, domainId: COLLECTION, cap: 10n ** 18n, tripleId: `0x${'d'.repeat(64)}`, delegation: {}, relays: [] }
+    const props = { funded: true, quests: [], isMember: () => false, signalSource: { quests: [], curveId: '1' } }
+    // wallet A delegated to B
+    const view = render(
+      <MyDelegates hook={{ ...hook, data: { ...hook.data, delegations: [given], totalPerQuest: given.cap } } as unknown as typeof hook} {...props} />, // the empty hook with one live delegation
+    )
+    expect(screen.getAllByLabelText('Quests')).toHaveLength(1)
+    // the wallet switches to B: its delegations load, then none are found
+    view.rerender(<MyDelegates hook={{ ...hook, data: undefined } as typeof hook} {...props} />) // loading
+    view.rerender(<MyDelegates hook={{ ...hook, data: { ...hook.data, wallet: B } } as unknown as typeof hook} {...props} />) // the empty hook, read for B
+    expect(screen.queryAllByLabelText('Quests')).toHaveLength(0)
+    expect(screen.getByLabelText(/Total per quest/)).toHaveProperty('value', '')
   })
 })

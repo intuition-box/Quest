@@ -432,6 +432,8 @@ export function MyDelegates({
   const liveKey = live?.map((d) => d.hash).join(',') ?? ''
   const wallet = data?.kind === 'found' ? data.wallet : null
   const shownFor = useRef(wallet)
+  // saving would refuse it as a loop; the picker says so at once
+  const pickedSelf = !!pickedAddress && !!wallet && isAddressEqual(pickedAddress, wallet)
   useEffect(() => {
     if (!live) return
     // another wallet connected: nothing of the previous one's edit or save carries over
@@ -485,7 +487,7 @@ export function MyDelegates({
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)))
 
   const add = () => {
-    if (!pickedAddress) return
+    if (!pickedAddress || pickedSelf) return
     const key = `new:${(added.current += 1)}`
     setRows((prev) => [
       ...prev,
@@ -657,10 +659,16 @@ export function MyDelegates({
             membersFirst
             invalid={picked.trim() !== '' && !pickedAddress}
           />
-          {pickedAddress && (
-            <div className="mt-2">
-              <DelegateSignal view={signalView(pickedAddress)} />
-            </div>
+          {pickedSelf ? (
+            <p role="alert" className="mt-2 text-xs text-ib-red">
+              You can’t delegate to yourself.
+            </p>
+          ) : (
+            pickedAddress && (
+              <div className="mt-2">
+                <DelegateSignal view={signalView(pickedAddress)} />
+              </div>
+            )
           )}
         </div>
         <button
@@ -669,6 +677,7 @@ export function MyDelegates({
           onClick={add}
           disabled={
             !pickedAddress ||
+            pickedSelf ||
             rows.some((r) => isAddressEqual(r.delegate, pickedAddress) && r.domainId.toLowerCase() === collectionId.toLowerCase())
           }
         >
