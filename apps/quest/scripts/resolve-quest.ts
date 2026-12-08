@@ -25,7 +25,7 @@ import { createDelegationClient } from '../app/lib/delegation/rpc-client'
 import { deriveVotingAccount } from '../app/lib/delegation/voting-account'
 import { INTUITION_NETWORKS } from '../app/lib/intuition/network'
 import { multivaultV2Abi } from '../app/lib/intuition/abi'
-import { buildResolution, firstBlockAtOrAfter, matchDelegatedCasts, resolutionSchema } from '../app/lib/quest/resolution'
+import { buildResolution, deriveManagers, firstBlockAtOrAfter, matchDelegatedCasts, resolutionSchema } from '../app/lib/quest/resolution'
 import {
   readAdminBacking,
   readDelegationEvents,
@@ -148,7 +148,9 @@ async function main() {
     fromBlock: deployBlock,
     toBlock: block,
   })
-  const casts = matchDelegatedCasts({ delegationManager: FRAMEWORK.delegationManager, members, questTermIds: termIds, ...events })
+  // a redeemer is a delegation manager: the members' DMs name the wallet behind it
+  const managers = await deriveManagers(chainId, memberAddresses)
+  const casts = matchDelegatedCasts({ delegationManager: FRAMEWORK.delegationManager, members, managers, questTermIds: termIds, ...events })
 
   const resolution = buildResolution({
     chainId,

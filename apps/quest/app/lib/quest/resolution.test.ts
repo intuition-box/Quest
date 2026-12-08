@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 
 import { scoreStandings, type StandingsTriple } from './score-standings'
 import {
+  MANAGER_VERSIONS,
   buildResolution,
+  deriveManagers,
   firstBlockAtOrAfter,
   matchDelegatedCasts,
   resolutionSchema,
@@ -39,22 +41,49 @@ describe('matchDelegatedCasts', () => {
   const DM = addr(0xd0)
   const member = addr(1)
   const va = addr(0x101)
+  const memberManager = addr(0x201)
+  // the delegate is a member too: its wallet and its delegation managers v1 and v2
   const delegate = addr(0xde)
+  const delegateV1 = addr(0x2de)
+  const delegateV2 = addr(0x3de)
   const t1 = id(0xa1)
   const tx = id(0x77)
   const base = {
     delegationManager: DM,
-    members: [{ address: member, votingAccount: va }],
+    members: [
+      { address: member, votingAccount: va },
+      { address: delegate, votingAccount: addr(0x1de) },
+    ],
+    managers: [
+      { wallet: member, manager: memberManager },
+      { wallet: delegate, manager: delegateV1 },
+      { wallet: delegate, manager: delegateV2 },
+    ],
     questTermIds: [t1],
-    redeemed: [{ txHash: tx, rootDelegator: va, redeemer: delegate }],
+    redeemed: [{ txHash: tx, rootDelegator: va, redeemer: delegateV1 }],
     used: [{ txHash: tx, delegationManager: DM, wallet: member }],
     deposits: [{ txHash: tx, blockNumber: 50n, sender: va, receiver: member, termId: t1, shares: 3n, assets: 4n }],
   }
+  const redeemedBy = (redeemer: Address) => ({ ...base, redeemed: [{ txHash: tx, rootDelegator: va, redeemer }] })
 
-  it('attributes a deposit of the voting account for the member to the redeemer', () => {
+  it('credits a cast redeemed by a delegate DM v1 to the wallet behind it', () => {
     expect(matchDelegatedCasts(base)).toEqual([
       { member, delegate, txHash: tx, blockNumber: 50n, termId: t1, shares: 3n, assets: 4n },
     ])
+  })
+
+  it('credits a cast redeemed by a delegate DM v2 to the same wallet (ADR 0036)', () => {
+    expect(matchDelegatedCasts(redeemedBy(delegateV2)).map((c) => c.delegate)).toEqual([delegate])
+  })
+
+  it("leaves out the owner's own vote: the manager link redeemed by the owner's own DM", () => {
+    // even beside a DelegationUsed for the member in the same transaction, which an own vote does not emit
+    expect(matchDelegatedCasts(redeemedBy(memberManager))).toEqual([])
+  })
+
+  it('keeps a cast whose redeemer maps to no known wallet, attributed by its address', () => {
+    const stranger = addr(0x5e)
+    expect(matchDelegatedCasts(redeemedBy(stranger)).map((c) => c.delegate)).toEqual([stranger])
   })
 
   it('ignores a DelegationUsed emitted under another DelegationManager (a forged event)', () => {
@@ -62,7 +91,7 @@ describe('matchDelegatedCasts', () => {
   })
 
   it('ignores a transaction without a redemption rooted in the voting account', () => {
-    expect(matchDelegatedCasts({ ...base, redeemed: [{ txHash: tx, rootDelegator: addr(0x999), redeemer: delegate }] })).toEqual([])
+    expect(matchDelegatedCasts({ ...base, redeemed: [{ txHash: tx, rootDelegator: addr(0x999), redeemer: delegateV1 }] })).toEqual([])
   })
 
   it('ignores deposits on other terms and deposits paid by someone else', () => {
@@ -76,10 +105,25 @@ describe('matchDelegatedCasts', () => {
     expect(
       matchDelegatedCasts({
         ...base,
-        redeemed: [{ txHash: tx, rootDelegator: upper(va), redeemer: delegate }],
+        managers: [{ wallet: delegate, manager: upper(delegateV1) }],
+        redeemed: [{ txHash: tx, rootDelegator: upper(va), redeemer: delegateV1 }],
         deposits: [{ ...base.deposits[0], sender: upper(va) }],
       }),
-    ).toHaveLength(1)
+    ).toEqual([expect.objectContaining({ delegate })])
+  })
+})
+
+describe('deriveManagers', () => {
+  // pinned by delegation-manager.test.ts (ADR 0036)
+  const W1: Address = '0x0478C3b20204AB3ab93241dFF3a04fA178Ae0F74'
+  const W2: Address = '0x0b1754E829c428aA90b29a6aAf1f5E1E444Cd827'
+
+  it('lists the DMs v1..MANAGER_VERSIONS of each wallet', async () => {
+    const managers = await deriveManagers(13579, [W1, W2])
+    expect(managers).toHaveLength(2 * MANAGER_VERSIONS)
+    expect(managers).toContainEqual({ wallet: W1, manager: '0x9FC89E5804E90d7441150485919A6001657fA9d4' })
+    expect(managers).toContainEqual({ wallet: W2, manager: '0x46235a2Fe2c8c3E4414aDBDe0d5Cf161c624f76f' })
+    expect(new Set(managers.map((m) => m.manager)).size).toBe(2 * MANAGER_VERSIONS)
   })
 })
 

@@ -1,6 +1,8 @@
 import { getAddress, isAddressEqual, type Address, type Hex } from 'viem'
 import { z } from 'zod'
 
+import { deriveDelegationManager } from '../delegation/delegation-manager'
+
 import { scoreStandings, wei, type Standing, type StandingsTriple } from './score-standings'
 
 /**
@@ -35,10 +37,39 @@ export async function firstBlockAtOrAfter(
 
 // ------------------------------------------------------------------ delegated casts
 
+/**
+ * The DM versions the resolution recomputes for each wallet. A wallet moves to
+ * v`n+1` only after a browser key took its DM over (ADR 0036), so a handful of
+ * versions covers every wallet; a cast redeemed by a DM past this bound is not
+ * dropped, it stays attributed to the DM's own address.
+ */
+export const MANAGER_VERSIONS = 5
+
+/** A delegation manager and the wallet it belongs to. */
+export type ManagerOf = { wallet: Address; manager: Address }
+
+/**
+ * The DMs v1..`versions` of each wallet (spec/plan/delegation-manager.md,
+ * "Reading and attribution": a DM maps to its wallet by recomputing the DM
+ * addresses of candidate wallets).
+ */
+export async function deriveManagers(
+  chainId: number,
+  wallets: readonly Address[],
+  versions = MANAGER_VERSIONS,
+): Promise<ManagerOf[]> {
+  const all = wallets.flatMap((wallet) =>
+    Array.from({ length: versions }, (_, i) =>
+      deriveDelegationManager(chainId, wallet, i + 1).then((dm) => ({ wallet, manager: dm.address })),
+    ),
+  )
+  return Promise.all(all)
+}
+
 /** A deposit a delegate cast for a member: paid by the member's voting account, credited to the member. */
 export type DelegatedCast = {
   member: Address
-  /** the redeemer of the delegation chain */
+  /** the wallet behind the DM that redeemed the chain, or the redeemer itself when no known wallet owns it */
   delegate: Address
   txHash: Hex
   blockNumber: bigint
@@ -62,6 +93,8 @@ type Deposit = {
 
 const sameHex = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
+const isOwnManager = (wallet: Address | undefined, member: Address) => wallet !== undefined && isAddressEqual(wallet, member)
+
 /**
  * The deposits on the quest's terms that a delegate cast, from three event
  * kinds of one transaction (ADR 0008): the canonical DelegationManager's
@@ -70,10 +103,16 @@ const sameHex = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
  * member's wallet (anyone can emit one under their own address, so only the
  * canonical manager's counts), and the MultiVault's `Deposited` paid by the
  * voting account for the member.
+ *
+ * The redeemer is a delegation manager: the delegate credited is the wallet
+ * `managers` maps it to. A redemption by the member's own DM is the member's
+ * own vote through the manager link, not a delegated cast
+ * (spec/plan/delegation-manager.md, "Reading and attribution").
  */
 export function matchDelegatedCasts({
   delegationManager,
   members,
+  managers,
   questTermIds,
   redeemed,
   used,
@@ -81,11 +120,14 @@ export function matchDelegatedCasts({
 }: {
   delegationManager: Address
   members: ReadonlyArray<{ address: Address; votingAccount: Address }>
+  /** the known DMs of candidate wallets, from `deriveManagers` */
+  managers: readonly ManagerOf[]
   questTermIds: readonly Hex[]
   redeemed: readonly Redeemed[]
   used: readonly Used[]
   deposits: readonly Deposit[]
 }): DelegatedCast[] {
+  const walletOf = (redeemer: Address) => managers.find((m) => isAddressEqual(m.manager, redeemer))?.wallet
   const casts: DelegatedCast[] = []
   for (const d of deposits) {
     if (!questTermIds.some((t) => sameHex(t, d.termId))) continue
@@ -94,7 +136,10 @@ export function matchDelegatedCasts({
     )
     if (!member) continue
     const redemption = redeemed.find(
-      (r) => sameHex(r.txHash, d.txHash) && isAddressEqual(r.rootDelegator, member.votingAccount),
+      (r) =>
+        sameHex(r.txHash, d.txHash) &&
+        isAddressEqual(r.rootDelegator, member.votingAccount) &&
+        !isOwnManager(walletOf(r.redeemer), member.address),
     )
     const enforced = used.some(
       (u) =>
@@ -105,7 +150,7 @@ export function matchDelegatedCasts({
     if (!redemption || !enforced) continue
     casts.push({
       member: member.address,
-      delegate: redemption.redeemer,
+      delegate: walletOf(redemption.redeemer) ?? redemption.redeemer,
       txHash: d.txHash,
       blockNumber: d.blockNumber,
       termId: d.termId,
