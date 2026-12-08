@@ -51,10 +51,10 @@ const deleGatorAbi = parseAbi([
  * The values ran on 13579 for both DeleGators (step 4 stress test); unused gas
  * costs nothing, since the operation pays no fee.
  */
-const VERIFICATION_GAS = 300_000n
-const PRE_VERIFICATION_GAS = 60_000n
+export const VERIFICATION_GAS = 300_000n
+export const PRE_VERIFICATION_GAS = 60_000n
 /** The EntryPoint's own work around the operation: the outer transaction's margin. */
-const HANDLE_OPS_OVERHEAD = 150_000n
+export const HANDLE_OPS_OVERHEAD = 150_000n
 
 /** Both 16-byte halves of a packed gas word: `(high << 128) | low`. */
 const packed = (high: bigint, low: bigint): Hex => toHex((high << 128n) | low, { size: 32 })

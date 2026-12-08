@@ -63,7 +63,7 @@ const deleGatorAbi = parseAbi([
 const CALL_GAS_BASE = 50_000n
 const CALL_GAS_PER_DISABLE = 100_000n
 /** The call gas every revocation ran with on 13579 (step 4 stress test, S9 to S14). */
-const DISABLE_CALL_GAS = 300_000n
+export const DISABLE_CALL_GAS = 300_000n
 
 const disableCalldata = (delegation: Delegation): Hex =>
   encodeFunctionData({

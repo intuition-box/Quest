@@ -9,9 +9,15 @@ import { buildDelegation, buildRelay, delegationTerms, expiryOf, validAfterOf } 
 import { FRAMEWORK } from './framework'
 import { keyAccount, signDelegationWithKey, type ManagerKey } from './manager-key'
 import { managerLinkHash, type DelegateLink } from './manager-link'
-import { isDisabled, revokeDelegation } from './revocation'
+import { DISABLE_CALL_GAS, isDisabled, revokeDelegation } from './revocation'
 import type { SignedDelegation } from './signing'
-import { floatCovers, type Submitter } from './user-operation'
+import {
+  floatCovers,
+  HANDLE_OPS_OVERHEAD,
+  PRE_VERIFICATION_GAS,
+  VERIFICATION_GAS,
+  type Submitter,
+} from './user-operation'
 
 /**
  * The automatic follow (ADR 0038, amended by ADR 0039): when the app opens,
@@ -29,14 +35,12 @@ import { floatCovers, type Submitter } from './user-operation'
 
 /**
  * The gas one follow sends: the revoke's `handleOps` as `revokeDelegation`
- * builds it (verification 300k + call 300k + pre-verification 60k + the
- * EntryPoint's 150k overhead, user-operation.ts and revocation.ts). The new
- * signature is off chain.
+ * builds it (`buildHandleOpsCall`). The new signature is off chain.
  */
-export const FOLLOW_GAS_PER_DELEGATION = 810_000n
+export const FOLLOW_GAS_PER_DELEGATION = VERIFICATION_GAS + DISABLE_CALL_GAS + PRE_VERIFICATION_GAS + HANDLE_OPS_OVERHEAD
 
 export type FollowContext = ActiveManagerContext & {
-  client: Pick<PublicClient, 'readContract' | 'verifyTypedData' | 'call' | 'estimateFeesPerGas' | 'getBalance'>
+  client: Pick<PublicClient, 'readContract' | 'verifyTypedData' | 'call' | 'estimateFeesPerGas' | 'getBalance' | 'getBlock'>
   /** The user's live manager link: its DM signed the delegations, its hash is their authority. */
   managerLink: Delegation
 }
@@ -56,6 +60,8 @@ export type FollowPlanEntry =
         | 'up-to-date'
         /** Already disabled: nothing to follow. */
         | 'disabled'
+        /** Its expiry has passed on chain: a replacement would be dead too, nothing is revoked or signed. */
+        | 'expired'
         /** The delegate wallet is unknown, or the delegate DM is not one of its DMs v1..`MANAGER_VERSIONS`. */
         | 'unknown-wallet'
         /** The delegate has several live manager links: no DM is picked, the app warns (step 4 plan, Q4). */
@@ -93,6 +99,10 @@ export type FollowOutcome =
  * a relay handed in without its parent, or caveats the app never signs.
  */
 export async function planFollow(ctx: FollowContext, mine: FollowInput[]): Promise<FollowPlanEntry[]> {
+  // the chain's clock, as `TimestampEnforcer` reads it; the browser's may drift
+  const now = mine.some(({ delegation }) => expiryOf(delegation) !== null)
+    ? (await ctx.client.getBlock({ blockTag: 'latest' })).timestamp
+    : null
   const actives = new Map<string, Promise<ActiveManager>>()
   const activeOf = (wallet: Address) => {
     const key = wallet.toLowerCase()
@@ -102,17 +112,20 @@ export async function planFollow(ctx: FollowContext, mine: FollowInput[]): Promi
     actives.set(key, lookup)
     return lookup
   }
-  return Promise.all(mine.map((input) => planOne(ctx, input, activeOf)))
+  return Promise.all(mine.map((input) => planOne(ctx, input, now, activeOf)))
 }
 
 async function planOne(
   ctx: FollowContext,
   { delegation, delegateWallet, parent }: FollowInput,
+  now: bigint | null,
   activeOf: (wallet: Address) => Promise<ActiveManager>,
 ): Promise<FollowPlanEntry> {
   const rebuild = rebuilderOf(ctx, delegation, parent)
   // the hash recomputed, never the `hash` field handed in
   if (await isDisabled(ctx.client, getDelegationHashOffchain(delegation))) return { kind: 'disabled', delegation }
+  // `TimestampEnforcer` allows a redemption while block.timestamp < expiresAt
+  if (rebuild.expiresAt !== undefined && now !== null && now >= rebuild.expiresAt) return { kind: 'expired', delegation }
   if (!delegateWallet || !(await ownsManager(ctx.config.chainId, delegateWallet, delegation.delegate))) {
     return { kind: 'unknown-wallet', delegation }
   }
@@ -169,7 +182,7 @@ function rebuilderOf(ctx: FollowContext, delegation: Delegation, parent: Delegat
   } else {
     throw new Error('A relay is followed with its parent: the delegation is not below the user’s manager link')
   }
-  return { terms, to: build }
+  return { terms, expiresAt, to: build }
 }
 
 /**

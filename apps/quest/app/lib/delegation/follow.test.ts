@@ -134,7 +134,8 @@ function chainOf({
   disabled = [],
   balance = parseEther('1'),
   revert,
-}: { disabled?: Hex[]; balance?: bigint; revert?: Hex } = {}) {
+  now = 1_900_000_000n,
+}: { disabled?: Hex[]; balance?: bigint; revert?: Hex; now?: bigint } = {}) {
   const isDisabled = (hash: Hex) => disabled.some((d) => d.toLowerCase() === hash.toLowerCase())
   const readContract = vi.fn(async ({ functionName, args }: { functionName: string; args?: readonly unknown[] }) => {
     if (functionName === 'disabledDelegations') return isDisabled(args![0] as Hex) // `disabledDelegations(bytes32)`
@@ -152,9 +153,10 @@ function chainOf({
     verifyTypedData: vi.fn(verifyTypedData),
     estimateFeesPerGas: vi.fn(async () => ({ maxFeePerGas: 1_000_000_000n, maxPriorityFeePerGas: 0n })),
     getBalance: vi.fn(async () => balance),
+    getBlock: vi.fn(async () => ({ timestamp: now })),
   }
-  // the follow reaches the chain only through these five methods
-  return { client: client as unknown as FollowContext['client'], readContract, call }
+  // the follow reaches the chain only through these six methods
+  return { client: client as unknown as FollowContext['client'], readContract, call, getBlock: client.getBlock }
 }
 
 const readerOf = (links: Record<Address, SignedDelegation[]>) => ({
@@ -303,6 +305,15 @@ describe('planFollow', () => {
     expect((await planFollow(ctx, [mine(toV1)]))[0]).toEqual({ kind: 'disabled', delegation: toV1 })
   })
 
+  it('does not follow an expired delegation: the chain’s clock, not the browser’s, decides', async () => {
+    // toV1 expires at 2_000_000_000: valid while block.timestamp < expiresAt (TimestampEnforcer)
+    const atExpiry = chainOf({ disabled: movedDisabled, now: 2_000_000_000n })
+    expect((await planFollow(ctxOf(moved, atExpiry), [mine(toV1)]))[0]).toEqual({ kind: 'expired', delegation: toV1 })
+    expect(atExpiry.getBlock).toHaveBeenCalled()
+    const before = chainOf({ disabled: movedDisabled, now: 1_999_999_999n })
+    expect((await planFollow(ctxOf(moved, before), [mine(toV1)]))[0].kind).toBe('follow')
+  })
+
   it('refuses a relay handed in without its parent', async () => {
     await expect(planFollow(ctxOf(moved, chainOf({ disabled: movedDisabled })), [mine(relayToV1)])).rejects.toThrow(/parent/)
   })
@@ -379,6 +390,14 @@ describe('runFollow', () => {
     const { submitter, send } = submitterOf()
     const [outcome] = await runFollow(ctx, plan, { key: KEY, submitter, enabled: true })
     expect(outcome).toEqual({ kind: 'warning', reason: 'no-float', item: plan[0], need, have: need - 1n })
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('neither revokes nor signs an expired delegation', async () => {
+    const ctx = ctxOf(moved, chainOf({ disabled: movedDisabled, now: 2_100_000_000n }))
+    const plan = await planFollow(ctx, [mine(toV1)])
+    const { submitter, send } = submitterOf()
+    expect(await runFollow(ctx, plan, { key: KEY, submitter, enabled: true })).toEqual([{ kind: 'unchanged', item: plan[0] }])
     expect(send).not.toHaveBeenCalled()
   })
 
