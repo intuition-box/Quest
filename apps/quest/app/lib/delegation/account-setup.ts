@@ -128,8 +128,8 @@ export type SetupOptions = {
   deployByInitCode: boolean
 }
 
-/** Both off until the fork suite confirms each (ADR 0045): the plan's order as written. */
-export const DEFAULT_SETUP_OPTIONS: SetupOptions = { floatFirst: false, deployByInitCode: false }
+/** Both on: the fork suite confirmed each (ADRs 0045, 0056), 6 popups for a fresh wallet instead of 8. */
+export const DEFAULT_SETUP_OPTIONS: SetupOptions = { floatFirst: true, deployByInitCode: true }
 
 /**
  * The steps left, in the plan's order (ADR 0042), each part skipped when done.

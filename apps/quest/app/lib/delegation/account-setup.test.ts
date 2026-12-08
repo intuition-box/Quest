@@ -18,6 +18,7 @@ import {
   buildAddSignerUserOp,
   buildSetupCall,
   createAndKeepManagerKey,
+  DEFAULT_SETUP_OPTIONS,
   planSetup,
   popupCount,
   readSetupState,
@@ -212,8 +213,12 @@ describe('readSetupState', () => {
 })
 
 describe('planSetup', () => {
-  it('plans every part for a fresh wallet, in the plan’s order', async () => {
-    const plan = planSetup(await freshState())
+  it('uses both popup savers by default, confirmed on the fork (ADR 0056)', () => {
+    expect(DEFAULT_SETUP_OPTIONS).toEqual({ floatFirst: true, deployByInitCode: true })
+  })
+
+  it('plans every part for a fresh wallet, in the plan’s order, without the savers', async () => {
+    const plan = planSetup(await freshState(), { floatFirst: false, deployByInitCode: false })
     expect(plan.kind).toBe('steps')
     if (plan.kind !== 'steps') return
     expect(ids(plan.steps)).toEqual([
@@ -284,7 +289,8 @@ describe('planSetup', () => {
     })
     const plan = planSetup(state)
     if (plan.kind !== 'steps') throw new Error('expected steps')
-    expect(plan.steps.map((s) => s.id)).toEqual(['create-key', 'sign-add-signer', 'submit-add-signer', 'send-float'])
+    // Float first by default (ADR 0056): the new key pays for its own addSigner.
+    expect(plan.steps.map((s) => s.id)).toEqual(['create-key', 'send-float', 'sign-add-signer', 'submit-add-signer'])
   })
 
   it('stops when the wallet no longer signs for its manager: recovery, not setup', async () => {
