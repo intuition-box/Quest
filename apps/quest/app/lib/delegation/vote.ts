@@ -18,13 +18,23 @@ import {
 
 import { multivaultV2Abi } from '../intuition/abi'
 import { FRAMEWORK } from './framework'
-import { decodeQuestVoteTerms, encodeQuestVoteArgs, type QuestVoteEnforcerConfig, type ScheduleWitness } from './quest-vote-enforcer'
+import {
+  decodeEnforcerTerms,
+  encodeQuestVoteArgs,
+  type EnforcerTerms,
+  type QuestVoteEnforcerConfig,
+  type ScheduleWitness,
+} from './quest-vote-enforcer'
 import { decodeRevert, revertMessage } from './revert-messages'
 import type { WalletCall } from './voting-account'
 
 /**
- * A delegate's vote for the voices it carries: one `redeemDelegations`
- * transaction from its wallet (spec/plan/quest-delegation.md, ADRs 0012, 0013).
+ * A vote redeemed by a delegation manager (DM): one `redeemDelegations` the
+ * DM runs through a user operation its browser key signs and sends
+ * (spec/plan/delegation-manager.md, "Chains" and "Vote"; ADRs 0013, 0033).
+ * Chains, leaf to root: an own vote is the owner's manager link alone,
+ * `[managerLink]`; a carried vote `[delegation, managerLink]`, or
+ * `[relay…, delegation, managerLink]` when relayed.
  */
 
 const delegationManagerAbi = parseAbi([
@@ -67,9 +77,9 @@ function depositExecution(
   })
 }
 
-/** One voice a delegate carries: its chain and the stakes cast for its owner. */
+/** One voice a DM redeems: its chain and the stakes cast for its owner. */
 export type VoiceVote = {
-  /** Leaf to root: `[A → B]` for a delegation to the wallet, `[B → C relay, A → B]` for a relayed one. */
+  /** Leaf to root: `[managerLink]` for the owner's own vote, `[A → B, managerLink]` for a delegation, `[B → C relay, A → B, managerLink]` for a relayed one. */
   chain: Delegation[]
   /** The voice's owner, the chain's root wallet: receiver of every deposit. */
   wallet: Address
@@ -92,6 +102,27 @@ export type VotesPlan = {
   quest: QuestVoteArgs
 }
 
+/** The `QuestVoteEnforcer` terms a link signs, any layout (96, 128 or 160 bytes); null when it carries none that decode. */
+export function linkTerms(link: Delegation, config: QuestVoteEnforcerConfig): EnforcerTerms | null {
+  const caveat = link.caveats.find((c) => isAddressEqual(c.enforcer, config.enforcer))
+  return caveat ? decodeEnforcerTerms(caveat.terms) : null
+}
+
+/** Whether a link is a manager link (VA to DM, ADR 0033): it carries no use flag. */
+export const isManagerLink = (link: Delegation, config: QuestVoteEnforcerConfig) => linkTerms(link, config)?.kind === 'manager-link'
+
+/**
+ * Whether `redeemer` redeeming `chain` is its owner's own vote: the manager
+ * link alone, redeemed by the DM its terms name. The enforcer then checks no
+ * window, no cap and no use flag (ADR 0033); every other chain is a carried,
+ * delegated vote, the manager link's cap included.
+ */
+export function isOwnVote(chain: readonly Delegation[], redeemer: Address, config: QuestVoteEnforcerConfig): boolean {
+  if (chain.length !== 1) return false
+  const terms = linkTerms(chain[0], config)
+  return terms?.kind === 'manager-link' && isAddressEqual(terms.manager, redeemer) && isAddressEqual(chain[0].delegate, redeemer)
+}
+
 /**
  * Every caveat of a chain with the args this execution needs: the quest, the
  * entries and the schedule witnesses on each `QuestVoteEnforcer` link,
@@ -105,7 +136,7 @@ function withArgs(chain: Delegation[], wallet: Address, termIds: Hex[], quest: Q
       if (!isAddressEqual(quest.config.enforcer, caveat.enforcer)) {
         throw new Error(`Caveat ${caveat.enforcer} needs args this vote cannot give: pass the quest of a QuestVoteEnforcer deployment`)
       }
-      if (!isAddressEqual(decodeQuestVoteTerms(caveat.terms)?.wallet ?? zeroAddress, wallet)) {
+      if (!isAddressEqual(decodeEnforcerTerms(caveat.terms)?.wallet ?? zeroAddress, wallet)) {
         throw new Error(`The chain's QuestVoteEnforcer does not name the voice's wallet ${wallet}`)
       }
       const entryIds = termIds.map((termId) => {
@@ -121,12 +152,16 @@ function withArgs(chain: Delegation[], wallet: Address, termIds: Hex[], quest: Q
   }))
 }
 
-/** The lowest `capPerQuest` the chain's links sign; null when none carries `QuestVoteEnforcer`. */
+/**
+ * The lowest `capPerQuest` the chain's links sign, the manager link's
+ * included (it bounds every delegated execution, ADR 0033); null when none
+ * carries `QuestVoteEnforcer`.
+ */
 export function chainCap(chain: readonly Delegation[], config: QuestVoteEnforcerConfig): bigint | null {
   const caps = chain.flatMap((link) =>
     link.caveats
       .filter((c) => isAddressEqual(c.enforcer, config.enforcer))
-      .map((c) => decodeQuestVoteTerms(c.terms)?.capPerQuest ?? 0n),
+      .map((c) => decodeEnforcerTerms(c.terms)?.capPerQuest ?? 0n),
   )
   return caps.length === 0 ? null : caps.reduce((low, cap) => (cap < low ? cap : low))
 }
@@ -134,7 +169,8 @@ export function chainCap(chain: readonly Delegation[], config: QuestVoteEnforcer
 /**
  * A carried voice is one deposit execution, at most the lowest cap of its
  * chain (ADRs 0004, 0005), and shares no delegation with another voice of the
- * call: the use flag of the first would refuse the second.
+ * call: the use flag of the first would refuse the second. The manager link
+ * has no use flag (ADR 0033): two voices of one owner share it freely.
  */
 function assertCarried(voice: VoiceVote, quest: QuestVoteArgs, used: Set<string>): void {
   const cap = chainCap(voice.chain, quest.config)
@@ -142,6 +178,7 @@ function assertCarried(voice: VoiceVote, quest: QuestVoteArgs, used: Set<string>
     throw new Error(`A carried vote stays within its chain's cap per quest: voice of ${voice.wallet}`)
   }
   for (const link of voice.chain) {
+    if (isManagerLink(link, quest.config)) continue
     const hash = getDelegationHashOffchain(link).toLowerCase()
     if (used.has(hash)) throw new Error(`A delegation is used once per quest: ${hash} appears in two chains`)
     used.add(hash)
@@ -149,12 +186,30 @@ function assertCarried(voice: VoiceVote, quest: QuestVoteArgs, used: Set<string>
 }
 
 /**
- * Builds the delegate's vote for every voice it carries: one
- * `redeemDelegations`, one chain per voice, each executing on its root voting
- * account and crediting its root wallet. The delegate's own vote is not here:
- * it goes from its wallet directly, as every owner's does (ADR 0012).
+ * Gas for the DM's call, per chain redeemed: 8 relayed voices, 3 links each,
+ * used 4 072 745 gas in one user operation on 13579 (step 4 stress test,
+ * 2026-12-08), an own vote ran under 1 500 000. Set rather than estimated (no
+ * bundler); the operation asks no fee, so unused gas costs nothing.
  */
-export function buildVotesCall(plan: VotesPlan): WalletCall & { data: Hex } {
+const REDEEM_BASE_GAS = 500_000n
+const REDEEM_GAS_PER_CHAIN = 1_000_000n
+
+/**
+ * A DM's redemption. `data` is `redeemDelegations(contexts, modes,
+ * executions)`: the DelegationManager call simulated from the DM (`to`), and
+ * the DM's user-operation callData as is, since `DeleGatorCore.redeemDelegations`
+ * (v1.3.0) has the same selector (`ModeCode` is `bytes32`) and forwards it.
+ */
+export type RedeemCall = WalletCall & { data: Hex; redeemer: Address; callGasLimit: bigint }
+
+/**
+ * Builds a DM's vote: one `redeemDelegations`, one chain per voice, each
+ * executing on its root voting account and crediting its root wallet. The
+ * redeemer is the leaf's delegate of every chain, a DM. A chain that is the
+ * redeemer's own manager link alone is the owner's own vote (`isOwnVote`):
+ * no cap and no use flag apply; every other chain is a carried vote.
+ */
+export function buildVotesCall(plan: VotesPlan): RedeemCall {
   const { multivault, curveId, voices, quest } = plan
   const redeemer = voices[0]?.chain[0]?.delegate
   const contexts: Delegation[][] = []
@@ -163,18 +218,15 @@ export function buildVotesCall(plan: VotesPlan): WalletCall & { data: Hex } {
   for (const voice of voices) {
     if (voice.chain.length === 0) throw new Error('A voice needs a delegation chain')
     if (!redeemer || !isAddressEqual(voice.chain[0].delegate, redeemer)) {
-      throw new Error('Every chain of one vote must be redeemed by the same wallet')
-    }
-    if (isAddressEqual(voice.wallet, redeemer)) {
-      throw new Error('A wallet votes its own voice directly, not through its voting account (ADR 0012)')
+      throw new Error('Every chain of one vote must be redeemed by the same account')
     }
     if (voice.deposits.length === 0) continue
-    assertCarried(voice, quest, used)
+    if (!isOwnVote(voice.chain, redeemer, quest.config)) assertCarried(voice, quest, used)
     const termIds = voice.deposits.map((d) => d.termId)
     contexts.push(withArgs(voice.chain, voice.wallet, termIds, quest))
     executions.push(depositExecution({ multivault, curveId }, voice))
   }
-  if (executions.length === 0) throw new Error('Nothing to vote')
+  if (executions.length === 0 || !redeemer) throw new Error('Nothing to vote')
 
   return {
     to: FRAMEWORK.delegationManager,
@@ -184,6 +236,8 @@ export function buildVotesCall(plan: VotesPlan): WalletCall & { data: Hex } {
       functionName: 'redeemDelegations',
       args: [encodePermissionContexts(contexts), executions.map(() => ExecutionMode.SingleDefault), executions],
     }),
+    redeemer,
+    callGasLimit: REDEEM_BASE_GAS + REDEEM_GAS_PER_CHAIN * BigInt(executions.length),
   }
 }
 

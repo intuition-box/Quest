@@ -7,6 +7,9 @@ import {
   getAddress,
   decodeFunctionData,
   encodeErrorResult,
+  encodeFunctionData,
+  zeroAddress,
+  zeroHash,
   parseAbi,
   parseEther,
   sliceHex,
@@ -20,9 +23,15 @@ import { describe, expect, it, vi } from 'vitest'
 import { multivaultV2Abi } from '../intuition/abi'
 import { FRAMEWORK } from './framework'
 import { buildDelegation, buildRelay } from './delegations'
-import { encodeQuestVoteArgs, questVoteEnforcerErrorsAbi, type QuestVoteEnforcerConfig } from './quest-vote-enforcer'
+import {
+  encodeLinkedTerms,
+  encodeManagerLinkTerms,
+  encodeQuestVoteArgs,
+  questVoteEnforcerErrorsAbi,
+  type QuestVoteEnforcerConfig,
+} from './quest-vote-enforcer'
 import type { SignedDelegation } from './signing'
-import { buildVotesCall, percentOf, preflightCall } from './vote'
+import { buildVotesCall, chainCap, isOwnVote, percentOf, preflightCall } from './vote'
 
 const MULTIVAULT: Address = '0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91'
 const WALLET: Address = '0x1111111111111111111111111111111111111111'
@@ -239,21 +248,6 @@ describe('buildVotesCall: one chain per voice the delegate carries (ADRs 0005, 0
     expect(() => buildVotesCall({ ...plan, voices: [{ ...plan.voices[0], deposits: [] }] })).toThrow(/Nothing to vote/)
   })
 
-  it('refuses the delegate’s own voice: a wallet votes its own directly (ADR 0012)', () => {
-    const own = signed(
-      buildDelegation({
-        config: CONFIG,
-        ownerVotingAccount: VA_C,
-        ownerWallet: A,
-        delegateWallet: C,
-        domainId: CONFIG.collectionId,
-        capPerQuest: parseEther('1'),
-      }),
-      '05',
-    )
-    expect(() => buildVotesCall({ ...plan, voices: [{ chain: [own], wallet: C, deposits: plan.voices[0].deposits }] })).toThrow(/directly/)
-  })
-
   it('refuses a carried vote above the lowest cap of its chain', () => {
     const at = (assets: bigint) => [{ ...plan.voices[1], deposits: [{ termId: T3, assets, minShares: 0n }] }]
     expect(() => buildVotesCall({ ...plan, voices: at(parseEther('0.5')) })).not.toThrow()
@@ -287,6 +281,155 @@ describe('buildVotesCall: one chain per voice the delegate carries (ADRs 0005, 0
   it('refuses chains redeemed by different wallets: one sender redeems them all', () => {
     const voices = [plan.voices[0], { ...plan.voices[1], chain: [dToB] }]
     expect(() => buildVotesCall({ ...plan, voices })).toThrow(/redeem/)
+  })
+})
+
+describe('buildVotesCall: the delegation manager redeems (spec/plan/delegation-manager.md "Chains", ADRs 0033, 0039)', () => {
+  // Placeholders, never real ids.
+  const CONFIG: QuestVoteEnforcerConfig = {
+    chainId: 13579,
+    multivault: MULTIVAULT,
+    enforcer: '0x5555555555555555555555555555555555555555',
+    collectionId: `0x${'c0'.repeat(32)}`,
+    bestOfId: `0x${'b0'.repeat(32)}`,
+    startsOnId: `0x${'51'.repeat(32)}`,
+    endsOnId: `0x${'e0'.repeat(32)}`,
+  }
+  const QUEST: Hex = `0x${'0a'.repeat(32)}`
+  const ENTRY: Record<Hex, Hex> = { [T1]: `0x${'e1'.repeat(32)}`, [T2]: `0x${'e2'.repeat(32)}` }
+  const ADMIN: Address = '0x9999999999999999999999999999999999999999'
+  const startsOn = { timestamp: '1796688000', admin: ADMIN }
+  const endsOn = { timestamp: '1797292799', admin: ADMIN }
+  const quest = { config: CONFIG, questId: QUEST, entryOf: (termId: Hex) => ENTRY[termId], startsOn, endsOn }
+  const ROOT: Hex = `0x${'ff'.repeat(32)}`
+
+  const at = (n: string): Address => getAddress(`0x${n.repeat(20)}`)
+  // A owns the voice; B carries and relays; C redeems. Each has a voting account and a DM.
+  const [A, VA_A, DM_A, DM_B, C, VA_C, DM_C] = ['aa', 'a1', 'a2', 'b2', 'cc', 'c1', 'c2'].map(at)
+
+  const link = (delegator: Address, delegate: Address, authority: Hex, terms: Hex, n: string): Delegation => ({
+    delegator,
+    delegate,
+    authority,
+    caveats: [{ enforcer: CONFIG.enforcer, terms, args: '0x' }],
+    salt: BigInt(`0x${n}`),
+    signature: `0x${n.repeat(65)}`,
+  })
+  const managerLink = (wallet: Address, va: Address, dm: Address, cap: bigint, n: string) =>
+    link(va, dm, ROOT, encodeManagerLinkTerms({ wallet, domainId: CONFIG.collectionId, capPerQuest: cap, manager: dm }), n)
+  const linked = (from: Delegation, delegator: Address, delegate: Address, domainId: Hex, cap: bigint, delegateLink: Hex, n: string) =>
+    link(
+      delegator,
+      delegate,
+      getDelegationHashOffchain(from),
+      encodeLinkedTerms({ wallet: A, domainId, capPerQuest: cap, manager: zeroAddress, delegateLink }),
+      n,
+    )
+
+  const mlA = managerLink(A, VA_A, DM_A, parseEther('2'), '11')
+  const mlC = managerLink(C, VA_C, DM_C, parseEther('2'), '12')
+  const aToC = linked(mlA, DM_A, DM_C, CONFIG.collectionId, parseEther('1'), getDelegationHashOffchain(mlC), '13')
+  const aToC2 = linked(mlA, DM_A, DM_C, QUEST, parseEther('1'), getDelegationHashOffchain(mlC), '14')
+  const aToB = linked(mlA, DM_A, DM_B, CONFIG.collectionId, parseEther('1'), zeroHash, '15')
+  const bToC = linked(aToB, DM_B, DM_C, QUEST, parseEther('0.5'), getDelegationHashOffchain(mlC), '16')
+
+  const deposits = (assets: bigint) => [{ termId: T1, assets, minShares: 1n }]
+  const plan = (voices: { chain: Delegation[]; wallet: Address; deposits: ReturnType<typeof deposits> }[]) => ({
+    multivault: MULTIVAULT,
+    curveId: 1n,
+    quest,
+    voices,
+  })
+  const args = (termIds: Hex[]) => encodeQuestVoteArgs({ questId: QUEST, entryIds: termIds.map((t) => ENTRY[t]), startsOn, endsOn })
+
+  it('own vote: the manager link alone, redeemed by the DM it names, crediting the wallet', () => {
+    const call = buildVotesCall(plan([{ chain: [mlA], wallet: A, deposits: deposits(parseEther('0.1')) }]))
+    expect(call.redeemer).toBe(DM_A)
+    expect([call.to, call.value]).toEqual([FRAMEWORK.delegationManager, 0n])
+    const { chains, executions } = decodeVote(call.data)
+    expect(chains.map((chain) => chain.map((l) => getDelegationHashOffchain(l)))).toEqual([[getDelegationHashOffchain(mlA)]])
+    expect(chains[0][0].caveats[0].args).toBe(args([T1]))
+    const vault = decodeFunctionData({ abi: multivaultV2Abi, data: executions[0].callData })
+    expect([executions[0].target.toLowerCase(), vault.functionName, vault.args?.[0]]).toEqual([MULTIVAULT.toLowerCase(), 'depositBatch', A])
+  })
+
+  it('own vote is not a delegated one: no cap, not even the manager link’s (ADR 0033)', () => {
+    expect(isOwnVote([mlA], DM_A, CONFIG)).toBe(true)
+    expect(() => buildVotesCall(plan([{ chain: [mlA], wallet: A, deposits: deposits(parseEther('5')) }]))).not.toThrow()
+  })
+
+  it('a chain through a delegation is delegated, even when it ends on the owner’s manager link', () => {
+    expect(isOwnVote([aToC, mlA], DM_C, CONFIG)).toBe(false)
+    expect(isOwnVote([mlA], DM_C, CONFIG)).toBe(false)
+    expect(isOwnVote([aToC], DM_C, CONFIG)).toBe(false)
+  })
+
+  it('delegated vote: [delegation, managerLink], redeemed by the delegate’s DM, args on both links', () => {
+    const call = buildVotesCall(plan([{ chain: [aToC, mlA], wallet: A, deposits: deposits(parseEther('0.1')) }]))
+    expect(call.redeemer).toBe(DM_C)
+    const { chains } = decodeVote(call.data)
+    expect(chains[0].map((l) => getDelegationHashOffchain(l))).toEqual([aToC, mlA].map((l) => getDelegationHashOffchain(l)))
+    expect(chains[0].map((l) => l.caveats[0].args)).toEqual([args([T1]), args([T1])])
+  })
+
+  it('relayed vote: [relay, delegation, managerLink], leaf to root', () => {
+    const call = buildVotesCall(plan([{ chain: [bToC, aToB, mlA], wallet: A, deposits: deposits(parseEther('0.1')) }]))
+    expect(call.redeemer).toBe(DM_C)
+    const { chains } = decodeVote(call.data)
+    expect(chains[0].map((l) => getAddress(l.delegator))).toEqual([DM_B, DM_A, VA_A])
+  })
+
+  it('reads the caps of 160-byte linked terms and of the manager link: the lowest binds a delegated vote', () => {
+    expect(chainCap([aToC, mlA], CONFIG)).toBe(parseEther('1'))
+    expect(chainCap([bToC, aToB, mlA], CONFIG)).toBe(parseEther('0.5'))
+    expect(() => buildVotesCall(plan([{ chain: [aToC, mlA], wallet: A, deposits: deposits(parseEther('1') + 1n) }]))).toThrow(/cap/)
+  })
+
+  it('two delegations of one owner share its manager link in one call: the manager link has no use flag', () => {
+    const call = buildVotesCall(
+      plan([
+        { chain: [aToC, mlA], wallet: A, deposits: deposits(parseEther('0.1')) },
+        { chain: [aToC2, mlA], wallet: A, deposits: deposits(parseEther('0.1')) },
+      ]),
+    )
+    expect(decodeVote(call.data).chains).toHaveLength(2)
+    expect(() =>
+      buildVotesCall(
+        plan([
+          { chain: [aToC, mlA], wallet: A, deposits: deposits(parseEther('0.1')) },
+          { chain: [aToC, mlA], wallet: A, deposits: deposits(parseEther('0.1')) },
+        ]),
+      ),
+    ).toThrow(/once/)
+  })
+
+  it('refuses chains whose leaves name different DMs', () => {
+    expect(() =>
+      buildVotesCall(
+        plan([
+          { chain: [aToC, mlA], wallet: A, deposits: deposits(1n) },
+          { chain: [mlA], wallet: A, deposits: deposits(1n) },
+        ]),
+      ),
+    ).toThrow(/same account/)
+  })
+
+  it('its data is the DM’s user-operation callData too: DeleGatorCore.redeemDelegations has the same selector', () => {
+    const call = buildVotesCall(plan([{ chain: [aToC, mlA], wallet: A, deposits: deposits(1n) }]))
+    const core = parseAbi(['function redeemDelegations(bytes[] _permissionContexts, bytes32[] _modes, bytes[] _executionCallDatas)'])
+    const decoded = decodeFunctionData({ abi: core, data: call.data })
+    expect(encodeFunctionData({ abi: core, functionName: 'redeemDelegations', args: decoded.args })).toBe(call.data)
+  })
+
+  it('sizes the user operation’s call gas by the chains it redeems', () => {
+    const one = buildVotesCall(plan([{ chain: [mlA], wallet: A, deposits: deposits(1n) }]))
+    const two = buildVotesCall(
+      plan([
+        { chain: [aToC, mlA], wallet: A, deposits: deposits(1n) },
+        { chain: [aToC2, mlA], wallet: A, deposits: deposits(1n) },
+      ]),
+    )
+    expect([one.callGasLimit, two.callGasLimit]).toEqual([1_500_000n, 2_500_000n])
   })
 })
 
