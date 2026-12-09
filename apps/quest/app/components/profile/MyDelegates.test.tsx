@@ -16,7 +16,10 @@ vi.mock('@components/quest/AccountPicker', () => ({
 // the editor links back to the onboarding; no router in these tests
 vi.mock('@remix-run/react', () => ({ Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a> }))
 vi.mock('@lib/hooks/useAuth', () => ({ useAuth: () => ({ authenticated: true, login: () => {} }) }))
-vi.mock('@lib/intuition', () => ({ useProtocolConfig: () => ({ data: undefined }) }))
+vi.mock('@lib/intuition/multivault', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@lib/intuition/multivault')>()),
+  useProtocolConfig: () => ({ data: undefined }),
+}))
 vi.mock('@lib/hooks/useAccountNames', () => ({ useAccountNames: () => ({ nameOf: (a: string) => a, hasName: () => false }) }))
 vi.mock('@lib/hooks/useDelegateReputation', () => ({ useDelegateReputation: () => ({ of: () => ({ carried: undefined, atlas: undefined, names: {} }), isLoading: false }) }))
 vi.mock('@lib/hooks/useDelegateSignals', () => ({ useDelegateSignals: () => ({ signals: {}, isLoading: false, error: null }) }))
