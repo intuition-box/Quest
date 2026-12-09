@@ -5,7 +5,6 @@
 **/build
 **/dist
 **/.cache
-**/.content-collections
 **/storybook-static
 tmp/
 .git
