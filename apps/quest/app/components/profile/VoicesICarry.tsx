@@ -65,6 +65,8 @@ type RowProps = {
   passOn: (hash: Hex) => Promise<void>
   publisher: boolean
   nameOf: (address: Address) => string
+  /** The wallet has a name; otherwise `nameOf` gives its short address, written in mono. */
+  named: (address: Address) => boolean
 }
 
 /** Every wallet in the tree, once: whose names and cards are read together. */
@@ -121,7 +123,7 @@ function RelayedItem({ node, ...row }: RowProps & { node: VoiceNode<CarriedVoice
           href={`${BLOCK_EXPLORER_URL}/address/${node.address}`}
           target="_blank"
           rel="noreferrer"
-          className="truncate text-sm text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40"
+          className={`truncate text-sm text-white hover:underline ${row.named(node.address) ? '' : 'font-mono'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40`}
           title={node.address}
         >
           {row.nameOf(node.address)}
@@ -175,15 +177,14 @@ export function VoicesICarry({
       </p>
     )
   }
-  const row = { domainLabel, passOnPlan, passOn, publisher, nameOf: (a: Address) => people.of(a).name }
+  const row = { domainLabel, passOnPlan, passOn, publisher, nameOf: (a: Address) => people.of(a).name, named: people.named }
   return (
     <ul aria-label="Voices you carry" className="grid grid-flow-dense items-start gap-3 xl:grid-cols-2">
       {tree.map((node) => {
-        const person = people.of(node.address)
         return (
           <DelegateCard
             key={node.address}
-            {...person}
+            {...people.of(node.address)}
             memberCount={people.memberCount}
             href={`${BLOCK_EXPLORER_URL}/address/${node.address}`}
           >

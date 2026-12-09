@@ -21,6 +21,7 @@ const NOBODY = { accounts: [], members: [] }
 vi.mock('@lib/hooks/usePeople', () => ({
   usePeople: () => ({
     memberCount: 3,
+    named: (account: Address) => account in NAMES,
     of: (account: Address) => ({
       account,
       name: NAMES[account] ?? account,
@@ -82,6 +83,15 @@ describe('VoicesICarry: each person is the onboarding’s delegate card (ADR 008
     renderWith([voice('1', [A7, ME])], () => PLAN)
     const [card] = topCards()
     expect(within(card).getByRole('button', { name: `Pass on to my delegates: ${A7}’s voice` })).toBeTruthy()
+  })
+})
+
+describe('VoicesICarry: an unnamed relayed wallet is an address, in mono', () => {
+  it('writes the address of a relaying wallet with no name in mono, a name in the sans font', () => {
+    const A5: Address = '0x0000000000000000000000000000000000000005'
+    renderWith([voice('3', [A5, A7, ME]), voice('2', [A6, A7, ME])])
+    expect(screen.getByRole('link', { name: A5 }).className).toContain('font-mono')
+    expect(screen.getByRole('link', { name: 'six.box' }).className).not.toContain('font-mono')
   })
 })
 

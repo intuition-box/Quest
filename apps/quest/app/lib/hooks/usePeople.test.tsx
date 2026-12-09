@@ -27,12 +27,14 @@ vi.mock('@lib/hooks/useDelegateReputation', () => ({
     return { of: (a: string) => ({ carried: undefined, atlas: undefined, names: { who: a } }), isLoading: false }
   },
 }))
-vi.mock('@lib/hooks/useAccountNames', () => ({ useAccountNames: () => ({ nameOf: (a: string) => (a === V ? 'v.eth' : a.slice(0, 6)), hasName: () => false }) }))
+vi.mock('@lib/hooks/useAccountNames', () => ({ useAccountNames: () => ({ nameOf: (a: string) => (a === V ? 'v.eth' : a.slice(0, 6)), hasName: (a: string) => a === V }) }))
 
 describe('usePeople (ADR 0084)', () => {
   it('reads the reputation of the whole list at once and describes each person as the delegate card needs', () => {
     const { result } = renderHook(() => usePeople([M, V, X]))
     expect(read).toHaveBeenCalledWith([M, V, X])
+    // a name from Atlas or from Intuition; none, and the card writes the address
+    expect([M, V, X].map(result.current.named)).toEqual([true, true, false])
     expect(result.current.memberCount).toBe(1)
     // the Atlas label first, a member marked
     expect(result.current.of(M)).toMatchObject({ account: M, name: 'm.box', member: true, quests: 0 })

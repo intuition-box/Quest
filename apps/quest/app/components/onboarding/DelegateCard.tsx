@@ -108,7 +108,8 @@ export function DelegateCard({
       <span aria-hidden className={`shrink-0 rounded-full ring-2 ${member ? 'ring-ib-brand' : 'ring-transparent'} h-10 w-10`} style={{ background: addressGradient(account) }} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
-          <span className={`truncate font-medium text-white ${''}`}>{name}</span>
+          {/* an address in place of a name is data: mono, outside the onboarding's choice */}
+          <span className={`truncate font-medium text-white ${!named && !onToggle ? 'font-mono' : ''}`}>{name}</span>
           {member && <span className="shrink-0 rounded-full bg-ib-brand/10 px-2 py-0.5 text-[11px] font-medium text-ib-brand">{badge}</span>}
         </span>
         {href && !onToggle ? (
@@ -117,7 +118,7 @@ export function DelegateCard({
             target="_blank"
             rel="noreferrer"
             title={account}
-            className="block truncate font-mono text-xs text-white/40 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40"
+            className={`block truncate text-xs text-white/40 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40 ${named ? 'font-mono' : ''}`}
           >
             {named ? shortAddress(account) : 'View on explorer ↗'}
           </a>

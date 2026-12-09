@@ -53,6 +53,26 @@ describe('DelegateCard outside the onboarding (ADR 0084)', () => {
     expect(within(screen.getByRole('listitem')).getByText('Extra content')).toBeTruthy()
   })
 
+  it('writes an address in mono, the explorer link’s words in the sans font', () => {
+    render(
+      <ul>
+        <DelegateCard account={A} name="0xa0a0…0001" member={false} href="https://explorer/address/A" quests={0} reputation={reputation} memberCount={4} />
+      </ul>,
+    )
+    expect(screen.getByText('0xa0a0…0001').className).toContain('font-mono')
+    expect(screen.getByRole('link', { name: 'View on explorer ↗' }).className).not.toContain('font-mono')
+  })
+
+  it('keeps a named person’s address link in mono', () => {
+    render(
+      <ul>
+        <DelegateCard account={A} name="alice.box" member={false} href="https://explorer/address/A" quests={0} reputation={reputation} memberCount={4} />
+      </ul>,
+    )
+    expect(screen.getByText('alice.box').className).not.toContain('font-mono')
+    expect(screen.getByRole('link', { name: '0xa0a0…0001' }).className).toContain('font-mono')
+  })
+
   it('stays a choice in the onboarding: a pressed toggle and the share', () => {
     render(
       <ul>
@@ -61,5 +81,14 @@ describe('DelegateCard outside the onboarding (ADR 0084)', () => {
     )
     expect(screen.getByRole('button', { pressed: true })).toBeTruthy()
     expect(screen.getByText('20 %')).toBeTruthy()
+  })
+
+  it('leaves the onboarding’s unnamed candidate as it was', () => {
+    render(
+      <ul>
+        <DelegateCard account={A} name="0xa0a0…0001" member={false} quests={0} reputation={reputation} memberCount={4} onToggle={() => {}} />
+      </ul>,
+    )
+    expect(screen.getByText('0xa0a0…0001').className).not.toContain('font-mono')
   })
 })

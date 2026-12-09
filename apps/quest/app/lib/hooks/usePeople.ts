@@ -50,5 +50,7 @@ export function usePeople(accounts: readonly Address[]) {
       reputation: reputation.of(account),
     }
   }
-  return { of, memberCount: members.length }
+  /** The account has an Atlas or Intuition name; otherwise its `name` is its short address. */
+  const named = (address: Address) => !!accountName(known.get(getAddress(address))?.label) || names.hasName(address)
+  return { of, named, memberCount: members.length }
 }
