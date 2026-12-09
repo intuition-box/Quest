@@ -32,14 +32,16 @@ above a "control" band; voting account, "delegate", delegation account below).
 
 A card shows its figures, in the style of the onboarding's delegate cards
 (`components/onboarding/DelegateCard.tsx`); "Manage" opens its settings in a modal (ADR 0082). One
-modal is open at a time.
+modal is open at a time. Every modal reads the same way (ADR 0087): the card's note, "Details" as a
+label/value list, one section per group of actions, then a red "Danger zone" where an action cannot
+be undone.
 
 | Card | On the card | In its modal |
 |---|---|---|
-| Wallet | its name, its address | explorer link; no setting |
-| Voting account | TRUST held, casts covered, low-budget warning | top up, withdraw |
-| Delegation manager | delegations given, voices "N passed on · M you cast yourself", its address | its signers; links to "My delegates" and "Voices I carry"; revoke everything |
-| Browser account | this browser's key (present or missing), its gas | top up the key's gas; every key of the manager, this browser's marked; "Declare lost" on another device's key (ADR 0081); "Remove this browser's key" (ADR 0083); the recovery when this browser has no key |
+| Wallet | its name, its address | Details: name, address (explorer link); no setting |
+| Voting account | TRUST held, casts covered, low-budget warning | Details: address, budget, per quest, casts left; "Top up"; "Withdraw" |
+| Delegation manager | delegations given, voices "N passed on · M you cast yourself", its address | Details: address, signers, threshold "1 of N"; "Go to" "My delegates" and "Voices I carry"; Danger zone: revoke everything |
+| Browser account | this browser's key (present or missing), its gas | the recovery first when this browser has no key; Details: this browser's key, its gas, keys; "Top up" the key's gas; "Browser keys": every key of the manager, this browser's marked, "Declare lost" on another device's key (ADR 0081); Danger zone: "Remove this browser's key" (ADR 0083) |
 | Agent account | greyed, "Add" disabled | none; "Coming soon" on hover and focus |
 
 - "N passed on · M you cast yourself": of the voices the wallet carries, N have a live relay to its

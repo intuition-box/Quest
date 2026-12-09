@@ -113,16 +113,17 @@ export function AccountCard({
       {children && (
         <Dialog open={!!open} onOpenChange={(next) => !next && onToggle?.()}>
           {/* without the note, the settings' own alert describes the dialog: no aria-describedby */}
-          <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto" {...(noteInModal ? {} : { 'aria-describedby': undefined })}>
-            <DialogHeader>
+          {/* the kit pads the header and the content by pb-10 each: the title sits right above the note (ADR 0087) */}
+          <DialogContent className="max-h-[90vh] max-w-xl gap-3 overflow-y-auto pb-6" {...(noteInModal ? {} : { 'aria-describedby': undefined })}>
+            <DialogHeader className="pb-0">
               <DialogTitle>{title}</DialogTitle>
             </DialogHeader>
             {noteInModal && (
-              <DialogDescription className={`text-xs leading-relaxed ${state === 'attention' ? 'text-amber-400' : 'text-white/55'}`}>
+              <DialogDescription className={`text-sm leading-relaxed ${state === 'attention' ? 'text-amber-400' : 'text-white/60'}`}>
                 {note}
               </DialogDescription>
             )}
-            {children}
+            <div className="mt-2 space-y-6">{children}</div>
           </DialogContent>
         </Dialog>
       )}

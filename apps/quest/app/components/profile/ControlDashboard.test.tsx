@@ -66,6 +66,19 @@ const render_ = ({ ready = true, recovery = 'healthy' } = {}) =>
 
 const card = (title: string) => screen.getByRole('region', { name: title })
 
+/** Opens a card's modal: the dialog, to query. */
+const manage = (title: string) => {
+  fireEvent.click(within(card(title)).getByRole('button', { name: `Manage ${title}` }))
+  return within(screen.getByRole('dialog'))
+}
+
+/** A modal's section, by its heading. */
+const section = (dialog: ReturnType<typeof manage>, name: string) => within(dialog.getByRole('region', { name }))
+
+/** The value next to a label of a modal's Details. */
+const detail = (dialog: ReturnType<typeof manage>, label: string) =>
+  section(dialog, 'Details').getByText(label, { selector: 'dt' }).nextElementSibling?.textContent
+
 describe('ControlDashboard: who controls what, one card per account (ADR 0080)', () => {
   it('shows the five accounts and the control between them', () => {
     render_()
@@ -126,5 +139,71 @@ describe('ControlDashboard: who controls what, one card per account (ADR 0080)',
   it('flags a delegation manager the wallet no longer signs for', () => {
     render_({ recovery: 'taken-over' })
     expect(within(card('Delegation manager')).getByText(/Your wallet no longer signs for this manager/)).toBeTruthy()
+  })
+})
+
+describe('ControlDashboard: every modal reads the same way (ADR 0087)', () => {
+  it('lists the delegation manager’s address, signers and threshold under Details', () => {
+    render_()
+    const dialog = manage('Delegation manager')
+    expect(section(dialog, 'Details').getByRole('link', { name: new RegExp(DM) }).getAttribute('href')).toMatch(new RegExp(`/address/${DM}$`))
+    expect(detail(dialog, 'Signers')).toBe('your wallet · 2 browser keys')
+    expect(detail(dialog, 'Threshold')).toBe('1 of 3')
+  })
+
+  it('puts “Revoke everything” in the delegation manager’s danger zone', () => {
+    render_()
+    const dialog = manage('Delegation manager')
+    expect(section(dialog, 'Danger zone').getByRole('button', { name: 'Revoke everything' })).toBeTruthy()
+  })
+
+  it('links to “My delegates” and “Voices I carry” under Go to, closing the modal', () => {
+    render_()
+    let dialog = manage('Delegation manager')
+    const delegates = section(dialog, 'Go to').getByRole('link', { name: 'My delegates' })
+    expect(delegates.getAttribute('href')).toBe('#my-delegates-title')
+    fireEvent.click(delegates)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    dialog = manage('Delegation manager')
+    const voices = section(dialog, 'Go to').getByRole('link', { name: 'Voices I carry' })
+    expect(voices.getAttribute('href')).toBe('#voices-title')
+    fireEvent.click(voices)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('puts “Remove this browser’s key” in the browser account’s danger zone, “Declare lost” on the key it acts on', () => {
+    render_()
+    const dialog = manage('Browser account')
+    expect(section(dialog, 'Danger zone').getByRole('button', { name: 'Remove this browser’s key' })).toBeTruthy()
+    expect(section(dialog, 'Browser keys').getByRole('button', { name: `Declare lost: key ${OTHER}` })).toBeTruthy()
+    expect(section(dialog, 'Danger zone').queryByRole('button', { name: /^Declare lost/ })).toBeNull()
+    expect(detail(dialog, 'This browser’s key')).toBe(KEY)
+    expect(section(dialog, 'Top up').getByRole('button', { name: 'Top up key' })).toBeTruthy()
+  })
+
+  it('opens a browser with no working key on the recovery, with no danger zone', () => {
+    render_({ recovery: 'no-key' })
+    const dialog = manage('Browser account')
+    expect(section(dialog, 'Recovery').getByRole('button', { name: 'Recover' })).toBeTruthy()
+    expect(dialog.getAllByRole('region')[0].textContent).toMatch(/^Recovery/)
+    expect(dialog.queryByRole('region', { name: 'Danger zone' })).toBeNull()
+  })
+
+  it('lists the voting account’s facts under Details, top-up and withdrawal in their sections, no danger zone', () => {
+    render_()
+    const dialog = manage('Voting account')
+    expect(detail(dialog, 'Address')).toMatch(new RegExp(VA))
+    expect(detail(dialog, 'Budget')).toMatch(/^35 t?TRUST$/)
+    expect(detail(dialog, 'Casts left')).toBe('70')
+    expect(section(dialog, 'Top up').getByRole('button', { name: 'Top up' })).toBeTruthy()
+    expect(section(dialog, 'Withdraw').getByRole('button', { name: 'Withdraw' })).toBeTruthy()
+    expect(dialog.queryByRole('region', { name: 'Danger zone' })).toBeNull()
+  })
+
+  it('lists the wallet’s name and address under Details', () => {
+    render_()
+    const dialog = manage('zet.box')
+    expect(detail(dialog, 'Name')).toBe('zet.box')
+    expect(detail(dialog, 'Address')).toMatch(new RegExp(WALLET))
   })
 })

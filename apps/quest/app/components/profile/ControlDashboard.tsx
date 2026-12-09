@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { AccountCard, Figure, type CardState } from '@components/profile/AccountCard'
 import { AmountForm, DEFAULT_FLOAT, fmtTrust } from '@components/profile/AmountForm'
 import { BrowserKeys, needsRecovery, RevokeEverything } from '@components/profile/ManagerSecurity'
+import { Detail, DetailList, ModalSection, pillCls } from '@components/profile/ModalLayout'
 import { shortAddress } from '@components/quest/AccountPicker'
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from '@consts/general'
 import { LOW_BALANCE_CASTS } from '@lib/delegation/delegate-split'
@@ -17,11 +18,14 @@ export const VOTING_ACCOUNT_ID = 'voting-account'
 
 type CardId = 'wallet' | 'browser' | 'voting' | 'manager'
 
-const linkCls = 'underline hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40'
-
 /** The account on the explorer, its full address in mono. */
 const Explorer = ({ address }: { address: Address }) => (
-  <a href={`${BLOCK_EXPLORER_URL}/address/${address}`} target="_blank" rel="noreferrer" className={`block break-all font-mono text-xs text-white/70 ${linkCls}`}>
+  <a
+    href={`${BLOCK_EXPLORER_URL}/address/${address}`}
+    target="_blank"
+    rel="noreferrer"
+    className="underline decoration-white/30 underline-offset-2 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40"
+  >
     {address} <span aria-hidden>↗</span>
   </a>
 )
@@ -78,7 +82,14 @@ export function ControlDashboard({
           open={open === 'wallet'}
           onToggle={toggle('wallet')}
         >
-          <Explorer address={wallet} />
+          <ModalSection title="Details">
+            <DetailList>
+              <Detail label="Name">{walletName === shortAddress(wallet) ? 'No name on Intuition' : walletName}</Detail>
+              <Detail label="Address" mono>
+                <Explorer address={wallet} />
+              </Detail>
+            </DetailList>
+          </ModalSection>
         </AccountCard>
 
         <AccountCard
@@ -104,19 +115,33 @@ export function ControlDashboard({
           onToggle={toggle('browser')}
         >
           {manager && (
-            <>
+            <BrowserKeys security={security}>
+              <ModalSection title="Details">
+                <DetailList>
+                  <Detail label="This browser’s key" mono>
+                    {state?.key ? <span title={state.key}>{shortAddress(state.key)}</span> : 'None'}
+                  </Detail>
+                  <Detail label="Its gas" mono>
+                    {state ? fmtTrust(state.keyFloat) : '–'}
+                  </Detail>
+                  <Detail label="Keys" mono>
+                    {keyCount}
+                  </Detail>
+                </DetailList>
+              </ModalSection>
               {state?.key && (
-                <AmountForm
-                  id="key-topup"
-                  label={`Key gas (${CURRENCY_SYMBOL})`}
-                  defaultAmount={DEFAULT_FLOAT}
-                  cta="Top up key"
-                  success="Key topped up."
-                  action={async (wei) => void (await setup.topUpKey(wei))}
-                />
+                <ModalSection title="Top up">
+                  <AmountForm
+                    id="key-topup"
+                    label={`Key gas (${CURRENCY_SYMBOL})`}
+                    defaultAmount={DEFAULT_FLOAT}
+                    cta="Top up key"
+                    success="Key topped up."
+                    action={async (wei) => void (await setup.topUpKey(wei))}
+                  />
+                </ModalSection>
               )}
-              <BrowserKeys security={security} />
-            </>
+            </BrowserKeys>
           )}
         </AccountCard>
 
@@ -180,17 +205,36 @@ export function ControlDashboard({
           onToggle={toggle('voting')}
         >
           {ready && state && (
-            <div className="space-y-1">
-              <Explorer address={state.votingAccount} />
-              <AmountForm id="va-topup" label={`Add ${CURRENCY_SYMBOL}`} defaultAmount="" cta="Top up" success="Voting account topped up." action={setup.fundBudget} />
+            <>
+              <ModalSection title="Details">
+                <DetailList>
+                  <Detail label="Address" mono>
+                    <Explorer address={state.votingAccount} />
+                  </Detail>
+                  <Detail label="Budget" mono>
+                    {fmtTrust(state.budget)}
+                  </Detail>
+                  {budget && (
+                    <Detail label="Per quest, all delegates" mono>
+                      {fmtTrust(budget.totalPerQuest)}
+                    </Detail>
+                  )}
+                  <Detail label="Casts left" mono={budget?.casts != null}>
+                    {budget?.casts != null ? budget.casts.toString() : 'No delegates yet'}
+                  </Detail>
+                </DetailList>
+              </ModalSection>
+              <ModalSection title="Top up">
+                <p className="text-sm text-white/60">One wallet popup.</p>
+                <AmountForm id="va-topup" label={`Add ${CURRENCY_SYMBOL}`} defaultAmount="" cta="Top up" success="Voting account topped up." action={setup.fundBudget} />
+              </ModalSection>
               {state.budget > 0n && (
-                <AmountForm id="va-withdraw" label={`Withdraw ${CURRENCY_SYMBOL}`} defaultAmount={formatEther(state.budget)} cta="Withdraw" success="Withdrawn to your wallet." action={setup.withdraw} />
+                <ModalSection title="Withdraw">
+                  <p className="text-sm text-white/60">Two wallet popups: a signature for the voting account, then the transaction that runs it.</p>
+                  <AmountForm id="va-withdraw" label={`Withdraw ${CURRENCY_SYMBOL}`} defaultAmount={formatEther(state.budget)} cta="Withdraw" success="Withdrawn to your wallet." action={setup.withdraw} />
+                </ModalSection>
               )}
-              <p className="text-xs text-white/45">
-                A top-up takes one wallet popup. Withdrawing takes two: a signature for the voting account, then the
-                transaction that runs it.
-              </p>
-            </div>
+            </>
           )}
         </AccountCard>
 
@@ -231,15 +275,34 @@ export function ControlDashboard({
           onToggle={toggle('manager')}
         >
           {manager && (
-            <div className="space-y-2 text-xs text-white/60">
-              <Explorer address={manager} />
-              <p>
-                Signers: your wallet and <span className="font-mono">{keyCount}</span> browser {keyCount === 1 ? 'key' : 'keys'}. Manage
-                who you delegate to in <a href="#my-delegates-title" className={linkCls}>My delegates</a>, the voices you carry in{' '}
-                <a href="#voices-title" className={linkCls}>Voices I carry</a>.
-              </p>
+            <>
+              <ModalSection title="Details">
+                <DetailList>
+                  <Detail label="Address" mono>
+                    <Explorer address={manager} />
+                  </Detail>
+                  <Detail label="Signers">
+                    your wallet · <span className="font-mono">{keyCount}</span> browser {keyCount === 1 ? 'key' : 'keys'}
+                  </Detail>
+                  {/* the manager is a MultiSigDeleGator of threshold 1: any one signer suffices (ADR 0032) */}
+                  <Detail label="Threshold" mono>
+                    1 of {keyCount + 1}
+                  </Detail>
+                </DetailList>
+              </ModalSection>
+              <ModalSection title="Go to">
+                {/* the anchors are on the page behind the modal: it closes as the page scrolls there */}
+                <div className="flex flex-wrap gap-2">
+                  <a href="#my-delegates-title" className={pillCls} onClick={() => setOpen(null)}>
+                    My delegates <span aria-hidden>→</span>
+                  </a>
+                  <a href="#voices-title" className={pillCls} onClick={() => setOpen(null)}>
+                    Voices I carry <span aria-hidden>→</span>
+                  </a>
+                </div>
+              </ModalSection>
               <RevokeEverything security={security} />
-            </div>
+            </>
           )}
         </AccountCard>
       </div>
