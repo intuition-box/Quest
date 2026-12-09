@@ -15,7 +15,7 @@ const DISCONNECT_GRACE_MS = 5000
 
 /**
  * Mirrors the connected wallet address into a cookie so server loaders can
- * read it (see `.server/auth.ts`), and revalidates loaders when it changes.
+ * read it (see `lib/auth.server.ts`), and revalidates loaders when it changes.
  *  - connect / account switch → set immediately
  *  - Disconnect button (useAuth().logout) → cleared immediately there
  *  - any other disconnect, or no remembered wallet → cleared only if the

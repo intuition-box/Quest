@@ -16,13 +16,13 @@ type check was already red on `dev`. On Node 25 and later, 13 tests failed becau
 
 ## Decision
 
-- **oxlint** lints the whole repo, type-aware (through `oxlint-tsgolint`, TypeScript 7's
-  checker), with the React, TypeScript, oxc, unicorn, jsx-a11y and Vitest plugins. Warnings fail
-  the run, and so does a disable comment that disables nothing.
+- **oxlint** lints the repo, type-aware (through `oxlint-tsgolint`, TypeScript 7's checker), with
+  the React, TypeScript, oxc, unicorn, jsx-a11y and Vitest plugins. Warnings fail the run, and so
+  does a disable comment that disables nothing. It skips the old kits, `contracts` and `spec`.
 - **oxfmt** formats it: two spaces, semicolons, double quotes, trailing commas, 80 columns. It
   sorts imports in the order `CLAUDE.md` gives (React and the framework, then packages, then `@/`,
-  then relative paths) and sorts Tailwind classes, including inside `cn`, `cva` and `clsx`.
-  Markdown is left out, so the specs keep their hand-written tables.
+  then relative paths) and sorts Tailwind classes, including inside `cn`, `cva` and `clsx`. It
+  skips the old kits, `contracts` and Markdown, so the specs keep their hand-written tables.
 - The root scripts `lint`, `format`, `format:check`, `typecheck` and `test` run across the
   workspaces.
 - A CI workflow runs `lint`, `format:check`, `typecheck`, `test` and `build` on every pull request
@@ -43,7 +43,8 @@ type check was already red on `dev`. On Node 25 and later, 13 tests failed becau
 - The repo is formatted once, in one commit at the end of the foundation plan, listed in
   `.git-blame-ignore-revs`. Formatting waits for that commit so that merges from `dev` stay
   small, and `format:check` fails until then.
-- The lint findings (303 when the plan's step 4 ended) are fixed module by module in step 7, and
+- The lint findings (312 when the plan's step 4 ended) are fixed module by module in step 7, and
   the type check turns green when step 6 deletes the old kits. Until then these checks fail on
   `uxui`.
-- TypeScript 7 rejects `baseUrl` and non-relative `paths`, so the tsconfigs use neither.
+- TypeScript 7 rejects `baseUrl` and non-relative `paths`, so the app's and the packages'
+  tsconfigs use neither. The old kit keeps its own until step 6 deletes it.

@@ -1,6 +1,5 @@
-import Providers from '@/components/providers.client'
-import { ClientHintCheck, getHints } from '@/lib/client-hints'
-import { useNonce } from '@/lib/nonce-provider'
+import { useEffect, type ReactNode } from 'react'
+
 import {
   isRouteErrorResponse,
   Links,
@@ -8,26 +7,24 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
-  useRouteError,
 } from 'react-router'
-import { useTheme } from '@/lib/use-theme'
-import { getEnv } from '@/lib/env.server'
-import { getTheme } from '@/lib/theme.server'
-
-import './globals.css'
-
-import { useEffect } from 'react'
-
 import { Toaster } from '@0xintuition/buildproof_ui'
-import { ErrorPage } from '@/components/error-page'
-import { getChainEnvConfig } from '@/lib/environment'
-import { CURRENT_ENV } from '@/lib/constants'
-import { ClientOnly } from 'remix-utils/client-only'
 import { useAccount, useSwitchChain } from 'wagmi'
 
+import { ErrorPage } from '@/components/error-page'
+import { Providers } from '@/components/providers'
 import RootLayout from '@/components/root-layout'
+import { ClientHintCheck, getHints } from '@/lib/client-hints'
+import { CURRENT_ENV } from '@/lib/constants'
+import { getEnv } from '@/lib/env.server'
+import { getChainEnvConfig } from '@/lib/environment'
+import { useNonce } from '@/lib/nonce-provider'
+import { getTheme } from '@/lib/theme.server'
+import { readWalletState } from '@/lib/wallet-state.server'
 
 import type { Route } from './+types/root'
+
+import './globals.css'
 
 // GraphQL: Intuition V2 indexer, see packages/core/src/intuition (endpoint chosen by deploy env).
 
@@ -77,6 +74,9 @@ export const links: Route.LinksFunction = () => [
 export async function loader({ request }: Route.LoaderArgs) {
   return {
     env: getEnv(),
+    // the wallet the browser is about to restore, checked; never the raw
+    // Cookie header, which can hold HttpOnly cookies
+    walletState: readWalletState(request),
     requestInfo: {
       hints: getHints(request),
       userPrefs: {
@@ -86,16 +86,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   }
 }
 
-export function Document({
-  children,
-  nonce,
-  /* eslint-disable @typescript-eslint/no-unused-vars */
-  theme = 'system',
-}: {
-  children: React.ReactNode
-  nonce?: string
-  theme?: string
-}) {
+/** The document around every page, the error page included. */
+export function Layout({ children }: { children: ReactNode }) {
+  const nonce = useNonce()
+
   return (
     <html lang="en" data-theme="dark">
       <head>
@@ -116,25 +110,21 @@ export function Document({
   )
 }
 
-function App() {
-  const nonce = useNonce()
-  const theme = useTheme()
-
+export default function App({ loaderData }: Route.ComponentProps) {
   return (
-    <Document nonce={nonce} theme={theme}>
+    <>
       <Toaster position="top-right" />
-      <ClientOnly>
-        {() => (
-          <Providers>
-            <AppLayout />
-          </Providers>
-        )}
-      </ClientOnly>
-    </Document>
+      <Providers
+        walletConnectProjectId={loaderData.env.WALLETCONNECT_PROJECT_ID}
+        walletState={loaderData.walletState}
+      >
+        <AppLayout />
+      </Providers>
+    </>
   )
 }
 
-export function AppLayout() {
+function AppLayout() {
   const { chain } = useAccount()
   const { switchChain } = useSwitchChain()
 
@@ -152,8 +142,7 @@ export function AppLayout() {
   )
 }
 
-export function ErrorBoundary() {
-  const error = useRouteError()
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   let statusCode
   let title
   let description
@@ -170,16 +159,12 @@ export function ErrorBoundary() {
   }
 
   return (
-    <Document>
-      <ErrorPage
-        isAtRoot
-        routeName="root"
-        statusCode={statusCode}
-        title={title}
-        description={description}
-      />
-    </Document>
+    <ErrorPage
+      isAtRoot
+      routeName="root"
+      statusCode={statusCode}
+      title={title}
+      description={description}
+    />
   )
 }
-
-export default App

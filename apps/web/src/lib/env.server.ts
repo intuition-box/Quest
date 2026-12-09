@@ -7,7 +7,7 @@ export const featureFlagsSchema = z.object({
 })
 
 const schema = z.object({
-  NODE_ENV: z.enum(['production', 'development'] as const), // remix only has development (local) and production (deployed)
+  NODE_ENV: z.enum(['production', 'development'] as const), // development locally, production once built
   DEPLOY_ENV: z.enum(['production', 'staging', 'development'] as const), // based on the environment context
   /** legacy Intuition V1 REST API: not used, kept optional for old deploy configs */
   API_URL: z.string().optional(),
@@ -45,13 +45,8 @@ export function init() {
 }
 
 /**
- * This is used in both `entry.server.ts` and `root.tsx` to ensure that
- * the environment variables are set and globally available before the app is
- * started.
- *
- * NOTE: Do *not* add any environment variables in here that you do not wish to
- * be included in the client.
- * @returns all public ENV variables
+ * The public environment values the root loader sends to the browser.
+ * Never add a secret here: everything returned ends up in the page.
  */
 export function getEnv() {
   return {
@@ -77,12 +72,3 @@ export function getFeatureFlags(): z.infer<typeof featureFlagsSchema> {
 }
 
 export type FeatureFlags = z.infer<typeof featureFlagsSchema>
-
-type ENV = ReturnType<typeof getEnv>
-
-declare global {
-  const ENV: ENV
-  interface Window {
-    ENV: ENV
-  }
-}

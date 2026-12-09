@@ -11,7 +11,7 @@ import { isAddress } from 'viem'
  * Server-side view of the connected wallet.
  *
  * The address comes from the `bp-wallet` cookie that the client sets once
- * RainbowKit connects (see `.client/wallet-cookie-sync.tsx`). It is NOT
+ * RainbowKit connects (see `components/wallet-cookie-sync.tsx`). It is NOT
  * cryptographically verified: treat it as "who the visitor says they are",
  * fine for reads and display, never for granting privileges. All writes are
  * signed client-side by the wallet itself. Add SIWE if that ever changes.
