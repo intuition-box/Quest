@@ -984,3 +984,110 @@ export function ReputationCycle() {
     </div>
   )
 }
+
+const GROWTH: ReadonlyArray<{
+  lit: number
+  orgs: boolean
+  title: string
+  text: string
+  planned: boolean
+}> = [
+  {
+    lit: 1,
+    orgs: false,
+    planned: false,
+    title: 'Today: the weekly quest',
+    text: 'About $1,000 of the $10,000 Intuition.box spends each month is decided this way.',
+  },
+  {
+    lit: 4,
+    orgs: false,
+    planned: true,
+    title: 'Next: missions',
+    text: 'Intuition.box missions could be proposed, voted and reviewed the same way.',
+  },
+  {
+    lit: 10,
+    orgs: false,
+    planned: true,
+    title: 'Then: anything else',
+    text: 'Any other decision of Intuition.box could follow.',
+  },
+  {
+    lit: 10,
+    orgs: true,
+    planned: true,
+    title: 'Beyond: other organisations',
+    text: 'If it works well for Intuition.box, it might expand to other organisations too.',
+  },
+]
+
+/** From one tenth of the monthly budget to the whole of it, then to other organisations. Only the first stage exists. */
+export function Expansion() {
+  const { at, pick, hold } = useAutoStep(GROWTH.length, 3400)
+  const stage = GROWTH[at]
+  return (
+    <div className={frame} {...hold}>
+      <div className="flex items-end gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="mb-1.5 flex justify-between font-mono text-[11px] text-white/50">
+            <span>Intuition.box monthly budget</span>
+            <span>$10,000</span>
+          </div>
+          <div className="flex gap-1">
+            {Array.from({ length: 10 }, (_, i) => (
+              <span
+                key={i}
+                style={{ transitionDelay: `${i * 40}ms` }}
+                className={`h-9 flex-1 rounded-md border transition-colors duration-500 ${
+                  i === 0
+                    ? 'border-ib-brand bg-ib-brand'
+                    : i < stage.lit
+                      ? 'border-ib-brand/70 bg-ib-brand/25'
+                      : 'border-white/10 bg-transparent'
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+        <div
+          className={`flex shrink-0 gap-1 transition-opacity duration-700 ${stage.orgs ? 'opacity-100' : 'opacity-0'}`}
+          aria-hidden
+        >
+          {[0, 1, 2].map((i) => (
+            <span
+              key={i}
+              className="h-9 w-9 rounded-md border border-dashed border-ib-purple/80 bg-ib-purple/15"
+            />
+          ))}
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {GROWTH.map((g, i) => (
+          <button
+            key={g.title}
+            type="button"
+            onClick={() => pick(i)}
+            aria-current={i === at ? 'step' : undefined}
+            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60 ${
+              i === at
+                ? 'border-ib-brand bg-ib-brand text-ib-brand-dark'
+                : 'border-white/15 text-white/60 hover:text-white'
+            }`}
+          >
+            {g.title.split(':')[0]}
+          </button>
+        ))}
+      </div>
+      <p className={caption} aria-live="polite">
+        <span className="font-medium text-white">{stage.title}.</span>{' '}
+        {stage.text}{' '}
+        {stage.planned && (
+          <span className="rounded-full bg-ib-orange/15 px-2 py-0.5 text-[11px] font-medium text-ib-orange">
+            possible, not decided
+          </span>
+        )}
+      </p>
+    </div>
+  )
+}

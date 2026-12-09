@@ -3,6 +3,7 @@ import { Suspense, useEffect } from 'react'
 import { DelegationFlowDoc } from '@components/docs/DelegationFlowDoc'
 import {
   Compare,
+  Expansion,
   Fact,
   Facts,
   ReputationCycle,
@@ -100,6 +101,7 @@ const mdxComponents = {
   StatusTrack,
   ThreeWays,
   ReputationCycle,
+  Expansion,
   Compare,
   Side,
 }
