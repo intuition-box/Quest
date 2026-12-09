@@ -5,9 +5,7 @@
   "workspaces": [
     "apps/quest",
     "packages/1ui",
-    "packages/api",
-    "packages/buildproof_ui",
-    "packages/graphql"
+    "packages/buildproof_ui"
   ],
   "scripts": {
     "dev": "bun run --cwd apps/quest dev",

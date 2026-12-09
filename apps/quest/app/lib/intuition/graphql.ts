@@ -11,7 +11,7 @@ import { INTUITION } from './network'
 
 /**
  * Minimal GraphQL client for the Intuition V2 indexer (Hasura).
- * No auth required. Replaces the V1 `@0xintuition/graphql(_bp)` clients.
+ * No auth required.
  */
 
 export class IntuitionGraphQLError extends Error {

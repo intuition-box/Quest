@@ -17,9 +17,7 @@ WORKDIR /app
 COPY package.json bun.lock ./
 COPY apps/quest/package.json apps/quest/
 COPY packages/1ui/package.json packages/1ui/
-COPY packages/api/package.json packages/api/
 COPY packages/buildproof_ui/package.json packages/buildproof_ui/
-COPY packages/graphql/package.json packages/graphql/
 RUN bun install --frozen-lockfile
 
 # ---- build ----------------------------------------------------------------
@@ -51,9 +49,7 @@ ENV NODE_ENV=production \
 COPY package.json bun.lock ./
 COPY apps/quest/package.json apps/quest/
 COPY packages/1ui/package.json packages/1ui/
-COPY packages/api/package.json packages/api/
 COPY packages/buildproof_ui/package.json packages/buildproof_ui/
-COPY packages/graphql/package.json packages/graphql/
 RUN bun install --production --frozen-lockfile
 COPY --from=build /app/apps/quest/build apps/quest/build
 

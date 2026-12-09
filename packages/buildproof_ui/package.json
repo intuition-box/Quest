@@ -20,7 +20,6 @@
     "react": "^18.2.0"
   },
   "dependencies": {
-    "@0xintuition/graphql": "workspace:^",
     "@radix-ui/react-accordion": "^1.1.2",
     "@radix-ui/react-alert-dialog": "^1.1.1",
     "@radix-ui/react-avatar": "^1.0.4",

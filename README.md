@@ -53,7 +53,6 @@ A small bun workspace:
 |---|---|
 | `apps/quest` | The app: Remix + Vite, wagmi / RainbowKit, Tailwind |
 | `packages/buildproof_ui`, `packages/1ui` | Shared UI components and the Tailwind theme preset |
-| `packages/graphql`, `packages/api` | Intuition GraphQL documents and API types |
 
 The intuition.box brand (colours, Google Sans Flex, logomark) is applied in
 `apps/quest/brand.tailwind.ts`, `apps/quest/app/styles/globals.css` and
