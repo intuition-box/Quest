@@ -1,0 +1,73 @@
+import { useEffect, useRef } from 'react'
+
+import { readWalletCookie, writeWalletCookie } from '@/lib/wallet-cookie'
+import { useRevalidator } from '@remix-run/react'
+import { useAccount, useAccountEffect, useConfig } from 'wagmi'
+
+/**
+ * Grace period before a non-explicit disconnect clears the cookie.
+ * On every full page load wagmi emits a transient disconnect (~1s in,
+ * observed with a wallet that takes ~1.5s to answer) before it restores the
+ * wallet; clearing on that made the loaders redirect to /login and bounced
+ * the user back to /app. A reconnect inside this window cancels the clear.
+ */
+const DISCONNECT_GRACE_MS = 5000
+
+/**
+ * Mirrors the connected wallet address into a cookie so server loaders can
+ * read it (see `.server/auth.ts`), and revalidates loaders when it changes.
+ *  - connect / account switch → set immediately
+ *  - Disconnect button (useAuth().logout) → cleared immediately there
+ *  - any other disconnect, or no remembered wallet → cleared only if the
+ *    wallet is still not connected after DISCONNECT_GRACE_MS
+ */
+export function WalletCookieSync() {
+  const { address, status } = useAccount()
+  const config = useConfig()
+  const { revalidate } = useRevalidator()
+  const pendingClear = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const statusRef = useRef(status)
+  statusRef.current = status
+
+  const cancelPendingClear = () => {
+    if (pendingClear.current) clearTimeout(pendingClear.current)
+    pendingClear.current = null
+  }
+
+  const scheduleClear = () => {
+    cancelPendingClear()
+    pendingClear.current = setTimeout(() => {
+      pendingClear.current = null
+      if (statusRef.current === 'connected') return
+      if (readWalletCookie() === null) return
+      writeWalletCookie(null)
+      revalidate()
+    }, DISCONNECT_GRACE_MS)
+  }
+
+  // connect + account switch
+  useEffect(() => {
+    if (status !== 'connected' || !address) return
+    cancelPendingClear()
+    const next = address.toLowerCase()
+    if (readWalletCookie() === next) return
+    writeWalletCookie(next)
+    revalidate()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, address])
+
+  useAccountEffect({ onDisconnect: scheduleClear })
+
+  // nothing remembered in this browser → nothing will reconnect
+  useEffect(() => {
+    Promise.resolve(config.storage?.getItem('recentConnectorId'))
+      .then((recent) => {
+        if (!recent && statusRef.current !== 'connected') scheduleClear()
+      })
+      .catch(() => {})
+    return cancelPendingClear
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  return null
+}

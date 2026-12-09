@@ -17,7 +17,7 @@
     {
       // Route modules export these beside the component, and the framework's
       // Vite plugin keeps fast refresh working for them.
-      "files": ["apps/quest/app/root.tsx", "apps/quest/app/routes/**"],
+      "files": ["apps/web/src/root.tsx", "apps/web/src/routes/**"],
       "rules": {
         "react/only-export-components": [
           "warn",
