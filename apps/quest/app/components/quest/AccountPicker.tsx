@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 
-import { useIntuitionQuery } from '@lib/intuition'
+import { useIntuitionQuery } from '@lib/intuition/graphql'
 import { QUEST_SCOPE } from '@lib/quest/scope'
 import { getAddress, isAddress } from 'viem'
 

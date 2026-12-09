@@ -4,7 +4,7 @@ import {
   IdentityVaultDetailsType,
   MultivaultConfig,
   VaultDetailsType,
-} from 'app/types'
+} from 'app/types/vault'
 import {
   formatUnits,
   isAddress,

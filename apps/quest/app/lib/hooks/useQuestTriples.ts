@@ -2,14 +2,14 @@ import {
   GET_ATOM,
   GET_TRIPLES_WITH_POSITIONS,
   positionsAddress,
-  useCurveId,
-  useIntuitionQuery,
   type GetAtomData,
   type GetAtomVars,
   type GetTriplesWithPositionsData,
   type GetTriplesWithPositionsVars,
-} from '@lib/intuition'
-import { BEST_OF } from 'app/consts'
+} from '@lib/intuition/queries'
+import { useCurveId } from '@lib/intuition/multivault'
+import { useIntuitionQuery } from '@lib/intuition/graphql'
+import { BEST_OF } from '@consts/general'
 
 interface UseQuestTriplesProps {
   /** quest atom term_id (bytes32 hex) */

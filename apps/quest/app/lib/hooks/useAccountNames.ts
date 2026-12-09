@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 
 import { accountName, shortAddress } from '@components/quest/AccountPicker'
-import { useIntuitionQuery } from '@lib/intuition'
+import { useIntuitionQuery } from '@lib/intuition/graphql'
 import { getAddress, isAddress } from 'viem'
 
 // The indexer keys accounts by checksummed address.

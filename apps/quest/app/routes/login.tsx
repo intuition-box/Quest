@@ -6,7 +6,8 @@ import { useAuth } from '@lib/hooks/useAuth'
 import { ConnectButton } from '@rainbow-me/rainbowkit'
 import { Link, useNavigate, useSearchParams } from '@remix-run/react'
 import { Logomark } from '@components/brand'
-import { DISCORD_URL, PATHS } from 'app/consts'
+import { DISCORD_URL } from '@consts/general'
+import { PATHS } from 'app/config/paths'
 
 function safeRedirect(target: string | null) {
   // Only allow same-origin relative paths.

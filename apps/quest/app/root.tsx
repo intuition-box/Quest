@@ -28,7 +28,7 @@ import { useEffect } from 'react'
 import { Toaster } from '@0xintuition/buildproof_ui'
 import { ErrorPage } from '@components/error-page'
 import { getChainEnvConfig } from '@lib/utils/environment'
-import { CURRENT_ENV } from 'app/consts'
+import { CURRENT_ENV } from '@consts/general'
 import { ClientOnly } from 'remix-utils/client-only'
 import { useAccount, useSwitchChain } from 'wagmi'
 

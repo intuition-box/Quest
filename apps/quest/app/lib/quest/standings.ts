@@ -1,6 +1,7 @@
 import { BEST_OF, QUEST_ADMINS } from '@consts/general'
 import { MEMBERSHIP_WHERE } from '@lib/quest/members'
-import { useCurveId, useIntuitionQuery } from '@lib/intuition'
+import { useCurveId } from '@lib/intuition/multivault'
+import { useIntuitionQuery } from '@lib/intuition/graphql'
 import { scoreStandings, type StandingsTriple } from '@lib/quest/score-standings'
 import { getAddress, isAddress } from 'viem'
 

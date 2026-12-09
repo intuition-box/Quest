@@ -13,12 +13,11 @@ import { castOutcome, useOwnVote } from '@lib/hooks/useOwnVote'
 import { useQuestAtom } from '@lib/hooks/useQuests'
 import {
   sharesOf,
-  useMultivault,
-  useProtocolConfig,
   vaultOf,
   type GetTriplesWithPositionsData,
   type TripleWithPositions,
-} from '@lib/intuition'
+} from '@lib/intuition/queries'
+import { useMultivault, useProtocolConfig } from '@lib/intuition/multivault'
 import { refreshAfterTx } from '@lib/intuition/indexer'
 import { useQueryClient } from '@tanstack/react-query'
 import { Subject } from 'rxjs'

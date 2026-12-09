@@ -4,7 +4,8 @@ import { Logomark } from '@components/brand'
 import logger from '@lib/utils/logger'
 import { cn } from '@lib/utils/misc'
 import { Link, useRouteError } from '@remix-run/react'
-import { DISCORD_URL, PATHS } from 'app/consts'
+import { DISCORD_URL } from '@consts/general'
+import { PATHS } from 'app/config/paths'
 
 import NavigationButton from './navigation-link'
 

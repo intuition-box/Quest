@@ -3,13 +3,12 @@ import { QUEST_TRIPLES_ORDER_BY } from '@lib/hooks/useQuestTriples'
 import {
   GET_TRIPLES_WITH_POSITIONS,
   positionsAddress,
-  useCurveId,
-  useIntuitionQuery,
   type GetTriplesWithPositionsData,
   type GetTriplesWithPositionsVars,
-} from '@lib/intuition'
+} from '@lib/intuition/queries'
+import { useIntuitionQuery } from '@lib/intuition/graphql'
 import { findCanonicalAtomByLabel } from '@lib/intuition/atoms'
-import { useMultivault } from '@lib/intuition/multivault'
+import { useMultivault, useCurveId } from '@lib/intuition/multivault'
 import { hashDataToIPFS } from '@lib/utils/ipfs-utils'
 import { useCallback } from 'react'
 import { getAddress, type Hex } from 'viem'

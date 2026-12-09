@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { BEST_OF, QUEST_COLLECTION } from '@consts/general'
+import { gqlRequest, gqlSubscribe } from '@lib/intuition/graphql'
 import {
-  gqlRequest,
-  gqlSubscribe,
   SUB_ACTIVITY_SIGNALS,
   SUB_ACTIVITY_TRIPLES,
   type ActivitySignal,
@@ -11,7 +10,7 @@ import {
   type ActivityTriple,
   type ActivityTriplesData,
   type ActivityVars,
-} from '@lib/intuition'
+} from '@lib/intuition/queries'
 import { isDelegated, signalAccount } from '@lib/delegation/delegated-votes'
 import { historySignalFilter } from '@lib/delegation/redeemed-votes'
 import { getAddress, isAddress } from 'viem'

@@ -7,10 +7,10 @@ import { adminMetaValue } from '@lib/quest/ontology'
 import { parseAmount } from '@lib/quest/reward'
 import {
   COUNT_TRIPLES_TO_OBJECT,
-  useIntuitionQuery,
   type CountTriplesToObjectData,
   type CountTriplesToObjectVars,
-} from '@lib/intuition'
+} from '@lib/intuition/queries'
+import { useIntuitionQuery } from '@lib/intuition/graphql'
 import {
   ipfsToGatewayUrl,
   questSchedule,

@@ -12,7 +12,7 @@ import {
 } from '@0xintuition/buildproof_ui'
 
 import { CURRENCY_SYMBOL } from '@consts/general'
-import { useMultivault } from '@lib/intuition'
+import { useMultivault } from '@lib/intuition/multivault'
 import { refreshAfterTx } from '@lib/intuition/indexer'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Hex } from 'viem'

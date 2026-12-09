@@ -16,13 +16,13 @@ import {
 import {
   GET_ATOM,
   GET_TRIPLES_DETAILED,
-  useCurveId,
-  useIntuitionQuery,
   type GetAtomData,
   type GetAtomVars,
   type GetTriplesDetailedData,
   type GetTriplesDetailedVars,
-} from '@lib/intuition'
+} from '@lib/intuition/queries'
+import { useCurveId } from '@lib/intuition/multivault'
+import { useIntuitionQuery } from '@lib/intuition/graphql'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { getAddress } from 'viem'
 

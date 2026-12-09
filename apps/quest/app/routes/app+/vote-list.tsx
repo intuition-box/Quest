@@ -4,11 +4,11 @@ import { QUEST_TRIPLES_ORDER_BY } from '@lib/hooks/useQuestTriples'
 import {
   GET_TRIPLES_WITH_POSITIONS,
   positionsAddress,
-  useCurveId,
-  useIntuitionQuery,
   type GetTriplesWithPositionsData,
   type GetTriplesWithPositionsVars,
-} from '@lib/intuition'
+} from '@lib/intuition/queries'
+import { useCurveId } from '@lib/intuition/multivault'
+import { useIntuitionQuery } from '@lib/intuition/graphql'
 import { json, LoaderFunctionArgs } from '@remix-run/node'
 import { useLoaderData } from '@remix-run/react'
 import { getUser } from '@server/auth'

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 
-import { sharesOf } from '@lib/intuition'
+import { sharesOf } from '@lib/intuition/queries'
 import { useAuth } from '@lib/hooks/useAuth'
 
 import { CarriedVoices } from '@components/vote/CarriedVoices'

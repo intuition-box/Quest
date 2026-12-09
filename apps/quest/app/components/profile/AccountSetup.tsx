@@ -4,7 +4,7 @@ import { DEFAULT_FLOAT, parseAmount } from '@components/profile/AmountForm'
 import { needsRecovery } from '@components/profile/ManagerSecurity'
 import { Field, inputCls, SubmitButton, TxError, useTxAction } from '@components/quest/forms'
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from '@consts/general'
-import { INTUITION } from '@lib/intuition'
+import { INTUITION } from '@lib/intuition/network'
 import type { SetupActor, SetupProgressEvent, SetupSequenceStepId, useAccountSetup } from '@lib/hooks/useAccountSetup'
 import type { useManagerSecurity } from '@lib/hooks/useManagerSecurity'
 

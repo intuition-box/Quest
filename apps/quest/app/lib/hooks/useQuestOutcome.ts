@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 
 import { QUEST_ADMINS } from '@consts/general'
 import { readQuestSnapshot, signalQuestData, type SnapshotDeps } from '@lib/delegation/signal-snapshot'
-import { useCurveId } from '@lib/intuition'
+import { useCurveId } from '@lib/intuition/multivault'
 import { readMembershipClaims } from '@lib/quest/resolution-reads'
 import { memberVotes, scoreStandings } from '@lib/quest/score-standings'
 import { useQuestStandings } from '@lib/quest/standings'
