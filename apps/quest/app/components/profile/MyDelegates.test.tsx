@@ -15,8 +15,8 @@ vi.mock('@components/quest/AccountPicker', () => ({
 }))
 vi.mock('@lib/hooks/useAuth', () => ({ useAuth: () => ({ authenticated: true, login: () => {} }) }))
 vi.mock('@lib/intuition', () => ({ useProtocolConfig: () => ({ data: undefined }) }))
-vi.mock('@lib/hooks/useAccountNames', () => ({ useAccountNames: () => ({ nameOf: (a: string) => a }) }))
-vi.mock('@lib/hooks/useDelegateReputation', () => ({ useDelegateReputation: () => ({ of: () => ({ carried: undefined, atlas: undefined }), isLoading: false }) }))
+vi.mock('@lib/hooks/useAccountNames', () => ({ useAccountNames: () => ({ nameOf: (a: string) => a, hasName: () => false }) }))
+vi.mock('@lib/hooks/useDelegateReputation', () => ({ useDelegateReputation: () => ({ of: () => ({ carried: undefined, atlas: undefined, names: {} }), isLoading: false }) }))
 vi.mock('@lib/hooks/useDelegateSignals', () => ({ useDelegateSignals: () => ({ signals: {}, isLoading: false, error: null }) }))
 
 const COLLECTION: Hex = `0x${'c0'.repeat(32)}`

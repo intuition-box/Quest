@@ -735,7 +735,7 @@ export function MyDelegates({
                   </span>
                 </div>
                 <div className="mt-3 space-y-2 pl-11">
-                  <DelegateReputation reputation={reputation.of(r.delegate)} memberCount={memberCount} />
+                  <DelegateReputation reputation={reputation.of(r.delegate)} memberCount={memberCount} name={nameOf(r.delegate)} />
                   <DelegateSignal view={signalView(r.delegate)} />
                 </div>
                 {given && given.relays.length > 0 && (
