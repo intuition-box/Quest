@@ -15,9 +15,7 @@
       "@routes/*": ["app/routes/*"],
       "@styles/*": ["app/styles/*"],
       "@server/*": ["app/.server/*"],
-      "@client/*": ["app/.client/*"],
-      "@images/*": ["./src/images/*"],
-      "@assets/*": ["app/assets/*"]
+      "@client/*": ["app/.client/*"]
     },
     "outDir": "./build"
   },
