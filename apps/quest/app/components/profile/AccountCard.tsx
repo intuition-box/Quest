@@ -96,7 +96,7 @@ export function AccountCard({
         {figures && <dl className="grid grid-cols-2 gap-2">{figures}</dl>}
         {summary && <p className="text-xs text-white/70">{summary}</p>}
       </div>
-      <div className="mt-auto flex h-11 items-center justify-end gap-3 border-t border-white/[0.07] px-4 text-xs text-white/45">
+      <div className="mt-auto flex h-11 items-center justify-end gap-3 px-4 text-xs text-white/45">
         {action ??
           (children && (
             <button
