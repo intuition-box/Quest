@@ -74,7 +74,7 @@ describe('ManagerSecurity: the recovery’s tick list (ADR 0057)', () => {
     expect(screen.queryByText(/popup/i)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Add this browser' }))
     expect(screen.queryByText(/popup/i)).toBeNull() // the steps, while the transactions run
-    expect((await screen.findByRole('status')).textContent).toMatch(/^Recovered: /)
+    expect((await screen.findByRole('status')).textContent).toMatch(/^Added: /)
     expect(screen.queryByRole('button', { name: 'Add this browser' })).toBeNull()
   })
 
@@ -124,6 +124,8 @@ describe('BrowserKeys: declare another device’s key lost (ADR 0081)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove this browser’s key' }))
     expect(hook.removeOwnKey).not.toHaveBeenCalled()
     expect(screen.getByText(/What it signed stops counting/)).toBeTruthy()
+    expect(screen.getByText(/This browser then needs to be added again to vote and delegate\.$/)).toBeTruthy()
+    expect(screen.queryByText(/recovery/i)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Yes, remove it' }))
     await waitFor(() => expect(hook.removeOwnKey).toHaveBeenCalled())
     expect((await screen.findByRole('status')).textContent).toMatch(/^This browser’s key is removed: 0\.9 t?TRUST back to your wallet\./)
@@ -151,6 +153,7 @@ describe('BrowserKeys: declare another device’s key lost (ADR 0081)', () => {
     // the hook refreshed: this browser's key is no longer a signer
     rerender(<BrowserKeys security={{ ...hook, data: { ...hook.data, recovery: { kind: 'key-not-signer', manager: { address: DM, wallet: DM, version: 1 } }, keys: [{ address: LOST, thisDevice: false, addedAt: 12n }] } } as typeof hook} />) // the same hook, refreshed
     expect(screen.getByText(/its gas did not go back to your wallet .* kept in this browser/)).toBeTruthy()
+    expect(screen.getByText(/Adding this browser again sends that gas back first\./)).toBeTruthy()
   })
 
   it('shows one line once this browser recovered after removing its key', async () => {
@@ -163,7 +166,7 @@ describe('BrowserKeys: declare another device’s key lost (ADR 0081)', () => {
     rerender(<BrowserKeys security={removed} />)
     await screen.findByText('Created recently: check it')
     fireEvent.click(screen.getByRole('button', { name: 'Add this browser' }))
-    await screen.findByText(/^Recovered: /)
+    await screen.findByText(/^Added: /)
     expect(screen.getAllByRole('status')).toHaveLength(1)
   })
 

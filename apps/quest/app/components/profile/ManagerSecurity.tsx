@@ -419,7 +419,7 @@ function RemoveOwnKey({ security, onOpen }: { security: SecurityHook; onOpen: (o
 
   if (phase === 'removed' && outcome?.kind === 'gas-kept') {
     return (
-      <TxError message={`${outcome.message}. A recovery in this browser sends that gas back first.`} />
+      <TxError message={`${outcome.message}. Adding this browser again sends that gas back first.`} />
     )
   }
   if (phase === 'removed') {
@@ -450,7 +450,7 @@ function RemoveOwnKey({ security, onOpen }: { security: SecurityHook; onOpen: (o
       <p className="text-sm text-white/60">
         Remove this browser’s key from your delegation manager? What it signed stops counting; another device’s key can
         re-sign it. Your wallet signs the removal, the key pays its gas and sends the rest back to your wallet. This
-        browser then needs a recovery to vote and delegate without your wallet.
+        browser then needs to be added again to vote and delegate.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -505,7 +505,7 @@ export function BrowserKeys({ security, children }: { security: SecurityHook; ch
     <>
       {recovered ? (
         <p role="status" className="text-sm text-ib-brand">
-          Recovered: this browser’s key signs for your delegation manager. Vote and delegate from here.
+          Added: this browser’s key signs for your delegation manager. Vote and delegate from here.
         </p>
       ) : (
         needsRecovery(security) && (
