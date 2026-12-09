@@ -50,7 +50,6 @@
     "**/.react-router",
     "contracts",
     "spec",
-    "packages/1ui",
     "packages/buildproof_ui"
   ]
 }

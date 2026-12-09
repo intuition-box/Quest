@@ -46,7 +46,6 @@
     "**/dist",
     "**/.react-router",
     "contracts",
-    "packages/1ui",
     "packages/buildproof_ui"
   ]
 }

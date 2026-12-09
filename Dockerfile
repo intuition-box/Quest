@@ -25,7 +25,6 @@ WORKDIR /app
 FROM base AS deps
 COPY package.json bun.lock ./
 COPY apps/web/package.json apps/web/
-COPY packages/1ui/package.json packages/1ui/
 COPY packages/buildproof_ui/package.json packages/buildproof_ui/
 COPY packages/core/package.json packages/core/
 COPY packages/ui/package.json packages/ui/
@@ -58,7 +57,6 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0
 COPY package.json bun.lock ./
 COPY apps/web/package.json apps/web/
-COPY packages/1ui/package.json packages/1ui/
 COPY packages/buildproof_ui/package.json packages/buildproof_ui/
 COPY packages/core/package.json packages/core/
 COPY packages/ui/package.json packages/ui/
