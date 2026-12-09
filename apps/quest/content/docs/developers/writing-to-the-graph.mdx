@@ -3,7 +3,20 @@ title: Writing to the graph
 description: How the app creates atoms and triples, stakes through the MultiVault, pins metadata, and publishes through the Quest publisher.
 ---
 
-Every write is a transaction on the Intuition MultiVault. The connected wallet signs almost all of them in the browser. The server signs in one case only: the Quest publisher, which shares signed delegations with its own wallet.
+Every write is a transaction on the Intuition MultiVault.
+
+<Compare>
+<Side title="Signed by the connected wallet" tone="plain">
+
+- Almost every write, in the browser.
+
+</Side>
+<Side title="Signed by the server" tone="plain">
+
+- One case only: the Quest publisher, which shares signed delegations with its own wallet.
+
+</Side>
+</Compare>
 
 ## The MultiVault hook
 
@@ -18,30 +31,71 @@ Every write is a transaction on the Intuition MultiVault. The connected wallet s
 | `atomIdFromUri`, `tripleIdOf`, `counterIdOf`, `termExists`, `getShares` | Reads used to plan a write. |
 | `requireAccount` | Checks the wallet still authorizes the site and moves it to the Intuition chain, adding the chain if the wallet does not know it. |
 
-The rules the hook applies:
+<Accordions>
+<Accordion title="The rules the hook applies">
 
-- Creation is batch-only. Each item pays at least the atom or triple cost, and the transaction's value is the sum.
-- A deposit or a redemption needs the curve id, read from `getBondingCurveConfig`, and a receiver, which is the user.
-- Slippage bounds come from `previewDeposit` and `previewRedeem`, with 1% tolerance (`DEFAULT_SLIPPAGE_BPS`). They are never zero.
-- Costs, the curve and the minimum deposit are read on chain, never hard-coded. A deposit under the minimum is refused before it reaches the wallet.
-- Every write waits for its receipt and throws if the transaction reverted.
+| Rule | Detail |
+| --- | --- |
+| Creation is batch-only | Each item pays at least the atom or triple cost, and the transaction's value is the sum. |
+| Deposits and redemptions | They need the curve id, read from `getBondingCurveConfig`, and a receiver, which is the connected wallet. |
+| Slippage | Bounds come from `previewDeposit` and `previewRedeem`, with 1% tolerance (`DEFAULT_SLIPPAGE_BPS`). They are never zero. |
+| Nothing hard-coded | Costs, the curve and the minimum deposit are read on chain. A deposit under the minimum is refused before it reaches the wallet. |
+| Receipts | Every write waits for its receipt and throws if the transaction reverted. |
+
+</Accordion>
+</Accordions>
 
 ## Voting is staking
 
-A vote is a deposit. Staking on an entry's triple is a vote FOR it. Staking on its counter-triple (`counterIdOf`) is a vote AGAINST it. The vote page sends one `depositBatch` for the whole split, and `redeemBatch` to take stakes back. How votes are counted is explained in [How it works](/docs/how-it-works).
+A vote is a deposit.
+
+| Vote | Stake on |
+| --- | --- |
+| FOR an entry | The entry's triple. |
+| AGAINST an entry | Its counter-triple (`counterIdOf`). |
+
+The vote page sends one `depositBatch` for the whole split, and `redeemBatch` to take stakes back. How votes are counted is in [How it works](/docs/how-it-works).
 
 ## Pinning
 
-Quests and entries are atoms whose data is an `ipfs://` URI of a pinned schema.org Thing (`name`, `description`, `image`, `url`). Pinning needs a key, so it happens on the server:
+Quests and entries are atoms whose data is an `ipfs://` URI of a pinned schema.org Thing (`name`, `description`, `image`, `url`). Pinning needs a key, so it happens on the server.
 
-1. The browser calls `hashDataToIPFS(thing)` from `app/lib/utils/ipfs-utils.ts`.
-2. That posts the Thing to the resource route `/resources/pin-thing`.
-3. The route checks that a wallet is connected, validates the fields (links must be `https://`), and calls `pinThing` in `app/.server/pin.ts`.
-4. `pinThing` sends the Thing to the Intuition pin API with `INTUITION_PIN_API_KEY` and returns the `ipfs://` URI.
+<Steps>
+<Step>
 
+### The browser calls `hashDataToIPFS(thing)`
+
+From `app/lib/utils/ipfs-utils.ts`.
+
+</Step>
+<Step>
+
+### The Thing is posted to `/resources/pin-thing`
+
+</Step>
+<Step>
+
+### The route checks and validates
+
+A wallet must be connected, and the fields are validated (links must be `https://`). It then calls `pinThing` in `app/.server/pin.ts`.
+
+</Step>
+<Step>
+
+### `pinThing` pins
+
+It sends the Thing to the Intuition pin API with `INTUITION_PIN_API_KEY` and returns the `ipfs://` URI.
+
+</Step>
+</Steps>
+
+<Callout type="warn">
 Without the key the route answers 503 and nothing can be published.
+</Callout>
 
+<Callout type="info">
 Timestamp atoms are the exception: a quest's start and end are plain-text atoms holding a unix time in seconds, not pinned Things, because the enforcer contract parses them on chain.
+</Callout>
 
 ## The quest writes
 
@@ -53,17 +107,30 @@ Timestamp atoms are the exception: a quest's start and end are plain-text atoms 
 | `submitEntry(questId, entry)` | Anyone | Pins the entry and creates `(entry, best of, quest)`. |
 | `scheduleQuest(questId, schedule)` | Admins | Creates the schedule and reward claims. See [Operating a quest week](/docs/developers/admin). |
 
-Predicates and the collection are found by label (`BEST_OF`, `QUEST_COLLECTION` and `META` in `app/consts/general.ts`). If a label has no atom yet, the write pins it and creates it in the same `createAtoms` transaction as the rest.
-
-`useNominate()` in `app/lib/quest/members.ts` creates `(account, is member of, intuition.box)` with a FOR stake, or adds a stake when the claim exists.
-
-After a write, call `refreshAfterTx` with the last transaction hash so the page waits for the indexer before it refetches. `useQuestWrites` exposes that hash as `lastHash()`.
+- **Members.** `useNominate()` in `app/lib/quest/members.ts` creates `(account, is member of, intuition.box)` with a FOR stake, or adds a stake when the claim exists.
+- **Labels.** Predicates and the collection are found by label (`BEST_OF`, `QUEST_COLLECTION` and `META` in `app/consts/general.ts`). If a label has no atom yet, the write pins it and creates it in the same `createAtoms` transaction as the rest.
+- **After a write.** Call `refreshAfterTx` with the last transaction hash so the page waits for the indexer before it refetches. `useQuestWrites` exposes that hash as `lastHash()`.
 
 ## The Quest publisher
 
-A delegation is signed off chain. For a delegate to find it, it must be published on the graph: the signed payload is pinned, and a triple links it to the delegate's account atom. Doing that from the owner's wallet costs two more transactions per delegate.
+A delegation is signed off chain. For a delegate to find it, it must be published on the graph: the signed payload is pinned, and a triple links it to the delegate's account atom.
 
-The Quest publisher removes those: the app server publishes with its own wallet, and the owner only signs. The code is in `app/.server/publisher.ts`. The concept is in [Delegation](/docs/delegation) and ADR 0027.
+<Compare>
+<Side title="Without the publisher" tone="warn">
+
+- The owner's wallet publishes.
+- Two more transactions per delegate.
+
+</Side>
+<Side title="With the publisher" tone="good">
+
+- The app server publishes with its own wallet.
+- The owner only signs.
+
+</Side>
+</Compare>
+
+The code is in `app/.server/publisher.ts`, and the browser side is `askPublisher` in `app/lib/delegation/publisher-client.ts`. The concept is in [Delegation](/docs/delegation) and ADR 0027.
 
 ### Resource routes
 
@@ -73,26 +140,34 @@ The Quest publisher removes those: the app server publishes with its own wallet,
 | `POST /resources/unpublish-delegations` | `tripleIds`, between 1 and 20 | Withdraws the publisher's position from each triple whose delegation is revoked on chain. Triples still active are left alone, whoever asks. |
 | `POST /resources/pin-thing` | a Thing | Pins it (see above). |
 
+<Callout type="info">
 All three need a connected wallet. The server knows the wallet from a cookie the browser sets when it connects. That cookie is not a proof of ownership: it is only used as the rate-limit key.
-
-The browser side is `askPublisher` in `app/lib/delegation/publisher-client.ts`.
+</Callout>
 
 ### What it checks before it publishes
+
+<Facts>
+  <Fact value="under 40" label="publications by the wallet asking, in the last hour" />
+  <Fact value="0.05 TRUST" label="at least, held by the publisher" />
+</Facts>
 
 - The payload decodes as a Quest delegation for this chain.
 - The wallet asking is the one that signed it.
 - The chain of delegations verifies on chain, and a relay's parents are already published.
-- The wallet asking has made fewer than 40 publications in the last hour.
-- The publisher holds at least 0.05 TRUST.
 
-A refusal is final and comes back with a 4xx status and a reason. When the publisher is unavailable (not configured, out of funds, down) the route answers 503, and the app falls back to publishing from the signer's wallet.
+| Answer | Meaning |
+| --- | --- |
+| 4xx, with a reason | A refusal. It is final. |
+| 503 | The publisher is unavailable (not configured, out of funds, down). The app falls back to publishing from the signer's wallet. |
 
 ### Its wallet
 
-- The publisher's address is the `publisher` field of the deployment manifest, `apps/quest/deployments/<chainId>.json`. A manifest without the field means no publisher on that chain.
-- The key stays in an Open Wallet Standard vault. The server holds an OWS API key scoped to that one wallet and to the Intuition chain, never the key itself. See `QUEST_PUBLISHER_WALLET`, `QUEST_PUBLISHER_OWS_TOKEN` and `OWS_VAULT_PATH` in [Environment variables](/docs/developers/environment).
-- Before it signs, the server checks that the OWS wallet is the manifest's publisher.
-- Its transactions are sent one at a time, so nonces stay in order across requests.
+| About | Rule |
+| --- | --- |
+| Address | The `publisher` field of the deployment manifest, `apps/quest/deployments/<chainId>.json`. A manifest without the field means no publisher on that chain. |
+| Key | It stays in an Open Wallet Standard vault. The server holds an OWS API key scoped to that one wallet and to the Intuition chain, never the key itself. See `QUEST_PUBLISHER_WALLET`, `QUEST_PUBLISHER_OWS_TOKEN` and `OWS_VAULT_PATH` in [Environment variables](/docs/developers/environment). |
+| Before it signs | The server checks that the OWS wallet is the manifest's publisher. |
+| Nonces | Its transactions are sent one at a time, so nonces stay in order across requests. |
 
 The publisher stands behind a claim by holding a small position on it: the vault's minimum deposit. Readers count a publisher's claim only while that position is held, which is how a revoked delegation stops counting.
 

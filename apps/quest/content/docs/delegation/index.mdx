@@ -3,52 +3,85 @@ title: Liquid voting in one page
 description: Why Quest lets you lend your voice to delegates, and the four promises that come with it.
 ---
 
-Every week a quest ends, and the Intuition.box members share its reward between the three best entries by voting. A vote is TRUST staked for or against an entry on Intuition. This page explains why Quest adds delegation on top of that, and what it promises you. For voting itself, see the [guide](/docs/guide).
+<VoiceFlow />
+
+<Facts>
+  <Fact value="1" label="weight of a voice, whatever the amounts" />
+  <Fact value="3 days in" label="delegates join a quest" />
+  <Fact value="1 day" label="before the end, delegates stop" />
+  <Fact value="4" label="promises to you" />
+</Facts>
+
+Every week, the Intuition.box members share a quest's reward between the three best entries by voting: TRUST staked for or against an entry. Quest adds delegation on top. For voting itself, see the [guide](/docs/guide).
 
 ## Two words first
 
-- A **voice** is one wallet's vote on one quest: everything it staked for and against the quest's entries. A voice weighs 1 whatever the amounts. Only how the stakes are spread between the entries matters.
-- A **delegate** is a wallet you name to stake for you. A delegate only deposits, once per quest, within the limits you set.
+| Word | Meaning |
+| --- | --- |
+| **Voice** | One wallet's vote on one quest. It weighs 1 whatever the amounts: only how the stakes are spread between the entries matters. |
+| **Delegate** | A wallet you name to stake for you. It only deposits, once per quest, within the limits you set. |
 
-## The problem with the two classic ways
+## Two classic ways, and what they cost
 
-A quest every week means a decision every week. There are two classic ways to decide together, and each has a cost.
+<Compare>
+<Side title="Direct: everyone votes on everything" tone="plain">
 
-| Way | How it works | What it costs |
-| --- | --- | --- |
-| Direct | Everyone votes on everything. | Nobody has time to read every entry of every quest, so fewer and fewer people vote. |
-| Representative | You pick one person to vote on everything for you. | One person holds your voice on every subject, whether they know it or not, and a few people end up deciding everything. |
+Nobody has time to read every entry of every quest, so fewer and fewer people vote.
 
-Both are a bad fit for a community that wants every member to count.
+</Side>
+<Side title="Representative: one person votes for you" tone="plain">
+
+One person holds your voice on every subject, and a few people end up deciding everything.
+
+</Side>
+</Compare>
 
 ## The third way: liquid voting
 
-Your voice stays yours. You can cast it yourself, or lend it to people you trust. They can pass it on to people they trust. You can take it back whenever you disagree.
+Your voice stays yours. Cast it yourself, or lend it to people you trust. They can pass it on. Take it back whenever you disagree.
 
-Many DAOs stop halfway. Here is what Quest does differently.
-
-| Question | Most DAOs today | Quest |
+| | Most DAOs today | Quest |
 | --- | --- | --- |
-| Who can hold your vote | One delegate, with all your weight | Several delegates, each with a share you set |
+| Who holds your vote | One delegate, with all your weight | Several delegates, each with a share you set |
 | Can they pass it on | No | Yes: trust forms chains |
 | On what | Everything, until you switch | Every quest, or one quest only |
 | When you disagree | Move your whole weight elsewhere | Vote yourself: your vote has the last word |
 | What the record shows | The delegate and a total | The delegate and each person behind the vote |
 
-In Quest, delegating is not a way to skip voting. Everyone is invited to name delegates. When you vote, they add stakes beside yours. When you do not vote, their stakes together are your whole vote on that quest.
+Delegating is not a way to skip voting: everyone is invited to name delegates.
+
+<Compare>
+<Side title="You vote" tone="good">
+
+Your delegates add stakes beside yours.
+
+</Side>
+<Side title="You do not vote" tone="plain">
+
+Their stakes together are your whole vote on that quest.
+
+</Side>
+</Compare>
 
 ## The four promises
 
-| Promise | What it means in practice |
-| --- | --- |
-| Your voice stays yours | Every stake a delegate makes for you lands on your wallet, in your name. The record shows the vote as yours, "cast by" the delegate. A delegate can deposit and nothing else: it cannot withdraw anything. |
-| Your own vote leads | You can vote from the first day to the last. Delegates only join three days in and stop one day before the end, so the last day is yours alone. You can change or withdraw anything a delegate staked for you. |
-| A delegate never stakes on the side opposite to yours | If you hold a position for an entry, no delegate can stake against that entry for you, and the reverse. The vault refuses such a deposit. |
-| You can take it back | You can revoke one delegate, or all of them at once, at any time. |
+<Compare>
+<Side title="Promised" tone="good">
 
-<Callout type="warn">
-One thing is not promised by the contracts: that your delegates' stakes stay small beside your own. That depends on the cap you set. Read [limits and risks](/docs/delegation/limits-and-risks) before you choose your amounts.
-</Callout>
+- **Your voice stays yours.** Every delegate stake lands on your wallet, in your name, "cast by" the delegate. A delegate deposits and cannot withdraw.
+- **Your own vote leads.** The last day is yours alone, and you can change or withdraw anything a delegate staked.
+- **Never the side opposite to yours.** The vault refuses a delegate's stake against an entry you hold a position for, and the reverse.
+- **You can take it back.** Revoke one delegate, or all at once, at any time.
+
+</Side>
+<Side title="Not promised by the contracts" tone="warn">
+
+That your delegates' stakes stay small beside your own. It depends on the cap you set.
+
+Read [limits and risks](/docs/delegation/limits-and-risks) before you choose your amounts.
+
+</Side>
+</Compare>
 
 ## Where to go next
 

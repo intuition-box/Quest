@@ -3,9 +3,14 @@ title: Decisions
 description: A reader's guide to the architecture decision records behind Quest, grouped by theme, with the status of each.
 ---
 
-Each design choice in Quest is written down as an architecture decision record (ADR): one decision per record, with its context, the alternatives considered and its consequences. There are 77 of them, numbered 0001 to 0079 (0029 and 0030 are not used). They live in the Quest repository under `spec/adr/`.
+<Facts>
+  <Fact value="77" label="architecture decision records, one decision each" />
+  <Fact value="0001 to 0079" label="their numbers (0029 and 0030 are not used)" />
+  <Fact value="3" label="stages the design went through" />
+  <Fact value="9" label="themes on this page" />
+</Facts>
 
-Many records amend or replace earlier ones, because the design changed quickly. This page groups them by theme and gives the current standing of each.
+Each record gives one decision with its context, the alternatives considered and its consequences. They live in the Quest repository under `spec/adr/`. Many amend or replace earlier ones, because the design changed quickly: this page groups them by theme and gives the current standing of each.
 
 ## How to read the status
 
@@ -20,13 +25,34 @@ When two records disagree, the later one wins. The other pages of this section d
 
 ## The path the design took
 
-Reading the records in order shows three stages:
+<Steps>
+<Step>
 
-1. **Every vote through a voting account** (0003). Each wallet voted through its own smart account, by a delegation to itself. Replaced because every voter then needed a deployed, funded account before voting.
-2. **The voting account for delegations only** (0012). Owners voted from the wallet; only delegates used the voting account. Delegations named the delegate's wallet, and every delegation, relay and revocation cost a wallet popup. A browser key on the voting account (0028) removed some popups but made that key a full signer of the account holding the budget.
-3. **The delegation manager** (0032 onwards). A separate account per wallet signs delegations and votes, driven by a browser key, and holds nothing. Own votes go through it too. This is the current design.
+### Every vote through a voting account (0003)
 
-## Quests and dates
+Each wallet voted through its own smart account, by a delegation to itself. Replaced because every voter then needed a deployed, funded account before voting.
+
+</Step>
+<Step>
+
+### The voting account for delegations only (0012)
+
+Owners voted from the wallet; only delegates used the voting account. Delegations named the delegate's wallet, and every delegation, relay and revocation cost a wallet popup. A browser key on the voting account (0028) removed some popups but made that key a full signer of the account holding the budget.
+
+</Step>
+<Step>
+
+### The delegation manager (0032 onwards)
+
+A separate account per wallet signs delegations and votes, driven by a browser key, and holds nothing. Own votes go through it too. This is the current design.
+
+</Step>
+</Steps>
+
+## The records, by theme
+
+<Accordions>
+<Accordion title="Quests and dates (5)">
 
 | ADR | Title | Decision in one line | Status |
 | --- | --- | --- | --- |
@@ -36,14 +62,16 @@ Reading the records in order shows three stages:
 | 0011 | The scheduling admin stakes the minimum and redeems the old schedule | Scheduling deposits the minimum on both date claims and withdraws the admin's earlier ones | Accepted |
 | 0075 | Rescheduling earlier names the admins still holding a later schedule | The acting admin is shown which other admins must withdraw a later schedule | Accepted |
 
-## Voting account
+</Accordion>
+<Accordion title="Voting account (2)">
 
 | ADR | Title | Decision in one line | Status |
 | --- | --- | --- | --- |
 | 0003 | Each wallet votes through its own voting account | Every vote, the owner's included, went through the voting account | Superseded by 0012 |
 | 0012 | The voting account and delegation chains | One account per wallet, approved for deposits only, holding the delegation budget; every link carries the enforcer; no default expiry | Accepted; superseded in part by 0033 (own votes), amended by 0032 |
 
-## Delegation rules and the enforcer
+</Accordion>
+<Accordion title="Delegation rules and the enforcer (8)">
 
 | ADR | Title | Decision in one line | Status |
 | --- | --- | --- | --- |
@@ -56,7 +84,8 @@ Reading the records in order shows three stages:
 | 0039 | A delegation names its delegate's manager link and dies with it | Terms carry the hash of the delegate's manager link; disabling that link stops the voice | Accepted |
 | 0073 | The manager link carries no cap per quest | The link is signed with the largest possible cap; the budget is the bound | Accepted |
 
-## Chains, relays and carried votes
+</Accordion>
+<Accordion title="Chains, relays and carried votes (11)">
 
 | ADR | Title | Decision in one line | Status |
 | --- | --- | --- | --- |
@@ -72,7 +101,8 @@ Reading the records in order shows three stages:
 | 0061 | The carrier vote repeats the carrier's split | Carried voices repeat the carrier's own split; a short own budget does not hold them back | Accepted |
 | 0069 | A carried voice whose owner withdrew its approval is left out | The vote is simulated; a voice refused for a missing approval is dropped and the rest cast | Accepted |
 
-## Publication
+</Accordion>
+<Accordion title="Publication (8)">
 
 | ADR | Title | Decision in one line | Status |
 | --- | --- | --- | --- |
@@ -85,7 +115,8 @@ Reading the records in order shows three stages:
 | 0067 | The readers of published delegations page through every row | No fixed limit on rows read, so junk claims cannot hide real ones | Accepted |
 | 0071 | The signed manager link is kept in the browser until the indexer serves it | A local copy bridges the gap between signing and indexing | Accepted |
 
-## The app's screens
+</Accordion>
+<Accordion title="The app's screens (13)">
 
 | ADR | Title | Decision in one line | Status |
 | --- | --- | --- | --- |
@@ -103,7 +134,8 @@ Reading the records in order shows three stages:
 | 0078 | A Docs page shows the delegated-vote flow | A diagram of the flow and the setup steps in the app | Accepted |
 | 0079 | The picker refuses the own wallet, and relayed voices nest under their carrier | One cannot pick oneself as delegate; relayed voices show nested | Accepted |
 
-## Delegation manager and keys
+</Accordion>
+<Accordion title="Delegation manager and keys (17)">
 
 | ADR | Title | Decision in one line | Status |
 | --- | --- | --- | --- |
@@ -125,7 +157,8 @@ Reading the records in order shows three stages:
 | 0060 | A suspected copied key is handled by "revoke everything" | No dedicated entry for a copied key | Accepted |
 | 0065 | Two more setup savers: the key deploys the voting account, one transfer funds budget and float | Four popups for a fresh wallet | Accepted; confirmed on testnet |
 
-## Resolution
+</Accordion>
+<Accordion title="Resolution (4)">
 
 | ADR | Title | Decision in one line | Status |
 | --- | --- | --- | --- |
@@ -134,7 +167,8 @@ Reading the records in order shows three stages:
 | 0068 | The snapshot search reaches below the deployment block | A quest that ended before the deployment is read at its own end | Accepted |
 | 0076 | The snapshot is the last block at or before the end second | Replaces the first block at or after the end | Accepted |
 
-## Delivery and working rules
+</Accordion>
+<Accordion title="Delivery and working rules (9)">
 
 These records are about how the work was sequenced and reviewed, not about the design itself. They are listed for completeness.
 
@@ -149,6 +183,9 @@ These records are about how the work was sequenced and reviewed, not about the d
 | 0066 | The PR #21 review fixes stack on PR #35 | Where the review fixes are made | Accepted |
 | 0070 | Step 5 is built on the #27 screens now | The screens were built without waiting | Accepted |
 | 0077 | Hex literal casts need no comment | A code style rule | Accepted |
+
+</Accordion>
+</Accordions>
 
 ## Where each theme is explained
 

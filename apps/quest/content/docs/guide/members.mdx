@@ -3,60 +3,137 @@ title: Members, participants and admins
 description: The three roles in Quest, how an account becomes a member, and what membership changes.
 ---
 
-Everyone can vote and submit in Quest. What differs is whose votes pick the winners: only the votes of members do. This page explains the three roles and how an account becomes a member.
+Everyone can vote and submit in Quest. Only the votes of members pick the winners.
+
+<Compare>
+<Side title="Participant">
+
+- Anyone who votes or submits an entry without being a member.
+- Votes are recorded and visible: they show what the community thinks.
+- Votes do not pick the winners.
+
+</Side>
+<Side title="Member" tone="good">
+
+- An account whose membership claim an admin backs with a FOR stake.
+- Votes and submits like anyone else.
+- One voice per quest, which picks the winners.
+
+</Side>
+</Compare>
 
 ## The three roles
 
-| Role | Definition | Can vote and submit | Vote picks the winners | Schedules quests and approves members |
-| --- | --- | --- | --- | --- |
-| Participant | Anyone who votes or submits an entry without being a member | Yes | No | No |
-| Member | An account whose membership claim an admin backs with a FOR stake | Yes | Yes, one voice per quest | No |
-| Admin | A wallet on the app's admin list | Yes | Only if also a member | Yes |
+| Role | Can vote and submit | Vote picks the winners | Schedules quests and approves members |
+| --- | --- | --- | --- |
+| Participant | Yes | No | No |
+| Member | Yes | Yes, one voice per quest | No |
+| Admin: a wallet on the app's admin list | Yes | Only if also a member | Yes |
 
-A participant's votes are still recorded and visible. They show what the community thinks, next to what the members decide. See [How winners are decided](/docs/guide/results).
+See [How winners are decided](/docs/guide/results).
 
 ## How an account becomes a member
 
-Membership is a claim on Intuition: the account "is member of" "intuition.box". The claim alone does not make a member. An account is a member while at least one admin holds a FOR stake on its claim.
+Membership is a claim on Intuition: the account "is member of" "intuition.box". The claim alone does not make a member: an account is a member while at least one admin holds a FOR stake on it.
+
+<Steps>
+<Step>
+
+### Nomination
+
+Anyone with a wallet nominates an account on the **Members** page. This publishes the membership claim and stakes FOR on it.
+
+</Step>
+<Step>
+
+### Open vote
+
+Anyone can stake FOR or AGAINST a nomination, in "Who should be a member?". These stakes approve no one on their own. They show the approvers who the community wants.
+
+</Step>
+<Step>
+
+### Approval
+
+An approver stakes FOR on the claim. The account is then listed under "Approved members".
+
+</Step>
+</Steps>
 
 <Callout type="info">
 This is an interim rule, stated on the Members page: until clear membership rules are agreed, a small group of long-term contributors chooses the Intuition.box members. The page calls them approvers and lists their addresses. They are the app's admins.
 </Callout>
 
-The path has three steps.
-
-1. **Nomination.** Anyone with a wallet nominates an account on the **Members** page. This publishes the membership claim and stakes FOR on it.
-2. **Open vote.** Anyone can stake FOR or AGAINST a nomination, in the section "Who should be a member?". These stakes do not approve anyone on their own. They show the approvers who the community wants.
-3. **Approval.** An approver stakes FOR on the claim. From then on the account is listed under "Approved members".
-
 ### Nominate someone
-
-1. Open **Members** and go to "Nominate someone".
-2. In "Who", pick an account. You can choose among people active in quests or search any Intuition account. A wallet address is `0x` followed by 40 characters.
-3. In "Your FOR stake", enter an amount. The form proposes 0.01 and refuses an amount under the protocol's minimum deposit.
-4. Read the line that states what you pay: the stake, plus a creation fee if the claim is new, plus the cost of creating the account on Intuition if it is missing.
-5. Press "Nominate and stake" and confirm in your wallet.
-
-If the account is already nominated, your stake is added to the existing claim. You can withdraw your stake later.
 
 You can nominate yourself the same way: the form takes any wallet address.
 
+<Steps>
+<Step>
+
+### Open "Members", then "Nominate someone"
+
+</Step>
+<Step>
+
+### Pick an account in "Who"
+
+Choose among people active in quests, or search any Intuition account. A wallet address is `0x` followed by 40 characters.
+
+</Step>
+<Step>
+
+### Enter an amount in "Your FOR stake"
+
+The form proposes 0.01 and refuses an amount under the protocol's minimum deposit.
+
+</Step>
+<Step>
+
+### Read what you pay
+
+The stake, plus a creation fee if the claim is new, plus the cost of creating the account on Intuition if it is missing.
+
+</Step>
+<Step>
+
+### Press "Nominate and stake" and confirm in your wallet
+
+</Step>
+</Steps>
+
+If the account is already nominated, your stake is added to the existing claim. You can withdraw your stake later.
+
 ## What changes when you become a member
 
-| Before | After |
-| --- | --- |
-| Your votes are counted with everyone's, in the "Global" perspective. | Your voice also counts in the members' ranking, which decides the reward split. |
-| You are listed among the nominees. | You are listed under "Approved members", with the label "Approved". |
-| Your stakes on an entry are not shown by name in the results. | On an ended quest, each entry's card shows how much of their voice each member gave it, by name. |
-| You can be named as a delegate. | You are suggested first when someone chooses delegates. |
+<Compare>
+<Side title="Before">
 
-Things that do not change:
+- Your votes are counted with everyone's, in the "Global" perspective.
+- You are listed among the nominees.
+- Your stakes on an entry are not shown by name in the results.
+- You can be named as a delegate.
+
+</Side>
+<Side title="After" tone="good">
+
+- Your voice also counts in the members' ranking, which decides the reward split.
+- You are listed under "Approved members", with the label "Approved".
+- On an ended quest, each entry's card shows how much of their voice each member gave it, by name.
+- You are suggested first when someone chooses delegates.
+
+</Side>
+</Compare>
+
+What does not change:
 
 - **Your weight does not depend on your stake.** A member counts once per quest, whatever the amount.
 - **You vote the same way**, on the same Vote tab. See [Voting on entries](/docs/guide/voting).
 - **Membership does not vote for you.** A member who stakes nothing on a quest adds nothing to its result, unless a delegate votes for them. See [Delegation](/docs/delegation).
 
-The result of a quest uses the members approved at the quest's snapshot, at the end of its session. Because an account is a member only while an admin holds a FOR stake on its claim, an admin who withdraws that stake ends the membership, unless another admin still holds one.
+<Callout type="warn">
+A quest's result uses the members approved at its snapshot, at the end of its session. An admin who withdraws the FOR stake on a membership claim ends the membership, unless another admin still holds one.
+</Callout>
 
 ## What admins do
 
@@ -66,6 +143,17 @@ An admin is a wallet on a list fixed in the app's configuration. Admins:
 - set the reward of a quest;
 - approve members, by staking FOR on a membership claim.
 
-Only claims held by an admin count for a schedule, a reward or a membership. An admin has no extra weight in the vote: an admin's voice counts toward the winners only if the admin is also a member.
+<Compare>
+<Side title="Only admins" tone="good">
+
+- Only claims held by an admin count for a schedule, a reward or a membership.
+
+</Side>
+<Side title="No extra weight" tone="warn">
+
+- An admin's voice counts toward the winners only if the admin is also a member.
+
+</Side>
+</Compare>
 
 Sources: spec/CONTEXT.md, README.md, spec/plan/quest-ontology.md ("Member-weighted winner split"), ADR 0007, ADR 0022, spec/plan/quest-delegation.md, the Members page and `members.ts`, `standings.ts`.

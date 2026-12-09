@@ -3,24 +3,73 @@ title: Results
 description: How a quest's result is fixed at a snapshot block from members' positions, how delegated votes are counted, and what the resolution script writes.
 ---
 
-Positions on the graph keep moving after a quest ends: anyone can still stake or withdraw. A result therefore has to be read at one fixed block. The resolution script does that: it reads the members' positions at the quest's snapshot block, computes the standings with the same function the app uses, and writes one JSON file. The members then meet outside the app and the reward is sent.
+<Facts>
+  <Fact value="1" label="snapshot block per quest: the last block at or before its end second" />
+  <Fact value="1" label="JSON file per quest, written by the resolution script" />
+  <Fact value="0" label="keys needed, transactions sent: the script is read only" />
+  <Fact value="3" label="top entries share the reward" />
+</Facts>
 
-The script is read only. It needs no key and sends no transaction.
+Positions on the graph keep moving after a quest ends: anyone can still stake or withdraw. A result therefore has to be read at one fixed block.
+
+<Steps>
+<Step>
+
+### Find the snapshot block
+
+The last block whose timestamp is at or before the quest's end second, read after all of that block's transactions.
+
+</Step>
+<Step>
+
+### Read the members
+
+The accounts whose membership claim an admin backed at that block.
+
+</Step>
+<Step>
+
+### Read their positions
+
+Shares and share prices on each entry, at that block, on the default curve.
+
+</Step>
+<Step>
+
+### Compute the standings
+
+With `scoreStandings`, the same function the app uses.
+
+</Step>
+<Step>
+
+### Mark the delegated parts and write the file
+
+One JSON file. The members then meet outside the app and the reward is sent.
+
+</Step>
+</Steps>
 
 ## The snapshot block
 
-The **snapshot block** is the last block whose timestamp is at or before the quest's end second, read after all of that block's transactions.
-
-- The end is the latest `ends_on` timestamp an admin holds shares on, read the same way the app reads it. It is the last whole second of the session (23:59:59 UTC of the end day).
-- A stake made in the quest's last second counts. A stake made in any later block does not.
-- The block is found by binary search over block timestamps: the first block at or after `end + 1`, minus one. The search starts at the enforcer's deployment block; for a quest that ended before that deployment it runs from block 0, so the quest is read at its own end.
-- While no block exists after the end second, the snapshot block is undefined, because a later block could still share that second.
-
-An earlier rule took the first block at or after the end; it was replaced because every transaction of that block comes after the quest's end.
+| Point | Rule |
+| --- | --- |
+| The end | The latest `ends_on` timestamp an admin holds shares on, read the same way the app reads it: the last whole second of the session (23:59:59 UTC of the end day) |
+| What counts | A stake made in the quest's last second counts. A stake made in any later block does not. |
+| How it is found | Binary search over block timestamps: the first block at or after `end + 1`, minus one |
+| Where the search starts | At the enforcer's deployment block; for a quest that ended before that deployment, from block 0, so the quest is read at its own end |
+| No block yet after the end second | The snapshot block is undefined, because a later block could still share that second |
+| Older pinned dates, from before timestamp atoms | The quest is refused: its end cannot be read |
 
 Reading positions at a past block needs an RPC endpoint that serves historical state. The public endpoints of both Intuition networks did when this was checked; if one stops, the script takes another endpoint with `--rpc`.
 
-A quest dated with the older pinned dates, from before timestamp atoms, is refused: its end cannot be read.
+<Accordions>
+<Accordion title="An earlier rule, replaced">
+
+An earlier rule took the first block at or after the end. It was replaced because every transaction of that block comes after the quest's end.
+
+</Accordion>
+</Accordions>
 
 ## Members only
 
@@ -34,14 +83,12 @@ The admins are those of `VITE_QUEST_ADMINS`, or the deployment manifest's when t
 
 ## Positions and standings
 
-For each member, the script reads at the snapshot block, on the default curve:
+For each member, at the snapshot block, on the default curve, the script reads:
 
 - its shares on each entry's triple (FOR) and counter-triple (AGAINST);
 - the share price of each of those vaults.
 
-The entries are the quest's `best of` claims created by the snapshot time.
-
-These rows go through `scoreStandings`, the app's own function:
+The entries are the quest's `best of` claims created by the snapshot time. These rows go through `scoreStandings`:
 
 1. Each member's stakes on the quest, valued at the snapshot's share prices, are normalised to 1.
 2. An entry's score is the sum of the members' FOR shares minus their AGAINST shares, floored at 0.
@@ -51,9 +98,9 @@ Every member weighs the same, whatever amount it staked.
 
 ## How delegated votes are counted
 
-A delegated deposit lands on the owner's wallet, so at the snapshot it is simply part of the member's position. It counts in the member's voice like any other stake of that member. The delegate's own voice is not affected.
+A delegated deposit lands on the owner's wallet, so at the snapshot it is simply part of the member's position: it counts in the member's voice like any other stake. The delegate's own voice is not affected.
 
-On top of that, the script marks which part of each position a delegate cast. A deposit counts as cast by a delegate when one transaction holds all three of these events:
+The script also marks which part of each position a delegate cast. A deposit counts as cast by a delegate when one transaction holds all three of these events:
 
 | Event | From | Condition |
 | --- | --- | --- |
@@ -61,13 +108,23 @@ On top of that, the script marks which part of each position a delegate cast. A 
 | `RedeemedDelegation` | The canonical DelegationManager contract | Rooted in that voting account; it names the redeemer |
 | `DelegationUsed` | `QuestVoteEnforcer` | Emitted under the canonical DelegationManager, for that member's wallet |
 
-Three details:
+<Compare>
+<Side title="Counted as cast by a delegate" tone="good">
 
-- **Only the canonical DelegationManager counts.** The enforcer's hook is public, so anyone can call it directly and emit a `DelegationUsed` event with values of their choice. Such an event proves nothing; the script keeps only those emitted under the framework's DelegationManager and pairs each with the `RedeemedDelegation` of the same transaction.
-- **An own vote is not a delegated vote.** A deposit redeemed by the member's own delegation manager is the member's own vote through the manager link. It is left out of the delegated part.
-- **The delegate is a wallet.** The redeemer in the event is a delegation manager. The script maps it to its wallet by recomputing versions 1 to 5 of each member's delegation manager. A redeemer it cannot map, such as the delegation manager of a delegate who is not a member, is credited under its own address. For a relayed voice, the delegate shown is the one who redeemed, the last in the chain.
+- A deposit with all three events in one transaction.
+- The delegate shown is a wallet: the redeemer, a delegation manager, is mapped to its wallet by recomputing versions 1 to 5 of each member's delegation manager.
+- For a relayed voice: the one who redeemed, the last in the chain.
+- A redeemer that cannot be mapped, such as the delegation manager of a delegate who is not a member, is credited under its own address.
 
-The delegated part of a position is capped at the shares still held: if the owner withdrew part of what a delegate placed, the file does not claim more than remains.
+</Side>
+<Side title="Left out" tone="warn">
+
+- A `DelegationUsed` event not emitted under the framework's DelegationManager. The enforcer's hook is public, so anyone can call it directly and emit one with values of their choice: it proves nothing.
+- An own vote: a deposit redeemed by the member's own delegation manager, through the manager link.
+- More than the shares still held: if the owner withdrew part of what a delegate placed, the file does not claim more than remains.
+
+</Side>
+</Compare>
 
 Events are scanned from the enforcer's deployment block to the snapshot block.
 
@@ -91,6 +148,9 @@ Without `--snapshot-now`, the script stops on a quest that has not ended.
 ## The JSON output
 
 One file per quest, validated against a schema before it is written. Amounts in wei and block numbers are decimal strings.
+
+<Accordions>
+<Accordion title="The shape of the file">
 
 ```json
 {
@@ -143,6 +203,9 @@ One file per quest, validated against a schema before it is written. Amounts in 
   ]
 }
 ```
+
+</Accordion>
+</Accordions>
 
 | Field | Meaning |
 | --- | --- |

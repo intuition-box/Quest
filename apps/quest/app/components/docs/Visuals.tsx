@@ -1,0 +1,723 @@
+import { useEffect, useState, type ReactNode } from 'react'
+
+/**
+ * The documentation's own visuals: small animated pictures a page uses in
+ * place of a paragraph (user, 2026-12-08: more visual, animation where it
+ * helps, little text). Each one plays by itself, pauses under the pointer,
+ * can be stepped by hand, and stands still when motion is not wanted.
+ */
+
+/** A step that advances by itself; hovering or picking a step holds it. */
+function useAutoStep(count: number, ms: number) {
+  const [at, setAt] = useState(0)
+  const [held, setHeld] = useState(false)
+  useEffect(() => {
+    if (held || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      return
+    const t = window.setInterval(() => setAt((a) => (a + 1) % count), ms)
+    return () => window.clearInterval(t)
+  }, [count, ms, held])
+  return {
+    at,
+    pick: (i: number) => (setAt(i), setHeld(true)),
+    hold: {
+      onMouseEnter: () => setHeld(true),
+      onMouseLeave: () => setHeld(false),
+    },
+  }
+}
+
+const frame =
+  'not-prose my-6 rounded-2xl border border-white/10 bg-[#0f0f0f] p-5'
+const caption = 'mt-4 min-h-[2.75rem] text-sm leading-relaxed text-white/70'
+
+/** Big figures side by side: "1 week", "$250", "3 winners". */
+export function Facts({ children }: { children: ReactNode }) {
+  return (
+    <div className="not-prose my-6 grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3">
+      {children}
+    </div>
+  )
+}
+export function Fact({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="rounded-2xl border border-white/10 bg-[#0f0f0f] px-4 py-4">
+      <div className="font-mono text-2xl tabular-nums text-ib-brand">
+        {value}
+      </div>
+      <div className="mt-1 text-xs leading-snug text-white/60">{label}</div>
+    </div>
+  )
+}
+
+const WEEK: ReadonlyArray<{
+  title: string
+  text: string
+  who: 'owners' | 'both'
+}> = [
+  {
+    title: 'Day 1: the quest starts',
+    text: 'Entries can be submitted. Everyone votes from their own wallet.',
+    who: 'owners',
+  },
+  {
+    title: 'Day 2',
+    text: 'Entries keep coming in. Delegates wait.',
+    who: 'owners',
+  },
+  {
+    title: 'Day 3',
+    text: 'Last day before delegates may vote.',
+    who: 'owners',
+  },
+  {
+    title: 'Day 4: the delegation window opens',
+    text: 'Delegates may now vote for the people who named them. You can still vote yourself.',
+    who: 'both',
+  },
+  { title: 'Day 5', text: 'Delegates and owners vote.', who: 'both' },
+  {
+    title: 'Day 6: the delegation window closes',
+    text: 'Last day a delegate can cast for you.',
+    who: 'both',
+  },
+  {
+    title: 'Day 7: the last day is yours',
+    text: 'Owners only: change or withdraw anything, including what a delegate cast for you. The votes are read at the end of the day.',
+    who: 'owners',
+  },
+]
+
+/** The seven days of a quest, with the days delegates may vote; it plays through the week. All times UTC. */
+export function WeekTimeline() {
+  const { at, pick, hold } = useAutoStep(WEEK.length, 2200)
+  return (
+    <div className={frame} {...hold}>
+      <div className="flex gap-1.5">
+        {WEEK.map((d, i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => pick(i)}
+            aria-label={d.title}
+            aria-current={i === at ? 'step' : undefined}
+            className={`group relative h-14 flex-1 rounded-lg border text-left transition-all duration-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60 ${
+              i === at
+                ? 'border-ib-brand bg-ib-brand/15'
+                : i < at
+                  ? 'border-white/10 bg-white/[0.06]'
+                  : 'border-white/10 bg-transparent'
+            }`}
+          >
+            <span className="absolute left-2 top-1.5 font-mono text-[11px] text-white/50">
+              {i + 1}
+            </span>
+            {/* a mark on the days delegates may vote */}
+            {d.who === 'both' && (
+              <span className="absolute inset-x-2 bottom-2 h-1 rounded-full bg-ib-purple/80" />
+            )}
+            <span
+              className="absolute inset-x-2 bottom-4 h-1 rounded-full bg-white/70"
+              style={{ bottom: d.who === 'both' ? 16 : 8 }}
+            />
+          </button>
+        ))}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-white/50">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-1 w-4 rounded-full bg-white/70" /> owners may vote
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-1 w-4 rounded-full bg-ib-purple/80" /> delegates
+          may vote
+        </span>
+        <span className="ml-auto">days in UTC</span>
+      </div>
+      <p className={caption} aria-live="polite">
+        <span className="font-medium text-white">{WEEK[at].title}.</span>{' '}
+        {WEEK[at].text}
+      </p>
+    </div>
+  )
+}
+
+type FlowMode = { label: string; text: string }
+const FLOW: readonly FlowMode[] = [
+  {
+    label: "You don't vote",
+    text: 'Your delegates stand in for you: together they cast your whole voice, each with the share you gave it.',
+  },
+  {
+    label: 'You vote yourself',
+    text: 'Your own vote leads. A delegate can only add beside it, never on the side opposite to yours.',
+  },
+  {
+    label: 'A delegate has delegates',
+    text: 'A delegate who does not vote passes your voice on to its own delegates, at its own shares.',
+  },
+]
+const DELEGATES = [
+  { y: 40, share: '50 %' },
+  { y: 110, share: '30 %' },
+  { y: 180, share: '20 %' },
+]
+
+/** Where one voice goes: to the quest directly, through delegates, or one step further. Three cases, played in turn. */
+export function VoiceFlow() {
+  const { at, pick, hold } = useAutoStep(FLOW.length, 5200)
+  const own = at === 1
+  const chain = at === 2
+  const flowing = 'docs-flow'
+  return (
+    <div className={frame} {...hold}>
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Cases">
+        {FLOW.map((m, i) => (
+          <button
+            key={m.label}
+            type="button"
+            role="tab"
+            aria-selected={i === at}
+            onClick={() => pick(i)}
+            className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60 ${
+              i === at
+                ? 'border-ib-brand bg-ib-brand text-ib-brand-dark'
+                : 'border-white/15 text-white/70 hover:text-white'
+            }`}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <svg
+        viewBox="0 0 640 220"
+        className="mt-4 w-full"
+        role="img"
+        aria-label={FLOW[at].text}
+      >
+        {/* you -> the quest, directly */}
+        <line
+          x1="70"
+          y1="110"
+          x2="560"
+          y2="110"
+          stroke="white"
+          strokeWidth={own ? 3 : 0}
+          className="transition-all duration-500"
+          opacity={own ? 1 : 0}
+        />
+        {DELEGATES.map((d, i) => {
+          const passes = chain && i === 0
+          return (
+            <g
+              key={d.y}
+              className="transition-opacity duration-500"
+              opacity={own ? 0.45 : 1}
+            >
+              <line
+                x1="70"
+                y1="110"
+                x2="300"
+                y2={d.y}
+                stroke="#7ef0c1"
+                strokeWidth={own ? 1.5 : 2.5}
+                strokeDasharray="6 6"
+                className={flowing}
+              />
+              {!passes && (
+                <line
+                  x1="300"
+                  y1={d.y}
+                  x2="560"
+                  y2="110"
+                  stroke="#7ef0c1"
+                  strokeWidth={own ? 1.5 : 2.5}
+                  strokeDasharray="6 6"
+                  className={flowing}
+                />
+              )}
+              {passes && (
+                <>
+                  <line
+                    x1="300"
+                    y1={d.y}
+                    x2="440"
+                    y2="20"
+                    stroke="#b79cff"
+                    strokeWidth="2.5"
+                    strokeDasharray="6 6"
+                    className={flowing}
+                  />
+                  <line
+                    x1="440"
+                    y1="20"
+                    x2="560"
+                    y2="110"
+                    stroke="#b79cff"
+                    strokeWidth="2.5"
+                    strokeDasharray="6 6"
+                    className={flowing}
+                  />
+                  <circle
+                    cx="440"
+                    cy="20"
+                    r="11"
+                    fill="#0f0f0f"
+                    stroke="#b79cff"
+                    strokeWidth="2"
+                  />
+                </>
+              )}
+              <circle
+                cx="300"
+                cy={d.y}
+                r="13"
+                fill="#0f0f0f"
+                stroke="#7ef0c1"
+                strokeWidth="2"
+              />
+              <text
+                x="300"
+                y={d.y - 20}
+                textAnchor="middle"
+                className="fill-white/60 font-mono text-[11px]"
+              >
+                {d.share}
+              </text>
+            </g>
+          )
+        })}
+        <circle cx="70" cy="110" r="16" fill="white" />
+        <text
+          x="70"
+          y="150"
+          textAnchor="middle"
+          className="fill-white text-[12px] font-medium"
+        >
+          You
+        </text>
+        <text
+          x="300"
+          y="214"
+          textAnchor="middle"
+          className="fill-white/50 text-[11px]"
+        >
+          your delegates
+        </text>
+        <rect x="560" y="82" width="64" height="56" rx="10" fill="#7ef0c1" />
+        <text
+          x="592"
+          y="115"
+          textAnchor="middle"
+          className="fill-[#06281c] text-[12px] font-semibold"
+        >
+          Quest
+        </text>
+      </svg>
+      <p className={caption} aria-live="polite">
+        {FLOW[at].text}
+      </p>
+    </div>
+  )
+}
+
+// A fresh wallet's steps, in the order of `planSetup` with its default options (lib/delegation/account-setup.ts)
+const SETUP: ReadonlyArray<{ label: string; signer: 'wallet' | 'key' }> = [
+  { label: 'A key is created and kept in this browser', signer: 'key' },
+  {
+    label: 'You send one transfer: the budget, and gas for the key',
+    signer: 'wallet',
+  },
+  { label: 'The key deploys your voting account', signer: 'key' },
+  { label: 'The key forwards the budget to it', signer: 'key' },
+  { label: 'You approve deposits on the MultiVault', signer: 'wallet' },
+  {
+    label: 'You sign adding the key to your delegation manager',
+    signer: 'wallet',
+  },
+  {
+    label: 'The key submits it, which also deploys the delegation manager',
+    signer: 'key',
+  },
+  { label: 'You sign the manager link', signer: 'wallet' },
+]
+
+/** The one-time setup, step by step: which steps ask for a wallet popup, which the browser key does alone. */
+export function SetupSteps() {
+  const { at, pick, hold } = useAutoStep(SETUP.length, 1800)
+  const popups = SETUP.filter((s) => s.signer === 'wallet').length
+  return (
+    <div className={frame} {...hold}>
+      <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-white/60">
+        <span>
+          <span className="font-mono text-base text-white">{popups}</span>{' '}
+          wallet popups, once
+        </span>
+        <span>
+          then <span className="font-mono text-base text-ib-brand">0</span> for
+          delegating, revoking and voting
+        </span>
+      </div>
+      <ol className="space-y-1.5">
+        {SETUP.map((s, i) => (
+          <li key={s.label}>
+            <button
+              type="button"
+              onClick={() => pick(i)}
+              aria-current={i === at ? 'step' : undefined}
+              className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left text-sm transition-all duration-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60 ${
+                i === at
+                  ? 'border-ib-brand/70 bg-ib-brand/10 text-white'
+                  : i < at
+                    ? 'border-white/10 text-white/70'
+                    : 'border-white/[0.06] text-white/40'
+              }`}
+            >
+              <span
+                className={`grid h-6 w-6 shrink-0 place-items-center rounded-full font-mono text-[11px] ${i <= at ? 'bg-ib-brand text-ib-brand-dark' : 'bg-white/10 text-white/50'}`}
+              >
+                {i < at ? '✓' : i + 1}
+              </span>
+              <span className="min-w-0 flex-1">{s.label}</span>
+              <span
+                className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${s.signer === 'wallet' ? 'bg-ib-orange/15 text-ib-orange' : 'bg-white/10 text-white/60'}`}
+              >
+                {s.signer === 'wallet' ? 'wallet popup' : 'no popup'}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
+const PATH: ReadonlyArray<{ name: string; text: string }> = [
+  {
+    name: 'Browser key',
+    text: 'The delegate clicks once. Its browser key signs the vote: no wallet popup.',
+  },
+  {
+    name: 'Delegation manager',
+    text: "The delegate's delegation manager redeems the chain of delegations that leads back to the owner.",
+  },
+  {
+    name: 'DelegationManager',
+    text: 'The contract checks every signature of the chain and that none was revoked.',
+  },
+  {
+    name: 'QuestVoteEnforcer',
+    text: 'Each link is checked: the quest is in its domain, inside the delegation window, under the cap, once per quest, a deposit only, never against the owner.',
+  },
+  {
+    name: "Owner's voting account",
+    text: "The owner's voting account pays the deposit from the budget the owner set aside.",
+  },
+  { name: 'MultiVault', text: 'The stake lands on the entry, FOR or AGAINST.' },
+  {
+    name: "Owner's wallet",
+    text: "The shares are credited to the owner's wallet: the vote is the owner's, cast by the delegate.",
+  },
+]
+
+/** One delegated vote, hop by hop, from the delegate's click to the owner's position. */
+export function VotePath() {
+  const { at, pick, hold } = useAutoStep(PATH.length, 2600)
+  return (
+    <div className={frame} {...hold}>
+      <ol className="flex flex-wrap items-center gap-y-2">
+        {PATH.map((p, i) => (
+          <li key={p.name} className="flex items-center">
+            <button
+              type="button"
+              onClick={() => pick(i)}
+              aria-current={i === at ? 'step' : undefined}
+              className={`rounded-lg border px-2.5 py-1.5 font-mono text-[11px] transition-all duration-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60 ${
+                i === at
+                  ? 'scale-105 border-ib-brand bg-ib-brand text-ib-brand-dark'
+                  : i < at
+                    ? 'border-ib-brand/40 text-ib-brand'
+                    : 'border-white/10 text-white/45'
+              }`}
+            >
+              {p.name}
+            </button>
+            {i < PATH.length - 1 && (
+              <span
+                aria-hidden
+                className={`mx-1.5 h-px w-4 transition-colors duration-500 ${i < at ? 'bg-ib-brand' : 'bg-white/15'}`}
+              />
+            )}
+          </li>
+        ))}
+      </ol>
+      <p className={caption} aria-live="polite">
+        <span className="font-mono text-xs text-white/40">
+          {at + 1}/{PATH.length}
+        </span>{' '}
+        {PATH[at].text}
+      </p>
+    </div>
+  )
+}
+
+/** Two short columns set against each other: what is guaranteed and what is not, before and after. */
+export function Compare({ children }: { children: ReactNode }) {
+  return (
+    <div className="not-prose my-6 grid gap-3 md:grid-cols-2">{children}</div>
+  )
+}
+export function Side({
+  title,
+  tone = 'plain',
+  children,
+}: {
+  title: string
+  tone?: 'good' | 'warn' | 'plain'
+  children: ReactNode
+}) {
+  const color =
+    tone === 'good'
+      ? 'border-ib-brand/40'
+      : tone === 'warn'
+        ? 'border-ib-orange/40'
+        : 'border-white/10'
+  const dot =
+    tone === 'good'
+      ? 'bg-ib-brand'
+      : tone === 'warn'
+        ? 'bg-ib-orange'
+        : 'bg-white/40'
+  return (
+    <div className={`rounded-2xl border bg-[#0f0f0f] p-4 ${color}`}>
+      <p className="flex items-center gap-2 text-sm font-medium text-white">
+        <span className={`h-2 w-2 rounded-full ${dot}`} />
+        {title}
+      </p>
+      <div className="mt-2 space-y-1.5 text-sm leading-relaxed text-white/70 [&_li]:ml-4 [&_li]:list-disc [&_ul]:space-y-1">
+        {children}
+      </div>
+    </div>
+  )
+}
+
+const SPLIT: readonly string[] = [
+  'Two members stake. Ben stakes a hundred times more than Ada.',
+  'Each member counts for one voice, whatever the amount. The voice is spread the way the stakes are.',
+  "An entry's score is the sum of the shares of voices it received: 1.6 for X, 0.4 for Y.",
+  'The reward follows the scores: 80% and 20% of $250.',
+]
+const VOICES = [
+  { who: 'Ada', stakes: '1 TRUST on X', x: 1, y: 0 },
+  { who: 'Ben', stakes: '60 TRUST on X, 40 on Y', x: 0.6, y: 0.4 },
+]
+
+/** The guide's worked example, played in four beats: stakes, one voice each, scores, the reward. */
+export function ScoreSplit() {
+  const { at, pick, hold } = useAutoStep(SPLIT.length, 3200)
+  const bar = 'h-full transition-all duration-700 ease-out'
+  return (
+    <div className={frame} {...hold}>
+      <div className="grid gap-5 md:grid-cols-2">
+        <div className="space-y-3">
+          {VOICES.map((v) => (
+            <div key={v.who}>
+              <div className="mb-1 flex items-baseline justify-between text-xs">
+                <span className="font-medium text-white">{v.who}</span>
+                <span className="font-mono text-white/50">
+                  {at === 0 ? v.stakes : '1 voice'}
+                </span>
+              </div>
+              <div className="flex h-5 overflow-hidden rounded-md bg-white/[0.06]">
+                <div
+                  className={`${bar} bg-ib-brand`}
+                  style={{ width: at === 0 ? '0%' : `${v.x * 100}%` }}
+                />
+                <div
+                  className={`${bar} bg-ib-purple`}
+                  style={{ width: at === 0 ? '0%' : `${v.y * 100}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+        <div
+          className={`space-y-3 transition-opacity duration-500 ${at >= 2 ? 'opacity-100' : 'opacity-25'}`}
+        >
+          {[
+            {
+              name: 'Entry X',
+              score: 1.6,
+              pct: 80,
+              amount: '$200',
+              color: 'bg-ib-brand',
+            },
+            {
+              name: 'Entry Y',
+              score: 0.4,
+              pct: 20,
+              amount: '$50',
+              color: 'bg-ib-purple',
+            },
+          ].map((e) => (
+            <div key={e.name}>
+              <div className="mb-1 flex items-baseline justify-between text-xs">
+                <span className="font-medium text-white">{e.name}</span>
+                <span className="font-mono text-white/70">
+                  {at >= 3
+                    ? `${e.pct}% · ${e.amount}`
+                    : at >= 2
+                      ? `score ${e.score}`
+                      : ''}
+                </span>
+              </div>
+              <div className="h-5 overflow-hidden rounded-md bg-white/[0.06]">
+                <div
+                  className={`${bar} ${e.color}`}
+                  style={{ width: at >= 2 ? `${e.pct}%` : '0%' }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="mt-4 flex items-start gap-3">
+        <div className="flex shrink-0 gap-1.5 pt-1.5">
+          {SPLIT.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => pick(i)}
+              aria-label={`Step ${i + 1}`}
+              aria-current={i === at ? 'step' : undefined}
+              className={`h-2 w-2 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60 ${i === at ? 'bg-ib-brand' : 'bg-white/20'}`}
+            />
+          ))}
+        </div>
+        <p
+          className="min-h-[2.75rem] text-sm leading-relaxed text-white/70"
+          aria-live="polite"
+        >
+          {SPLIT[at]}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+const STATES: ReadonlyArray<{ name: string; text: string }> = [
+  {
+    name: 'Proposal',
+    text: 'No admin has scheduled it yet. Stakes show the admins what people want.',
+  },
+  { name: 'Upcoming', text: 'Scheduled, with its start still ahead.' },
+  { name: 'Live', text: 'The session is running: entries are open.' },
+  { name: 'Ended', text: 'The end has passed: entries and voting are closed.' },
+]
+
+/** The four states a quest goes through, in order. */
+export function StatusTrack() {
+  const { at, pick, hold } = useAutoStep(STATES.length, 2400)
+  return (
+    <div className={frame} {...hold}>
+      <ol className="flex items-center">
+        {STATES.map((s, i) => (
+          <li key={s.name} className="flex flex-1 items-center last:flex-none">
+            <button
+              type="button"
+              onClick={() => pick(i)}
+              aria-current={i === at ? 'step' : undefined}
+              className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60 ${
+                i === at
+                  ? 'border-ib-brand bg-ib-brand text-ib-brand-dark'
+                  : i < at
+                    ? 'border-ib-brand/40 text-ib-brand'
+                    : 'border-white/10 text-white/45'
+              }`}
+            >
+              {s.name}
+            </button>
+            {i < STATES.length - 1 && (
+              <span
+                aria-hidden
+                className={`mx-2 h-px flex-1 transition-colors duration-500 ${i < at ? 'bg-ib-brand' : 'bg-white/15'}`}
+              />
+            )}
+          </li>
+        ))}
+      </ol>
+      <p className={caption} aria-live="polite">
+        {STATES[at].text}
+      </p>
+    </div>
+  )
+}
+
+const SHARES: readonly string[] = [
+  'You set a total per quest: here 10 TRUST. No delegate can stake more than that for you on one quest.',
+  'Your shares split it into caps: 60% gives Saulo 6 TRUST, 40% gives the other delegate 4 TRUST.',
+  'If Saulo passes your voice on, its own shares split its cap again: 70% gives Zet 4.2 TRUST, 30% gives Ana 1.8 TRUST. A cap only shrinks along a chain.',
+]
+
+/** How a total per quest becomes caps: your shares first, then a delegate's own shares one step further. */
+export function ShareSplit() {
+  const { at, pick, hold } = useAutoStep(SHARES.length, 3800)
+  const cell =
+    'flex h-9 items-center justify-center overflow-hidden whitespace-nowrap font-mono text-[11px] transition-all duration-700 ease-out'
+  return (
+    <div className={frame} {...hold}>
+      <div className="space-y-2">
+        <div className="flex gap-1 overflow-hidden rounded-lg">
+          <div
+            className={`${cell} bg-ib-brand text-ib-brand-dark`}
+            style={{ width: at === 0 ? '100%' : '60%' }}
+          >
+            {at === 0 ? 'Total per quest · 10 TRUST' : 'Saulo · 6'}
+          </div>
+          <div
+            className={`${cell} bg-ib-purple text-black`}
+            style={{ width: at === 0 ? '0%' : '40%' }}
+          >
+            Other delegate · 4
+          </div>
+        </div>
+        <div
+          className={`flex gap-1 overflow-hidden rounded-lg transition-opacity duration-500 ${at === 2 ? 'opacity-100' : 'opacity-0'}`}
+          style={{ width: '60%' }}
+        >
+          <div
+            className={`${cell} border border-ib-brand/60 text-ib-brand`}
+            style={{ width: at === 2 ? '70%' : '100%' }}
+          >
+            Zet · 4.2
+          </div>
+          <div
+            className={`${cell} border border-ib-brand/60 text-ib-brand`}
+            style={{ width: at === 2 ? '30%' : '0%' }}
+          >
+            Ana · 1.8
+          </div>
+        </div>
+      </div>
+      <div className="mt-4 flex items-start gap-3">
+        <div className="flex shrink-0 gap-1.5 pt-1.5">
+          {SHARES.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => pick(i)}
+              aria-label={`Step ${i + 1}`}
+              aria-current={i === at ? 'step' : undefined}
+              className={`h-2 w-2 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60 ${i === at ? 'bg-ib-brand' : 'bg-white/20'}`}
+            />
+          ))}
+        </div>
+        <p
+          className="min-h-[4rem] text-sm leading-relaxed text-white/70"
+          aria-live="polite"
+        >
+          {SHARES[at]}
+        </p>
+      </div>
+    </div>
+  )
+}

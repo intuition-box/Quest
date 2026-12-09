@@ -3,24 +3,17 @@ title: Architecture
 description: The accounts, keys, contracts and services behind a Quest vote, and what each one does.
 ---
 
-Intuition.box Quest has no database of votes. A vote is TRUST staked FOR or AGAINST an entry on the Intuition graph, through the MultiVault contract. Everything Quest adds sits around that deposit: a second account that holds the TRUST a wallet budgets for voting, a third account that signs delegations, and one custom contract that checks every vote made through them.
+<DelegationFlow />
 
-This page names the pieces. Each has its own page in this section.
+<Facts>
+  <Fact value="0" label="database of votes: a vote is TRUST staked FOR or AGAINST an entry, through the MultiVault" />
+  <Fact value="3" label="accounts per owner: the wallet, a voting account that holds the budget, a delegation manager that signs" />
+  <Fact value="1" label="custom contract, QuestVoteEnforcer, which checks every vote made through them" />
+</Facts>
+
+The diagram shows the steps of the one-time setup, with who signs each, and the path of a delegated vote from the wallet to the MultiVault. Each piece below has its own page in this section.
 
 ## The pieces at a glance
-
-```text
-                signs once                    signs with the browser key, no wallet popup
-              ┌────────────┐      ┌──────────────────────────────────────────────────────┐
-wallet ─owns─▶ voting account ─manager link─▶ delegation manager ─delegation─▶ delegate's manager ─relay─▶ next manager
-               (budget,                        (wallet + browser key,           (its own browser key)
-                deposit only)                   holds nothing)
-
-A vote, whoever casts it:
-  browser key ─▶ EntryPoint ─▶ delegation manager ─▶ DelegationManager contract
-       ─▶ QuestVoteEnforcer checks every link ─▶ voting account deposits on the MultiVault
-       ─▶ the shares are credited to the owner's wallet
-```
 
 | Piece | What it is | Holds |
 | --- | --- | --- |
@@ -38,59 +31,93 @@ A vote, whoever casts it:
 Two things share a name. The **delegation manager** (two words) is the smart account each wallet has. The **DelegationManager** (one word) is the framework contract, one per chain, that every delegation is redeemed through.
 </Callout>
 
-## Wallet
+## Each piece in short
 
-The wallet is where identity and positions live. Every deposit made for an owner, by the owner or by a delegate, names the wallet as `receiver`, so the shares land on the wallet and only the wallet can withdraw them.
+<Accordions>
+<Accordion title="Wallet: identity and positions">
 
-After a one-time setup the wallet signs only a few things: withdrawing or moving a vote, topping up the budget or the browser key, taking the budget back, "revoke everything", and adding, replacing or removing a browser key.
+- Every deposit made for an owner, by the owner or by a delegate, names the wallet as `receiver`: the shares land on the wallet and only the wallet can withdraw them.
+- After the one-time setup the wallet signs only a few things: withdrawing or moving a vote, topping up the budget or the browser key, taking the budget back, "revoke everything", and adding, replacing or removing a browser key.
 
-## Voting account
+</Accordion>
+<Accordion title="Voting account: the budget, deposit only">
 
-The voting account is a smart account the wallet owns. It holds the TRUST the owner budgets for votes, and the wallet approves it on the MultiVault for deposits only. It can deposit in the wallet's name and cannot withdraw the wallet's positions. Its address follows from the wallet alone, so anyone, including the enforcer contract, can recompute it.
+- A smart account the wallet owns, holding the TRUST the owner budgets for votes.
+- The wallet approves it on the MultiVault for deposits only: it deposits in the wallet's name and cannot withdraw the wallet's positions.
+- Its address follows from the wallet alone, so anyone, including the enforcer contract, can recompute it.
 
 See [The voting account](/docs/how-it-works/voting-account).
 
-## Delegation manager
+</Accordion>
+<Accordion title="Delegation manager: it signs, it holds nothing">
 
-The delegation manager is a second smart account per wallet. It holds no funds and has no power over the voting account. Its job is to sign: delegations to other people, relays of the voices it carries, revocations, and votes. Its address also follows from the wallet, so a wallet can receive a delegation before its owner has set anything up.
-
-One signed delegation, the **manager link**, ties the voting account to the delegation manager. The wallet signs it once. Every chain of delegations starts with it.
+- A second smart account per wallet, with no funds and no power over the voting account.
+- It signs delegations to other people, relays of the voices it carries, revocations, and votes.
+- Its address also follows from the wallet, so a wallet can receive a delegation before its owner has set anything up.
+- The **manager link** is the one signed delegation that ties the voting account to the delegation manager. The wallet signs it once; every chain of delegations starts with it.
 
 See [The delegation manager](/docs/how-it-works/delegation-manager).
 
-## Browser key
+</Accordion>
+<Accordion title="Browser key: no wallet popup, pays its own gas">
 
-The browser key is a random key generated in the browser and stored there. The wallet adds it as a signer of the delegation manager. It signs for the delegation manager alone, with no wallet popup, and it is also an ordinary account holding a little TRUST, so it sends the delegation manager's operations to the chain itself and pays their gas. No server sends anything for it.
+- A random key generated and stored in the browser, added by the wallet as a signer of the delegation manager.
+- It signs for the delegation manager alone, with no wallet popup.
+- It is also an ordinary account holding a little TRUST: it sends the delegation manager's operations to the chain itself and pays their gas. No server sends anything for it.
+- A copied browser key can vote the budget on quest entries, always for the owner's wallet. It cannot move TRUST anywhere else.
 
-A copied browser key can vote the budget on quest entries, always for the owner's wallet. It cannot move TRUST anywhere else. See [Security model](/docs/how-it-works/security).
+See [Security model](/docs/how-it-works/security).
 
-## QuestVoteEnforcer
+</Accordion>
+<Accordion title="QuestVoteEnforcer: the only contract Quest deploys">
 
-`QuestVoteEnforcer` is the only contract Quest deploys. Every link of every chain carries it as a caveat: the manager link, each delegation and each relay. On each vote it checks that the call is a MultiVault deposit on entries of one quest, credited to the owner's wallet, inside the link's domain. For a delegated vote it also checks the cap per quest, the delegation window, and that the delegation was not already used on that quest. It is not upgradeable.
+- Every link of every chain carries it as a caveat: the manager link, each delegation and each relay.
+- On each vote: the call is a MultiVault deposit on entries of one quest, credited to the owner's wallet, inside the link's domain.
+- On a delegated vote, also: the cap per quest, the delegation window, and that the delegation was not already used on that quest.
+- It is not upgradeable.
 
 See [Delegations and the enforcer](/docs/how-it-works/delegations).
 
-## DelegationManager contract
+</Accordion>
+<Accordion title="DelegationManager contract: verifies chains, records revocations">
 
-The Delegation Framework's DelegationManager verifies the signature of every link in a chain, checks that each link's `authority` is the hash of the link above it, checks that no link was disabled, runs every caveat of every link, then has the root account (the voting account) execute the call. It also records revocations: a delegator calls `disableDelegation` and the delegation is refused from then on.
+For each chain it:
 
-Quest uses the framework at its canonical addresses and does not modify it. See [Deployments](/docs/how-it-works/deployments).
+1. verifies the signature of every link;
+2. checks that each link's `authority` is the hash of the link above it;
+3. checks that no link was disabled;
+4. runs every caveat of every link;
+5. has the root account (the voting account) execute the call.
 
-## MultiVault
+A delegator revokes by calling `disableDelegation`: the delegation is refused from then on. Quest uses the framework at its canonical addresses and does not modify it. See [Deployments](/docs/how-it-works/deployments).
 
-The MultiVault is the Intuition protocol's contract. Quests, entries, dates and members are atoms and triples in it; a vote is a deposit into a triple's vault (FOR) or its counter-triple's vault (AGAINST). The MultiVault enforces three rules Quest relies on: a deposit for someone else needs that person's approval of the sender, an account approved for deposits only cannot redeem, and a deposit is refused when the receiver already holds the opposite side of the same triple.
+</Accordion>
+<Accordion title="MultiVault: where the graph and the stakes live">
+
+Quests, entries, dates and members are atoms and triples in it. A vote is a deposit into a triple's vault (FOR) or its counter-triple's vault (AGAINST). Quest relies on three of its rules:
+
+- a deposit for someone else needs that person's approval of the sender;
+- an account approved for deposits only cannot redeem;
+- a deposit is refused when the receiver already holds the opposite side of the same triple.
 
 See [Quests on the Intuition graph](/docs/how-it-works/ontology).
 
-## Indexer
+</Accordion>
+<Accordion title="Indexer: read, never trusted for a vote">
 
-The indexer serves the graph over GraphQL. The app uses it to list quests, entries, members, positions and published delegations. Nothing read from the indexer is trusted for a vote: a schedule, a membership or a delegation found there is checked on chain before the app uses it.
+- It serves the graph over GraphQL: the app lists quests, entries, members, positions and published delegations from it.
+- A schedule, a membership or a delegation found there is checked on chain before the app uses it.
 
-## Quest publisher
+</Accordion>
+<Accordion title="Quest publisher: makes a signed delegation findable">
 
-A signed delegation is only useful if its delegate can find it. The Quest publisher is the app server's wallet: it pins each signed delegation to IPFS and writes a claim on the graph that points the delegate at it, at its own cost, so the owner only signs. When the publisher is not available, the signing wallet publishes the same claim itself.
+- The app server's wallet. It pins each signed delegation to IPFS and writes a claim on the graph that points the delegate at it, at its own cost, so the owner only signs.
+- When the publisher is not available, the signing wallet publishes the same claim itself.
 
 See [Publication](/docs/how-it-works/publication).
+
+</Accordion>
+</Accordions>
 
 ## Where to go next
 
@@ -101,11 +128,5 @@ See [Publication](/docs/how-it-works/publication).
   <Card title="Delegation guide" href="/docs/delegation" />
   <Card title="Developers" href="/docs/developers" />
 </Cards>
-
-## The setup and a delegated vote, drawn
-
-The diagram below is the one the app showed on its former Docs page: the steps of the one-time setup, with who signs each, and the path of a delegated vote from the wallet to the MultiVault.
-
-<DelegationFlow />
 
 Sources: `spec/CONTEXT.md`; `spec/plan/delegation-manager.md`; `spec/plan/quest-delegation.md`; ADRs 0012, 0027, 0032, 0033; `contracts/src/QuestVoteEnforcer.sol`; `apps/quest/app/components/docs/DelegationFlowDoc.tsx`; `apps/quest/app/lib/delegation/`.

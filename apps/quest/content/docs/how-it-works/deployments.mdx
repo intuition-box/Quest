@@ -3,7 +3,14 @@ title: Deployments
 description: The networks Quest runs on, the contract addresses on each, and which network the app votes on.
 ---
 
-Quest runs on the Intuition chain. One contract is Quest's own, `QuestVoteEnforcer`; everything else is the Intuition protocol or the MetaMask Delegation Framework, used at their existing addresses.
+<Facts>
+  <Fact value="1" label="contract of Quest's own: QuestVoteEnforcer" />
+  <Fact value="13579" label="Intuition testnet: the only network it is deployed on" />
+  <Fact value="1155" label="Intuition mainnet: not deployed" />
+  <Fact value="v1.3.0" label="MetaMask Delegation Framework, at its existing addresses" />
+</Facts>
+
+Everything but `QuestVoteEnforcer` is the Intuition protocol or the MetaMask Delegation Framework, used at their existing addresses.
 
 ## Networks
 
@@ -26,15 +33,19 @@ A build of the app talks to one network, chosen by its `VITE_DEPLOY_ENV` setting
 | `production` | Intuition mainnet (1155) |
 | anything else, including unset (`development`) | Intuition testnet (13579) |
 
+<Callout type="info">
 Delegation needs `QuestVoteEnforcer`, which is deployed on testnet only. On a network with no deployment manifest the app reports the delegation services as not deployed and invents no address; staking directly from the wallet does not depend on the enforcer.
+</Callout>
 
 ## The deployment manifest
 
-Each network's deployment is described by one file, `apps/quest/deployments/<chainId>.json`. It is the single source for the app, the tests and the resolution script, and it ships with the app. A redeployment is a change to this one file.
+- One file per network: `apps/quest/deployments/<chainId>.json`.
+- The single source for the app, the tests and the resolution script; it ships with the app.
+- A redeployment is a change to this one file.
+- The app validates the file and refuses to use it if it names another chain or another MultiVault than the app's own for that network.
 
-The app validates the file and refuses to use it if it names another chain or another MultiVault than the app's own for that network.
-
-### Intuition testnet (13579)
+<Tabs items={['Intuition testnet (13579)', 'Intuition mainnet (1155)']}>
+<Tab value="Intuition testnet (13579)">
 
 | Field | Value |
 | --- | --- |
@@ -65,15 +76,26 @@ The predicate atoms used for publication, which are not part of the contract:
 | `hasVotingAccountId` | `has voting account` | `0x91f97f294ff358ba6a5111ead8b145313e35721b58b1fa71c90a6d738085595e` | Block 9661962 |
 | `hasDelegationManagerId` | `has delegation manager` | `0xbc43dff9e1f9a03ac5a2d97fe35794c6178ccc68e240f11645b24a71ba507a87` | Block 9661965 |
 
-The `delegates to` predicate is not in the manifest: the app finds it by label. On testnet it is `0x8a53de18114cfd3e03e7550b92afb221ad4dc8a78b98291bfc7653b3ee3e2f08`.
+- The `delegates to` predicate is not in the manifest: the app finds it by label. On testnet it is `0x8a53de18114cfd3e03e7550b92afb221ad4dc8a78b98291bfc7653b3ee3e2f08`.
+- The contract's source is verified on the testnet explorer.
+- The `publisher` address is the wallet reserved for the Quest publisher. In the testnet checks no publisher wallet was configured on the server, so signers published from their own wallets. See [Publication](/docs/how-it-works/publication).
 
-The contract's source is verified on the testnet explorer.
+</Tab>
+<Tab value="Intuition mainnet (1155)">
 
-<Callout type="info">
-The `publisher` address is the wallet reserved for the Quest publisher. In the testnet checks no publisher wallet was configured on the server, so signers published from their own wallets. See [Publication](/docs/how-it-works/publication).
-</Callout>
+Nothing of Quest's own is deployed on mainnet: there is no manifest for chain 1155. The framework contracts below are present there, and so is the MultiVault.
 
-### Earlier testnet deployments
+Before a mainnet deployment:
+
+- the four atom ids are to be read on mainnet and recorded;
+- the delegation predicates are to be created;
+- the MultiVault's refusal of a deposit for a receiver that has not approved the sender is to be verified there.
+
+</Tab>
+</Tabs>
+
+<Accordions>
+<Accordion title="Earlier testnet deployments">
 
 Two earlier versions of the contract were deployed on testnet and replaced. A delegation's signed caveat names the enforcer's address, so delegations signed against an older address do not carry over; they are signed again.
 
@@ -82,13 +104,12 @@ Two earlier versions of the contract were deployed on testnet and replaced. A de
 | `0xc57Aa2D55c7633BbE3A7AA8596754AF122fda16D` | First version. It carried the domain rule that let a one-quest delegation vote on any quest. |
 | `0x003f63F50Dc1C1d1FF75345AbC68197502b534Af` | Added the manager link and own votes, and the corrected domain rule. Replaced when the delegate link was added. |
 
-### Intuition mainnet (1155)
-
-Nothing of Quest's own is deployed on mainnet: there is no manifest for chain 1155. The framework contracts below are present there, and so is the MultiVault. Before a mainnet deployment, the four atom ids are to be read on mainnet and recorded, the delegation predicates created, and the MultiVault's refusal of a deposit for a receiver that has not approved the sender verified there.
+</Accordion>
+</Accordions>
 
 ## Framework contracts
 
-Quest uses the MetaMask Delegation Framework v1.3.0. The framework is deployed at the same addresses on every chain, and each address used was checked to hold code on both Intuition networks.
+The MetaMask Delegation Framework v1.3.0 is deployed at the same addresses on every chain. Each address used was checked to hold code on both Intuition networks.
 
 | Contract | Role in Quest | Address |
 | --- | --- | --- |

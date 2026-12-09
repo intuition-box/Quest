@@ -1,7 +1,20 @@
 import { Suspense, useEffect } from 'react'
 
-import { docs } from '@lib/docs/collections'
 import { DelegationFlowDoc } from '@components/docs/DelegationFlowDoc'
+import {
+  Compare,
+  Fact,
+  Facts,
+  ScoreSplit,
+  SetupSteps,
+  ShareSplit,
+  Side,
+  StatusTrack,
+  VoiceFlow,
+  VotePath,
+  WeekTimeline,
+} from '@components/docs/Visuals'
+import { docs } from '@lib/docs/collections'
 import { RemixFramework } from '@lib/docs/framework'
 import { source } from '@lib/docs/source.server'
 import type {
@@ -13,6 +26,10 @@ import { useLoaderData, type ClientLoaderFunctionArgs } from '@remix-run/react'
 import docsTheme from '@styles/docs.css?url'
 import type { PageTree } from 'fumadocs-core/server'
 import type { CompiledMDXFile } from 'fumadocs-mdx/runtime/vite'
+import { Accordion, Accordions } from 'fumadocs-ui/components/accordion'
+import { File, Files, Folder } from 'fumadocs-ui/components/files'
+import { Step, Steps } from 'fumadocs-ui/components/steps'
+import { Tab, Tabs } from 'fumadocs-ui/components/tabs'
 import { DocsLayout } from 'fumadocs-ui/layouts/docs'
 import defaultMdxComponents from 'fumadocs-ui/mdx'
 import {
@@ -56,7 +73,32 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
     : [{ title: 'Quest docs' }]
 
 /** What a page can use without importing it: Fumadocs' own components, and the app's diagrams. */
-const mdxComponents = { ...defaultMdxComponents, DelegationFlow: DelegationFlowDoc }
+const mdxComponents = {
+  ...defaultMdxComponents,
+  // Fumadocs' own: numbered steps, tabs, and answers that open
+  Steps,
+  Step,
+  Tabs,
+  Tab,
+  Accordions,
+  Accordion,
+  Files,
+  Folder,
+  File,
+  // the app's diagrams
+  DelegationFlow: DelegationFlowDoc,
+  Facts,
+  Fact,
+  WeekTimeline,
+  VoiceFlow,
+  SetupSteps,
+  VotePath,
+  ScoreSplit,
+  ShareSplit,
+  StatusTrack,
+  Compare,
+  Side,
+}
 
 /**
  * The compiled pages already loaded, by path. Moving between pages, the client

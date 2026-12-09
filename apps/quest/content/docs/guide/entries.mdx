@@ -3,29 +3,61 @@ title: Submitting an entry
 description: How to link your work to a quest while its session runs, and what happens to the entry afterwards.
 ---
 
-An entry is a piece of work you submit to a quest: a link to a pull request, a video, an article or a document. Anyone with a wallet can submit one, member or not, while the quest's status is Live.
+<Facts>
+  <Fact value="Anyone" label="with a wallet can submit, member or not" />
+  <Fact value="Live" label="the status the quest must have" />
+  <Fact value="2" label="wallet transactions at most" />
+  <Fact value="Top 3" label="by the members' votes get a share of the reward" />
+</Facts>
+
+An entry is a piece of work you submit to a quest: a link to a pull request, a video, an article or a document.
 
 ## Before you submit
 
-- Read the brief. Every quest links to it with "Read the brief". The brief states the rules, the expected work and how entries are assessed.
-- Put your work somewhere public and copy its link. The entry stores the link, not the work.
-- Have a little TRUST in your wallet. Publishing an entry creates data on Intuition, which has a cost, and takes up to two wallet transactions.
+| Do this | Why |
+| --- | --- |
+| Read the brief, linked from every quest with "Read the brief" | It states the rules, the expected work and how entries are assessed. |
+| Put your work somewhere public and copy its link | The entry stores the link, not the work. |
+| Have a little TRUST in your wallet | Publishing an entry creates data on Intuition, which has a cost. |
 
 ## Submit
 
-1. Open the quest. Its **Overview** tab shows the form "Submit your entry" while the status is Live.
-2. Fill in the form.
+<Steps>
+<Step>
 
-   | Field | What to enter |
-   | --- | --- |
-   | Entry title | A name for your entry, at least 3 characters and at most 80. |
-   | Link | The full link to your work, starting with `https://`. |
-   | Short note (optional) | Up to 400 characters of context. |
+### Open the quest
 
-3. Press "Submit entry". If your wallet is not connected, the button reads "Connect wallet to continue".
-4. Confirm in your wallet. One transaction creates the entry on Intuition and one creates the claim that links it to the quest.
+Its **Overview** tab shows the form "Submit your entry" while the status is Live.
 
-When it is done the app says "Your entry is in." The entry appears in the list as soon as the graph has indexed it, usually within seconds. You can submit another entry with "Submit another entry".
+</Step>
+<Step>
+
+### Fill in the form
+
+| Field | What to enter |
+| --- | --- |
+| Entry title | A name for your entry, 3 to 80 characters. |
+| Link | The full link to your work, starting with `https://`. |
+| Short note (optional) | Up to 400 characters of context. |
+
+</Step>
+<Step>
+
+### Press "Submit entry"
+
+If your wallet is not connected, the button reads "Connect wallet to continue".
+
+</Step>
+<Step>
+
+### Confirm in your wallet
+
+One transaction creates the entry on Intuition, one creates the claim that links it to the quest.
+
+</Step>
+</Steps>
+
+The app then says "Your entry is in." The entry appears in the list once the graph has indexed it, usually within seconds. "Submit another entry" lets you submit one more.
 
 ## When entries are open
 
@@ -42,13 +74,15 @@ Delegates cannot vote during the first three days of a quest, because entries ar
 
 ## What an entry is on Intuition
 
-Your entry becomes a claim: your entry, "best of", the quest. Voting FOR or AGAINST the entry is staking TRUST on that claim. The claim is public and stays on the graph.
+A claim: your entry, "best of", the quest. Voting FOR or AGAINST the entry is staking TRUST on that claim. The claim is public and stays on the graph.
 
 ## After you submit
 
-- Your entry shows in the quest's **Vote** tab and, if it is among the first three of the list, under "Top entries" on the Overview tab.
-- The feeds record it as a line: your account "submitted" the entry. See [The Activity feed and your History](/docs/guide/activity).
-- You can vote on the quest's entries like anyone else. See [Voting on entries](/docs/guide/voting).
-- If your entry finishes in the top three by the members' votes, it gets a share of the reward. See [How winners are decided](/docs/guide/results).
+| What | Where |
+| --- | --- |
+| Your entry is listed | The quest's **Vote** tab and, if it is among the first three of the list, "Top entries" on the Overview tab |
+| A line says your account "submitted" the entry | The feeds. See [The Activity feed and your History](/docs/guide/activity). |
+| You can vote on the quest's entries like anyone else | See [Voting on entries](/docs/guide/voting). |
+| Your entry gets a share of the reward if it finishes in the top three by the members' votes | See [How winners are decided](/docs/guide/results). |
 
 Sources: spec/CONTEXT.md, README.md, spec/plan/quest-ontology.md, ADR 0010, the Overview tab and its entry form (`SubmitEntry.tsx`).

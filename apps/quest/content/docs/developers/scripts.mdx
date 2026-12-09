@@ -5,24 +5,70 @@ description: Every script in apps/quest/scripts, what it does, whether it sends 
 
 The scripts are TypeScript files run with bun from `apps/quest`. They import the app's own services, so they follow the same rules as the app.
 
+<Compare>
+<Side title="Read only" tone="good">
+
+- `resolve-quest.ts`: no key, no transaction.
+
+</Side>
+<Side title="Send real transactions" tone="warn">
+
+- Every other script, on the Intuition testnet (13579). They spend tTRUST.
+- Those that accept it take `--dry-run`, which prints the plan and sends nothing.
+
+</Side>
+</Compare>
+
 <Callout type="warn">
-Every script except `resolve-quest.ts` sends real transactions on the Intuition testnet (13579) and spends tTRUST. Read a script's header before you run it. Those that accept it take `--dry-run`, which prints the plan and sends nothing.
+Read a script's header before you run it.
 </Callout>
 
 ## Overview
 
-| Script | What it does | Sends transactions | What it needs |
-| --- | --- | --- | --- |
-| `resolve-quest.ts` | Resolves a quest: snapshots its members' positions at the quest's end and writes the result as JSON. | No. Read only, no key. | A quest term id. An RPC that serves historical state for a quest long past. `VITE_QUEST_ADMINS`, or the manifest's admins when it is unset. |
-| `seed-testnet.ts` | Seeds the testnet with Quest data: two team quests with their schedule, community proposals, entries to quest 1, votes from all ten wallets, and membership claims backed by the admin. Re-runnable: existing atoms and triples are reused. | Yes, testnet. | `INTUITION_PIN_API_KEY`. Ten OWS wallets named with `OWS_PREFIX` and a number from 1 to 10. Wallet 1 acts as the quest admin: put its address in `VITE_QUEST_ADMINS`. |
-| `seed-quest2.ts` | Seeds quest 2 ("Implement a feedback"): entries and the votes of seven of the ten wallets, with two flips from FOR to AGAINST. It does not touch the schedule, the rewards or quest 1. Re-runnable. | Yes, testnet. | The same as `seed-testnet.ts`, which must have run first: the quest must already be on the list. |
-| `e2e-testnet.ts` | End-to-end run of the delegation manager services with real transactions: setup, manager links, own votes, a delegation and a relay, revocation, lost-key recovery, moving to a new manager. Each step asserts an on-chain outcome. Re-runnable through a state file. | Yes, testnet. | `INTUITION_PIN_API_KEY`. The OWS wallets. `--state` pointing at a file outside the repository. |
-| `scenarios-testnet.ts` | Runs the delegation manager scenarios of `spec/plan/delegation-manager-scenarios.md` (A1 to E4) on the testnet, as the fork test suites run them on a fork. | Yes, testnet. | `INTUITION_PIN_API_KEY`. The OWS wallets. `--state`. For the R steps, `--app` pointing at the app served locally against 13579. |
-| `testnet-harness.ts` | Not run on its own. It is the module `scenarios-testnet.ts` imports: the chain, the enforcer's deployment, the indexer and pin API, the OWS wallets, the state file and the step machinery. It refuses any chain other than 13579. | Only through the script that imports it. | Nothing by itself. |
+| Script | What it does | What it needs |
+| --- | --- | --- |
+| `resolve-quest.ts` | Resolves a quest: snapshots its members' positions at the quest's end and writes the result as JSON. | A quest term id. An RPC that serves historical state for a quest long past. `VITE_QUEST_ADMINS`, or the manifest's admins when it is unset. |
+| `seed-testnet.ts` | Seeds the testnet with Quest data. Re-runnable: existing atoms and triples are reused. | `INTUITION_PIN_API_KEY`. Ten OWS wallets named with `OWS_PREFIX` and a number from 1 to 10. Wallet 1 acts as the quest admin: put its address in `VITE_QUEST_ADMINS`. |
+| `seed-quest2.ts` | Seeds quest 2 ("Implement a feedback"). Re-runnable. | The same as `seed-testnet.ts`, which must have run first: the quest must already be on the list. |
+| `e2e-testnet.ts` | End-to-end run of the delegation manager services with real transactions. Each step asserts an on-chain outcome. Re-runnable through a state file. | `INTUITION_PIN_API_KEY`. The OWS wallets. `--state` pointing at a file outside the repository. |
+| `scenarios-testnet.ts` | Runs the delegation manager scenarios of `spec/plan/delegation-manager-scenarios.md` (A1 to E4) on the testnet, as the fork test suites run them on a fork. | `INTUITION_PIN_API_KEY`. The OWS wallets. `--state`. For the R steps, `--app` pointing at the app served locally against 13579. |
+| `testnet-harness.ts` | Not run on its own: the module `scenarios-testnet.ts` imports. It sends transactions only through the script that imports it, and refuses any chain other than 13579. | Nothing by itself. |
+
+<Accordions>
+<Accordion title="What seed-testnet.ts writes">
+
+- Two team quests with their schedule.
+- Community proposals.
+- Entries to quest 1.
+- Votes from all ten wallets.
+- Membership claims backed by the admin.
+
+Wallets 1 to 8 are Intuition.box members, and wallets 9 and 10 vote without counting.
+
+</Accordion>
+<Accordion title="What seed-quest2.ts writes">
+
+- Entries of quest 2.
+- The votes of seven of the ten wallets, with two flips from FOR to AGAINST.
+
+It does not touch the schedule, the rewards or quest 1.
+
+</Accordion>
+<Accordion title="What e2e-testnet.ts runs">
+
+Setup, manager links, own votes, a delegation and a relay, revocation, lost-key recovery, moving to a new manager.
+
+</Accordion>
+<Accordion title="What testnet-harness.ts holds">
+
+The chain, the enforcer's deployment, the indexer and pin API, the OWS wallets, the state file and the step machinery.
+
+</Accordion>
+</Accordions>
 
 ## The resolution script
 
-This is the one script used to run a quest week. It has its own npm script.
+The one script used to run a quest week. It has its own npm script.
 
 ```bash
 cd apps/quest && bun run resolve <questTermId>
@@ -32,29 +78,51 @@ Its options, its output and how to read it are in [Operating a quest week](/docs
 
 ## Seeding the testnet
 
-Preview first.
+<Steps>
+<Step>
+
+### Preview
 
 ```bash
 cd apps/quest && bun --env-file=.env scripts/seed-testnet.ts --dry-run
 ```
 
-Then run it for real.
+</Step>
+<Step>
+
+### Run it for real
 
 ```bash
 cd apps/quest && bun --env-file=.env scripts/seed-testnet.ts
 ```
 
-The seed schedules quest 1 so that it is inside its delegation window on the day the seed runs, and quest 2 right after it. Running it again reschedules both quests around the new day, which would reopen an ended quest 1. To add data to quest 2 without that, use the second seed.
+The seed schedules quest 1 so that it is inside its delegation window on the day the seed runs, and quest 2 right after it.
+
+</Step>
+<Step>
+
+### Add data to quest 2 with the second seed
 
 ```bash
 cd apps/quest && bun --env-file=.env scripts/seed-quest2.ts --dry-run
 ```
 
+</Step>
+</Steps>
+
+<Callout type="warn">
+Running `seed-testnet.ts` again reschedules both quests around the new day, which would reopen an ended quest 1. To add data to quest 2 without that, use the second seed.
+</Callout>
+
 ## The test wallets
 
-The seeds and the testnet runs sign through the Open Wallet Standard. They expect local OWS wallets named `trust-testing-account1` to `trust-testing-account10`. Set `OWS_PREFIX` to use another prefix. The scripts load the OWS module from the global npm folder (`npm root -g`), so `@open-wallet-standard/core` must be installed globally on the machine that runs them.
+The seeds and the testnet runs sign through the Open Wallet Standard.
 
-In `seed-testnet.ts`, wallets 1 to 8 are Intuition.box members, and wallets 9 and 10 vote without counting.
+| What | Detail |
+| --- | --- |
+| Wallets expected | Local OWS wallets named `trust-testing-account1` to `trust-testing-account10`. |
+| Another prefix | Set `OWS_PREFIX`. |
+| OWS module | Loaded from the global npm folder (`npm root -g`), so `@open-wallet-standard/core` must be installed globally on the machine that runs the scripts. |
 
 ## The testnet runs
 
@@ -66,7 +134,12 @@ In `seed-testnet.ts`, wallets 1 to 8 are Intuition.box members, and wallets 9 an
 | `--dry-run` | Send nothing. |
 | `--only=<ids>` | Run only the listed steps or scenarios, comma-separated. |
 
-`e2e-testnet.ts` also takes `--own-vote`, `--delegated` and `--setup-fresh`, and `scenarios-testnet.ts` takes `--app`. Their meaning, and the rule for which quests a run may vote on, are in each script's header: read it before a live run.
+| Script | Its own flags |
+| --- | --- |
+| `e2e-testnet.ts` | `--own-vote`, `--delegated`, `--setup-fresh` |
+| `scenarios-testnet.ts` | `--app` |
+
+Their meaning, and the rule for which quests a run may vote on, are in each script's header: read it before a live run.
 
 Both scripts expect to be started with the app's environment file.
 

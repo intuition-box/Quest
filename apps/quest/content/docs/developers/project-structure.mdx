@@ -7,57 +7,142 @@ description: What lives where in the monorepo, the folders of the app, and the p
 
 The repository root is a bun workspace. The root `package.json` lists the workspaces and forwards `dev`, `build`, `start` and `typecheck` to the app.
 
+<Files>
+  <Folder name="apps" defaultOpen>
+    <Folder name="quest" defaultOpen>
+      <Folder name="app" />
+      <Folder name="content">
+        <Folder name="docs" />
+      </Folder>
+      <Folder name="deployments">
+        <File name="13579.json" />
+      </Folder>
+      <Folder name="scripts" />
+      <Folder name="tests" />
+      <Folder name="public">
+        <Folder name="brand" />
+      </Folder>
+      <File name="brand.tailwind.ts" />
+      <File name="source.config.ts" />
+      <File name="tsconfig.json" />
+      <File name="vite.config.ts" />
+      <File name="vitest.config.ts" />
+      <File name="vitest.setup.ts" />
+    </Folder>
+  </Folder>
+  <Folder name="packages" defaultOpen>
+    <Folder name="1ui" />
+    <Folder name="api" />
+    <Folder name="buildproof_ui" />
+    <Folder name="graphql" />
+  </Folder>
+  <Folder name="contracts" />
+  <Folder name="spec" />
+  <File name=".env.example" />
+  <File name="Dockerfile" />
+  <File name="package.json" />
+  <File name="tsconfig.base.json" />
+</Files>
+
 | Path | What it holds |
 | --- | --- |
 | `apps/quest` | The app: Remix with Vite, wagmi and RainbowKit for wallets, Tailwind for styles. |
-| `packages/buildproof_ui` | Shared UI components (`@0xintuition/buildproof_ui`). The app imports most of its base components from here. |
+| `packages/buildproof_ui` | Shared UI components (`@0xintuition/buildproof_ui`). Most of the app's base components come from here. |
 | `packages/1ui` | The design system the Tailwind theme preset comes from (`@0xintuition/1ui`). `vite.config.ts` imports `themePreset` from its `src/styles`. |
 | `packages/api` | Intuition API types (`@0xintuition/api`). |
 | `packages/graphql` | Intuition GraphQL documents and generated types (`@0xintuition/graphql`), kept from the fork. The app's own indexer client is in `apps/quest/app/lib/intuition`. |
-| `contracts` | The Foundry project of `QuestVoteEnforcer`. It is not a bun workspace. See [Contracts](/docs/developers/contracts). |
+| `contracts` | The Foundry project of `QuestVoteEnforcer`. Not a bun workspace. See [Contracts](/docs/developers/contracts). |
 | `spec` | Glossary, plans, brainstorms and decision records. See [Specs and decisions](/docs/developers/specs-and-decisions). |
 | `Dockerfile`, `.env.example` | The production image and the list of environment variables. See [Deployment](/docs/developers/deployment). |
 
+<Callout type="info">
 The packages are imported as source: there is no build step for them before the app builds.
+</Callout>
 
 ## The app folder
 
-Everything below is relative to `apps/quest`.
+Paths are relative to `apps/quest`.
 
 | Path | What it holds |
 | --- | --- |
-| `app/` | The Remix application (detailed below). |
+| `app/` | The Remix application (next section). |
 | `content/docs/` | These documentation pages. See [Writing docs](/docs/developers/writing-docs). |
 | `deployments/` | One JSON manifest per chain for the deployed `QuestVoteEnforcer`, named by chain id (`13579.json`). |
 | `scripts/` | Command-line scripts: seeding, end-to-end runs, the resolution script. See [Scripts](/docs/developers/scripts). |
 | `tests/` | Shared test harnesses and the tests that span several modules. |
 | `public/` | Static files: icons, the social image, the `brand` folder. |
-| `brand.tailwind.ts` | The intuition.box brand applied on top of the shared Tailwind preset. |
+| `brand.tailwind.ts` | The intuition.box brand, on top of the shared Tailwind preset. |
 | `vite.config.ts`, `vitest.config.ts`, `vitest.setup.ts` | Build and test configuration. |
 | `source.config.ts` | The Fumadocs configuration for the documentation. |
 
 ## Inside `app/`
 
+<Files>
+  <Folder name="app" defaultOpen>
+    <Folder name="routes" defaultOpen>
+      <Folder name="app+" />
+      <Folder name="resources+" />
+      <Folder name="actions+" />
+    </Folder>
+    <Folder name="components">
+      <Folder name="quest" />
+      <Folder name="vote" />
+      <Folder name="profile" />
+      <Folder name="onboarding" />
+      <Folder name="delegation" />
+      <Folder name="activity" />
+      <Folder name="home" />
+      <Folder name="auth" />
+    </Folder>
+    <Folder name="lib" defaultOpen>
+      <Folder name="intuition" />
+      <Folder name="quest" />
+      <Folder name="delegation" />
+      <Folder name="hooks" />
+      <Folder name="utils" />
+      <Folder name="services" />
+      <Folder name="abis" />
+    </Folder>
+    <Folder name=".server" />
+    <Folder name=".client" />
+    <Folder name="consts">
+      <File name="general.ts" />
+    </Folder>
+    <Folder name="config" />
+    <Folder name="types" />
+    <Folder name="layouts" />
+    <Folder name="styles" />
+    <File name="root.tsx" />
+    <File name="entry.client.tsx" />
+    <File name="entry.server.tsx" />
+  </Folder>
+</Files>
+
 | Path | What belongs there |
 | --- | --- |
-| `routes/` | Pages and resource routes, in the flat-routes convention (`remix-flat-routes`): a folder ending in `+` nests its files under that URL segment. `app+/` holds the pages under `/app`, `resources+/` the JSON endpoints under `/resources`, `actions+/` form actions. |
+| `routes/` | Pages and resource routes, in the flat-routes convention (`remix-flat-routes`): a folder ending in `+` nests its files under that URL segment. |
+| `routes/app+/` | The pages under `/app`. |
+| `routes/resources+/` | The JSON endpoints under `/resources`. |
+| `routes/actions+/` | Form actions. |
 | `components/` | React components, grouped by feature: `quest`, `vote`, `profile`, `onboarding`, `delegation`, `activity`, `home`, `auth`. |
 | `lib/intuition/` | Everything that talks to Intuition: the network configuration, the GraphQL client, the query documents, the MultiVault ABI and hooks. |
 | `lib/quest/` | The quest rules: the ontology writes, the schedule, members, standings, the resolution. |
 | `lib/delegation/` | The delegation services: voting account, delegation manager, publications, verification. Explained in [How it works](/docs/how-it-works). |
 | `lib/hooks/` | React hooks that bind the services above to react-query and the connected wallet. |
 | `lib/utils/`, `lib/services/`, `lib/abis/` | Small helpers, the ETH price feed, and extra ABIs. |
-| `.server/` | Code that only runs on the server: environment validation, the wallet cookie, pinning, the Quest publisher. Remix never ships this folder to the browser. |
-| `.client/` | Code that only runs in the browser: the wallet and react-query providers. |
+| `.server/` | Server-only code: environment validation, the wallet cookie, pinning, the Quest publisher. Remix never ships this folder to the browser. |
+| `.client/` | Browser-only code: the wallet and react-query providers. |
 | `consts/` | Constants: the ontology's labels, the default reward, the admin list. |
 | `config/`, `types/`, `layouts/`, `styles/` | Route paths, shared types, the root layout, and the global stylesheets. |
 | `root.tsx`, `entry.client.tsx`, `entry.server.tsx` | The Remix entry points. |
 
-Three rules keep the layout predictable:
+## Three rules
 
-- A module that reads a secret goes in `.server/`, and the browser reaches it through a route in `routes/resources+/`.
-- Labels of atoms and predicates live in `consts/general.ts`. Term ids are resolved at run time, never typed by hand.
-- Some files are shared with the scripts and run outside Vite. `lib/quest/schedule.ts` is one: it uses no React and no path alias. Keep such files that way.
+| Rule | In practice |
+| --- | --- |
+| **Secrets stay on the server** | A module that reads a secret goes in `.server/`. The browser reaches it through a route in `routes/resources+/`. |
+| **Labels, not ids** | Labels of atoms and predicates live in `consts/general.ts`. Term ids are resolved at run time, never typed by hand. |
+| **Shared files stay plain** | Some files are shared with the scripts and run outside Vite. `lib/quest/schedule.ts` is one: no React, no path alias. Keep such files that way. |
 
 ## Tests sit next to the code
 
@@ -79,8 +164,10 @@ A test file is named `name.test.ts` or `name.test.tsx` and sits beside the file 
 | `@assets/*` | `app/assets/*` |
 | `@images/*` | `./src/images/*` |
 
+<Callout type="warn">
 No `app/assets` or `src/images` folder exists today, so the last two aliases resolve to nothing.
+</Callout>
 
-`tsconfig.base.json` at the root adds the package names: `@0xintuition/1ui`, `@0xintuition/buildproof_ui`, `@0xintuition/api` and `@0xintuition/graphql`, each pointing at the package's `src/index.ts`.
+`tsconfig.base.json` at the root adds the package names, each pointing at the package's `src/index.ts`: `@0xintuition/1ui`, `@0xintuition/buildproof_ui`, `@0xintuition/api` and `@0xintuition/graphql`.
 
 Sources: `README.md`, `package.json`, `tsconfig.base.json`, `apps/quest/tsconfig.json`, `apps/quest/vite.config.ts`, the folders under `apps/quest/app`.
