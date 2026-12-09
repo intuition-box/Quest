@@ -1,0 +1,44 @@
+import { renderHook } from '@testing-library/react'
+import { getAddress, type Address } from 'viem'
+import { describe, expect, it, vi } from 'vitest'
+
+import { usePeople } from './usePeople'
+
+const M = getAddress('0xa0a0000000000000000000000000000000000001')
+const V = getAddress('0xb0b0000000000000000000000000000000000002')
+const X = getAddress('0xc0c0000000000000000000000000000000000003')
+const read = vi.fn()
+
+vi.mock('@lib/quest/standings', () => ({ useQuestMembers: () => ({ members: [M], isLoading: false, error: null }) }))
+vi.mock('@lib/hooks/useDelegateCandidates', () => ({
+  useDelegateCandidates: () => ({
+    candidates: [
+      { account: M, label: 'm.box', quests: 0, member: true, attestations: 3 },
+      { account: V, label: '0xb0b0000000000000000000000000000000000002', quests: 5, member: false, attestations: 0 },
+    ],
+    memberCount: 1,
+    isLoading: false,
+    error: null,
+  }),
+}))
+vi.mock('@lib/hooks/useDelegateReputation', () => ({
+  useDelegateReputation: ({ delegates }: { delegates: Address[] }) => {
+    read(delegates)
+    return { of: (a: string) => ({ carried: undefined, atlas: undefined, names: { who: a } }), isLoading: false }
+  },
+}))
+vi.mock('@lib/hooks/useAccountNames', () => ({ useAccountNames: () => ({ nameOf: (a: string) => (a === V ? 'v.eth' : a.slice(0, 6)), hasName: () => false }) }))
+
+describe('usePeople (ADR 0084)', () => {
+  it('reads the reputation of the whole list at once and describes each person as the delegate card needs', () => {
+    const { result } = renderHook(() => usePeople([M, V, X]))
+    expect(read).toHaveBeenCalledWith([M, V, X])
+    expect(result.current.memberCount).toBe(1)
+    // the Atlas label first, a member marked
+    expect(result.current.of(M)).toMatchObject({ account: M, name: 'm.box', member: true, quests: 0 })
+    // an address as label is no name: the Intuition name, and the quests it voted on
+    expect(result.current.of(V)).toMatchObject({ name: 'v.eth', member: false, quests: 5 })
+    // unknown to the candidates: no vote counted, its reputation still read
+    expect(result.current.of(X)).toMatchObject({ quests: 0, reputation: { names: { who: X } } })
+  })
+})
