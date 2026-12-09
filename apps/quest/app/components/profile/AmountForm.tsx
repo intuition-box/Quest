@@ -27,12 +27,15 @@ export function AmountForm({
   label,
   defaultAmount,
   cta,
+  success,
   action,
 }: {
   id: string
   label: string
   defaultAmount: string
   cta: string
+  /** Shown once the transaction landed. */
+  success?: string
   action: (wei: bigint) => Promise<void>
 }) {
   const { state, run, authenticated } = useTxAction()
@@ -67,6 +70,11 @@ export function AmountForm({
       {parsed.problem && (
         <p id={hintId} className="basis-full text-xs text-white/50">
           {parsed.problem}
+        </p>
+      )}
+      {state.kind === 'done' && success && (
+        <p role="status" className="basis-full text-sm text-ib-brand">
+          {success}
         </p>
       )}
       {state.kind === 'error' && (

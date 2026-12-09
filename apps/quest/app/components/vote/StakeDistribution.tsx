@@ -3,10 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ClaimPosition, Dialog, DialogContent, DialogHeader, DialogTitle, toast } from '@0xintuition/buildproof_ui'
 
 import { AmountForm, DEFAULT_FLOAT, fmtTrust } from '@components/profile/AmountForm'
-import { VotingAccountSetup } from '@components/profile/VotingAccountSetup'
+import { AccountSetup } from '@components/profile/AccountSetup'
+import { BrowserKeys, needsRecovery } from '@components/profile/ManagerSecurity'
 import { CURRENCY_SYMBOL } from '@consts/general'
 import { useAccountSetup } from '@lib/hooks/useAccountSetup'
 import { useAuth } from '@lib/hooks/useAuth'
+import { useManagerSecurity } from '@lib/hooks/useManagerSecurity'
 import { castOutcome, useOwnVote } from '@lib/hooks/useOwnVote'
 import { useQuestAtom } from '@lib/hooks/useQuests'
 import {
@@ -742,15 +744,21 @@ function KeyTopUp({
   )
 }
 
-/** The setup, opened by a first vote (ADRs 0034, 0042): closing it sends nothing (ADR 0072). */
+/**
+ * The setup, opened by a first vote (ADRs 0034, 0042): closing it sends
+ * nothing (ADR 0072). A browser that lost its key recovers here, as in the
+ * profile's browser account card (ADR 0080).
+ */
 function SetupDialog({ hook, onClose }: { hook: ReturnType<typeof useAccountSetup>; onClose: () => void }) {
+  const security = useManagerSecurity()
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Set up your account to vote</DialogTitle>
         </DialogHeader>
-        <VotingAccountSetup hook={hook} budget={null} />
+        <AccountSetup hook={hook} security={security} />
+        {needsRecovery(security) && <BrowserKeys security={security} />}
       </DialogContent>
     </Dialog>
   )
