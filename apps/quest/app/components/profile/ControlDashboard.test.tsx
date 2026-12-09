@@ -62,14 +62,17 @@ describe('ControlDashboard: who controls what, one card per account (ADR 0080)',
     for (const title of ['zet.box', 'Browser account', 'Agent account', 'Voting account', 'Delegation manager']) expect(card(title)).toBeTruthy()
     expect(screen.getByText(/Your wallet owns the voting account and signs for the delegation manager/)).toBeTruthy()
     expect(within(card('Voting account')).getByText(/^35 t?TRUST$/)).toBeTruthy()
-    expect(within(card('Delegation manager')).getByText('2 passed on · 1 you cast yourself')).toBeTruthy()
+    expect(within(card('Delegation manager')).getByText((_, el) => el?.tagName === 'P' && el.textContent === '2 passed on · 1 you cast yourself')).toBeTruthy()
   })
 
   it('greys the agent account, its Add disabled with “Coming soon”', () => {
     render_()
     const add = within(card('Agent account')).getByRole('button', { name: 'Add' })
-    expect(add).toHaveProperty('disabled', true)
-    expect(add.getAttribute('title')).toBe('Coming soon')
+    expect(add.getAttribute('aria-disabled')).toBe('true')
+    // reachable by keyboard, and described by the visible “Coming soon”
+    add.focus()
+    expect(document.activeElement).toBe(add)
+    expect(document.getElementById(add.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Coming soon')
   })
 
   it('opens one card at a time, each with its own settings', () => {
@@ -92,6 +95,7 @@ describe('ControlDashboard: who controls what, one card per account (ADR 0080)',
   it('flags a browser with no working key, its card opening on the recovery', () => {
     render_({ recovery: 'no-key' })
     expect(within(card('Browser account')).getByText(/No working key in this browser/)).toBeTruthy()
+    expect(within(card('Browser account')).getByText('No key in this browser')).toBeTruthy()
     fireEvent.click(within(card('Browser account')).getByRole('button', { name: 'Expand' }))
     expect(within(card('Browser account')).getByRole('button', { name: 'Recover' })).toBeTruthy()
   })

@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
 
 import { DEFAULT_FLOAT, parseAmount } from '@components/profile/AmountForm'
 import { needsRecovery } from '@components/profile/ManagerSecurity'

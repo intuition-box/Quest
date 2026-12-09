@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { AccountCard, Figure, type CardState } from '@components/profile/AccountCard'
 import { AmountForm, DEFAULT_FLOAT, fmtTrust } from '@components/profile/AmountForm'
 import { BrowserKeys, needsRecovery, RevokeEverything } from '@components/profile/ManagerSecurity'
+import { shortAddress } from '@components/quest/AccountPicker'
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from '@consts/general'
 import { LOW_BALANCE_CASTS } from '@lib/delegation/delegate-split'
 import { countPassedOn } from '@lib/delegation/voices-passed-on'
@@ -17,6 +18,13 @@ export const VOTING_ACCOUNT_ID = 'voting-account'
 type CardId = 'wallet' | 'browser' | 'voting' | 'manager'
 
 const linkCls = 'underline hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40'
+
+/** The account on the explorer, its full address in mono. */
+const Explorer = ({ address }: { address: Address }) => (
+  <a href={`${BLOCK_EXPLORER_URL}/address/${address}`} target="_blank" rel="noreferrer" className={`block break-all font-mono text-xs text-white/70 ${linkCls}`}>
+    {address} <span aria-hidden>↗</span>
+  </a>
+)
 
 /** A vertical connector between the cards and the control band. */
 const Down = () => <span aria-hidden className="mx-auto block h-5 w-px bg-white/25" />
@@ -64,19 +72,19 @@ export function ControlDashboard({
         <AccountCard
           title={walletName}
           account={wallet}
+          subtitle={walletName === shortAddress(wallet) ? 'No name on Intuition' : undefined}
           state="live"
           note="Your wallet (EOA): it owns your voting account and signs for your delegation manager."
           open={open === 'wallet'}
           onToggle={toggle('wallet')}
         >
-          <a href={`${BLOCK_EXPLORER_URL}/address/${wallet}`} target="_blank" rel="noreferrer" className={`font-mono text-xs text-white/70 ${linkCls}`}>
-            {wallet} <span aria-hidden>↗</span>
-          </a>
+          <Explorer address={wallet} />
         </AccountCard>
 
         <AccountCard
           title="Browser account"
           account={state?.key ?? undefined}
+          subtitle={browserState === 'attention' ? 'No key in this browser' : undefined}
           state={browserState}
           note={
             browserState === 'attention'
@@ -112,17 +120,17 @@ export function ControlDashboard({
 
         <AccountCard
           title="Agent account"
+          subtitle="Coming soon"
+          subtitleId="agent-coming-soon"
           state="coming-soon"
           note="An agent that votes and delegates for you, under the rules you set."
-          open={false}
-          onToggle={() => {}}
           action={
             <button
               type="button"
-              disabled
+              aria-disabled="true"
               title="Coming soon"
               aria-describedby="agent-coming-soon"
-              className="inline-flex items-center rounded-full border border-white/15 px-3 py-1 font-medium text-white/60 disabled:cursor-not-allowed"
+              className="inline-flex cursor-not-allowed items-center rounded-full border border-white/15 px-3 py-1 font-medium text-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
             >
               Add
             </button>
@@ -130,17 +138,17 @@ export function ControlDashboard({
         />
       </div>
 
-      <div className="grid grid-cols-3" aria-hidden>
+      <div className="hidden grid-cols-3 md:grid" aria-hidden>
         <Down />
         <Down />
         <span />
       </div>
-      <p className="rounded-xl border border-dashed border-white/15 px-4 py-2.5 text-center text-xs leading-relaxed text-white/55">
+      <p className="my-4 rounded-xl border border-dashed md:my-0 border-white/15 px-4 py-2.5 text-center text-xs leading-relaxed text-white/55">
         <span className="font-medium text-white/80">Control</span> · Your wallet owns the voting account and signs for the
         delegation manager. Each browser key signs for the delegation manager too.{' '}
-        <span id="agent-coming-soon">An agent account will, later.</span>
+An agent account will, later.
       </p>
-      <div className="grid grid-cols-2" aria-hidden>
+      <div className="hidden grid-cols-2 md:grid" aria-hidden>
         <Down />
         <Down />
       </div>
@@ -172,6 +180,7 @@ export function ControlDashboard({
         >
           {ready && state && (
             <div className="space-y-1">
+              <Explorer address={state.votingAccount} />
               <AmountForm id="va-topup" label={`Add ${CURRENCY_SYMBOL}`} defaultAmount="" cta="Top up" action={setup.fundBudget} />
               {state.budget > 0n && (
                 <AmountForm id="va-withdraw" label={`Withdraw ${CURRENCY_SYMBOL}`} defaultAmount={formatEther(state.budget)} cta="Withdraw" action={setup.withdraw} />
@@ -210,12 +219,19 @@ export function ControlDashboard({
               </>
             )
           }
-          summary={manager && voices && given && given.voices.length > 0 ? `${voices.passedOn} passed on · ${voices.kept} you cast yourself` : undefined}
+          summary={
+            manager && voices && given && given.voices.length > 0 ? (
+              <>
+                <span className="font-mono">{voices.passedOn}</span> passed on · <span className="font-mono">{voices.kept}</span> you cast yourself
+              </>
+            ) : undefined
+          }
           open={open === 'manager'}
           onToggle={toggle('manager')}
         >
           {manager && (
             <div className="space-y-2 text-xs text-white/60">
+              <Explorer address={manager} />
               <p>
                 Signers: your wallet and <span className="font-mono">{keyCount}</span> browser {keyCount === 1 ? 'key' : 'keys'}. Manage
                 who you delegate to in <a href="#my-delegates-title" className={linkCls}>My delegates</a>, the voices you carry in{' '}

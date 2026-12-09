@@ -10,7 +10,7 @@ const FRAME: Record<CardState, string> = {
   live: 'border-white/10 bg-ib-card',
   'not-set-up': 'border-dashed border-white/15 bg-transparent',
   attention: 'border-amber-400/40 bg-ib-card',
-  'coming-soon': 'border-dashed border-white/10 bg-transparent opacity-60',
+  'coming-soon': 'border-dashed border-white/10 bg-transparent',
 }
 
 /** One figure of a card closed: the value in mono, its label under it. */
@@ -36,6 +36,8 @@ export function AccountCard({
   id,
   title,
   account,
+  subtitle,
+  subtitleId,
   state,
   note,
   figures,
@@ -48,14 +50,19 @@ export function AccountCard({
   id?: string
   title: string
   account?: Address
+  /** The line under the title when it is not the account's address. */
+  subtitle?: ReactNode
+  /** The subtitle's element id, for a control it describes. */
+  subtitleId?: string
   state: CardState
   /** One line under the title: what the account is, or what it needs. */
   note: ReactNode
   figures?: ReactNode
   /** A line under the figures, shown closed. */
   summary?: ReactNode
-  open: boolean
-  onToggle: () => void
+  open?: boolean
+  /** Opens or closes the settings; a card without settings needs none. */
+  onToggle?: () => void
   children?: ReactNode
   /** A control in the footer instead of "Expand" (the agent's "Add"). */
   action?: ReactNode
@@ -74,16 +81,16 @@ export function AccountCard({
           <h3 id={titleId} className="truncate font-medium text-white">
             {title}
           </h3>
-          <p className="truncate font-mono text-xs text-white/40" title={account}>
-            {account ? shortAddress(account) : state === 'coming-soon' ? 'Coming soon' : 'Not set up'}
+          <p id={subtitleId} className={`truncate text-xs text-white/55 ${subtitle ? '' : 'font-mono'}`} title={account}>
+            {subtitle ?? (account ? shortAddress(account) : 'Not set up')}
           </p>
         </div>
       </div>
       <div className="space-y-3 px-4 pb-3 pt-3">
         <p className={`text-xs leading-relaxed ${state === 'attention' ? 'text-amber-400' : 'text-white/55'}`}>{note}</p>
         {figures && <dl className="grid grid-cols-2 gap-2">{figures}</dl>}
-        {summary && <p className="font-mono text-xs text-white/70">{summary}</p>}
-        {open && children && <div id={detailsId}>{children}</div>}
+        {summary && <p className="text-xs text-white/70">{summary}</p>}
+        <div id={detailsId}>{open && children}</div>
       </div>
       <div className="mt-auto flex h-11 items-center justify-end gap-3 border-t border-white/[0.07] px-4 text-xs text-white/45">
         {action ??

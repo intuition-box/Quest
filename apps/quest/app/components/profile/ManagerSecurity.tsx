@@ -84,7 +84,7 @@ function RevokeEverythingButton({ security, onRevoked }: { security: SecurityHoo
  * the ticked are re-signed (ADR 0057). Recent ones are flagged: a stolen key
  * may have signed them.
  */
-export function ResignList({
+function ResignList({
   candidates,
   readError,
   ticked,
@@ -143,7 +143,7 @@ const STEP_TITLE: Record<RecoveryStep, string> = {
  * ticked ones are re-signed. Recent ones start unticked: a stolen key may have
  * signed them.
  */
-export function Recovery({ security }: { security: SecurityHook }) {
+function Recovery({ security }: { security: SecurityHook }) {
   const recovery = security.data?.recovery
   const pending = recovery?.kind === 'pending-key-signer'
   const { state, run, authenticated } = useTxAction()
@@ -170,7 +170,6 @@ export function Recovery({ security }: { security: SecurityHook }) {
   }, [resignCandidates])
 
   const floatParsed = pending ? { wei: 0n, problem: '' } : parseAmount(float)
-
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -286,6 +285,16 @@ function DeclareLost({ security, address }: { security: SecurityHook; address: A
   const [readError, setReadError] = useState<string | null>(null)
   const [ticked, setTicked] = useState<Set<Hex>>(new Set())
   const [done, setDone] = useState(false)
+  const confirm = useRef<HTMLButtonElement>(null)
+  const ask = useRef<HTMLButtonElement>(null)
+  const asked = useRef(false)
+  // the button clicked is gone: focus follows to the confirmation, and back to "Declare lost" on Cancel
+  useEffect(() => {
+    if (phase === 'asking') {
+      asked.current = true
+      confirm.current?.focus()
+    } else if (phase === 'idle' && asked.current) ask.current?.focus()
+  }, [phase])
 
   const declare = () =>
     run(async () => {
@@ -340,6 +349,7 @@ function DeclareLost({ security, address }: { security: SecurityHook; address: A
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <button
+          ref={confirm}
           type="button"
           className="inline-flex items-center rounded-full border border-ib-red/60 bg-ib-red/10 px-3 py-1 text-xs font-medium text-ib-red transition-colors hover:bg-ib-red/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-red/50 disabled:cursor-not-allowed disabled:opacity-50"
           disabled={state.kind === 'busy'}
@@ -354,7 +364,7 @@ function DeclareLost({ security, address }: { security: SecurityHook; address: A
       {state.kind === 'error' && <TxError message={state.message} />}
     </div>
   ) : (
-    <button type="button" className={pillCls} aria-label={`Declare key ${address} lost`} onClick={() => setPhase('asking')}>
+    <button ref={ask} type="button" className={pillCls} aria-label={`Declare key ${address} lost`} onClick={() => setPhase('asking')}>
       Declare lost
     </button>
   )

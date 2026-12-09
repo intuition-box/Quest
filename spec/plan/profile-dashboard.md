@@ -50,7 +50,8 @@ delegate cards do (`components/onboarding/DelegateCard.tsx`). One card is open a
 
 ## A wallet not set up
 
-The setup sequence (ADRs 0065, 0070) stays at the top of the page. The diagram shows below it with
+The setup sequence (ADRs 0065, 0070) stays at the top of the page, in a card titled "Setup"
+(`AccountSetup`, formerly `VotingAccountSetup`; renamed by the user on 2026-12-09). The diagram shows below it with
 the accounts not yet created drawn dashed, "Not set up"; each card fills as its step lands.
 
 ## Done when

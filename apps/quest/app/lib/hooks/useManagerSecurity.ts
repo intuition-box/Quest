@@ -167,7 +167,7 @@ export function useManagerSecurity() {
         if (deployment.kind !== 'deployed') throw new Error('Delegation is not available on this network')
         onProgress?.('resign', 'start')
         const key = await loadManagerKey(DELEGATION_CHAIN_ID, owner, keys)
-        if (!key) throw new Error('The new key was not kept: reload the page')
+        if (!key) throw new Error('This browser has no key to re-sign with: reload the page')
         const plan = await planResign({ config: deployment.config, client: c }, { manager: ticked[0].publication.delegation.delegator, signed: ticked.map((t) => t.publication.delegation) })
         const signed = await runResign(key, DELEGATION_CHAIN_ID, plan)
         for (const delegation of signed) {
