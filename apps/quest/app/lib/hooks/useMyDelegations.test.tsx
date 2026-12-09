@@ -9,6 +9,7 @@ import { decodeManagerPublication, type ManagerPublication } from '@lib/delegati
 import type { QuestVoteEnforcerConfig } from '@lib/delegation/quest-vote-enforcer'
 import { INTUITION } from '@lib/intuition/network'
 
+import { wrapper } from '../../../tests/delegation-harness'
 import {
   CHAIN,
   DELEGATE,
@@ -19,8 +20,7 @@ import {
   publishDelegation,
   publishRelay,
   resetNet,
-  wrapper,
-} from '../../../tests/delegation-harness'
+} from '../../../tests/fake-network'
 import { useMyDelegations } from './useMyDelegations'
 
 vi.mock('wagmi', async () => (await import('../../../tests/delegation-harness')).wagmiMock)

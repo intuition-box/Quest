@@ -26,7 +26,18 @@ import { useManagerSecurity } from '@lib/hooks/useManagerSecurity'
 import { useMyDelegations } from '@lib/hooks/useMyDelegations'
 import { intuitionTestnet, INTUITION } from '@lib/intuition/network'
 
-import { CHAIN, DELEGATE, fakeClient, net, OTHER, OWNER, publishDelegation, newQueryClient, publishRelay, resetNet, wrapperFor } from './delegation-harness'
+import { newQueryClient, wrapperFor } from './delegation-harness'
+import {
+  CHAIN,
+  DELEGATE,
+  fakeClient,
+  net,
+  OTHER,
+  OWNER,
+  publishDelegation,
+  publishRelay,
+  resetNet,
+} from './fake-network'
 
 /**
  * How many RPC requests one profile page load sends (the testnet RPC answers

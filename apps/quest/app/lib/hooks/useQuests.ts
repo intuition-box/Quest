@@ -1,12 +1,7 @@
 import { useMemo } from 'react'
 
-import {
-  BEST_OF,
-  META,
-  QUEST_ADMINS,
-  QUEST_COLLECTION,
-  QUEST_DURATION_DAYS,
-} from '@consts/general'
+import { QUEST_ADMINS } from '@consts/general'
+import { BEST_OF, META, QUEST_COLLECTION, QUEST_DURATION_DAYS } from '@lib/quest/constants'
 import { adminMetaValue } from '@lib/quest/ontology'
 import {
   resolveQuestSchedule,
@@ -22,7 +17,7 @@ import {
   type GetTriplesDetailedVars,
 } from '@lib/intuition/queries'
 import { useCurveId } from '@lib/intuition/multivault'
-import { useIntuitionQuery } from '@lib/intuition/graphql'
+import { useIntuitionQuery } from '@lib/hooks/useIntuitionQuery'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { getAddress } from 'viem'
 

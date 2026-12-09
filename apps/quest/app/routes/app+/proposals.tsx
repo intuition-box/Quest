@@ -1,5 +1,5 @@
 import { StakeDistribution } from '@components/vote/StakeDistribution'
-import { QUEST_COLLECTION } from '@consts/general'
+import { QUEST_COLLECTION } from '@lib/quest/constants'
 import { useQuestTriples } from '@lib/hooks/useQuestTriples'
 import { useQuests } from '@lib/hooks/useQuests'
 import { useAtomIdByLabel } from '@lib/quest/ontology'

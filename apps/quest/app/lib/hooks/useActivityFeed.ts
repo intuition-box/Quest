@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { BEST_OF, QUEST_COLLECTION } from '@consts/general'
+import { BEST_OF, QUEST_COLLECTION } from '@lib/quest/constants'
 import { gqlRequest, gqlSubscribe } from '@lib/intuition/graphql'
 import {
   SUB_ACTIVITY_SIGNALS,

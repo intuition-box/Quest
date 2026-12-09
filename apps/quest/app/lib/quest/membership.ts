@@ -1,4 +1,4 @@
-import { MEMBER_ORGS, MEMBER_PREDICATES } from '../../consts/general'
+import { MEMBER_ORGS, MEMBER_PREDICATES } from './constants'
 
 /**
  * Every membership claim: (account, is member of, intuition.box), from anyone.

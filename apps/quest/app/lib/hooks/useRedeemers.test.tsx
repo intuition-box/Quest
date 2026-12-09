@@ -2,7 +2,8 @@ import { renderHook, waitFor } from '@testing-library/react'
 import type { Hex } from 'viem'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { DELEGATE, net, OWNER, resetNet, wrapper } from '../../../tests/delegation-harness'
+import { wrapper } from '../../../tests/delegation-harness'
+import { DELEGATE, net, OWNER, resetNet } from '../../../tests/fake-network'
 import { useRedeemers } from './useRedeemers'
 
 vi.mock('wagmi', async () => (await import('../../../tests/delegation-harness')).wagmiMock)

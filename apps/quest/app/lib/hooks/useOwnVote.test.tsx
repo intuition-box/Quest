@@ -11,7 +11,16 @@ import { keepManagerLink } from '@lib/delegation/manager-link-store'
 import { deriveVotingAccount } from '@lib/delegation/voting-account'
 import { INTUITION } from '@lib/intuition/network'
 
-import { CHAIN, memoryKeyStorage, net, OWNER, resetNet, tripleOf, walletClientFor, wrapper } from '../../../tests/delegation-harness'
+import { wrapper } from '../../../tests/delegation-harness'
+import {
+  CHAIN,
+  memoryKeyStorage,
+  net,
+  OWNER,
+  resetNet,
+  tripleOf,
+  walletClientFor,
+} from '../../../tests/fake-network'
 import { MANAGER_LINK_CAP } from './useAccountSetup'
 import { useOwnVote } from './useOwnVote'
 

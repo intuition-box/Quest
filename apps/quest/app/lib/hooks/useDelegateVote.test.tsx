@@ -8,7 +8,17 @@ import { deriveVotingAccount } from '@lib/delegation/voting-account'
 import { INTUITION } from '@lib/intuition/network'
 import type { ScheduleTriple } from '@lib/quest/schedule'
 
-import { CHAIN, DELEGATE, net, OTHER, OWNER, publishDelegation, resetNet, tripleOf, wrapper } from '../../../tests/delegation-harness'
+import { wrapper } from '../../../tests/delegation-harness'
+import {
+  CHAIN,
+  DELEGATE,
+  net,
+  OTHER,
+  OWNER,
+  publishDelegation,
+  resetNet,
+  tripleOf,
+} from '../../../tests/fake-network'
 import { useDelegateVote } from './useDelegateVote'
 
 vi.mock('wagmi', async () => (await import('../../../tests/delegation-harness')).wagmiMock)

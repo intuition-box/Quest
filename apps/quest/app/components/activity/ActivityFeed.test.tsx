@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { net, resetNet, wrapper } from '../../../tests/delegation-harness'
+import { wrapper } from '../../../tests/delegation-harness'
+import { net, resetNet } from '../../../tests/fake-network'
 import { ActivityFeed } from './ActivityFeed'
 
 vi.mock('wagmi', async () => (await import('../../../tests/delegation-harness')).wagmiMock)

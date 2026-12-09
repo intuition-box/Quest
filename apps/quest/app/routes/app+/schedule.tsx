@@ -10,7 +10,7 @@ import {
   TxError,
   useTxAction,
 } from '@components/quest/forms'
-import { DEFAULT_REWARD, QUEST_DURATION_DAYS } from '@consts/general'
+import { DEFAULT_REWARD, QUEST_DURATION_DAYS } from '@lib/quest/constants'
 import { ScheduleBlockers } from '@components/quest/ScheduleBlockers'
 import { useQuestAtom, useQuests } from '@lib/hooks/useQuests'
 import { useQuestWrites } from '@lib/quest/ontology'

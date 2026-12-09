@@ -6,7 +6,16 @@ import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
 import { deriveVotingAccount } from '@lib/delegation/voting-account'
 import { INTUITION } from '@lib/intuition/network'
 
-import { CHAIN, DELEGATE, net, OTHER, OWNER, publishDelegation, resetNet, wrapper } from '../../../tests/delegation-harness'
+import { wrapper } from '../../../tests/delegation-harness'
+import {
+  CHAIN,
+  DELEGATE,
+  net,
+  OTHER,
+  OWNER,
+  publishDelegation,
+  resetNet,
+} from '../../../tests/fake-network'
 import { useCarriedVoices } from './useCarriedVoices'
 
 vi.mock('wagmi', async () => (await import('../../../tests/delegation-harness')).wagmiMock)

@@ -1,7 +1,7 @@
 import { getAbiItem, getAddress, isAddress, parseAbiItem, type Address, type Hex, type PublicClient } from 'viem'
 import { z } from 'zod'
 
-import { BEST_OF } from '../../consts/general'
+import { BEST_OF } from './constants'
 import { questVoteEnforcerAbi } from '../delegation/quest-vote-enforcer'
 import { multivaultV2Abi } from '../intuition/abi'
 import { MEMBERSHIP_WHERE } from './membership'

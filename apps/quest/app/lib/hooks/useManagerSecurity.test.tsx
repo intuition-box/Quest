@@ -17,7 +17,17 @@ import type { SignedDelegation } from '@lib/delegation/signing'
 import { deriveVotingAccount } from '@lib/delegation/voting-account'
 import { INTUITION } from '@lib/intuition/network'
 
-import { CHAIN, DELEGATE, memoryKeyStorage, net, OWNER, resetNet, walletClientFor, wrapper, type Sent } from '../../../tests/delegation-harness'
+import { wrapper } from '../../../tests/delegation-harness'
+import {
+  CHAIN,
+  DELEGATE,
+  memoryKeyStorage,
+  net,
+  OWNER,
+  resetNet,
+  walletClientFor,
+  type Sent,
+} from '../../../tests/fake-network'
 import { useManagerSecurity } from './useManagerSecurity'
 
 vi.mock('wagmi', async () => (await import('../../../tests/delegation-harness')).wagmiMock)

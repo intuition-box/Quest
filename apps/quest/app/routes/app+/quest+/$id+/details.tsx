@@ -2,7 +2,8 @@ import { useState } from 'react'
 
 import { Skeleton } from '@0xintuition/buildproof_ui'
 
-import { BEST_OF, BLOCK_EXPLORER_URL, META } from '@consts/general'
+import { BLOCK_EXPLORER_URL } from '@consts/general'
+import { BEST_OF, META } from '@lib/quest/constants'
 import { adminMetaValue } from '@lib/quest/ontology'
 import { parseAmount } from '@lib/quest/reward'
 import {
@@ -10,7 +11,7 @@ import {
   type CountTriplesToObjectData,
   type CountTriplesToObjectVars,
 } from '@lib/intuition/queries'
-import { useIntuitionQuery } from '@lib/intuition/graphql'
+import { useIntuitionQuery } from '@lib/hooks/useIntuitionQuery'
 import {
   ipfsToGatewayUrl,
   questSchedule,

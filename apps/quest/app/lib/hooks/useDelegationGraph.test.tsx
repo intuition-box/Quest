@@ -4,7 +4,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
 import { INTUITION } from '@lib/intuition/network'
 
-import { CHAIN, DELEGATE, OWNER, publishDelegation, publishWalletDelegation, resetNet, wrapper } from '../../../tests/delegation-harness'
+import { wrapper } from '../../../tests/delegation-harness'
+import {
+  CHAIN,
+  DELEGATE,
+  OWNER,
+  publishDelegation,
+  publishWalletDelegation,
+  resetNet,
+} from '../../../tests/fake-network'
 import { useDelegationGraph } from './useDelegationGraph'
 
 vi.mock('wagmi', async () => (await import('../../../tests/delegation-harness')).wagmiMock)

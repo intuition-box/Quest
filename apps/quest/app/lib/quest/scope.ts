@@ -1,5 +1,5 @@
-import { BEST_OF, QUEST_COLLECTION } from '@consts/general'
-import { useIntuitionQuery } from '@lib/intuition/graphql'
+import { BEST_OF, QUEST_COLLECTION } from '@lib/quest/constants'
+import { useIntuitionQuery } from '@lib/hooks/useIntuitionQuery'
 
 /**
  * Quest claims only: proposals and quests (*, best of, Intuition.box Quest)

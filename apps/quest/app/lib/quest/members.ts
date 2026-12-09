@@ -1,4 +1,4 @@
-import { MEMBER_ORGS, MEMBER_PREDICATES } from '@consts/general'
+import { MEMBER_ORGS, MEMBER_PREDICATES } from '@lib/quest/constants'
 import { QUEST_TRIPLES_ORDER_BY } from '@lib/hooks/useQuestTriples'
 import {
   GET_TRIPLES_WITH_POSITIONS,
@@ -6,7 +6,7 @@ import {
   type GetTriplesWithPositionsData,
   type GetTriplesWithPositionsVars,
 } from '@lib/intuition/queries'
-import { useIntuitionQuery } from '@lib/intuition/graphql'
+import { useIntuitionQuery } from '@lib/hooks/useIntuitionQuery'
 import { findCanonicalAtomByLabel } from '@lib/intuition/atoms'
 import { useMultivault, useCurveId } from '@lib/intuition/multivault'
 import { hashDataToIPFS } from '@lib/utils/ipfs-utils'

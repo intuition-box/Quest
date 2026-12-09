@@ -14,7 +14,8 @@ import {
   type AccountStatus,
 } from '@components/quest/AccountPicker'
 import { StakeDistribution } from '@components/vote/StakeDistribution'
-import { CURRENCY_SYMBOL, MEMBER_ORGS, MEMBER_PREDICATES, QUEST_ADMINS } from '@consts/general'
+import { CURRENCY_SYMBOL, QUEST_ADMINS } from '@consts/general'
+import { MEMBER_ORGS, MEMBER_PREDICATES } from '@lib/quest/constants'
 import { usePeople } from '@lib/hooks/usePeople'
 import { refreshAfterTx } from '@lib/intuition/indexer'
 import { useProtocolConfig } from '@lib/intuition/multivault'

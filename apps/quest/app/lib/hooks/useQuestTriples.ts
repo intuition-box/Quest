@@ -8,8 +8,8 @@ import {
   type GetTriplesWithPositionsVars,
 } from '@lib/intuition/queries'
 import { useCurveId } from '@lib/intuition/multivault'
-import { useIntuitionQuery } from '@lib/intuition/graphql'
-import { BEST_OF } from '@consts/general'
+import { useIntuitionQuery } from '@lib/hooks/useIntuitionQuery'
+import { BEST_OF } from '@lib/quest/constants'
 
 interface UseQuestTriplesProps {
   /** quest atom term_id (bytes32 hex) */

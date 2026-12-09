@@ -11,7 +11,15 @@ import { decodeEnforcerTerms } from '@lib/delegation/quest-vote-enforcer'
 import { deriveVotingAccount } from '@lib/delegation/voting-account'
 import { INTUITION } from '@lib/intuition/network'
 
-import { CHAIN, memoryKeyStorage, net, OWNER, resetNet, wrapper, type Sent } from '../../../tests/delegation-harness'
+import { wrapper } from '../../../tests/delegation-harness'
+import {
+  CHAIN,
+  memoryKeyStorage,
+  net,
+  OWNER,
+  resetNet,
+  type Sent,
+} from '../../../tests/fake-network'
 import { useAccountSetup, type SetupProgress } from './useAccountSetup'
 
 vi.mock('wagmi', async () => (await import('../../../tests/delegation-harness')).wagmiMock)

@@ -15,7 +15,7 @@ import {
   publishWalletDelegation,
   publishWalletRelay,
   resetNet,
-} from '../../../tests/delegation-harness'
+} from '../../../tests/fake-network'
 import * as world from '../../../tests/manager-world'
 import { liveRelaysOf, liveRelaysThroughManager, readCarriedVoices, readCarriedVoicesThroughManager } from './carried-voices'
 import { loadQuestVoteEnforcer } from './deployments'

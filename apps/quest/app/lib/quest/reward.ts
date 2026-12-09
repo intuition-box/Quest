@@ -1,4 +1,4 @@
-import { META } from '@consts/general'
+import { META } from '@lib/quest/constants'
 
 import { adminMetaValue } from './ontology'
 

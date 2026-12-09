@@ -8,7 +8,8 @@ import { FRAMEWORK } from '@lib/delegation/framework'
 import { buildWithdrawBudgetUserOp, deriveVotingAccount } from '@lib/delegation/voting-account'
 import { INTUITION } from '@lib/intuition/network'
 
-import { CHAIN, fakeClient, net, OWNER, resetNet, wrapper } from '../../../tests/delegation-harness'
+import { wrapper } from '../../../tests/delegation-harness'
+import { CHAIN, fakeClient, net, OWNER, resetNet } from '../../../tests/fake-network'
 import { useVotingAccount } from './useVotingAccount'
 
 vi.mock('wagmi', async () => (await import('../../../tests/delegation-harness')).wagmiMock)

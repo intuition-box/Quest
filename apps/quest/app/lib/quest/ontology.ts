@@ -1,11 +1,7 @@
 import { useCallback, useRef } from 'react'
 
-import {
-  BEST_OF,
-  META,
-  QUEST_ADMINS,
-  QUEST_COLLECTION,
-} from '@consts/general'
+import { QUEST_ADMINS } from '@consts/general'
+import { BEST_OF, META, QUEST_COLLECTION } from '@lib/quest/constants'
 import { findCanonicalAtomByLabel } from '@lib/intuition/atoms'
 import { gqlRequest } from '@lib/intuition/graphql'
 import { useMultivault } from '@lib/intuition/multivault'

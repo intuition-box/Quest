@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url'
 
 import { getAddress, isAddress, type Address, type Hex } from 'viem'
 
-import { META, QUEST_DURATION_DAYS } from '../app/consts/general'
+import { META, QUEST_DURATION_DAYS } from '../app/lib/quest/constants'
 import { FRAMEWORK } from '../app/lib/delegation/framework'
 import { questVoteEnforcerDeployment } from '../app/lib/delegation/quest-vote-enforcer'
 import { createDelegationClient } from '../app/lib/delegation/rpc-client'

@@ -8,7 +8,7 @@ import {
   type GetTriplesWithPositionsVars,
 } from '@lib/intuition/queries'
 import { useCurveId } from '@lib/intuition/multivault'
-import { useIntuitionQuery } from '@lib/intuition/graphql'
+import { useIntuitionQuery } from '@lib/hooks/useIntuitionQuery'
 import { json, LoaderFunctionArgs } from '@remix-run/node'
 import { useLoaderData } from '@remix-run/react'
 import { getUser } from '@server/auth'
