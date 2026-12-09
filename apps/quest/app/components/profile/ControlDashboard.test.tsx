@@ -1,0 +1,130 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { parseEther, type Address, type Hex } from 'viem'
+import { describe, expect, it, vi } from 'vitest'
+
+import { ControlDashboard } from './ControlDashboard'
+
+// the UI package's barrel pulls Remix-only components from outside the app: plain elements stand in for its modal
+vi.mock('@0xintuition/buildproof_ui', () => ({
+  Checkbox: () => null,
+  Dialog: ({ open, children }: { open: boolean; children: ReactNode }) => (open ? <div role="dialog">{children}</div> : null),
+  DialogContent: ({ children }: { children: ReactNode }) => <>{children}</>,
+  DialogHeader: ({ children }: { children: ReactNode }) => <>{children}</>,
+  DialogTitle: ({ children }: { children: ReactNode }) => <h2>{children}</h2>,
+  DialogDescription: ({ children, className }: { children: ReactNode; className?: string }) => (
+    <p className={className}>{children}</p>
+  ),
+}))
+vi.mock('@lib/hooks/useAuth', () => ({ useAuth: () => ({ authenticated: true, login: () => {} }) }))
+vi.mock('@components/quest/AccountPicker', () => ({ addressGradient: () => '', shortAddress: (a: string) => a }))
+
+const WALLET: Address = '0x00000000000000000000000000000000000000e0'
+const VA: Address = '0x00000000000000000000000000000000000000a1'
+const DM: Address = '0x00000000000000000000000000000000000000d1'
+const KEY: Address = '0x00000000000000000000000000000000000000c1'
+const OTHER: Address = '0x00000000000000000000000000000000000000c2'
+const h = (n: string): Hex => `0x${n.repeat(64)}`
+
+type Props = Parameters<typeof ControlDashboard>[0]
+
+const setupHook = (ready: boolean) =>
+  ({
+    status: { kind: 'read', setup: { ready, state: { votingAccount: VA, budget: parseEther('35'), key: KEY, keyFloat: parseEther('0.5') } } },
+    fundBudget: vi.fn(async () => {}),
+    withdraw: vi.fn(),
+    topUpKey: vi.fn(),
+  }) as unknown as Props['setup'] // the fields the cards read
+
+const securityHook = (kind: string) =>
+  ({
+    data: {
+      recovery: kind === 'not-set-up' ? { kind, manager: { address: DM } } : { kind, manager: { address: DM, wallet: WALLET }, key: KEY },
+      keys: kind === 'not-set-up' ? [] : [{ address: KEY, thisDevice: kind === 'healthy', addedAt: 1n }, { address: OTHER, thisDevice: false, addedAt: 2n }],
+      revocable: kind !== 'not-set-up',
+    },
+    isLoading: false,
+    error: null,
+    revokeEverything: vi.fn(),
+    resignCandidates: async () => [],
+    recover: vi.fn(),
+    declareLost: vi.fn(),
+    resign: vi.fn(),
+  }) as unknown as Props['security'] // the fields the cards read
+
+const render_ = ({ ready = true, recovery = 'healthy' } = {}) =>
+  render(
+    <ControlDashboard
+      wallet={WALLET}
+      walletName="zet.box"
+      setup={setupHook(ready)}
+      budget={{ balance: parseEther('35'), casts: 70n, totalPerQuest: parseEther('0.5'), low: false }}
+      security={securityHook(recovery)}
+      given={{ delegations: 6, voices: [{ hash: h('a') }, { hash: h('b') }, { hash: h('c') }], relays: [{ parent: h('a') }, { parent: h('b') }] }}
+    />,
+  )
+
+const card = (title: string) => screen.getByRole('region', { name: title })
+
+describe('ControlDashboard: who controls what, one card per account (ADR 0080)', () => {
+  it('shows the five accounts and the control between them', () => {
+    render_()
+    for (const title of ['zet.box', 'Browser account', 'Agent account', 'Voting account', 'Delegation manager']) expect(card(title)).toBeTruthy()
+    expect(screen.getByText(/Your wallet owns the voting account and signs for the delegation manager/)).toBeTruthy()
+    expect(within(card('Voting account')).getByText(/^35 t?TRUST$/)).toBeTruthy()
+    expect(within(card('Delegation manager')).getByText((_, el) => el?.tagName === 'P' && el.textContent === '2 passed on · 1 you cast yourself')).toBeTruthy()
+  })
+
+  it('greys the agent account, its Add disabled with “Coming soon”', () => {
+    render_()
+    const add = within(card('Agent account')).getByRole('button', { name: 'Add' })
+    expect(add.getAttribute('aria-disabled')).toBe('true')
+    // reachable by keyboard, and described by the visible “Coming soon”
+    add.focus()
+    expect(document.activeElement).toBe(add)
+    expect(document.getElementById(add.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Coming soon')
+  })
+
+  it('opens each card’s settings in a modal, one at a time (ADR 0082)', () => {
+    render_()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(within(card('Voting account')).getByRole('button', { name: 'Manage Voting account' }))
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Top up' })).toBeTruthy()
+    fireEvent.click(within(card('Browser account')).getByRole('button', { name: 'Manage Browser account' }))
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: `Declare lost: key ${OTHER}` })).toBeTruthy()
+    fireEvent.click(within(card('Delegation manager')).getByRole('button', { name: 'Manage Delegation manager' }))
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Revoke everything' })).toBeTruthy()
+  })
+
+  it('draws the accounts not created yet as not set up', () => {
+    render_({ ready: false, recovery: 'not-set-up' })
+    expect(within(card('Delegation manager')).getAllByText('Not set up').length).toBeGreaterThan(0)
+    expect(within(card('Voting account')).getByText(/Not set up yet/)).toBeTruthy()
+  })
+
+  it('flags a browser with no working key, its card opening on the recovery', () => {
+    render_({ recovery: 'no-key' })
+    expect(within(card('Browser account')).getByText(/No working key in this browser/)).toBeTruthy()
+    expect(within(card('Browser account')).getByText('No key in this browser')).toBeTruthy()
+    fireEvent.click(within(card('Browser account')).getByRole('button', { name: 'Manage Browser account' }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByRole('button', { name: 'Recover' })).toBeTruthy()
+    // the recovery says it once: the card's note stays on the card
+    expect(dialog.queryByText(/No working key in this browser/)).toBeNull()
+  })
+
+  it('says when a top-up landed', async () => {
+    render_()
+    fireEvent.click(within(card('Voting account')).getByRole('button', { name: 'Manage Voting account' }))
+    const dialog = within(screen.getByRole('dialog'))
+    fireEvent.change(dialog.getByLabelText(/^Add /), { target: { value: '2' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Top up' }))
+    expect((await dialog.findByRole('status')).textContent).toBe('Voting account topped up.')
+  })
+
+  it('flags a delegation manager the wallet no longer signs for', () => {
+    render_({ recovery: 'taken-over' })
+    expect(within(card('Delegation manager')).getByText(/Your wallet no longer signs for this manager/)).toBeTruthy()
+  })
+})

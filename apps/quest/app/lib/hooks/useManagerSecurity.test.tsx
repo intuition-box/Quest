@@ -4,7 +4,7 @@ import { privateKeyToAccount } from 'viem/accounts'
 import { entryPoint07Abi } from 'viem/account-abstraction'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { deriveDelegationManager, type DelegationManager } from '@lib/delegation/delegation-manager'
+import { deriveDelegationManager, multiSigDeleGatorAbi, type DelegationManager } from '@lib/delegation/delegation-manager'
 import { buildDelegation } from '@lib/delegation/delegations'
 import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
 import { FRAMEWORK } from '@lib/delegation/framework'
@@ -47,9 +47,29 @@ function simulateChain(tx: Sent, _by: 'wallet' | 'key', from: Address) {
   if (value > 0n) net.balances[getAddress(tx.to)] = (net.balances[getAddress(tx.to)] ?? 0n) + value
   if (!isAddressEqual(tx.to, FRAMEWORK.entryPoint) || !tx.data) return
   const decoded = decodeFunctionData({ abi: entryPoint07Abi, data: tx.data })
-  if (decoded.functionName === 'handleOps' && decoded.args[0].some((op) => isAddressEqual(op.sender, manager.address)) && from !== OWNER.address) {
-    // the new key submits the operation that adds it and removes the picked ones
-    net.signers[manager.address] = [OWNER.address, from]
+  const op = decoded.functionName === 'handleOps' ? decoded.args[0].find((o) => isAddressEqual(o.sender, manager.address)) : undefined
+  if (!op || from === OWNER.address) return
+  const call = (() => {
+    try {
+      return decodeFunctionData({ abi: multiSigDeleGatorAbi, data: op.callData })
+    } catch {
+      return null // a batch: decoded as the recovery below
+    }
+  })()
+  if (call?.functionName === 'removeSigner' && isAddressEqual(call.args[0], from)) {
+    // this browser's key submits its own removal (ADR 0083)
+    net.signers[manager.address] = net.signers[manager.address].filter((k) => !isAddressEqual(k, from))
+    return
+  }
+  // the new key submits the operation that adds it and removes the picked ones
+  net.signers[manager.address] = [OWNER.address, from]
+}
+
+/** A key's plain transfer fails (the RPC refuses it); the chain moves as before otherwise. */
+function failKeyTransfers() {
+  net.onSend = (tx, by, from) => {
+    if (by === 'key' && tx.data === '0x') throw new Error('nonce too low')
+    simulateChain(tx, by, from)
   }
 }
 
@@ -156,6 +176,32 @@ describe('useManagerSecurity: keys, revoke everything, recovery (ADRs 0051, 0055
     expect(resigned?.signature).not.toBe(published.signature)
   })
 
+  it('sends a removed key’s gas back to the wallet before a new key replaces it (ADR 0085)', async () => {
+    // this browser's key was removed but kept: it still holds gas
+    net.signers[manager.address] = [OWNER.address, OTHER_DEVICE]
+    net.balances[OLD_KEY.address] = parseEther('1')
+    const { result } = await loaded()
+    expect(result.current.data?.recovery.kind).toBe('key-not-signer')
+    await act(() => result.current.recover({ remove: [], float: parseEther('1'), resign: [] }, []))
+    expect(net.senders).toEqual(['key', 'wallet', 'key'])
+    expect(net.sent[0]).toMatchObject({ to: OWNER.address, data: '0x' })
+    expect(net.sent[0].value).toBe(parseEther('1') - 2n * 21_000n * net.maxFeePerGas)
+    const newKey = await loadManagerKey(CHAIN, OWNER.address, memoryKeyStorage())
+    expect(newKey && !isAddressEqual(newKey.address, OLD_KEY.address)).toBe(true)
+  })
+
+  it('stops a recovery before anything changes when the removed key’s gas cannot go back (ADR 0085)', async () => {
+    net.signers[manager.address] = [OWNER.address, OTHER_DEVICE]
+    net.balances[OLD_KEY.address] = parseEther('1')
+    failKeyTransfers()
+    const { result } = await loaded()
+    await expect(result.current.recover({ remove: [], float: parseEther('1'), resign: [] }, [])).rejects.toThrow(/gas did not go back to your wallet .* nothing was changed/)
+    expect(net.senders).toEqual([]) // the failed transfer only: no float, no operation
+    expect(net.sent).toHaveLength(1)
+    expect((await loadManagerKey(CHAIN, OWNER.address, memoryKeyStorage()))?.address).toBe(OLD_KEY.address)
+    expect(net.signers[manager.address]).toEqual([OWNER.address, OTHER_DEVICE])
+  })
+
   it('re-signs nothing the user left unticked', async () => {
     net.stored.clear()
     await keepManagerLink(CHAIN, OWNER.address, link, memoryKeyStorage())
@@ -178,5 +224,70 @@ describe('useManagerSecurity: keys, revoke everything, recovery (ADRs 0051, 0055
     expect(net.senders).toEqual([])
     expect((await loadManagerKey(CHAIN, OWNER.address, memoryKeyStorage()))?.address).toBe(pending.address)
     expect(fetchBodies).toHaveLength(1)
+  })
+})
+
+describe('useManagerSecurity: declare another device’s key lost (ADR 0081)', () => {
+  // this browser keeps its own key (a throwaway Hardhat key); the old key, now on a lost device, signed the published delegation
+  const THIS = { privateKey: '0x4bbbf85ce3377467afe5d46f804f221813b2bb87f24d81f60f1fcdbf7cbf4356' as Hex, address: privateKeyToAccount('0x4bbbf85ce3377467afe5d46f804f221813b2bb87f24d81f60f1fcdbf7cbf4356').address }
+
+  beforeEach(async () => {
+    net.stored.clear()
+    await keepManagerLink(CHAIN, OWNER.address, link, memoryKeyStorage())
+    await saveManagerKey(CHAIN, OWNER.address, THIS, memoryKeyStorage())
+    net.signers[manager.address] = [OWNER.address, THIS.address, OLD_KEY.address]
+    net.balances[THIS.address] = parseEther('1')
+  })
+
+  it('removes the lost key: one wallet signature, this browser’s key submits, and its own key stays', async () => {
+    const { result } = await loaded()
+    expect(result.current.data?.recovery.kind).toBe('healthy')
+    await act(() => result.current.declareLost([OLD_KEY.address]))
+    expect(net.senders).toEqual(['key'])
+    expect(net.signers[manager.address].some((k) => isAddressEqual(k, OLD_KEY.address))).toBe(false)
+    expect((await loadManagerKey(CHAIN, OWNER.address, memoryKeyStorage()))?.address).toBe(THIS.address)
+  })
+
+  it('then lists only what the lost key signed, and re-signs the ticked with this browser’s key, same hash', async () => {
+    const { result } = await loaded()
+    expect(await result.current.resignCandidates()).toEqual([])
+    await act(() => result.current.declareLost([OLD_KEY.address]))
+    await waitFor(async () => expect(await result.current.resignCandidates()).toHaveLength(1))
+    const candidates = await result.current.resignCandidates()
+    expect(candidates[0]).toMatchObject({ hash: published.hash, delegate: DELEGATE.address })
+    await act(() => result.current.resign(candidates, [published.hash]))
+    expect(fetchBodies).toHaveLength(1)
+  })
+
+  it('refuses this browser’s own key before anything is signed', async () => {
+    const { result } = await loaded()
+    await expect(result.current.declareLost([THIS.address])).rejects.toThrow(/this browser/i)
+    expect(net.senders).toEqual([])
+  })
+
+  it('removes this browser’s own key (ADR 0083): the key submits the removal, sends its gas back to the wallet, and is forgotten', async () => {
+    const { result } = await loaded()
+    let outcome: Awaited<ReturnType<typeof result.current.removeOwnKey>> | undefined
+    await act(async () => {
+      outcome = await result.current.removeOwnKey()
+    })
+    expect(outcome).toEqual({ kind: 'removed', returned: { amount: parseEther('1') - 2n * 21_000n * net.maxFeePerGas, hash: expect.any(String) } })
+    expect(net.senders).toEqual(['key', 'key'])
+    expect(net.signers[manager.address].some((k) => isAddressEqual(k, THIS.address))).toBe(false)
+    expect(net.sent[1]).toMatchObject({ to: OWNER.address, data: '0x' })
+    expect(await loadManagerKey(CHAIN, OWNER.address, memoryKeyStorage())).toBeNull()
+    await waitFor(() => expect(result.current.data?.recovery.kind).toBe('no-key'))
+  })
+
+  it('says the gas stayed when the key’s transfer back fails, the key removed and kept', async () => {
+    failKeyTransfers()
+    const { result } = await loaded()
+    let outcome: Awaited<ReturnType<typeof result.current.removeOwnKey>> | undefined
+    await act(async () => {
+      outcome = await result.current.removeOwnKey()
+    })
+    expect(outcome).toMatchObject({ kind: 'gas-kept', message: expect.stringMatching(/gas did not go back to your wallet .* kept in this browser/) })
+    expect(net.signers[manager.address].some((k) => isAddressEqual(k, THIS.address))).toBe(false)
+    expect((await loadManagerKey(CHAIN, OWNER.address, memoryKeyStorage()))?.address).toBe(THIS.address)
   })
 })

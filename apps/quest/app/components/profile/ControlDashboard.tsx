@@ -1,0 +1,248 @@
+import { useState } from 'react'
+
+import { AccountCard, Figure, type CardState } from '@components/profile/AccountCard'
+import { AmountForm, DEFAULT_FLOAT, fmtTrust } from '@components/profile/AmountForm'
+import { BrowserKeys, needsRecovery, RevokeEverything } from '@components/profile/ManagerSecurity'
+import { shortAddress } from '@components/quest/AccountPicker'
+import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from '@consts/general'
+import { LOW_BALANCE_CASTS } from '@lib/delegation/delegate-split'
+import { countPassedOn } from '@lib/delegation/voices-passed-on'
+import type { useAccountSetup } from '@lib/hooks/useAccountSetup'
+import type { DelegationBudget } from '@lib/hooks/useDelegationBudget'
+import type { useManagerSecurity } from '@lib/hooks/useManagerSecurity'
+import { formatEther, type Address, type Hex } from 'viem'
+
+/** The voting account card's element id: the header's low-balance badge links here. */
+export const VOTING_ACCOUNT_ID = 'voting-account'
+
+type CardId = 'wallet' | 'browser' | 'voting' | 'manager'
+
+const linkCls = 'underline hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40'
+
+/** The account on the explorer, its full address in mono. */
+const Explorer = ({ address }: { address: Address }) => (
+  <a href={`${BLOCK_EXPLORER_URL}/address/${address}`} target="_blank" rel="noreferrer" className={`block break-all font-mono text-xs text-white/70 ${linkCls}`}>
+    {address} <span aria-hidden>↗</span>
+  </a>
+)
+
+/** A vertical connector between the cards and the control band. */
+const Down = () => <span aria-hidden className="mx-auto block h-5 w-px bg-white/25" />
+
+/**
+ * The top of the profile (ADR 0080, spec/plan/profile-dashboard.md): the
+ * wallet's accounts as cards, and who controls whom. The wallet owns the
+ * voting account and signs for the delegation manager; the browser keys sign
+ * for the delegation manager; the voting account delegates to it through the
+ * manager link. Each card holds its object's settings, one card open at a time.
+ */
+export function ControlDashboard({
+  wallet,
+  walletName,
+  setup,
+  budget,
+  security,
+  given,
+}: {
+  wallet: Address
+  walletName: string
+  setup: ReturnType<typeof useAccountSetup>
+  budget: DelegationBudget | null
+  security: ReturnType<typeof useManagerSecurity>
+  /** The delegations the wallet gave, the voices it carries and its live relays; null until read. */
+  given: { delegations: number; voices: ReadonlyArray<{ hash: Hex }>; relays: ReadonlyArray<{ parent: Hex }> } | null
+}) {
+  const [open, setOpen] = useState<CardId | null>(null)
+  const toggle = (id: CardId) => () => setOpen((o) => (o === id ? null : id))
+
+  const read = setup.status.kind === 'read' ? setup.status.setup : null
+  const state = read?.state ?? null
+  const ready = read?.ready ?? false
+  const recovery = security.data?.recovery
+  const manager = recovery && 'manager' in recovery && recovery.kind !== 'not-set-up' ? recovery.manager.address : null
+  const keyCount = security.data?.keys.length ?? 0
+  const voices = given ? countPassedOn(given.voices, given.relays) : null
+
+  const browserState: CardState = !manager ? 'not-set-up' : needsRecovery(security) ? 'attention' : 'live'
+  const managerState: CardState = recovery?.kind === 'taken-over' ? 'attention' : manager ? 'live' : 'not-set-up'
+
+  return (
+    <div aria-label="Your accounts" role="group" className="space-y-0">
+      <div className="grid gap-4 md:grid-cols-3">
+        <AccountCard
+          title={walletName}
+          account={wallet}
+          subtitle={walletName === shortAddress(wallet) ? 'No name on Intuition' : undefined}
+          state="live"
+          note="Your wallet (EOA): it owns your voting account and signs for your delegation manager."
+          open={open === 'wallet'}
+          onToggle={toggle('wallet')}
+        >
+          <Explorer address={wallet} />
+        </AccountCard>
+
+        <AccountCard
+          title="Browser account"
+          account={state?.key ?? undefined}
+          subtitle={browserState === 'attention' ? 'No key in this browser' : undefined}
+          state={browserState}
+          noteInModal={browserState !== 'attention'}
+          note={
+            browserState === 'attention'
+              ? 'No working key in this browser: recover it to vote and delegate from here.'
+              : 'The keys that sign for your delegation manager without a wallet popup, one per browser.'
+          }
+          figures={
+            manager && (
+              <>
+                <Figure value={keyCount} label={keyCount === 1 ? 'key' : 'keys'} />
+                <Figure value={state ? fmtTrust(state.keyFloat) : '–'} label="this key’s gas" />
+              </>
+            )
+          }
+          open={open === 'browser'}
+          onToggle={toggle('browser')}
+        >
+          {manager && (
+            <>
+              {state?.key && (
+                <AmountForm
+                  id="key-topup"
+                  label={`Key gas (${CURRENCY_SYMBOL})`}
+                  defaultAmount={DEFAULT_FLOAT}
+                  cta="Top up key"
+                  success="Key topped up."
+                  action={async (wei) => void (await setup.topUpKey(wei))}
+                />
+              )}
+              <BrowserKeys security={security} />
+            </>
+          )}
+        </AccountCard>
+
+        <AccountCard
+          title="Agent account"
+          subtitle="Coming soon"
+          subtitleId="agent-coming-soon"
+          state="coming-soon"
+          note="An agent that votes and delegates for you, under the rules you set."
+          action={
+            <button
+              type="button"
+              aria-disabled="true"
+              title="Coming soon"
+              aria-describedby="agent-coming-soon"
+              className="inline-flex cursor-not-allowed items-center rounded-full border border-white/15 px-3 py-1 font-medium text-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            >
+              Add
+            </button>
+          }
+        />
+      </div>
+
+      <div className="hidden grid-cols-3 md:grid" aria-hidden>
+        <Down />
+        <Down />
+        <span />
+      </div>
+      <p className="my-4 rounded-xl border border-dashed md:my-0 border-white/15 px-4 py-2.5 text-center text-xs leading-relaxed text-white/55">
+        <span className="font-medium text-white/80">Control</span> · Your wallet owns the voting account and signs for the
+        delegation manager. Each browser key signs for the delegation manager too. An agent account will, later.
+      </p>
+      <div className="hidden grid-cols-2 md:grid" aria-hidden>
+        <Down />
+        <Down />
+      </div>
+
+      <div className="grid items-stretch gap-4 md:grid-cols-[1fr_auto_1fr]">
+        <AccountCard
+          id={VOTING_ACCOUNT_ID}
+          title="Voting account"
+          account={state?.votingAccount}
+          state={ready ? (budget?.low ? 'attention' : 'live') : 'not-set-up'}
+          note={
+            !ready
+              ? 'Not set up yet: the setup above creates it. It will hold the TRUST your delegates vote with.'
+              : budget?.low
+                ? `Covers fewer than ${LOW_BALANCE_CASTS.toString()} casts at ${fmtTrust(budget.totalPerQuest)} per quest: top it up so your delegates keep voting for you.`
+                : 'Holds the TRUST your votes and your delegates’ votes use. Every vote lands on your wallet.'
+          }
+          figures={
+            ready &&
+            state && (
+              <>
+                <Figure value={fmtTrust(state.budget)} label="budget" tone={budget?.low ? 'warn' : undefined} />
+                <Figure value={budget?.casts != null ? budget.casts.toString() : '–'} label={budget?.casts != null ? `casts at ${fmtTrust(budget.totalPerQuest)}` : 'no delegates yet'} />
+              </>
+            )
+          }
+          open={open === 'voting'}
+          onToggle={toggle('voting')}
+        >
+          {ready && state && (
+            <div className="space-y-1">
+              <Explorer address={state.votingAccount} />
+              <AmountForm id="va-topup" label={`Add ${CURRENCY_SYMBOL}`} defaultAmount="" cta="Top up" success="Voting account topped up." action={setup.fundBudget} />
+              {state.budget > 0n && (
+                <AmountForm id="va-withdraw" label={`Withdraw ${CURRENCY_SYMBOL}`} defaultAmount={formatEther(state.budget)} cta="Withdraw" success="Withdrawn to your wallet." action={setup.withdraw} />
+              )}
+              <p className="text-xs text-white/45">
+                A top-up takes one wallet popup. Withdrawing takes two: a signature for the voting account, then the
+                transaction that runs it.
+              </p>
+            </div>
+          )}
+        </AccountCard>
+
+        <div className="flex items-center justify-center text-xs text-white/55">
+          <span aria-hidden className="hidden md:inline">
+            ── delegate ──▶
+          </span>
+          <span className="md:sr-only">The voting account delegates to the delegation manager through your manager link.</span>
+        </div>
+
+        <AccountCard
+          title="Delegation manager"
+          account={manager ?? undefined}
+          state={managerState}
+          note={
+            managerState === 'attention'
+              ? 'Your wallet no longer signs for this manager: a browser key removed it. Revoke everything, then set up again.'
+              : 'Signs your delegations and relays, and casts your own votes, under the link from your voting account.'
+          }
+          figures={
+            manager &&
+            given &&
+            voices && (
+              <>
+                <Figure value={given.delegations} label={given.delegations === 1 ? 'delegation given' : 'delegations given'} />
+                <Figure value={given.voices.length} label={given.voices.length === 1 ? 'voice carried' : 'voices carried'} />
+              </>
+            )
+          }
+          summary={
+            manager && voices && given && given.voices.length > 0 ? (
+              <>
+                <span className="font-mono">{voices.passedOn}</span> passed on · <span className="font-mono">{voices.kept}</span> you cast yourself
+              </>
+            ) : undefined
+          }
+          open={open === 'manager'}
+          onToggle={toggle('manager')}
+        >
+          {manager && (
+            <div className="space-y-2 text-xs text-white/60">
+              <Explorer address={manager} />
+              <p>
+                Signers: your wallet and <span className="font-mono">{keyCount}</span> browser {keyCount === 1 ? 'key' : 'keys'}. Manage
+                who you delegate to in <a href="#my-delegates-title" className={linkCls}>My delegates</a>, the voices you carry in{' '}
+                <a href="#voices-title" className={linkCls}>Voices I carry</a>.
+              </p>
+              <RevokeEverything security={security} />
+            </div>
+          )}
+        </AccountCard>
+      </div>
+    </div>
+  )
+}

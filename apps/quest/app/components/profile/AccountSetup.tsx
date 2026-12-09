@@ -1,21 +1,14 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
 
-import { AmountForm, DEFAULT_FLOAT, fmtTrust, parseAmount } from '@components/profile/AmountForm'
-import { ManagerSecurity, needsRecovery } from '@components/profile/ManagerSecurity'
-import { shortAddress } from '@components/quest/AccountPicker'
+import { DEFAULT_FLOAT, parseAmount } from '@components/profile/AmountForm'
+import { needsRecovery } from '@components/profile/ManagerSecurity'
 import { Field, inputCls, SubmitButton, TxError, useTxAction } from '@components/quest/forms'
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from '@consts/general'
-import { LOW_BALANCE_CASTS } from '@lib/delegation/delegate-split'
 import { INTUITION } from '@lib/intuition'
 import type { SetupActor, SetupProgressEvent, SetupSequenceStepId, useAccountSetup } from '@lib/hooks/useAccountSetup'
-import type { DelegationBudget } from '@lib/hooks/useDelegationBudget'
-import { useManagerSecurity } from '@lib/hooks/useManagerSecurity'
-import { formatEther } from 'viem'
+import type { useManagerSecurity } from '@lib/hooks/useManagerSecurity'
 
 type AccountSetupHook = ReturnType<typeof useAccountSetup>
-
-/** The card's element id: the header's low-balance badge links here. */
-export const VOTING_ACCOUNT_SETUP_ID = 'voting-account'
 
 /** What a screen reader hears of a step's state. */
 const STEP_STATUS: Record<'done' | 'current' | 'waiting', string> = { done: 'done', current: 'in progress', waiting: 'to do' }
@@ -30,15 +23,6 @@ function StepIcon({ status }: { status: 'done' | 'current' | 'waiting' }) {
       </span>
       <span className="sr-only">{STEP_STATUS[status]}:</span>
     </>
-  )
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 py-1.5">
-      <span className="text-sm text-white/60">{label}</span>
-      <span className="font-mono text-sm tabular-nums text-white/90">{children}</span>
-    </div>
   )
 }
 
@@ -163,18 +147,14 @@ function SetupSequence({ hook, steps, popups, needsBudget }: { hook: AccountSetu
 }
 
 /**
- * The voting account and the delegation manager behind it
- * (spec/plan/delegation-manager.md "Setup", ADRs 0042, 0070): the setup in
- * one sequence, resumed from chain state, then the budget, the casts it
- * covers, this browser's key and its gas, top-ups and the withdrawal, and the
- * Security section. A lost key is recovered there, not by the setup: the
- * recovery also removes the keys the user picks and re-signs the ticked
- * delegations (ADR 0057).
+ * The setup at the top of the profile (spec/plan/delegation-manager.md
+ * "Setup", ADRs 0042, 0070, 0080): the guided sequence until the voting
+ * account and the delegation manager are ready, resumed from chain state. Once
+ * they are, the dashboard's cards hold every setting; a browser that lost its
+ * key recovers in the browser account card, not here.
  */
-export function VotingAccountSetup({ hook, budget }: { hook: AccountSetupHook; budget: DelegationBudget | null }) {
+export function AccountSetup({ hook, security }: { hook: AccountSetupHook; security: ReturnType<typeof useManagerSecurity> }) {
   const { status } = hook
-  const security = useManagerSecurity()
-
   if (status.kind === 'no-wallet') return null
   if (status.kind === 'loading') {
     return <p className="text-sm text-white/50">Loading your voting account…</p>
@@ -191,95 +171,27 @@ export function VotingAccountSetup({ hook, budget }: { hook: AccountSetupHook; b
   }
 
   const { state, steps, popups, blocked } = status.setup
-  const accountReady = status.setup.ready
+  if (blocked) {
+    return (
+      <p role="alert" className="text-sm text-amber-400">
+        {blocked === 'manager-taken-over'
+          ? 'Your wallet is no longer a signer of your delegation manager: someone holding a browser key removed it. Revoke everything, then set up again.'
+          : 'Two live manager links name your wallet. Revoke everything, then set up again.'}
+      </p>
+    )
+  }
+  if (status.setup.ready || needsRecovery(security)) return null
 
   return (
-    <section
-      id={VOTING_ACCOUNT_SETUP_ID}
-      tabIndex={-1}
-      aria-labelledby="voting-account-title"
-      className="w-full rounded-2xl border border-white/10 bg-ib-card p-4 text-white focus-visible:outline-none sm:p-6"
-    >
-      <h2 id="voting-account-title" className="text-xl font-semibold text-white">
-        Voting account
+    <section aria-labelledby="setup-title" className="w-full rounded-2xl border border-white/10 bg-ib-card p-4 text-white sm:p-6">
+      <h2 id="setup-title" className="text-xl font-semibold text-white">
+        Setup
       </h2>
       <p className="mt-1 max-w-[62ch] text-[15px] leading-relaxed text-ib-text">
-        {accountReady
-          ? `It holds the ${CURRENCY_SYMBOL} your votes through this browser and your delegates’ votes use. Every vote lands on your wallet.`
-          : `Set up once: a voting account that holds your budget, and a key in this browser that votes and delegates without a wallet popup. Every vote lands on your wallet.`}
+        Set up once: a voting account that holds your budget, a delegation manager, and a key in this browser that votes
+        and delegates without a wallet popup. The cards below fill as each step lands. Every vote lands on your wallet.
       </p>
-
-      <div className="mt-4 divide-y divide-white/5">
-        <Row label="Account">
-          <a
-            href={`${BLOCK_EXPLORER_URL}/address/${state.votingAccount}`}
-            target="_blank"
-            rel="noreferrer"
-            className="break-all underline hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40"
-          >
-            {state.votingAccount} <span aria-hidden>↗</span>
-          </a>
-        </Row>
-        <Row label="Budget">{fmtTrust(state.budget)}</Row>
-        {state.key && (
-          <Row label="This browser’s key">
-            <span title={state.key}>{shortAddress(state.key)}</span> · gas {fmtTrust(state.keyFloat)}
-          </Row>
-        )}
-        {accountReady && (
-          <Row label="Casts covered">
-            {budget?.casts != null ? `${budget.casts.toString()} at ${fmtTrust(budget.totalPerQuest)} per quest` : 'No delegates yet'}
-          </Row>
-        )}
-      </div>
-
-      {accountReady && budget?.low && (
-        <p role="status" className="mt-3 text-sm text-amber-400">
-          Covers fewer than {LOW_BALANCE_CASTS.toString()} casts at {fmtTrust(budget.totalPerQuest)} per quest: add funds so
-          your delegates can keep voting for you.
-        </p>
-      )}
-
-      {blocked ? (
-        <p role="alert" className="mt-4 text-sm text-amber-400">
-          {blocked === 'manager-taken-over'
-            ? 'Your wallet is no longer a signer of your delegation manager: someone holding a browser key removed it. Revoke everything, then set up again.'
-            : 'Two live manager links name your wallet. Revoke everything, then set up again.'}
-        </p>
-      ) : !accountReady && !needsRecovery(security) ? (
-        <SetupSequence hook={hook} steps={steps} popups={popups} needsBudget={state.budget === 0n} />
-      ) : null}
-
-      {accountReady && (
-        <div className="mt-2 flex flex-wrap gap-x-10">
-          <AmountForm id="va-topup" label={`Add ${CURRENCY_SYMBOL}`} defaultAmount="" cta="Top up" action={hook.fundBudget} />
-          {state.key && (
-            <AmountForm
-              id="key-topup"
-              label={`Key gas (${CURRENCY_SYMBOL})`}
-              defaultAmount={DEFAULT_FLOAT}
-              cta="Top up key"
-              action={async (wei) => void (await hook.topUpKey(wei))}
-            />
-          )}
-          {state.budget > 0n && (
-            <AmountForm
-              id="va-withdraw"
-              label={`Withdraw ${CURRENCY_SYMBOL}`}
-              defaultAmount={formatEther(state.budget)}
-              cta="Withdraw"
-              action={hook.withdraw}
-            />
-          )}
-        </div>
-      )}
-      {accountReady && (
-        <p className="mt-3 text-xs text-white/45">
-          Top-ups take one wallet popup. Withdrawing takes two: a signature for the voting account, then the transaction
-          that runs it.
-        </p>
-      )}
-      <ManagerSecurity security={security} />
+      <SetupSequence hook={hook} steps={steps} popups={popups} needsBudget={state.budget === 0n} />
     </section>
   )
 }

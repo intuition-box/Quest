@@ -1,0 +1,68 @@
+# Profile dashboard: who controls what
+
+**Status:** decided (user, 2026-12-09), being built. ADRs 0080-0083, 0085.
+
+The top of the profile page shows the wallet's accounts as cards, with the arrows that say who
+controls whom. Each card holds the settings of the object it stands for. The page below keeps
+"My delegates", "Voices I carry" and "History" as they are, and the setup at the top while the
+wallet is not set up. It replaces the "Voting account" card and its "Security" section
+(ADR 0070); every action they held moves to the card of the object it acts on.
+
+Source: the 2026-12-09 meeting with Jérémy and his diagram (EOA, browser account and agent account
+above a "control" band; voting account, "delegate", delegation account below).
+
+## Layout
+
+```
+  Wallet (EOA)        Browser account        Agent account (greyed)
+        │  │                 │                       ┆
+  ──────┴──┴──── control ────┴───────────────────────┴───────
+        ▼                    ▼
+  Voting account ──delegate──▶ Delegation manager
+```
+
+- Wallet → voting account: owner. Wallet → delegation manager: signer. Browser account →
+  delegation manager: signer (one or more keys). Agent → delegation manager: dashed, not built.
+- Voting account → delegation manager: the manager link ("delegate").
+- The diagram stops at the delegation manager: the delegates are listed in its card.
+- On a narrow screen the cards stack in the same order: wallet, browser account, agent, voting
+  account, delegation manager.
+
+## Cards
+
+A card shows its figures, in the style of the onboarding's delegate cards
+(`components/onboarding/DelegateCard.tsx`); "Manage" opens its settings in a modal (ADR 0082). One
+modal is open at a time.
+
+| Card | On the card | In its modal |
+|---|---|---|
+| Wallet | its name, its address | explorer link; no setting |
+| Voting account | TRUST held, casts covered, low-budget warning | top up, withdraw |
+| Delegation manager | delegations given, voices "N passed on · M you cast yourself", its address | its signers; links to "My delegates" and "Voices I carry"; revoke everything |
+| Browser account | this browser's key (present or missing), its gas | top up the key's gas; every key of the manager, this browser's marked; "Declare lost" on another device's key (ADR 0081); "Remove this browser's key" (ADR 0083); the recovery when this browser has no key |
+| Agent account | greyed, "Add" disabled | none; "Coming soon" on hover and focus |
+
+- "N passed on · M you cast yourself": of the voices the wallet carries, N have a live relay to its
+  delegates and M do not. Keeping a voice and casting it yourself is a choice, not a fault: the
+  figure is neutral.
+- "Revoke everything" sits on the delegation manager card: it cuts the manager link, the
+  "delegate" arrow. Its copy says when to use it (the wallet no longer knows who controls the
+  manager); a stolen browser key is answered by "Declare lost".
+
+## A wallet not set up
+
+The setup sequence (ADRs 0065, 0070) stays at the top of the page, in a card titled "Setup"
+(`AccountSetup`, formerly `VotingAccountSetup`; renamed by the user on 2026-12-09). The diagram shows below it with
+the accounts not yet created drawn dashed, "Not set up"; each card fills as its step lands.
+
+## Done when
+
+- The cards and arrows render for a set-up wallet, a wallet not set up, a browser with no key and a
+  manager that was taken over, each with a component test.
+- Every action of the former "Voting account" and "Security" sections is reachable from a card.
+- "Declare lost" removes another device's key and offers the re-signing (ADR 0081), with a service
+  test, then a testnet check on two devices.
+- "Remove this browser's key" removes it, sends its gas back to the wallet and forgets it
+  (ADR 0083), with a service test, then a testnet check.
+- A recovery from a removed key still held sends its gas back to the wallet first (ADR 0085), with
+  a service and a hook test.
