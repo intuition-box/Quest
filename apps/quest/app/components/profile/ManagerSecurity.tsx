@@ -364,7 +364,7 @@ function DeclareLost({ security, address }: { security: SecurityHook; address: A
       {state.kind === 'error' && <TxError message={state.message} />}
     </div>
   ) : (
-    <button ref={ask} type="button" className={pillCls} aria-label={`Declare key ${address} lost`} onClick={() => setPhase('asking')}>
+    <button ref={ask} type="button" className={pillCls} aria-label={`Declare lost: key ${address}`} onClick={() => setPhase('asking')}>
       Declare lost
     </button>
   )

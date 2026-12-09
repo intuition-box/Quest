@@ -94,8 +94,8 @@ describe('BrowserKeys: declare another device’s key lost (ADR 0081)', () => {
   it('offers it on another device’s key only, asks first, then lists what to re-sign and re-signs the ticked', async () => {
     const hook = healthy()
     render(<BrowserKeys security={hook} />)
-    expect(screen.getAllByRole('button', { name: /Declare key .* lost/ })).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: `Declare key ${LOST} lost` }))
+    expect(screen.getAllByRole('button', { name: /^Declare lost: key / })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: `Declare lost: key ${LOST}` }))
     expect(hook.declareLost).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Yes, declare it lost' }))
     await waitFor(() => expect(hook.declareLost).toHaveBeenCalledWith([LOST]))
@@ -107,7 +107,7 @@ describe('BrowserKeys: declare another device’s key lost (ADR 0081)', () => {
 
   it('shows the recovery, not “Declare lost”, in a browser with no key', () => {
     render(<BrowserKeys security={securityHook()} />)
-    expect(screen.queryByRole('button', { name: /Declare key/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Declare lost/ })).toBeNull()
     expect(screen.getByRole('button', { name: 'Recover' })).toBeTruthy()
   })
 })

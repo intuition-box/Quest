@@ -145,8 +145,7 @@ export function ControlDashboard({
       </div>
       <p className="my-4 rounded-xl border border-dashed md:my-0 border-white/15 px-4 py-2.5 text-center text-xs leading-relaxed text-white/55">
         <span className="font-medium text-white/80">Control</span> · Your wallet owns the voting account and signs for the
-        delegation manager. Each browser key signs for the delegation manager too.{' '}
-An agent account will, later.
+        delegation manager. Each browser key signs for the delegation manager too. An agent account will, later.
       </p>
       <div className="hidden grid-cols-2 md:grid" aria-hidden>
         <Down />

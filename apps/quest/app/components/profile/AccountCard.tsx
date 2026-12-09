@@ -1,5 +1,7 @@
 import { useId, type ReactNode } from 'react'
 
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@0xintuition/buildproof_ui'
+
 import { addressGradient, shortAddress } from '@components/quest/AccountPicker'
 import type { Address } from 'viem'
 
@@ -27,10 +29,9 @@ export function Figure({ value, label, tone }: { value: ReactNode; label: string
 }
 
 /**
- * One account of the profile's dashboard (ADR 0080), in the onboarding's card
- * style: its name and address, its figures closed, and its settings once
- * expanded in place. `children` are the settings; a card without them has no
- * "Expand".
+ * One account of the profile's dashboard (ADRs 0080, 0082), in the
+ * onboarding's card style: its name and address and its figures; "Manage"
+ * opens its settings in a modal. A card without settings has no "Manage".
  */
 export function AccountCard({
   id,
@@ -58,16 +59,17 @@ export function AccountCard({
   /** One line under the title: what the account is, or what it needs. */
   note: ReactNode
   figures?: ReactNode
-  /** A line under the figures, shown closed. */
+  /** A line under the figures. */
   summary?: ReactNode
+  /** Whether its settings' modal is open. */
   open?: boolean
-  /** Opens or closes the settings; a card without settings needs none. */
+  /** Opens or closes the settings' modal; a card without settings needs none. */
   onToggle?: () => void
+  /** The settings, shown in the modal. */
   children?: ReactNode
-  /** A control in the footer instead of "Expand" (the agent's "Add"). */
+  /** A control in the footer instead of "Manage" (the agent's "Add"). */
   action?: ReactNode
 }) {
-  const detailsId = useId()
   const titleId = useId()
   return (
     <section id={id} tabIndex={id ? -1 : undefined} aria-labelledby={titleId} className={`flex min-w-0 flex-col rounded-2xl border transition-colors focus-visible:outline-none ${FRAME[state]}`}>
@@ -90,25 +92,31 @@ export function AccountCard({
         <p className={`text-xs leading-relaxed ${state === 'attention' ? 'text-amber-400' : 'text-white/55'}`}>{note}</p>
         {figures && <dl className="grid grid-cols-2 gap-2">{figures}</dl>}
         {summary && <p className="text-xs text-white/70">{summary}</p>}
-        <div id={detailsId}>{open && children}</div>
       </div>
       <div className="mt-auto flex h-11 items-center justify-end gap-3 border-t border-white/[0.07] px-4 text-xs text-white/45">
         {action ??
           (children && (
             <button
               type="button"
-              aria-expanded={open}
-              aria-controls={detailsId}
+              aria-haspopup="dialog"
               onClick={onToggle}
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 font-medium text-white/80 transition-colors hover:border-white/30 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
             >
-              {open ? 'Collapse' : 'Expand'}
-              <svg aria-hidden viewBox="0 0 12 12" className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 4.5 6 7.5 9 4.5" />
-              </svg>
+              Manage
             </button>
           ))}
       </div>
+      {children && (
+        <Dialog open={!!open} onOpenChange={(next) => !next && onToggle?.()}>
+          <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{title}</DialogTitle>
+            </DialogHeader>
+            <p className={`text-xs leading-relaxed ${state === 'attention' ? 'text-amber-400' : 'text-white/55'}`}>{note}</p>
+            {children}
+          </DialogContent>
+        </Dialog>
+      )}
     </section>
   )
 }

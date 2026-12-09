@@ -1,6 +1,6 @@
 # Profile dashboard: who controls what
 
-**Status:** decided (user, 2026-12-09), being built. ADRs 0080, 0081.
+**Status:** decided (user, 2026-12-09), being built. ADRs 0080, 0081, 0082.
 
 The top of the profile page shows the wallet's accounts as cards, with the arrows that say who
 controls whom. Each card holds the settings of the object it stands for. The page below keeps
@@ -30,10 +30,11 @@ above a "control" band; voting account, "delegate", delegation account below).
 
 ## Cards
 
-A card shows its figures closed; "Expand" grows it in place with its settings, as the onboarding's
-delegate cards do (`components/onboarding/DelegateCard.tsx`). One card is open at a time.
+A card shows its figures, in the style of the onboarding's delegate cards
+(`components/onboarding/DelegateCard.tsx`); "Manage" opens its settings in a modal (ADR 0082). One
+modal is open at a time.
 
-| Card | Closed | Open |
+| Card | On the card | In its modal |
 |---|---|---|
 | Wallet | its name, its address | explorer link; no setting |
 | Voting account | TRUST held, casts covered, low-budget warning | top up, withdraw |

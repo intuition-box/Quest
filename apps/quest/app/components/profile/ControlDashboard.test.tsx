@@ -1,11 +1,18 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { parseEther, type Address, type Hex } from 'viem'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ControlDashboard } from './ControlDashboard'
 
-// the UI package's barrel pulls Remix-only components from outside the app; a native checkbox stands in for the kit's
-vi.mock('@0xintuition/buildproof_ui', () => ({ Checkbox: () => null }))
+// the UI package's barrel pulls Remix-only components from outside the app: plain elements stand in for its modal
+vi.mock('@0xintuition/buildproof_ui', () => ({
+  Checkbox: () => null,
+  Dialog: ({ open, children }: { open: boolean; children: ReactNode }) => (open ? <div role="dialog">{children}</div> : null),
+  DialogContent: ({ children }: { children: ReactNode }) => <>{children}</>,
+  DialogHeader: ({ children }: { children: ReactNode }) => <>{children}</>,
+  DialogTitle: ({ children }: { children: ReactNode }) => <h2>{children}</h2>,
+}))
 vi.mock('@lib/hooks/useAuth', () => ({ useAuth: () => ({ authenticated: true, login: () => {} }) }))
 vi.mock('@components/quest/AccountPicker', () => ({ addressGradient: () => '', shortAddress: (a: string) => a }))
 
@@ -75,15 +82,16 @@ describe('ControlDashboard: who controls what, one card per account (ADR 0080)',
     expect(document.getElementById(add.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Coming soon')
   })
 
-  it('opens one card at a time, each with its own settings', () => {
+  it('opens each card’s settings in a modal, one at a time (ADR 0082)', () => {
     render_()
-    fireEvent.click(within(card('Voting account')).getByRole('button', { name: 'Expand' }))
-    expect(within(card('Voting account')).getByRole('button', { name: 'Top up' })).toBeTruthy()
-    fireEvent.click(within(card('Browser account')).getByRole('button', { name: 'Expand' }))
-    expect(within(card('Voting account')).queryByRole('button', { name: 'Top up' })).toBeNull()
-    expect(within(card('Browser account')).getByRole('button', { name: `Declare key ${OTHER} lost` })).toBeTruthy()
-    fireEvent.click(within(card('Delegation manager')).getByRole('button', { name: 'Expand' }))
-    expect(within(card('Delegation manager')).getByRole('button', { name: 'Revoke everything' })).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(within(card('Voting account')).getByRole('button', { name: 'Manage' }))
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Top up' })).toBeTruthy()
+    fireEvent.click(within(card('Browser account')).getByRole('button', { name: 'Manage' }))
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: `Declare lost: key ${OTHER}` })).toBeTruthy()
+    fireEvent.click(within(card('Delegation manager')).getByRole('button', { name: 'Manage' }))
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Revoke everything' })).toBeTruthy()
   })
 
   it('draws the accounts not created yet as not set up', () => {
@@ -96,8 +104,8 @@ describe('ControlDashboard: who controls what, one card per account (ADR 0080)',
     render_({ recovery: 'no-key' })
     expect(within(card('Browser account')).getByText(/No working key in this browser/)).toBeTruthy()
     expect(within(card('Browser account')).getByText('No key in this browser')).toBeTruthy()
-    fireEvent.click(within(card('Browser account')).getByRole('button', { name: 'Expand' }))
-    expect(within(card('Browser account')).getByRole('button', { name: 'Recover' })).toBeTruthy()
+    fireEvent.click(within(card('Browser account')).getByRole('button', { name: 'Manage' }))
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Recover' })).toBeTruthy()
   })
 
   it('flags a delegation manager the wallet no longer signs for', () => {
