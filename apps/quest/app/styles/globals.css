@@ -41,7 +41,7 @@ html[data-theme='dark'] {
 html,
 body {
   overflow-x: hidden;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   -webkit-overflow-scrolling: touch;
 }
 
