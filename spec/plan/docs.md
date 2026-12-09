@@ -40,14 +40,15 @@ workaround is commented where it lives and goes away when the app moves to React
 - The app renders in the browser only (`ClientOnly` in `root.tsx`), so the docs' text is not in
   the server's HTML: search engines and link previews do not see it.
 - Fumadocs 15 no longer receives features; moving to 16 needs the app on React 19.
-- The docs describe features that are in open pull requests (onboarding, Atlas attestations).
+- The docs describe features that are in open pull requests (onboarding, Atlas attestations, the
+  profile's account cards and "Remove this browser's key" in the theft and loss scenarios).
 
 ## Sections
 
 | Folder | For whom | What |
 |---|---|---|
 | `guide/` | anyone | what Quest is, a week, voting, entries, proposals, results, members, activity, FAQ |
-| `delegation/` | members | liquid voting, choosing delegates, shares and budget, domains, chains, setup, revoking, limits |
+| `delegation/` | members | liquid voting, choosing delegates, shares and budget, domains, chains, setup, revoking, theft and loss scenarios, limits |
 | `how-it-works/` | the curious, developers | architecture, ontology, voting account, delegation manager, delegations, publication, a delegated vote, resolution, security, deployments, decisions |
 | `developers/` | developers, admins | running the app, structure, environment, reading and writing the graph, scripts, testing, contracts, admin tasks, deployment, writing docs, specs |
 
