@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { ResignCandidate } from '@lib/hooks/useManagerSecurity'
 
-import { ManagerSecurity } from './ManagerSecurity'
+import { BrowserKeys, RevokeEverything } from './ManagerSecurity'
 
 // the UI package's barrel pulls Remix-only components from outside the app; a native checkbox stands in for the kit's
 vi.mock('@0xintuition/buildproof_ui', () => ({
@@ -46,12 +46,14 @@ const securityHook = (recover = vi.fn(async (_input: unknown) => {})) =>
     revokeEverything: vi.fn(),
     resignCandidates: async () => [candidate(OLD, B, false), candidate(NEW, C, true)],
     recover,
-  }) as unknown as Parameters<typeof ManagerSecurity>[0]['security'] // the fields the section reads
+    declareLost: vi.fn(async () => {}),
+    resign: vi.fn(async () => {}),
+  }) as unknown as Parameters<typeof BrowserKeys>[0]['security'] // the fields the cards read
 
 describe('ManagerSecurity: the recovery’s tick list (ADR 0057)', () => {
   it('ticks the older delegations, leaves the recent ones unticked with a warning, and re-signs only the ticked', async () => {
     const recover = vi.fn(async (_input: unknown) => {})
-    render(<ManagerSecurity security={securityHook(recover)} />)
+    render(<BrowserKeys security={securityHook(recover)} />)
     await screen.findByText('Created recently: check it')
     const boxes = screen.getAllByRole('checkbox')
     // the key to remove, then the two delegations
@@ -65,8 +67,9 @@ describe('ManagerSecurity: the recovery’s tick list (ADR 0057)', () => {
 
   it('asks before revoking everything, and says what stops', async () => {
     const hook = securityHook()
-    const { rerender } = render(<ManagerSecurity security={hook} />)
-    expect(screen.getByText(/every delegation you gave and the voices entrusted to you stop\. One wallet popup\./)).toBeTruthy()
+    const { rerender } = render(<RevokeEverything security={hook} />)
+    expect(screen.getByText(/every delegation you gave and the voices[\s\S]*entrusted to you stop/)).toBeTruthy()
+    expect(screen.getByText(/a lost or stolen browser key is answered by “Declare lost”/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Revoke everything' }))
     expect(hook.revokeEverything).not.toHaveBeenCalled()
     const confirm = screen.getByRole('button', { name: 'Yes, revoke everything' })
@@ -74,7 +77,37 @@ describe('ManagerSecurity: the recovery’s tick list (ADR 0057)', () => {
     fireEvent.click(confirm)
     await waitFor(() => expect(hook.revokeEverything).toHaveBeenCalled())
     // the hook's data refreshed: nothing linked any more
-    rerender(<ManagerSecurity security={{ ...hook, data: hook.data && { ...hook.data, revocable: false } } as typeof hook} />)
+    rerender(<RevokeEverything security={{ ...hook, data: hook.data && { ...hook.data, revocable: false } } as typeof hook} />) // the same hook, refreshed
     await screen.findByText('Revoked: your delegations and the voices entrusted to you no longer count.')
+  })
+})
+
+describe('BrowserKeys: declare another device’s key lost (ADR 0081)', () => {
+  const healthy = () => {
+    const hook = securityHook()
+    return {
+      ...hook,
+      data: { ...hook.data, recovery: { kind: 'healthy', manager: { address: DM, wallet: DM, version: 1 }, key: C }, keys: [{ address: C, thisDevice: true, addedAt: 10n }, { address: LOST, thisDevice: false, addedAt: 12n }] },
+    } as typeof hook // the same hook, from a browser that keeps its key
+  }
+
+  it('offers it on another device’s key only, asks first, then lists what to re-sign and re-signs the ticked', async () => {
+    const hook = healthy()
+    render(<BrowserKeys security={hook} />)
+    expect(screen.getAllByRole('button', { name: /Declare key .* lost/ })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: `Declare key ${LOST} lost` }))
+    expect(hook.declareLost).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, declare it lost' }))
+    await waitFor(() => expect(hook.declareLost).toHaveBeenCalledWith([LOST]))
+    await screen.findByText('Created recently: check it')
+    fireEvent.click(screen.getByRole('button', { name: 'Re-sign 1 ticked · no popup' }))
+    await waitFor(() => expect(hook.resign).toHaveBeenCalled())
+    expect(vi.mocked(hook.resign).mock.calls[0][1]).toEqual([OLD])
+  })
+
+  it('shows the recovery, not “Declare lost”, in a browser with no key', () => {
+    render(<BrowserKeys security={securityHook()} />)
+    expect(screen.queryByRole('button', { name: /Declare key/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Recover' })).toBeTruthy()
   })
 })

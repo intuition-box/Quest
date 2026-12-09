@@ -1,0 +1,107 @@
+import { useId, type ReactNode } from 'react'
+
+import { addressGradient, shortAddress } from '@components/quest/AccountPicker'
+import type { Address } from 'viem'
+
+/** How a card reads: live, not created yet (dashed), needing the user (amber) or not built (greyed). */
+export type CardState = 'live' | 'not-set-up' | 'attention' | 'coming-soon'
+
+const FRAME: Record<CardState, string> = {
+  live: 'border-white/10 bg-ib-card',
+  'not-set-up': 'border-dashed border-white/15 bg-transparent',
+  attention: 'border-amber-400/40 bg-ib-card',
+  'coming-soon': 'border-dashed border-white/10 bg-transparent opacity-60',
+}
+
+/** One figure of a card closed: the value in mono, its label under it. */
+export function Figure({ value, label, tone }: { value: ReactNode; label: string; tone?: 'warn' }) {
+  return (
+    <div className="min-w-0 rounded-xl border border-white/[0.07] bg-black/20 px-3 py-2">
+      <dt className="sr-only">{label}</dt>
+      <dd className={`truncate font-mono text-lg tabular-nums leading-none ${tone === 'warn' ? 'text-amber-400' : 'text-white'}`}>{value}</dd>
+      <dd aria-hidden className="mt-1 truncate text-xs text-white/55">
+        {label}
+      </dd>
+    </div>
+  )
+}
+
+/**
+ * One account of the profile's dashboard (ADR 0080), in the onboarding's card
+ * style: its name and address, its figures closed, and its settings once
+ * expanded in place. `children` are the settings; a card without them has no
+ * "Expand".
+ */
+export function AccountCard({
+  id,
+  title,
+  account,
+  state,
+  note,
+  figures,
+  summary,
+  open,
+  onToggle,
+  children,
+  action,
+}: {
+  id?: string
+  title: string
+  account?: Address
+  state: CardState
+  /** One line under the title: what the account is, or what it needs. */
+  note: ReactNode
+  figures?: ReactNode
+  /** A line under the figures, shown closed. */
+  summary?: ReactNode
+  open: boolean
+  onToggle: () => void
+  children?: ReactNode
+  /** A control in the footer instead of "Expand" (the agent's "Add"). */
+  action?: ReactNode
+}) {
+  const detailsId = useId()
+  const titleId = useId()
+  return (
+    <section id={id} tabIndex={id ? -1 : undefined} aria-labelledby={titleId} className={`flex min-w-0 flex-col rounded-2xl border transition-colors focus-visible:outline-none ${FRAME[state]}`}>
+      <div className="flex items-center gap-3 px-4 pt-4">
+        {account ? (
+          <span aria-hidden className="h-10 w-10 shrink-0 rounded-full" style={{ background: addressGradient(account) }} />
+        ) : (
+          <span aria-hidden className="h-10 w-10 shrink-0 rounded-full border border-dashed border-white/20" />
+        )}
+        <div className="min-w-0 flex-1">
+          <h3 id={titleId} className="truncate font-medium text-white">
+            {title}
+          </h3>
+          <p className="truncate font-mono text-xs text-white/40" title={account}>
+            {account ? shortAddress(account) : state === 'coming-soon' ? 'Coming soon' : 'Not set up'}
+          </p>
+        </div>
+      </div>
+      <div className="space-y-3 px-4 pb-3 pt-3">
+        <p className={`text-xs leading-relaxed ${state === 'attention' ? 'text-amber-400' : 'text-white/55'}`}>{note}</p>
+        {figures && <dl className="grid grid-cols-2 gap-2">{figures}</dl>}
+        {summary && <p className="font-mono text-xs text-white/70">{summary}</p>}
+        {open && children && <div id={detailsId}>{children}</div>}
+      </div>
+      <div className="mt-auto flex h-11 items-center justify-end gap-3 border-t border-white/[0.07] px-4 text-xs text-white/45">
+        {action ??
+          (children && (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={detailsId}
+              onClick={onToggle}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 font-medium text-white/80 transition-colors hover:border-white/30 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            >
+              {open ? 'Collapse' : 'Expand'}
+              <svg aria-hidden viewBox="0 0 12 12" className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 4.5 6 7.5 9 4.5" />
+              </svg>
+            </button>
+          ))}
+      </div>
+    </section>
+  )
+}

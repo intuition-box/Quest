@@ -2,7 +2,7 @@ import { LOW_BALANCE_CASTS } from '@lib/delegation/delegate-split'
 import { useDelegationBudget } from '@lib/hooks/useDelegationBudget'
 import { Link } from '@remix-run/react'
 
-import { VOTING_ACCOUNT_SETUP_ID } from './VotingAccountSetup'
+import { VOTING_ACCOUNT_ID } from './ControlDashboard'
 
 /**
  * The header's low-balance badge (spec/plan/voting-account.md "Decided" 4):
@@ -14,7 +14,7 @@ export function LowBalanceBadge() {
   if (!budget?.low) return null
   return (
     <Link
-      to={`/app/profile#${VOTING_ACCOUNT_SETUP_ID}`}
+      to={`/app/profile#${VOTING_ACCOUNT_ID}`}
       className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-xs font-medium text-amber-300 transition-colors hover:bg-amber-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
       title={`Your voting account covers fewer than ${LOW_BALANCE_CASTS.toString()} casts for your delegates`}
     >
