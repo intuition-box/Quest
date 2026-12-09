@@ -12,6 +12,9 @@ vi.mock('@0xintuition/buildproof_ui', () => ({
   DialogContent: ({ children }: { children: ReactNode }) => <>{children}</>,
   DialogHeader: ({ children }: { children: ReactNode }) => <>{children}</>,
   DialogTitle: ({ children }: { children: ReactNode }) => <h2>{children}</h2>,
+  DialogDescription: ({ children, className }: { children: ReactNode; className?: string }) => (
+    <p className={className}>{children}</p>
+  ),
 }))
 vi.mock('@lib/hooks/useAuth', () => ({ useAuth: () => ({ authenticated: true, login: () => {} }) }))
 vi.mock('@components/quest/AccountPicker', () => ({ addressGradient: () => '', shortAddress: (a: string) => a }))
@@ -85,12 +88,12 @@ describe('ControlDashboard: who controls what, one card per account (ADR 0080)',
   it('opens each card’s settings in a modal, one at a time (ADR 0082)', () => {
     render_()
     expect(screen.queryByRole('dialog')).toBeNull()
-    fireEvent.click(within(card('Voting account')).getByRole('button', { name: 'Manage' }))
+    fireEvent.click(within(card('Voting account')).getByRole('button', { name: 'Manage Voting account' }))
     expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Top up' })).toBeTruthy()
-    fireEvent.click(within(card('Browser account')).getByRole('button', { name: 'Manage' }))
+    fireEvent.click(within(card('Browser account')).getByRole('button', { name: 'Manage Browser account' }))
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
     expect(within(screen.getByRole('dialog')).getByRole('button', { name: `Declare lost: key ${OTHER}` })).toBeTruthy()
-    fireEvent.click(within(card('Delegation manager')).getByRole('button', { name: 'Manage' }))
+    fireEvent.click(within(card('Delegation manager')).getByRole('button', { name: 'Manage Delegation manager' }))
     expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Revoke everything' })).toBeTruthy()
   })
 
@@ -104,7 +107,7 @@ describe('ControlDashboard: who controls what, one card per account (ADR 0080)',
     render_({ recovery: 'no-key' })
     expect(within(card('Browser account')).getByText(/No working key in this browser/)).toBeTruthy()
     expect(within(card('Browser account')).getByText('No key in this browser')).toBeTruthy()
-    fireEvent.click(within(card('Browser account')).getByRole('button', { name: 'Manage' }))
+    fireEvent.click(within(card('Browser account')).getByRole('button', { name: 'Manage Browser account' }))
     expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Recover' })).toBeTruthy()
   })
 

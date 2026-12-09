@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react'
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@0xintuition/buildproof_ui'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@0xintuition/buildproof_ui'
 
 import { addressGradient, shortAddress } from '@components/quest/AccountPicker'
 import type { Address } from 'viem'
@@ -99,6 +99,7 @@ export function AccountCard({
             <button
               type="button"
               aria-haspopup="dialog"
+              aria-label={`Manage ${title}`}
               onClick={onToggle}
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 font-medium text-white/80 transition-colors hover:border-white/30 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
             >
@@ -112,7 +113,9 @@ export function AccountCard({
             <DialogHeader>
               <DialogTitle>{title}</DialogTitle>
             </DialogHeader>
-            <p className={`text-xs leading-relaxed ${state === 'attention' ? 'text-amber-400' : 'text-white/55'}`}>{note}</p>
+            <DialogDescription className={`text-xs leading-relaxed ${state === 'attention' ? 'text-amber-400' : 'text-white/55'}`}>
+              {note}
+            </DialogDescription>
             {children}
           </DialogContent>
         </Dialog>
