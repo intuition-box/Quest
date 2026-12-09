@@ -52,6 +52,7 @@ import {
   recoverKey,
   removeLostKeys,
   removeOwnKey,
+  returnKeyGas,
   runResign,
   type HealthyState,
   type RecoverableState,
@@ -619,6 +620,43 @@ describe('removeOwnKey (ADR 0083)', () => {
     expect(result).toEqual({ ok: true, hash: '0xfeed', returned: null })
     expect(sent).toHaveLength(1)
     expect(await loadManagerKey(CHAIN, OWNER, keys)).toBeNull()
+  })
+})
+
+describe('returnKeyGas (ADR 0085)', () => {
+  const FEE = 1_000_000_000n // clientOf's maxFeePerGas
+
+  function transferSubmitter(ok = true) {
+    const sent: { to: Address; value?: bigint; gas: bigint; data: Hex }[] = []
+    const submitter: Submitter = {
+      address: OLD_KEY.address,
+      send: vi.fn(async (call) => {
+        sent.push(call)
+        if (!ok) throw new Error('nonce too low')
+        return { hash: '0xbac0' as Hex, receipt: { status: 'success', logs: [] } as unknown as TransactionReceipt } // a transfer: only its status is read
+      }),
+    }
+    return { submitter, sent }
+  }
+
+  it('sends what the key holds to the wallet, keeping two transfers’ worth of gas', async () => {
+    const { client } = clientOf({ balances: [[OLD_KEY.address, parseEther('1')]] })
+    const { submitter, sent } = transferSubmitter()
+    const back = parseEther('1') - 2n * 21_000n * FEE
+    expect(await returnKeyGas({ client, to: OWNER, submitter })).toEqual({ amount: back, hash: '0xbac0' })
+    expect(sent).toEqual([{ to: OWNER, data: '0x', value: back, gas: 21_000n }])
+  })
+
+  it('sends nothing when what is left does not cover the transfer', async () => {
+    const { client } = clientOf({ balances: [[OLD_KEY.address, 21_000n * FEE]] })
+    const { submitter, sent } = transferSubmitter()
+    expect(await returnKeyGas({ client, to: OWNER, submitter })).toBeNull()
+    expect(sent).toHaveLength(0)
+  })
+
+  it('throws when the transfer fails', async () => {
+    const { client } = clientOf({ balances: [[OLD_KEY.address, parseEther('1')]] })
+    await expect(returnKeyGas({ client, to: OWNER, submitter: transferSubmitter(false).submitter })).rejects.toThrow('nonce too low')
   })
 })
 

@@ -47,7 +47,7 @@ function RevokeEverythingButton({ security, onRevoked }: { security: SecurityHoo
       <p className="max-w-[62ch] text-sm text-white/70">
         Cuts the link from your voting account to this delegation manager: every delegation you gave and the voices
         entrusted to you stop, and delegating again takes a new setup. Use it when you no longer know who controls this
-        manager; a lost or stolen browser key is answered by “Declare lost”. One wallet popup.
+        manager; a lost or stolen browser key is answered by “Declare lost”. Your wallet signs, then sends the transaction.
       </p>
       {asking ? (
         <div className="flex flex-wrap items-center gap-2">

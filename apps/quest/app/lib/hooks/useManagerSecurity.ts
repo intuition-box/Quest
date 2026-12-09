@@ -12,6 +12,7 @@ import {
   recoverKey,
   removeLostKeys,
   removeOwnKey as removeOwnKeyFromManager,
+  returnKeyGas,
   runResign,
   type ListedKey,
   type RecoveryState,
@@ -217,6 +218,16 @@ export function useManagerSecurity() {
         await promotePendingManagerKey(DELEGATION_CHAIN_ID, owner, state.key, keys)
       } else {
         if (state.kind !== 'no-key' && state.kind !== 'key-not-signer') throw new Error('Nothing to recover')
+        // a removed key still stored keeps gas: it goes back to the wallet before the new key takes its place (ADR 0085)
+        const old = state.kind === 'key-not-signer' ? await loadManagerKey(DELEGATION_CHAIN_ID, owner, keys) : null
+        if (old) {
+          try {
+            await returnKeyGas({ client: c, to: owner, submitter: keySubmitter(old) })
+          } catch (error) {
+            const cause = error instanceof Error ? error.message : String(error)
+            throw new Error(`The removed key’s gas did not go back to your wallet (${cause}); nothing was changed, try again`)
+          }
+        }
         const newKey = await prepareNewKey(DELEGATION_CHAIN_ID, owner, keys)
         onProgress?.('float', 'start')
         if (float > 0n) await send({ to: newKey.address, value: float })

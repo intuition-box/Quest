@@ -1,6 +1,6 @@
 # Profile dashboard: who controls what
 
-**Status:** decided (user, 2026-12-09), being built. ADRs 0080-0083.
+**Status:** decided (user, 2026-12-09), being built. ADRs 0080-0083, 0085.
 
 The top of the profile page shows the wallet's accounts as cards, with the arrows that say who
 controls whom. Each card holds the settings of the object it stands for. The page below keeps
@@ -64,3 +64,5 @@ the accounts not yet created drawn dashed, "Not set up"; each card fills as its 
   test, then a testnet check on two devices.
 - "Remove this browser's key" removes it, sends its gas back to the wallet and forgets it
   (ADR 0083), with a service test, then a testnet check.
+- A recovery from a removed key still held sends its gas back to the wallet first (ADR 0085), with
+  a service and a hook test.

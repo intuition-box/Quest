@@ -168,6 +168,20 @@ describe('useManagerSecurity: keys, revoke everything, recovery (ADRs 0051, 0055
     expect(resigned?.signature).not.toBe(published.signature)
   })
 
+  it('sends a removed key’s gas back to the wallet before a new key replaces it (ADR 0085)', async () => {
+    // this browser's key was removed but kept: it still holds gas
+    net.signers[manager.address] = [OWNER.address, OTHER_DEVICE]
+    net.balances[OLD_KEY.address] = parseEther('1')
+    const { result } = await loaded()
+    expect(result.current.data?.recovery.kind).toBe('key-not-signer')
+    await act(() => result.current.recover({ remove: [], float: parseEther('1'), resign: [] }, []))
+    expect(net.senders).toEqual(['key', 'wallet', 'key'])
+    expect(net.sent[0]).toMatchObject({ to: OWNER.address, data: '0x' })
+    expect(net.sent[0].value).toBe(parseEther('1') - 2n * 21_000n * net.maxFeePerGas)
+    const newKey = await loadManagerKey(CHAIN, OWNER.address, memoryKeyStorage())
+    expect(newKey && !isAddressEqual(newKey.address, OLD_KEY.address)).toBe(true)
+  })
+
   it('re-signs nothing the user left unticked', async () => {
     net.stored.clear()
     await keepManagerLink(CHAIN, OWNER.address, link, memoryKeyStorage())

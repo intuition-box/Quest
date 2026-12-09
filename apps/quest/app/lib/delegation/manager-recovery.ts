@@ -420,6 +420,31 @@ export type OwnKeyRemovalResult =
 const TRANSFER_GAS = 21_000n
 
 /**
+ * Sends what a key holds back to the wallet (ADRs 0083, 0085): the key signs
+ * a plain transfer itself, no wallet popup. The submitter prices the transfer
+ * itself: two transfers' worth stays behind, so a fee that moved does not make
+ * it fail. Null when too little is left to send; throws when the transfer fails.
+ */
+export async function returnKeyGas({
+  client,
+  to,
+  submitter,
+}: {
+  client: Pick<PublicClient, 'estimateFeesPerGas' | 'getBalance'>
+  /** The wallet. */
+  to: Address
+  /** The key whose gas goes back. */
+  submitter: Submitter
+}): Promise<{ amount: bigint; hash: Hex } | null> {
+  const [{ maxFeePerGas }, left] = await Promise.all([client.estimateFeesPerGas(), client.getBalance({ address: submitter.address })])
+  const amount = left - 2n * TRANSFER_GAS * maxFeePerGas
+  if (amount <= 0n) return null
+  const { hash, receipt } = await submitter.send({ to, data: '0x', value: amount, gas: TRANSFER_GAS })
+  if (receipt.status !== 'success') throw new Error(`the transfer ${hash} reverted`)
+  return { amount, hash }
+}
+
+/**
  * Removes this browser's own key (ADR 0083): the wallet signs the DM's
  * operation calling `removeSigner(key)`, the key submits it and pays its gas,
  * then sends what it has left back to the wallet, and is forgotten. The removal
@@ -461,16 +486,9 @@ export async function removeOwnKey({
   if (!removed.ok) return removed
 
   const owner = state.manager.wallet
-  let returned: { amount: bigint; hash: Hex } | null = null
+  let returned: { amount: bigint; hash: Hex } | null
   try {
-    const [{ maxFeePerGas }, left] = await Promise.all([client.estimateFeesPerGas(), client.getBalance({ address: key.address })])
-    // the submitter prices the transfer itself: two transfers' worth stays behind, so a fee that moved does not make it fail
-    const amount = left - 2n * TRANSFER_GAS * maxFeePerGas
-    if (amount > 0n) {
-      const { hash, receipt } = await submitter.send({ to: owner, data: '0x', value: amount, gas: TRANSFER_GAS })
-      if (receipt.status !== 'success') throw new Error(`the transfer ${hash} reverted`)
-      returned = { amount, hash }
-    }
+    returned = await returnKeyGas({ client, to: owner, submitter })
   } catch (error) {
     const cause = error instanceof Error ? error.message : String(error)
     return {
