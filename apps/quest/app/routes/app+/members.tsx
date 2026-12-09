@@ -7,15 +7,15 @@ import {
   TxError,
   useTxAction,
 } from '@components/quest/forms'
+import { DelegateCard } from '@components/onboarding/DelegateCard'
 import {
   AccountPicker,
-  accountName,
-  addressGradient,
   shortAddress,
   type AccountStatus,
 } from '@components/quest/AccountPicker'
 import { StakeDistribution } from '@components/vote/StakeDistribution'
 import { CURRENCY_SYMBOL, MEMBER_ORGS, MEMBER_PREDICATES, QUEST_ADMINS } from '@consts/general'
+import { usePeople } from '@lib/hooks/usePeople'
 import { refreshAfterTx } from '@lib/intuition/indexer'
 import { useProtocolConfig } from '@lib/intuition/multivault'
 import { INTUITION } from '@lib/intuition/network'
@@ -33,7 +33,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 const short = shortAddress
-const avatar = addressGradient
 
 /**
  * Intuition.box members: who is approved (an approver backs the claim with a
@@ -50,9 +49,8 @@ export default function Members() {
     const data = t.subject?.data
     if (data && isAddress(data)) names.set(getAddress(data), t.subject?.label ?? data)
   }
-  const nameOf = (a: string) => {
-    return accountName(names.get(a))
-  }
+  // each member is the onboarding's delegate card (ADR 0084)
+  const people = usePeople(members)
 
   return (
     <div className="w-full py-6">
@@ -93,39 +91,15 @@ export default function Members() {
             No approved members yet.
           </p>
         ) : (
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul aria-label="Approved members" className="mt-4 grid grid-flow-dense items-start gap-3 xl:grid-cols-2">
             {members.map((a) => (
-              <li
+              <DelegateCard
                 key={a}
-                className="flex items-center gap-3 rounded-xl border border-white/10 bg-ib-card px-4 py-3"
-              >
-                <span aria-hidden className="h-9 w-9 shrink-0 rounded-full" style={{ background: avatar(a) }} />
-                <span className="min-w-0">
-                  {nameOf(a) ? (
-                    <>
-                      <span className="block truncate font-medium text-white">{nameOf(a)}</span>
-                      <AddressLink address={a} className="text-xs" />
-                    </>
-                  ) : (
-                    <>
-                      <span className="block truncate font-mono font-medium text-white" title={a}>
-                        {short(a)}
-                      </span>
-                      <a
-                        href={`${INTUITION.explorerUrl}/address/${a}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-xs text-white/50 hover:text-white hover:underline"
-                      >
-                        View on explorer ↗
-                      </a>
-                    </>
-                  )}
-                </span>
-                <span className="ml-auto shrink-0 rounded-full border border-ib-brand/30 bg-ib-brand/10 px-2 py-0.5 text-[11px] font-medium text-ib-brand">
-                  Approved
-                </span>
-              </li>
+                {...people.of(a)}
+                memberCount={people.memberCount}
+                badge="Approved"
+                href={`${INTUITION.explorerUrl}/address/${a}`}
+              />
             ))}
           </ul>
         )}
