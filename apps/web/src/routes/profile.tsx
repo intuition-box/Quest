@@ -60,7 +60,7 @@ export default function Profile() {
           <button
             type="button"
             onClick={login}
-            className="mt-3 text-sm text-ib-brand hover:text-ib-brand/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40"
+            className="mt-3 text-sm text-ib-brand hover:text-ib-brand/80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/40"
           >
             Connect wallet
           </button>

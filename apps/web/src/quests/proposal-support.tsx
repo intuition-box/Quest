@@ -35,7 +35,7 @@ export function ProposalSupport({ questId, userAddress }: { questId: string; use
       </div>
       {/* the vote list is built for a full page: no min-height, pagination or
           sticky backdrop for this single claim */}
-      <div className="mt-4 [&_.min-h-screen]:!min-h-0 [&_.text-white\/50.sm\:justify-between]:!hidden [&_.sticky]:!bg-none [&_.sticky]:!pb-0">
+      <div className="mt-4 [&_.min-h-screen]:min-h-0! [&_.text-white\/50.sm\:justify-between]:hidden! [&_.sticky]:bg-none! [&_.sticky]:pb-0!">
         {collection.isLoading || loading ? (
           <p className="py-6 text-white/50">Loading…</p>
         ) : claim?.triples.length ? (

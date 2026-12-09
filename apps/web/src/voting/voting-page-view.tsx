@@ -252,7 +252,7 @@ export const VotingPageView = ({
                     {...reorder.handleProps(index)}
                     aria-label={`Move “${item.subject}”: drag, or use the arrow keys (position ${index + 1})`}
                     title="Drag to reorder"
-                    className="drag-handle absolute left-0 top-1/2 z-10 grid h-10 w-7 -translate-y-1/2 cursor-grab touch-none place-items-center rounded-lg text-white/35 transition-colors hover:bg-white/5 hover:text-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/50 active:cursor-grabbing sm:-left-9"
+                    className="drag-handle absolute left-0 top-1/2 z-10 grid h-10 w-7 -translate-y-1/2 cursor-grab touch-none place-items-center rounded-lg text-white/35 transition-colors hover:bg-white/5 hover:text-white/80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/50 active:cursor-grabbing sm:-left-9"
                   >
                     <svg aria-hidden viewBox="0 0 10 16" className="h-4 w-2.5" fill="currentColor">
                       <circle cx="2" cy="2" r="1.4" /><circle cx="8" cy="2" r="1.4" />
@@ -339,7 +339,7 @@ export const VotingPageView = ({
         </div>
 
         {/* Fixed container at bottom */}
-        <div className="sticky bottom-0 z-30 p-4 bg-gradient-to-t from-black via-black/95 to-black/0">
+        <div className="sticky bottom-0 z-30 p-4 bg-linear-to-t from-black via-black/95 to-black/0">
           <div className="max-w-4xl mx-auto">
             {!readOnly && operationsPanel}
             <div className={readOnly ? 'hidden' : 'flex justify-center mb-4'}>
@@ -349,7 +349,7 @@ export const VotingPageView = ({
                 onClick={handleSubmit}
                 className={
                   'h-11 w-full max-w-sm rounded-full border px-6 text-[15px] font-medium transition-colors sm:w-auto sm:min-w-64 ' +
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40 ' +
+                  'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/40 ' +
                   (canSubmit && !isSubmitting
                     ? 'border-ib-brand bg-ib-brand text-ib-brand-dark hover:bg-ib-brand/85'
                     : 'cursor-not-allowed border-white/15 bg-[#1A1A1A] text-white/60')
@@ -469,7 +469,7 @@ function ClaimActions({
               <button
                 type="button"
                 onClick={onRedeem}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40"
               >
                 <svg
                   aria-hidden
@@ -499,7 +499,7 @@ function ClaimActions({
                 type="button"
                 onClick={onClear}
                 aria-label={hasPosition ? 'Add withdrawal to pending changes' : 'Clear this vote'}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/60 transition-colors hover:border-amber-400/50 hover:bg-amber-400/10 hover:text-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/60 transition-colors hover:border-amber-400/50 hover:bg-amber-400/10 hover:text-amber-300 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40"
               >
                 <svg
                   aria-hidden

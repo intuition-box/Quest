@@ -31,7 +31,7 @@ describe('ScrollArea', () => {
         align-items: stretch;
       }
       :where([data-radix-scroll-area-content]) {
-        flex-grow: 1;
+        grow: 1;
       }
 
           </style>

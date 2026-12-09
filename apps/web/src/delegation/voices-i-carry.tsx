@@ -12,7 +12,7 @@ import { formatEther, type Address, type Hex } from 'viem'
 const fmt = (wei: bigint) => `${Number(formatEther(wei)).toFixed(4).replace(/\.?0+$/, '')} ${CURRENCY_SYMBOL}`
 
 const pillCls =
-  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-50'
 
 /**
  * "Pass on to my delegates" on a voice not yet passed on to the wallet's
@@ -123,7 +123,7 @@ function RelayedItem({ node, ...row }: RowProps & { node: VoiceNode<CarriedVoice
           href={`${BLOCK_EXPLORER_URL}/address/${node.address}`}
           target="_blank"
           rel="noreferrer"
-          className={`truncate text-sm text-white hover:underline ${row.named(node.address) ? '' : 'font-mono'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40`}
+          className={`truncate text-sm text-white hover:underline ${row.named(node.address) ? '' : 'font-mono'} focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/40`}
           title={node.address}
         >
           {row.nameOf(node.address)}

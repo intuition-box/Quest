@@ -35,7 +35,7 @@ const fmtAmount = (wei: bigint) => Number(formatEther(wei)).toFixed(4).replace(/
 const fmt = (wei: bigint) => `${Number(formatEther(wei)).toFixed(4).replace(/\.?0+$/, '')} ${CURRENCY_SYMBOL}`
 
 const pillCls =
-  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-50'
 
 /** The editor's starting point: the live delegations, their caps as shares of their sum. */
 function fromLive(delegations: GivenDelegation[]): { total: string; rows: EditRow[] } {
@@ -678,7 +678,7 @@ export function MyDelegates({
                     {...reorder.handleProps(index)}
                     aria-label={`Move ${nameOf(r.delegate)}: drag, or use the arrow keys (position ${index + 1})`}
                     title="Drag to trade places: each position keeps its share"
-                    className="absolute left-1.5 top-1/2 z-10 grid h-10 w-7 -translate-y-1/2 cursor-grab touch-none place-items-center rounded-lg text-white/35 transition-colors hover:bg-white/5 hover:text-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/50 active:cursor-grabbing"
+                    className="absolute left-1.5 top-1/2 z-10 grid h-10 w-7 -translate-y-1/2 cursor-grab touch-none place-items-center rounded-lg text-white/35 transition-colors hover:bg-white/5 hover:text-white/80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/50 active:cursor-grabbing"
                   >
                     <svg aria-hidden viewBox="0 0 10 16" className="h-4 w-2.5" fill="currentColor">
                       <circle cx="2" cy="2" r="1.4" />
@@ -732,7 +732,7 @@ export function MyDelegates({
                     <select
                       value={r.domainId}
                       onChange={(e) => update(r.key, { domainId: e.target.value as Hex /* an option value: a term id */ })}
-                      className="rounded-full border border-white/10 bg-ib-card px-3 py-1.5 text-sm text-white focus:border-ib-brand/50 focus:outline-none focus:ring-2 focus:ring-ib-brand/30"
+                      className="rounded-full border border-white/10 bg-ib-card px-3 py-1.5 text-sm text-white focus:border-ib-brand/50 focus:outline-hidden focus:ring-2 focus:ring-ib-brand/30"
                     >
                       {domainOptions.map((o) => (
                         <option key={o.id} value={o.id}>

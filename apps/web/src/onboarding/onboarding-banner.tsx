@@ -34,7 +34,7 @@ export function OnboardingBanner() {
       </div>
       <Link
         to={started > 0 ? '/app/onboarding?step=delegates' : '/app/onboarding'}
-        className="shrink-0 self-start rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/50 sm:self-center"
+        className="shrink-0 self-start rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/50 sm:self-center"
       >
         {started > 0 ? 'Continue' : 'Get started'}
       </Link>

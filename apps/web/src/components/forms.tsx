@@ -5,7 +5,7 @@ import { useAuth } from '@/lib/use-auth'
 /** Small form kit for the quest forms (brand styling, accessible labels). */
 
 export const inputCls =
-  'w-full rounded-xl border border-white/10 bg-ib-black px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-ib-brand/50 focus:outline-none focus:ring-2 focus:ring-ib-brand/30'
+  'w-full rounded-xl border border-white/10 bg-ib-black px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-ib-brand/50 focus:outline-hidden focus:ring-2 focus:ring-ib-brand/30'
 
 export function Field({
   id,
@@ -93,7 +93,7 @@ export function SubmitButton({
     <button
       type="submit"
       disabled={busy || disabled}
-      className="inline-flex items-center justify-center gap-2 rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60 disabled:cursor-not-allowed disabled:opacity-50"
+      className="inline-flex items-center justify-center gap-2 rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/60 disabled:cursor-not-allowed disabled:opacity-50"
     >
       {busy && (
         <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-ib-brand-dark border-t-transparent" />

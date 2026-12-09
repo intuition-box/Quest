@@ -118,7 +118,7 @@ export function DelegateCard({
             target="_blank"
             rel="noreferrer"
             title={account}
-            className={`block truncate text-xs text-white/40 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40 ${named ? 'font-mono' : ''}`}
+            className={`block truncate text-xs text-white/40 hover:text-white hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/40 ${named ? 'font-mono' : ''}`}
           >
             {named ? shortAddress(account) : 'View on explorer ↗'}
           </a>
@@ -137,7 +137,7 @@ export function DelegateCard({
           type="button"
           aria-pressed={chosen}
           onClick={onToggle}
-          className={`flex w-full items-center gap-3 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/50 px-4 pt-4`}
+          className={`flex w-full items-center gap-3 rounded-2xl text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/50 px-4 pt-4`}
         >
           <span aria-hidden className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border ${chosen ? 'border-ib-brand bg-ib-brand text-ib-brand-dark' : 'border-white/25'}`}>
             {chosen && (
@@ -209,7 +209,7 @@ export function DelegateCard({
             aria-expanded={open}
             aria-controls={detailsId}
             onClick={() => setOpen((v) => !v)}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 font-medium text-white/80 transition-colors hover:border-white/30 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 font-medium text-white/80 transition-colors hover:border-white/30 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40"
           >
             {open ? 'Collapse' : 'Expand'}
             <svg aria-hidden viewBox="0 0 12 12" className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">

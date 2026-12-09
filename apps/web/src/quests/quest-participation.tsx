@@ -100,7 +100,7 @@ export function QuestParticipation({ questId, start, end, timeZone }: { questId:
                 <button
                   type="button"
                   onClick={() => setView(null)}
-                  className="rounded-full border border-white/15 px-3 py-1 text-white/80 outline-none hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-ib-brand/40"
+                  className="rounded-full border border-white/15 px-3 py-1 text-white/80 outline-hidden hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-ib-brand/40"
                 >
                   Whole session
                 </button>

@@ -1,22 +1,22 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* The scrollbars as Tailwind 3 drew them here (w-2, h-2, rounded-sm, and
+   bg-primary at 10, 20 and 40%), in plain CSS: Tailwind 4 compiles this file
+   on its own, with no theme to apply. */
 
 ::-webkit-scrollbar {
-  @apply w-2;
-  @apply h-2;
+  width: 0.5rem;
+  height: 0.5rem;
 }
 
 ::-webkit-scrollbar-track {
-  @apply bg-primary/10;
-  @apply rounded-sm;
+  background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+  border-radius: 0.125rem;
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-primary/20;
-  @apply rounded-sm;
+  background-color: color-mix(in srgb, var(--primary) 20%, transparent);
+  border-radius: 0.125rem;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-primary/40;
+  background-color: color-mix(in srgb, var(--primary) 40%, transparent);
 }

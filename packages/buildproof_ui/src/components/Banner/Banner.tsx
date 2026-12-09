@@ -12,7 +12,7 @@ export const BannerVariant = {
 }
 
 const bannerVariants = cva(
-  'flex w-full justify-between items-center rounded-tl-lg rounded-tr-lg bg-gradient-to-r max-sm:flex-col max-sm:gap-3',
+  'flex w-full justify-between items-center rounded-tl-lg rounded-tr-lg bg-linear-to-r max-sm:flex-col max-sm:gap-3',
   {
     variants: {
       variant: {

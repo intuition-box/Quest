@@ -207,7 +207,7 @@ function Recovery({ security, onRecovered }: { security: SecurityHook; onRecover
             aria-expanded={removing}
             aria-controls="recovery-remove"
             onClick={() => setRemoving((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-full text-sm text-white/80 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            className="inline-flex items-center gap-1.5 rounded-full text-sm text-white/80 transition-colors hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40"
           >
             <svg aria-hidden viewBox="0 0 12 12" className={`h-3 w-3 transition-transform ${removing ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M2.5 4.5 6 8l3.5-3.5" />

@@ -72,11 +72,11 @@ describe('ProgressCard', () => {
                 class="flex items-center h-[6px] mb-4"
               >
                 <span
-                  class="h-full block rounded-l-sm bg-primary"
+                  class="h-full block rounded-l-xs bg-primary"
                   style="min-width: 50%;"
                 />
                 <span
-                  class="h-full w-full block rounded-r-sm bg-muted"
+                  class="h-full w-full block rounded-r-xs bg-muted"
                 />
               </div>
             </div>
@@ -155,11 +155,11 @@ describe('ProgressCard', () => {
                 class="flex items-center h-[6px] mb-4"
               >
                 <span
-                  class="h-full block rounded-l-sm bg-primary"
+                  class="h-full block rounded-l-xs bg-primary"
                   style="min-width: 0%;"
                 />
                 <span
-                  class="h-full w-full block rounded-r-sm bg-muted"
+                  class="h-full w-full block rounded-r-xs bg-muted"
                 />
               </div>
             </div>
@@ -238,11 +238,11 @@ describe('ProgressCard', () => {
                 class="flex items-center h-[6px] mb-4"
               >
                 <span
-                  class="h-full block rounded-l-sm bg-primary"
+                  class="h-full block rounded-l-xs bg-primary"
                   style="min-width: 100%;"
                 />
                 <span
-                  class="h-full w-full block rounded-r-sm bg-muted"
+                  class="h-full w-full block rounded-r-xs bg-muted"
                 />
               </div>
             </div>
@@ -321,11 +321,11 @@ describe('ProgressCard', () => {
                 class="flex items-center h-[6px] mb-4"
               >
                 <span
-                  class="h-full block rounded-l-sm bg-primary"
+                  class="h-full block rounded-l-xs bg-primary"
                   style="min-width: 0%;"
                 />
                 <span
-                  class="h-full w-full block rounded-r-sm bg-muted"
+                  class="h-full w-full block rounded-r-xs bg-muted"
                 />
               </div>
             </div>

@@ -91,7 +91,7 @@ export default function Delegations() {
                       { replace: true, preventScrollReset: true },
                     )
                   }
-                  className="max-w-[18rem] rounded-full border border-white/10 bg-ib-card px-3 py-1.5 text-sm text-white focus:border-ib-brand/50 focus:outline-none focus:ring-2 focus:ring-ib-brand/30"
+                  className="max-w-[18rem] rounded-full border border-white/10 bg-ib-card px-3 py-1.5 text-sm text-white focus:border-ib-brand/50 focus:outline-hidden focus:ring-2 focus:ring-ib-brand/30"
                 >
                   <option value="">All quests</option>
                   {options.map((o) => (

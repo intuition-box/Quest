@@ -182,7 +182,7 @@ function Combobox({
               setQuery('')
             }}
             onKeyDown={onKeyDown}
-            className="w-full min-w-0 truncate border-none bg-transparent p-0 text-[15px] text-white placeholder:text-white/35 focus:outline-none focus:ring-0"
+            className="w-full min-w-0 truncate border-none bg-transparent p-0 text-[15px] text-white placeholder:text-white/35 focus:outline-hidden focus:ring-0"
           />
           {value && !open ? (
             <button

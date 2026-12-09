@@ -155,7 +155,7 @@ export function ChooseDelegates({
             <button
               type="button"
               onClick={onBack}
-              className="rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              className="rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40"
             >
               How it works
             </button>
@@ -163,7 +163,7 @@ export function ChooseDelegates({
               type="button"
               disabled={count === 0}
               onClick={onContinue}
-              className="rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/50 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/50 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {count === 0 ? 'Choose at least one' : `Continue with ${plural(count, 'delegate', 'delegates')}`}
             </button>
@@ -199,7 +199,7 @@ export function ChooseDelegates({
                 placeholder={`Search ${shown.length} people by name or address (0x…)`}
                 autoComplete="off"
                 spellCheck={false}
-                className="w-full rounded-xl border border-white/10 bg-ib-card py-3 pl-11 pr-28 text-[15px] text-white placeholder:text-white/35 focus:border-ib-brand/60 focus:outline-none"
+                className="w-full rounded-xl border border-white/10 bg-ib-card py-3 pl-11 pr-28 text-[15px] text-white placeholder:text-white/35 focus:border-ib-brand/60 focus:outline-hidden"
               />
               {narrowed && (
                 <span role="status" aria-label="Matches" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs tabular-nums text-white/45">
@@ -223,7 +223,7 @@ export function ChooseDelegates({
                   onChange([...chosen, askedAddress])
                   setQuery('')
                 }}
-                className="rounded-full bg-ib-brand px-4 py-2 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/50"
+                className="rounded-full bg-ib-brand px-4 py-2 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/50"
               >
                 Add as a delegate
               </button>

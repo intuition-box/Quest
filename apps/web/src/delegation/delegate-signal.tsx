@@ -26,7 +26,7 @@ export function DelegateSignal({ view }: { view: SignalView }) {
   }
   return (
     <details className="group text-xs text-white/60">
-      <summary className="inline-flex cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden gap-2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40">
+      <summary className="inline-flex cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden gap-2 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40">
         <span aria-hidden className="text-white/40 transition-transform group-open:rotate-90">
           ›
         </span>

@@ -110,7 +110,7 @@ function People({ verb, about, who, nameOf }: { verb: string; about: string; who
             <button
               type="button"
               onClick={() => setAll((v) => !v)}
-              className="rounded text-white/50 underline decoration-white/20 underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              className="rounded text-white/50 underline decoration-white/20 underline-offset-4 transition-colors hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40"
             >
               {all ? 'Show fewer' : `Show all ${who.accounts.length}`}
             </button>
@@ -181,7 +181,7 @@ export function Attributes({ title, list, nameOf }: { title: string; list: Attri
         <button
           type="button"
           onClick={() => setAll((v) => !v)}
-          className="mt-2 rounded text-white/50 underline decoration-white/20 underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+          className="mt-2 rounded text-white/50 underline decoration-white/20 underline-offset-4 transition-colors hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40"
         >
           {all ? 'Show fewer' : `Show all ${list.length}`}
         </button>
@@ -290,7 +290,7 @@ export function DelegateReputation({
         strip
       ) : (
         <details className="group">
-          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40 [&::-webkit-details-marker]:hidden">
             {strip}
             <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-white/45 transition-colors group-hover:text-white/80">
               <span className="group-open:hidden">Who</span>

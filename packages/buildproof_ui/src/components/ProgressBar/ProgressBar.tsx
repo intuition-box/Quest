@@ -20,11 +20,11 @@ const ProgressBar = ({
       {...props}
     >
       <span
-        className={cn('h-full block rounded-l-sm', primaryClassName)}
+        className={cn('h-full block rounded-l-xs', primaryClassName)}
         style={{ minWidth: `${percentage}%` }}
       />
       <span
-        className={cn('h-full w-full block rounded-r-sm', secondaryClassName)}
+        className={cn('h-full w-full block rounded-r-xs', secondaryClassName)}
       />
     </div>
   )

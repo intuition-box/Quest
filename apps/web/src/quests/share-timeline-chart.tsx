@@ -167,7 +167,7 @@ export function ShareTimelineChart({
                 aria-pressed={shown}
                 title={shown ? 'Hide this entry on the chart' : 'Show this entry on the chart'}
                 onClick={() => toggle(s.id)}
-                className={`flex min-w-0 items-center gap-2 rounded px-1 py-0.5 text-left outline-none transition-opacity hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-ib-brand/40 ${shown ? '' : 'opacity-40'}`}
+                className={`flex min-w-0 items-center gap-2 rounded px-1 py-0.5 text-left outline-hidden transition-opacity hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-ib-brand/40 ${shown ? '' : 'opacity-40'}`}
               >
                 <span className="h-0.5 w-4 shrink-0 rounded-full" style={{ background: shown ? s.color : 'rgba(255,255,255,0.4)' }} aria-hidden />
                 <span className={`max-w-[16rem] truncate ${shown ? '' : 'line-through'}`}>{s.label}</span>
@@ -180,7 +180,7 @@ export function ShareTimelineChart({
 
       <div
         ref={box}
-        className={`relative mt-3 touch-pan-y select-none outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40 ${onView ? 'cursor-crosshair' : ''}`}
+        className={`relative mt-3 touch-pan-y select-none outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/40 ${onView ? 'cursor-crosshair' : ''}`}
         tabIndex={0}
         role="img"
         aria-label="Each entry’s share of the members’ vote over the quest’s session. The same figures are in the table after the chart."

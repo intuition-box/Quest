@@ -140,7 +140,7 @@ export function Home() {
                 <Link
                   key={quest.id}
                   to={`/app/quest/${quest.id}/overview`}
-                  className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60"
+                  className="block rounded-2xl focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/60"
                 >
                   <QuestCard quest={quest} />
                 </Link>
@@ -159,7 +159,7 @@ function ProposeCard() {
   return (
     <Link
       to="/app/propose"
-      className="group relative isolate flex min-h-80 flex-col justify-between overflow-hidden rounded-2xl border border-dashed border-ib-brand/35 bg-ib-brand/[0.04] p-6 transition-colors hover:border-ib-brand/70 hover:bg-ib-brand/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60 md:p-7"
+      className="group relative isolate flex min-h-80 flex-col justify-between overflow-hidden rounded-2xl border border-dashed border-ib-brand/35 bg-ib-brand/[0.04] p-6 transition-colors hover:border-ib-brand/70 hover:bg-ib-brand/[0.08] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/60 md:p-7"
     >
       <div
         aria-hidden

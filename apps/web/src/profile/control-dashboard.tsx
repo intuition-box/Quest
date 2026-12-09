@@ -24,7 +24,7 @@ const Explorer = ({ address }: { address: Address }) => (
     href={`${BLOCK_EXPLORER_URL}/address/${address}`}
     target="_blank"
     rel="noreferrer"
-    className="underline decoration-white/30 underline-offset-2 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40"
+    className="underline decoration-white/30 underline-offset-2 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/40"
   >
     {address} <span aria-hidden>↗</span>
   </a>
@@ -157,7 +157,7 @@ export function ControlDashboard({
               aria-disabled="true"
               title="Coming soon"
               aria-describedby="agent-coming-soon"
-              className="inline-flex cursor-not-allowed items-center rounded-full border border-white/15 px-3 py-1 font-medium text-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              className="inline-flex cursor-not-allowed items-center rounded-full border border-white/15 px-3 py-1 font-medium text-white/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40"
             >
               Add
             </button>

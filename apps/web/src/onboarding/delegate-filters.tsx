@@ -99,7 +99,7 @@ function Group<T extends string>({
         </ul>
       )}
       {options.length > SHOWN && (
-        <button type="button" onClick={() => setAll(!all)} className="ml-2 mt-1.5 text-xs text-white/50 underline-offset-4 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40">
+        <button type="button" onClick={() => setAll(!all)} className="ml-2 mt-1.5 text-xs text-white/50 underline-offset-4 hover:text-white hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40">
           {all ? 'Show fewer' : `Show all ${options.length}`}
         </button>
       )}
@@ -123,13 +123,13 @@ export function DelegateFilters({ options, value, onChange, loading }: { options
           type="button"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className="rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 lg:hidden"
+          className="rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40 lg:hidden"
         >
           Filters{active > 0 ? ` (${active})` : ''}
         </button>
         <h3 className="hidden text-sm font-medium text-white lg:block">Filter by Atlas data</h3>
         {active > 0 && (
-          <button type="button" onClick={() => onChange(NO_FILTERS)} className="text-xs text-white/55 underline-offset-4 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40">
+          <button type="button" onClick={() => onChange(NO_FILTERS)} className="text-xs text-white/55 underline-offset-4 hover:text-white hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40">
             Clear {active}
           </button>
         )}

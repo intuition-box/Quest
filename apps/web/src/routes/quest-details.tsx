@@ -189,7 +189,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
               <img src="/brand/icon-dark.svg" alt="" className="-mt-10 h-14 w-14 rounded-xl" />
             </div>
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-ib-card via-ib-card/60 to-transparent" />
+          <div className="absolute inset-0 bg-linear-to-t from-ib-card via-ib-card/60 to-transparent" />
         </div>
         <div className="relative -mt-16 px-5 pb-6 md:-mt-20 md:px-8">
           <div className="flex flex-wrap items-center gap-2">
@@ -212,7 +212,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
                 href={briefUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/60"
               >
                 Read the brief
                 <span aria-hidden>↗</span>
@@ -221,7 +221,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
             <Link
               to="../vote"
               relative="path"
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60"
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/60"
             >
               {sched.phase === 'ended' ? 'See the entries' : 'Vote on entries'}
               <span aria-hidden>→</span>
@@ -390,7 +390,7 @@ function CopyId({ value }: { value: string }) {
         setCopied(true)
         setTimeout(() => setCopied(false), 1500)
       }}
-      className="group inline-flex items-center gap-2 rounded-md font-mono text-sm text-white/85 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+      className="group inline-flex items-center gap-2 rounded-md font-mono text-sm text-white/85 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40"
       aria-label="Copy quest ID"
     >
       {shortHex(value)}

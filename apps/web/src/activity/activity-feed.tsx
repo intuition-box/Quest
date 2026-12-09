@@ -202,7 +202,7 @@ function CastRow({
           aria-expanded={open}
           aria-controls={detailId}
           onClick={() => setOpen((o) => !o)}
-          className="mt-2 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+          className="mt-2 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40"
         >
           {cast.votes.length} {cast.votes.length === 1 ? 'vote' : 'votes'}
           <span aria-hidden className={`transition-transform ${open ? 'rotate-180' : ''}`}>
@@ -276,7 +276,7 @@ function HistoryChips({
           type="button"
           aria-pressed={value === f.value}
           onClick={() => onChange(f.value)}
-          className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 sm:px-3.5 sm:text-sm ${
+          className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40 sm:px-3.5 sm:text-sm ${
             value === f.value ? 'bg-white/10 text-white' : 'text-white/55 hover:text-white'
           }`}
         >

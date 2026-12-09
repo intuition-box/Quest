@@ -36,6 +36,7 @@
     ]
   },
   "sortTailwindcss": {
+    "stylesheet": "./apps/web/src/globals.css",
     "functions": ["cn", "cva", "clsx"]
   },
   "ignorePatterns": [

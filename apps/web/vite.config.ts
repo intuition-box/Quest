@@ -1,18 +1,9 @@
 import { reactRouter } from '@react-router/dev/vite'
-import autoprefixer from 'autoprefixer'
-import tailwindcss from 'tailwindcss'
+import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 
-import { themePreset } from '../../packages/1ui/src/styles'
-import { brand } from './brand.tailwind'
-
 export default defineConfig({
-  css: {
-    postcss: {
-      plugins: [tailwindcss(brand(themePreset)), autoprefixer],
-    },
-  },
-  plugins: [reactRouter()],
+  plugins: [tailwindcss(), reactRouter()],
   // the app's `@/` alias, from tsconfig.json
   resolve: { tsconfigPaths: true },
   server: {

@@ -129,7 +129,7 @@ function CarriedVoicesView({
                 href={`${BLOCK_EXPLORER_URL}/address/${v.owner}`}
                 target="_blank"
                 rel="noreferrer"
-                className="font-mono text-sm text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40"
+                className="font-mono text-sm text-white hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/40"
                 title={v.owner}
               >
                 {shortAddress(v.owner)}

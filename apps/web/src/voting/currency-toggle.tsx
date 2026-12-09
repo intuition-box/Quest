@@ -39,7 +39,7 @@ export const CurrencyToggle = ({
             min="0"
           />
         </div>
-        <div className="flex-shrink-0 flex items-center gap-2 bg-white/10 px-3 py-1 rounded-lg border border-white/10">
+        <div className="shrink-0 flex items-center gap-2 bg-white/10 px-3 py-1 rounded-lg border border-white/10">
           <span className="text-sm text-primary font-bold">{currency}</span>
         </div>
       </div>
@@ -47,14 +47,14 @@ export const CurrencyToggle = ({
       <div className="flex min-h-[70px] min-w-0 items-center gap-2 rounded-lg border border-white/20 p-4">
         <div className="flex flex-1 flex-col gap-2">
           <div className="flex justify-between items-center">
-            <div className="text-sm text-white whitespace-nowrap flex-shrink-0">
+            <div className="text-sm text-white whitespace-nowrap shrink-0">
               Total Stakes placed
             </div>
-            <div className="text-sm text-white whitespace-nowrap flex-shrink-0">
+            <div className="text-sm text-white whitespace-nowrap shrink-0">
               {totalAbsoluteValue}/100%
             </div>
           </div>
-          <div className="w-full bg-white/10 h-2 rounded-sm overflow-hidden flex-shrink-0">
+          <div className="w-full bg-white/10 h-2 rounded-xs overflow-hidden shrink-0">
             <div
               className="h-full bg-ib-brand transition-all duration-300"
               style={{ width: `${totalAbsoluteValue}%` }}
@@ -65,7 +65,7 @@ export const CurrencyToggle = ({
           <button
             onClick={resetAllSliders}
             aria-label="Reset all votes"
-            className="ml-2 p-1 rounded-full hover:bg-white/10 flex-shrink-0"
+            className="ml-2 p-1 rounded-full hover:bg-white/10 shrink-0"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"

@@ -206,7 +206,7 @@ export default function VotePage({ loaderData }: Route.ComponentProps) {
           <select
             value={perspective}
             onChange={(e) => setPerspective(e.target.value as Perspective)}
-            className="rounded-full border border-white/10 bg-ib-card px-3 py-1.5 text-sm text-white focus:border-ib-brand/50 focus:outline-none focus:ring-2 focus:ring-ib-brand/30"
+            className="rounded-full border border-white/10 bg-ib-card px-3 py-1.5 text-sm text-white focus:border-ib-brand/50 focus:outline-hidden focus:ring-2 focus:ring-ib-brand/30"
           >
             <option value="global">Global</option>
             <option value="members">Intuition.box members</option>

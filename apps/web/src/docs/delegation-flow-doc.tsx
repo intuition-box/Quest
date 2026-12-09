@@ -141,7 +141,7 @@ export function DelegationFlowDoc() {
           tabIndex={0}
           role="region"
           aria-label="Delegation flow diagram"
-          className="mt-5 overflow-x-auto rounded-lg focus:outline-none focus:ring-2 focus:ring-ib-brand/30"
+          className="mt-5 overflow-x-auto rounded-lg focus:outline-hidden focus:ring-2 focus:ring-ib-brand/30"
         >
           <div className="min-w-[640px]">
             <FlowDiagram />

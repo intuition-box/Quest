@@ -30,7 +30,7 @@ const ClaimStatus = ({
       <div className="flex items-center h-[6px] mb-4">
         <TooltipProvider delayDuration={150}>
           <Tooltip>
-            <TooltipTrigger className="h-full w-full bg-for block rounded-r-sm" />
+            <TooltipTrigger className="h-full w-full bg-for block rounded-r-xs" />
             <TooltipContent>
               <div
                 className={
@@ -50,7 +50,7 @@ const ClaimStatus = ({
         <TooltipProvider delayDuration={150}>
           <Tooltip>
             <TooltipTrigger
-              className="h-full bg-against block rounded-l-sm"
+              className="h-full bg-against block rounded-l-xs"
               style={{ minWidth: `${againstPercentage}%` }}
             />
             <TooltipContent>

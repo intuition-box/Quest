@@ -69,7 +69,7 @@ describe('ListGrid', () => {
               </span>
             </div>
             <div
-              class="flex flex-col justify-between flex-grow mt-4"
+              class="flex flex-col justify-between grow mt-4"
             >
               <div>
                 <div
@@ -123,7 +123,7 @@ describe('ListGrid', () => {
               </span>
             </div>
             <div
-              class="flex flex-col justify-between flex-grow mt-4"
+              class="flex flex-col justify-between grow mt-4"
             >
               <div>
                 <div

@@ -34,7 +34,7 @@ export const ListIdentityCard: React.FC<ListIdentityCardProps> = ({
         className="mb-4 w-16 h-16"
       />
 
-      <div className="text-center flex-grow flex flex-col justify-between items-center">
+      <div className="text-center grow flex flex-col justify-between items-center">
         <Text
           variant={TextVariant.bodyLarge}
           weight={TextWeight.medium}

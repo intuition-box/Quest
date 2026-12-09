@@ -205,7 +205,7 @@ export function AccountPicker({
               }
             }}
             aria-invalid={invalid}
-            className={`w-full min-w-0 border-none bg-transparent p-0 font-mono text-white placeholder:font-sans placeholder:text-white/35 focus:outline-none focus:ring-0 ${
+            className={`w-full min-w-0 border-none bg-transparent p-0 font-mono text-white placeholder:font-sans placeholder:text-white/35 focus:outline-hidden focus:ring-0 ${
               selectedName && !open ? 'text-xs text-white/55' : 'text-sm'
             }`}
           />

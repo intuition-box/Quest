@@ -507,7 +507,7 @@ function Timeline({
         type="button"
         onClick={onToggle}
         aria-label={playing ? 'Pause' : 'Play'}
-        className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-white/20 text-white transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-white/20 text-white transition-colors hover:bg-white/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40"
       >
         {playing ? (
           <svg aria-hidden viewBox="0 0 16 16" className={iconCls} fill="currentColor">
@@ -552,7 +552,7 @@ function Timeline({
                         onClick={(e) => e.detail === 0 && onSeek({ beat: b.i, into: 0 })}
                         aria-label={`${chapter}: ${b.label}`}
                         aria-current={b.i === at ? 'step' : undefined}
-                        className="group relative flex-1 focus-visible:outline-none"
+                        className="group relative flex-1 focus-visible:outline-hidden"
                       >
                         <span
                           className={`absolute left-0 top-1/2 h-1 w-1 translate-x-1 -translate-y-1/2 rounded-full group-focus-visible:h-2 group-focus-visible:w-2 group-focus-visible:ring-2 group-focus-visible:ring-white/60 ${
@@ -574,7 +574,7 @@ function Timeline({
               <button
                 type="button"
                 onClick={() => onSeek({ beat: first, into: 0 })}
-                className={`mt-2.5 block max-w-full truncate text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${on ? 'font-medium text-white' : 'text-white/50 hover:text-white'}`}
+                className={`mt-2.5 block max-w-full truncate text-left text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40 ${on ? 'font-medium text-white' : 'text-white/50 hover:text-white'}`}
               >
                 {chapter}
               </button>
@@ -639,7 +639,7 @@ export function HowItWorks({ onDone }: { onDone: () => void }) {
           <button
             type="button"
             onClick={() => go(screenStart(beat.screen - 1))}
-            className="rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            className="rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40"
           >
             Back
           </button>
@@ -647,12 +647,12 @@ export function HowItWorks({ onDone }: { onDone: () => void }) {
         <button
           type="button"
           onClick={() => (lastScreen ? onDone() : next())}
-          className="rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/50"
+          className="rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/50"
         >
           {lastScreen ? 'Choose your delegates' : 'Next'}
         </button>
         {!lastScreen && (
-          <button type="button" onClick={onDone} className="ml-auto text-sm text-white/50 underline-offset-4 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40">
+          <button type="button" onClick={onDone} className="ml-auto text-sm text-white/50 underline-offset-4 hover:text-white hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40">
             Skip to choosing delegates
           </button>
         )}

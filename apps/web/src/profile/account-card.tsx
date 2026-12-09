@@ -75,7 +75,7 @@ export function AccountCard({
 }) {
   const titleId = useId()
   return (
-    <section id={id} tabIndex={id ? -1 : undefined} aria-labelledby={titleId} className={`flex min-w-0 flex-col rounded-2xl border transition-colors focus-visible:outline-none ${FRAME[state]}`}>
+    <section id={id} tabIndex={id ? -1 : undefined} aria-labelledby={titleId} className={`flex min-w-0 flex-col rounded-2xl border transition-colors focus-visible:outline-hidden ${FRAME[state]}`}>
       <div className="flex items-center gap-3 px-4 pt-4">
         {account ? (
           <span aria-hidden className="h-10 w-10 shrink-0 rounded-full" style={{ background: addressGradient(account) }} />
@@ -104,7 +104,7 @@ export function AccountCard({
               aria-haspopup="dialog"
               aria-label={`Manage ${title}`}
               onClick={onToggle}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 font-medium text-white/80 transition-colors hover:border-white/30 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 font-medium text-white/80 transition-colors hover:border-white/30 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40"
             >
               Manage
             </button>
