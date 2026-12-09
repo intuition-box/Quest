@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { Address } from 'viem'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -90,5 +90,30 @@ describe('DelegateCard outside the onboarding (ADR 0084)', () => {
       </ul>,
     )
     expect(screen.getByText('0xa0a0…0001').className).not.toContain('font-mono')
+  })
+
+  // 2 of 4 members is past the loaded share
+  const loaded = { ...reputation, carried: { voices: 3, members: 2 } }
+
+  it('says a person already carries many members, without the choosing advice, where nothing is chosen (ADR 0086)', () => {
+    render(
+      <ul>
+        <DelegateCard account={A} name="alice.box" member={false} quests={0} reputation={loaded} memberCount={4} />
+      </ul>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Expand' }))
+    const note = screen.getByRole('note')
+    expect(note.textContent).toContain('Already carries the voices of 2 of the 4 members.')
+    expect(note.textContent).not.toContain('Choosing someone else')
+  })
+
+  it('keeps the choosing advice in the onboarding (ADR 0086)', () => {
+    render(
+      <ul>
+        <DelegateCard account={A} name="alice.box" member={false} quests={0} reputation={loaded} memberCount={4} onToggle={() => {}} />
+      </ul>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Expand' }))
+    expect(screen.getByRole('note').textContent).toContain('Choosing someone else too keeps more people deciding.')
   })
 })

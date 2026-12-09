@@ -180,7 +180,9 @@ export function DelegateCard({
             <Attributes title="Tools" list={atlas.tools} nameOf={nameOf} />
             {loaded && (
               <p role="note" className="text-amber-400 md:col-span-2">
-                Already carries the voices of {carried.members} of the {memberCount} members. Choosing someone else too keeps more people deciding.
+                Already carries the voices of {carried.members} of the {memberCount} members.
+                {/* the advice is for choosing: only where one chooses (ADR 0086) */}
+                {onToggle && ' Choosing someone else too keeps more people deciding.'}
               </p>
             )}
             <p className="text-[11px] text-white/35 md:col-span-2">
