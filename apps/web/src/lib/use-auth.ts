@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 
 import { writeWalletCookie } from './wallet-cookie'
 import { useConnectModal } from '@rainbow-me/rainbowkit'
-import { useRevalidator } from '@remix-run/react'
+import { useRevalidator } from 'react-router'
 import { useAccount, useDisconnect } from 'wagmi'
 
 /**

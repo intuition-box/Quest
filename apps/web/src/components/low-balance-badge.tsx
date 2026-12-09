@@ -1,6 +1,6 @@
 import { LOW_BALANCE_CASTS } from '@intuition-box/core/delegation/delegate-split'
 import { useDelegationBudget } from '@/delegation/use-delegation-budget'
-import { Link } from '@remix-run/react'
+import { Link } from 'react-router'
 
 import { VOTING_ACCOUNT_ID } from '@/profile/control-dashboard'
 

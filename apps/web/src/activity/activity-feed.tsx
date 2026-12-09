@@ -16,7 +16,7 @@ import {
   type HistoryFilter,
 } from '@intuition-box/core/delegation/history-casts'
 import { useRedeemers } from './use-redeemers'
-import { Link } from '@remix-run/react'
+import { Link } from 'react-router'
 import { formatUnits } from 'viem'
 
 const shortHex = (v: string) => `${v.slice(0, 6)}…${v.slice(-4)}`

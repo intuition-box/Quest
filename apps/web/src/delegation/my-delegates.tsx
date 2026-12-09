@@ -18,7 +18,7 @@ import { useDelegateReputation } from './use-delegate-reputation'
 import { browserStore, clearChoice, readChoice, rowsFromChoice } from '@intuition-box/core/delegation/onboarding-choice'
 import { useDelegateSignals } from './use-delegate-signals'
 import type { GivenDelegation, SaveLeft, useMyDelegations } from './use-my-delegations'
-import { Link } from '@remix-run/react'
+import { Link } from 'react-router'
 import { formatEther, getAddress, isAddress, isAddressEqual, parseEther, type Address, type Hex } from 'viem'
 
 type MyDelegationsHook = ReturnType<typeof useMyDelegations>

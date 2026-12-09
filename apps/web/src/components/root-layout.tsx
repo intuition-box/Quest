@@ -13,7 +13,7 @@ import {
 } from '@0xintuition/buildproof_ui'
 
 import { useIsAdmin } from '@/quests/use-is-admin'
-import { Link } from '@remix-run/react'
+import { Link } from 'react-router'
 
 import { Logomark, ProductBadge, Wordmark } from '@intuition-box/ui/brand'
 import { AuthButton } from './auth-button'

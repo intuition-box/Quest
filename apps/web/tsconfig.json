@@ -11,7 +11,7 @@
     "moduleResolution": "Bundler",
     "noEmit": true,
     "types": [
-      "@remix-run/node",
+      "@react-router/node",
       "vite/client"
     ],
     "paths": {

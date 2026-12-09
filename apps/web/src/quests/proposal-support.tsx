@@ -2,7 +2,7 @@ import { StakeDistribution } from '@/voting/stake-distribution'
 import { QUEST_COLLECTION } from '@intuition-box/core/quests/constants'
 import { useQuestTriples } from './use-quest-triples'
 import { useAtomIdByLabel } from './ontology'
-import { Link } from '@remix-run/react'
+import { Link } from 'react-router'
 
 /**
  * Stake on a proposal's claim (quest, best of, Intuition.box Quest): FOR to

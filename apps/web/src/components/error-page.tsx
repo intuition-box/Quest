@@ -3,7 +3,7 @@ import { Button, Text } from '@0xintuition/buildproof_ui'
 import { Logomark } from '@intuition-box/ui/brand'
 import logger from '@/lib/logger'
 import { cn } from '@/lib/misc'
-import { Link, useRouteError } from '@remix-run/react'
+import { Link, useRouteError } from 'react-router'
 import { DISCORD_URL } from '@/lib/constants'
 import { PATHS } from '@/lib/paths'
 

@@ -8,6 +8,9 @@ const NODE_MAJOR = Number(process.versions.node.split('.')[0])
 const config = defineConfig({
   // the app's `@/` alias, as in vite.config.ts
   plugins: [tsconfigPaths()],
+  // The old kits import react-router from outside the app; React Router's
+  // Vite plugin dedupes it for the build, and this does the same in tests.
+  resolve: { dedupe: ['react-router'] },
   test: {
     ...configDefaults,
     globals: true,

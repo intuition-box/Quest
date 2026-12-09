@@ -14,7 +14,7 @@ vi.mock('@/components/account-picker', () => ({
   shortAddress: (a: string) => a,
 }))
 // the editor links back to the onboarding; no router in these tests
-vi.mock('@remix-run/react', () => ({ Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a> }))
+vi.mock('react-router', () => ({ Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a> }))
 vi.mock('@/lib/use-auth', () => ({ useAuth: () => ({ authenticated: true, login: () => {} }) }))
 vi.mock('@/intuition/multivault', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/intuition/multivault')>()),

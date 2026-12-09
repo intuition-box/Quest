@@ -1,7 +1,7 @@
 import { combineHeaders } from './misc'
 import { getRedirectToUrl } from './redirect'
 import { WALLET_COOKIE } from './wallet-cookie'
-import { redirect } from '@remix-run/node'
+import { redirect } from 'react-router'
 import { RedirectOptions } from './navigation'
 import { SessionUser } from './session-user'
 import { parse } from 'cookie'

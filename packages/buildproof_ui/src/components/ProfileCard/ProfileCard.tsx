@@ -1,6 +1,6 @@
 import React, { HTMLAttributes } from 'react'
 
-import { Link } from '@remix-run/react'
+import { Link } from 'react-router'
 import { Text } from 'components/Text'
 import { Trunctacular } from 'components/Trunctacular'
 import { cn } from 'styles'

@@ -1,7 +1,5 @@
-import { vitePlugin as remix } from '@remix-run/dev'
-import { installGlobals } from '@remix-run/node'
+import { reactRouter } from '@react-router/dev/vite'
 import autoprefixer from 'autoprefixer'
-import { flatRoutes } from 'remix-flat-routes'
 import tailwindcss from 'tailwindcss'
 import { defineConfig } from 'vite'
 import envOnly from 'vite-env-only'
@@ -9,8 +7,6 @@ import tsconfigPaths from 'vite-tsconfig-paths'
 
 import { themePreset } from '../../packages/1ui/src/styles'
 import { brand } from './brand.tailwind'
-
-installGlobals()
 
 export default defineConfig({
   css: {
@@ -20,21 +16,7 @@ export default defineConfig({
   },
   plugins: [
     envOnly(),
-    remix({
-      appDirectory: 'src',
-      ignoredRouteFiles: ['**/.*'],
-      routes: async (defineRoutes) => {
-        return flatRoutes('routes', defineRoutes, {
-          appDir: 'src',
-          ignoredRouteFiles: [
-            '.*',
-            '**/*.css',
-            '**/*.test.{js,jsx,ts,tsx}',
-            '**/__*.*',
-          ],
-        })
-      },
-    }),
+    reactRouter(),
     tsconfigPaths(),
   ],
   server: {

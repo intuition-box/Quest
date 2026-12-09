@@ -10,7 +10,7 @@ import {
 
 import { useAuth } from '@/lib/use-auth'
 import { ConnectButton } from '@rainbow-me/rainbowkit'
-import { useNavigate } from '@remix-run/react'
+import { useNavigate } from 'react-router'
 
 /** `compact`: smaller variant for the mobile top bar. */
 export function AuthButton({ compact = false }: { compact?: boolean }) {

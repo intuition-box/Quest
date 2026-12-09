@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# Intuition.box Quest: installed and built with bun, served with bun (remix-serve).
+# Intuition.box Quest: installed and built with bun, served with bun (react-router-serve).
 #
 #   docker build -t quest .
 #   docker run -p 8080:8080 --env-file .env quest
@@ -68,4 +68,4 @@ WORKDIR /app/apps/web
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD bun -e "fetch('http://127.0.0.1:' + (process.env.PORT || 8080) + '/app').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
-CMD ["bun", "node_modules/@remix-run/serve/dist/cli.js", "./build/server/index.js"]
+CMD ["bun", "node_modules/@react-router/serve/bin.js", "./build/server/index.js"]

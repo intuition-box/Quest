@@ -1,6 +1,6 @@
 import { useQuestOutcome } from './use-quest-outcome'
 import { wholePercents } from '@intuition-box/core/quests/score-standings'
-import { Link } from '@remix-run/react'
+import { Link } from 'react-router'
 
 const DAY = 24 * 60 * 60 * 1000
 const BARS = ['bg-ib-brand', 'bg-ib-brand/60', 'bg-ib-brand/30']

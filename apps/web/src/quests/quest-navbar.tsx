@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-import { Link, useLocation, useParams } from '@remix-run/react'
+import { Link, useLocation, useParams } from 'react-router'
 
 const TABS = [
   { path: 'overview', label: 'Overview' },

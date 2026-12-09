@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 import { readWalletCookie, writeWalletCookie } from '@/lib/wallet-cookie'
-import { useRevalidator } from '@remix-run/react'
+import { useRevalidator } from 'react-router'
 import { useAccount, useAccountEffect, useConfig } from 'wagmi'
 
 /**

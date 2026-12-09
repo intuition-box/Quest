@@ -50,7 +50,6 @@ the tests, the scripts and the server.
 - The files of the old dot folders are now type-checked. TypeScript's `**/*.ts` pattern skips
   folders whose name starts with a dot, so they never were, and one type error surfaced in a
   test.
-- The app's and the packages' tsconfigs have no `baseUrl`, as TypeScript 7 and the type-aware
-  lint require. The old kit keeps its own until step 6 deletes it.
+- The tsconfigs have no `baseUrl`, as TypeScript 7 and the type-aware lint require.
 - Route files keep their old names until the switch to React Router, which lists every URL in
   `src/routes.ts`.

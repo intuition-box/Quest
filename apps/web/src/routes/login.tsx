@@ -4,23 +4,16 @@ import { Text } from '@0xintuition/buildproof_ui'
 
 import { useAuth } from '@/lib/use-auth'
 import { ConnectButton } from '@rainbow-me/rainbowkit'
-import { Link, useNavigate, useSearchParams } from '@remix-run/react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Logomark } from '@intuition-box/ui/brand'
 import { DISCORD_URL } from '@/lib/constants'
-import { PATHS } from '@/lib/paths'
-
-function safeRedirect(target: string | null) {
-  // Only allow same-origin relative paths.
-  return target && target.startsWith('/') && !target.startsWith('//')
-    ? target
-    : PATHS.APP
-}
+import { safeRedirectPath } from '@/lib/redirect'
 
 export default function Login() {
   const { authenticated } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const redirectTo = safeRedirect(searchParams.get('redirectTo'))
+  const redirectTo = safeRedirectPath(searchParams.get('redirectTo'))
 
   useEffect(() => {
     if (authenticated) {

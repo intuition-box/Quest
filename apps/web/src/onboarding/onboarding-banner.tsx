@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { browserStore, readChoice } from '@intuition-box/core/delegation/onboarding-choice'
 import { useAuth } from '@/lib/use-auth'
 import { useMyDelegations } from '@/delegation/use-my-delegations'
-import { Link } from '@remix-run/react'
+import { Link } from 'react-router'
 
 /**
  * The way into the onboarding (ADR 0034: quest pages stay readable, behind a

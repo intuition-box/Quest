@@ -11,7 +11,7 @@ vi.mock('@intuition-box/core/delegation/rpc-client', async () => (await import('
 vi.mock('wagmi/actions', async () => (await import('@/test/delegation-harness')).wagmiActionsMock)
 vi.mock('@/intuition/multivault', async () => (await import('@/test/delegation-harness')).multivaultMock)
 // vitest runs without the Remix runtime, whose router context `Link` needs; a plain anchor keeps the link's target
-vi.mock('@remix-run/react', () => ({
+vi.mock('react-router', () => ({
   Link: ({ to, children, className }: { to: string; children: ReactNode; className?: string }) => (
     <a href={to} className={className}>
       {children}

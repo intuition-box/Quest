@@ -2,12 +2,6 @@ import Providers from '@/components/providers.client'
 import { ClientHintCheck, getHints } from '@/lib/client-hints'
 import { useNonce } from '@/lib/nonce-provider'
 import {
-  json,
-  LoaderFunctionArgs,
-  type LinksFunction,
-  type MetaFunction,
-} from '@remix-run/node'
-import {
   isRouteErrorResponse,
   Links,
   Meta,
@@ -16,8 +10,11 @@ import {
   ScrollRestoration,
   useLoaderData,
   useRouteError,
-} from '@remix-run/react'
-import { useTheme } from '@/routes/actions+/set-theme'
+  type LinksFunction,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router'
+import { useTheme } from '@/routes/actions/set-theme'
 import { getEnv } from '@/lib/env.server'
 import { getTheme } from '@/lib/theme.server'
 
@@ -80,7 +77,7 @@ export const links: LinksFunction = () => [
 ]
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  return json({
+  return {
     env: getEnv(),
     requestInfo: {
       hints: getHints(request),
@@ -89,7 +86,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         theme: getTheme(request),
       },
     },
-  })
+  }
 }
 
 export function Document({

@@ -6,7 +6,7 @@ import * as React from 'react'
 
 import { Theme, themesList } from '@0xintuition/buildproof_ui'
 
-import { useRevalidator } from '@remix-run/react'
+import { useRevalidator } from 'react-router'
 
 import { useRequestInfo } from './request-info'
 

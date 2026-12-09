@@ -1,7 +1,7 @@
 import { useQuestOutcome } from './use-quest-outcome'
 import type { QuestStatus } from './use-quests'
 import { wholePercents } from '@intuition-box/core/quests/score-standings'
-import { Link } from '@remix-run/react'
+import { Link } from 'react-router'
 
 const BARS = ['bg-ib-brand', 'bg-ib-brand/60', 'bg-ib-brand/30']
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 })

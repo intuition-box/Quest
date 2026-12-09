@@ -5,7 +5,7 @@ import { useQuestOutcome } from './use-quest-outcome'
 import { participation } from '@intuition-box/core/quests/participation'
 import { sessionAxis, type AxisView } from '@intuition-box/core/quests/session-axis'
 import { shareTimeline } from '@intuition-box/core/quests/share-timeline'
-import { Link } from '@remix-run/react'
+import { Link } from 'react-router'
 
 import { ActivityStrip } from './activity-strip'
 import { ShareTimelineChart } from './share-timeline-chart'

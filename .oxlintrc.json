@@ -47,6 +47,7 @@
   "ignorePatterns": [
     "**/build",
     "**/dist",
+    "**/.react-router",
     "contracts",
     "spec",
     "packages/1ui",

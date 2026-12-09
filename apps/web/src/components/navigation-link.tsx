@@ -1,7 +1,7 @@
 import { buttonVariants } from '@0xintuition/buildproof_ui'
 
 import { cn } from '@/lib/misc'
-import { NavLink, NavLinkProps } from '@remix-run/react'
+import { NavLink, NavLinkProps } from 'react-router'
 import { type VariantProps } from 'class-variance-authority'
 
 interface NavigationButtonProps

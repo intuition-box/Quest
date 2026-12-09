@@ -1,6 +1,6 @@
 import { Text } from '@0xintuition/buildproof_ui'
 
-import { Navigate } from '@remix-run/react'
+import { Navigate } from 'react-router'
 
 import { useIsAdmin } from './use-is-admin'
 

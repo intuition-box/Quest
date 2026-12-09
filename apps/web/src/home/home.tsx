@@ -6,7 +6,7 @@ import { Logomark } from '@intuition-box/ui/brand'
 import { OnboardingBanner } from '@/onboarding/onboarding-banner'
 import { QuestCard } from '@/quests/quest-card'
 import { useQuests, type Quest } from '@/quests/use-quests'
-import { Link } from '@remix-run/react'
+import { Link } from 'react-router'
 
 type Filter = 'all' | Quest['status']
 
