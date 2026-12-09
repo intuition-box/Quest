@@ -1,6 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 import { DELEGATE_CLOSES, DELEGATE_OPENS } from '@lib/delegation/quest-vote-enforcer'
+
+import { VOTE_FLOW_STEPS, VoteFlowScene } from './VoteFlowScene'
 
 const DAY = 86_400n
 /** A quest runs a week (home page: "One quest a week"); the two offsets come from the enforcer. */
@@ -147,6 +149,95 @@ function RewardSplit() {
   )
 }
 
+/** The two classic ways, five members on the left and the decision on the right (explainer, "Two classic ways"). */
+function ClassicWays() {
+  const ys = [14, 32, 50, 68, 86]
+  const way = (name: string, line: string, cost: string, rep: boolean) => (
+    <div>
+      <svg viewBox="0 0 160 100" aria-hidden className="block h-auto w-full max-w-[200px] text-white">
+        <g fill="none" stroke="currentColor" strokeOpacity={0.45} strokeWidth={1.2}>
+          {ys.map((y) => (
+            <line key={y} x1={18} y1={y} x2={rep ? 80 : 142} y2={50} />
+          ))}
+        </g>
+        {rep && <line x1={80} y1={50} x2={142} y2={50} className="stroke-ib-brand" strokeWidth={4} />}
+        {ys.map((y) => (
+          <circle key={y} cx={18} cy={y} r={5} fill="currentColor" fillOpacity={0.85} />
+        ))}
+        {rep && <circle cx={80} cy={50} r={7} className="fill-ib-brand" />}
+        <rect x={136} y={40} width={20} height={20} rx={3} fill="none" stroke="currentColor" strokeWidth={1.5} />
+      </svg>
+      <h4 className="mt-3 font-medium text-white">{name}</h4>
+      <p className="mt-1 text-sm leading-snug text-white/75">{line}</p>
+      <p className="mt-1.5 text-sm leading-snug text-ib-orange">{cost}</p>
+    </div>
+  )
+  return (
+    <div className="grid gap-6 sm:grid-cols-2">
+      {way('Direct', 'Everyone votes on everything.', 'Nobody has time to read every proposal, so turnout collapses.', false)}
+      {way('Representative', 'You pick one person to vote on everything for you.', 'One person holds your voice on every subject, whether they know it or not.', true)}
+    </div>
+  )
+}
+
+/** What most DAOs' delegation does, against what Quest does: the same four questions. */
+function TodayVsQuest() {
+  const rows = [
+    ['Who can hold your vote', 'One delegate, with all your weight', 'Several delegates, each a share you set'],
+    ['Can they pass it on', 'No: one hop', 'Yes: trust forms chains'],
+    ['On what', 'Every proposal, until you switch', 'Every quest, or one quest only'],
+    ['When you disagree', 'Move your whole weight elsewhere', 'Vote yourself: your vote has the last word'],
+    ['What the record shows', 'The delegate and a total', 'The delegate and each person behind the vote'],
+  ]
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[26rem] border-collapse text-left text-sm">
+        <thead>
+          <tr className="text-xs uppercase tracking-[0.12em] text-white/45">
+            <th className="pb-2 pr-3 font-medium" />
+            <th className="pb-2 pr-3 font-medium">Most DAOs today</th>
+            <th className="pb-2 font-medium text-ib-brand">Quest</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-white/[0.07]">
+          {rows.map(([q, today, quest]) => (
+            <tr key={q} className="align-top">
+              <th scope="row" className="py-2.5 pr-3 font-normal text-white/50">
+                {q}
+              </th>
+              <td className="py-2.5 pr-3 text-white/70">{today}</td>
+              <td className="py-2.5 text-white">{quest}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/** One delegated vote as the activity feed records it: both names on it. */
+function VoteRecord() {
+  const rows = [
+    ['Vote of', 'you', 'the position is yours, in your wallet'],
+    ['Cast by', 'your delegate', 'named on the same transaction'],
+    ['Paid from', 'your voting account', 'the budget you funded'],
+    ['Visible in', 'Activity and your History', '“Cast for me”'],
+  ]
+  return (
+    <dl className="divide-y divide-white/[0.07]">
+      {rows.map(([k, v, note]) => (
+        <div key={k} className="grid grid-cols-[6.5rem_1fr] gap-x-4 py-2.5">
+          <dt className="text-sm text-white/50">{k}</dt>
+          <dd>
+            <span className="font-medium text-white">{v}</span>
+            <span className="block text-xs text-white/45">{note}</span>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 /** The two cases: delegates beside your own vote, and delegates as your whole vote. */
 function WithOrWithoutYou() {
   const bar = (title: string, note: string, parts: Array<{ label: string; grow: number; cls: string }>) => (
@@ -175,9 +266,22 @@ function WithOrWithoutYou() {
   )
 }
 
-type Chapter = 'Quest' | 'Delegation'
+const CHAPTERS = ['Quest', 'The problem', 'Liquid voting', 'In Quest'] as const
+type Chapter = (typeof CHAPTERS)[number]
 
-const SCREENS: ReadonlyArray<{ chapter: Chapter; title: string; body: ReactNode; visual: ReactNode }> = [
+type Screen = {
+  chapter: Chapter
+  title: string
+  body: ReactNode
+  /** The visual, at one of its steps when it has several. */
+  visual: (step: number) => ReactNode
+  /** The steps the visual plays through, named; one beat of the timeline each. */
+  steps?: readonly string[]
+  /** The visual takes the card's whole width, under the text. */
+  wide?: boolean
+}
+
+const SCREENS: readonly Screen[] = [
   {
     chapter: 'Quest',
     title: 'One week, one quest, $250',
@@ -187,7 +291,7 @@ const SCREENS: ReadonlyArray<{ chapter: Chapter; title: string; body: ReactNode;
         before the week ends. At the end, $250 goes to the three best entries.
       </>
     ),
-    visual: <QuestFacts />,
+    visual: () => <QuestFacts />,
   },
   {
     chapter: 'Quest',
@@ -199,84 +303,241 @@ const SCREENS: ReadonlyArray<{ chapter: Chapter; title: string; body: ReactNode;
         share the reward in proportion to their scores.
       </>
     ),
-    visual: <RewardSplit />,
+    visual: () => <RewardSplit />,
   },
   {
-    chapter: 'Delegation',
+    chapter: 'The problem',
+    title: 'Two classic ways to decide together, and what each costs',
+    body: (
+      <>
+        A quest every week means a decision every week. If everyone must vote each time, most people stop. If everyone
+        hands their vote to one representative, a few people decide everything. Both are a bad fit for a community
+        that wants every member to count.
+      </>
+    ),
+    visual: () => <ClassicWays />,
+  },
+  {
+    chapter: 'Liquid voting',
+    title: 'The third way: liquid voting',
+    body: (
+      <>
+        Your voice stays yours. Cast it yourself, or lend it to people you trust, who can pass it on, and take it back
+        whenever you disagree. Watch where twelve voices go over three weekly quests.
+      </>
+    ),
+    visual: (step) => <VoteFlowScene step={step} />,
+    steps: VOTE_FLOW_STEPS,
+    wide: true,
+  },
+  {
+    chapter: 'In Quest',
+    title: 'Most DAOs stop halfway. Quest goes further',
+    body: (
+      <>
+        The delegation most DAOs use gives one delegate all of your weight, on every subject, and that delegate
+        cannot pass it on. Quest keeps what liquid voting promises: several delegates, chains of trust, a scope, and
+        your own vote always above theirs.
+      </>
+    ),
+    visual: () => <TodayVsQuest />,
+  },
+  {
+    chapter: 'In Quest',
     title: 'Everyone chooses delegates',
     body: (
       <>
-        Voting every week is a lot to ask, so in Quest everyone names delegates: people who stake small amounts of
-        TRUST for you on each quest. You split your voice between several of them, and each can pass their share on to
-        their own delegates.
+        In Quest, delegating is not a way to skip voting: every member names delegates, people who stake small amounts
+        of TRUST for them on each quest. You split your voice between several of them, in shares you set, for every
+        quest or for one quest only.
       </>
     ),
-    visual: <SplitDiagram />,
+    visual: () => <SplitDiagram />,
   },
   {
-    chapter: 'Delegation',
+    chapter: 'In Quest',
     title: 'They back your vote, or stand in for it',
     body: (
       <>
         When you vote yourself, your delegates only add small stakes beside yours, and never on the side opposite to
-        what you voted. When you don’t vote, their stakes together are 100 % of your vote, split as they see fit.
+        what you voted. When you don’t vote, their stakes together are 100 % of your vote, each delegate splitting
+        their share between the entries as they see fit.
       </>
     ),
-    visual: <WithOrWithoutYou />,
+    visual: () => <WithOrWithoutYou />,
   },
   {
-    chapter: 'Delegation',
+    chapter: 'In Quest',
+    title: 'Every delegated vote names both of you',
+    body: (
+      <>
+        In most DAOs a proposal records the delegate and a total, and the people behind it disappear. Here a vote cast
+        for you is your vote on the record, with the delegate who cast it beside it. A delegate answers for how they
+        used your voice, and you answer for whom you lent it to.
+      </>
+    ),
+    visual: () => <VoteRecord />,
+  },
+  {
+    chapter: 'In Quest',
     title: 'A quest has three phases',
     body: (
       <>
-        You can vote from the first day to the last. Delegates join {days(OPENS_DAY)} in and stop{' '}
-        {days(CLOSES_DAYS)} before the end. The end is yours alone: you can change or withdraw anything a delegate cast
-        for you, so your own vote always has the last word.
+        You can vote from the first day to the last. Delegates join {days(OPENS_DAY)} in, once you have had time to
+        vote first, and stop {days(CLOSES_DAYS)} before the end. The end is yours alone: you can change or withdraw
+        anything a delegate cast for you, so your own vote always has the last word.
       </>
     ),
-    visual: <WeekTimeline />,
+    visual: () => <WeekTimeline />,
   },
   {
-    chapter: 'Delegation',
+    chapter: 'In Quest',
     title: 'You set the limits',
     body: (
       <>
         Delegates stake from a voting account you fund with a small budget. You decide how much they may spend per
-        quest, and you can revoke a delegate at any time.
+        quest, and you can revoke one delegate, or all of them at once, at any time. What they choose to vote is
+        theirs to decide: lending a vote means trusting judgment, not dictating it.
       </>
     ),
-    visual: <Limits />,
+    visual: () => <Limits />,
   },
 ]
 
-/** The explanation before the first choice: what a quest is, then how delegation works in it. One idea per screen. */
+/** One stop of the timeline: a screen, or one step of a screen's visual. */
+type Beat = { screen: number; step: number; label: string }
+const BEATS: readonly Beat[] = SCREENS.flatMap((x, screen) => (x.steps ?? [x.title]).map((label, step) => ({ screen, step, label })))
+/** How long a beat stays while playing: a text screen is read, a step of the scene is watched. */
+const READ_MS = 11_000
+const WATCH_MS = 5_200
+
+const iconCls = 'h-4 w-4'
+
+/**
+ * The timeline: one track per chapter, a dot per beat, the played part filled.
+ * Any beat can be clicked.
+ */
+function Timeline({ at, playing, onToggle, onSeek }: { at: number; playing: boolean; onToggle: () => void; onSeek: (beat: number) => void }) {
+  return (
+    <div className="flex items-start gap-3">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={playing ? 'Pause' : 'Play'}
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-white/20 text-white transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+      >
+        {playing ? (
+          <svg aria-hidden viewBox="0 0 16 16" className={iconCls} fill="currentColor">
+            <rect x="3" y="2.5" width="3.5" height="11" rx="1" />
+            <rect x="9.5" y="2.5" width="3.5" height="11" rx="1" />
+          </svg>
+        ) : (
+          <svg aria-hidden viewBox="0 0 16 16" className={iconCls} fill="currentColor">
+            <path d="M4 2.6v10.8a.6.6 0 0 0 .9.5l9-5.4a.6.6 0 0 0 0-1l-9-5.4a.6.6 0 0 0-.9.5Z" />
+          </svg>
+        )}
+      </button>
+      <ol className="flex min-w-0 flex-1 gap-1.5 pt-[13px]" aria-label="Chapters">
+        {CHAPTERS.map((chapter) => {
+          const beats = BEATS.map((b, i) => ({ ...b, i })).filter((b) => SCREENS[b.screen].chapter === chapter)
+          const first = beats[0].i
+          const on = at >= first && at <= beats[beats.length - 1].i
+          // filled up to the middle of the current beat, whole once the chapter is behind
+          const played = at > beats[beats.length - 1].i ? 1 : at < first ? 0 : (at - first + 0.5) / beats.length
+          return (
+            <li key={chapter} style={{ flexGrow: beats.length + 1, flexBasis: 0 }} className="min-w-0">
+              <div className="relative h-2 rounded-full bg-white/10">
+                <div className="absolute inset-y-0 left-0 rounded-full bg-ib-brand motion-safe:transition-[width] motion-safe:duration-300" style={{ width: `${played * 100}%` }} />
+                <div className="absolute inset-0 flex">
+                  {beats.map((b) => (
+                    <button
+                      key={b.i}
+                      type="button"
+                      onClick={() => onSeek(b.i)}
+                      aria-label={`${chapter}: ${b.label}`}
+                      aria-current={b.i === at ? 'step' : undefined}
+                      className="group relative -my-3 flex-1 focus-visible:outline-none"
+                    >
+                      <span
+                        className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full transition-all group-focus-visible:ring-2 group-focus-visible:ring-white/60 ${
+                          b.i === at ? 'h-4 w-4 bg-white shadow' : b.i < at ? 'h-1 w-1 bg-ib-brand-dark/60' : 'h-1 w-1 bg-white/35 group-hover:h-2 group-hover:w-2 group-hover:bg-white/70'
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onSeek(first)}
+                className={`mt-2.5 block max-w-full truncate text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${on ? 'font-medium text-white' : 'text-white/50 hover:text-white'}`}
+              >
+                {chapter}
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
+/**
+ * The explanation before the first choice, in chapters: what a quest is, the
+ * two classic ways to decide, liquid voting (the governance explainer's scene,
+ * explainer.dao.intuition.box, adapted) and how Quest runs it. A timeline
+ * shows every beat and plays through them.
+ */
 export function HowItWorks({ onDone }: { onDone: () => void }) {
   const [at, setAt] = useState(0)
-  const screen = SCREENS[at]
-  const last = at === SCREENS.length - 1
+  const [playing, setPlaying] = useState(false)
+  const beat = BEATS[at]
+  const screen = SCREENS[beat.screen]
+  const last = at === BEATS.length - 1
+
+  // playing moves to the next beat, and stops on the last one
+  useEffect(() => {
+    if (!playing) return
+    if (last) return setPlaying(false)
+    const t = window.setTimeout(() => setAt((a) => a + 1), screen.steps ? WATCH_MS : READ_MS)
+    return () => window.clearTimeout(t)
+  }, [playing, at, last, screen.steps])
+
+  /** The first beat of the screen before or after this one. */
+  const screenStart = (index: number) => BEATS.findIndex((b) => b.screen === index)
+  const go = (to: number, play = false) => {
+    setAt(to)
+    setPlaying(play)
+  }
+  const next = () => {
+    const to = screenStart(beat.screen + 1)
+    // a visual with steps plays on its own, unless motion is not wanted
+    const animated = !!SCREENS[beat.screen + 1].steps && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    go(to, animated)
+  }
+  const lastScreen = beat.screen === SCREENS.length - 1
+
   return (
     <section aria-labelledby="how-title" className="rounded-2xl border border-white/10 bg-ib-card p-5 sm:p-8">
-      <div className="grid items-center gap-8 lg:min-h-[17rem] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className="mb-7">
+        <Timeline at={at} playing={playing} onToggle={() => (last ? go(0, true) : setPlaying(!playing))} onSeek={(b) => go(b)} />
+      </div>
+
+      <div className={screen.wide ? 'grid gap-6' : 'grid items-center gap-8 lg:min-h-[19rem] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]'}>
         <div>
-          <p className="text-xs text-white/45" aria-live="polite">
-            <span className="font-medium uppercase tracking-[0.14em] text-ib-brand">{screen.chapter}</span>
-            <span className="ml-3 font-mono">
-              {at + 1} / {SCREENS.length}
-            </span>
-          </p>
-          <h2 id="how-title" className="mt-2 text-2xl font-semibold leading-tight tracking-tight text-white sm:text-3xl">
+          <h2 id="how-title" className="text-2xl font-semibold leading-tight tracking-tight text-white sm:text-3xl">
             {screen.title}
           </h2>
-          <p className="mt-3 max-w-[58ch] text-[15px] leading-relaxed text-ib-text">{screen.body}</p>
+          <p className={`mt-3 text-[15px] leading-relaxed text-ib-text ${screen.wide ? 'max-w-[80ch]' : 'max-w-[58ch]'}`}>{screen.body}</p>
         </div>
-        <div className="rounded-xl border border-white/[0.07] bg-black/20 p-5">{screen.visual}</div>
+        <div className="rounded-xl border border-white/[0.07] bg-black/20 p-5">{screen.visual(beat.step)}</div>
       </div>
 
       <div className="mt-8 flex flex-wrap items-center gap-3">
-        {at > 0 && (
+        {beat.screen > 0 && (
           <button
             type="button"
-            onClick={() => setAt(at - 1)}
+            onClick={() => go(screenStart(beat.screen - 1))}
             className="rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           >
             Back
@@ -284,12 +545,12 @@ export function HowItWorks({ onDone }: { onDone: () => void }) {
         )}
         <button
           type="button"
-          onClick={() => (last ? onDone() : setAt(at + 1))}
+          onClick={() => (lastScreen ? onDone() : next())}
           className="rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/50"
         >
-          {last ? 'Choose your delegates' : 'Next'}
+          {lastScreen ? 'Choose your delegates' : 'Next'}
         </button>
-        {!last && (
+        {!lastScreen && (
           <button type="button" onClick={onDone} className="ml-auto text-sm text-white/50 underline-offset-4 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40">
             Skip to choosing delegates
           </button>

@@ -42,8 +42,16 @@ phase a quest is in.
 
 ## Built so far (first cut, not merged)
 
-- `/app/onboarding`, readable without a wallet: six explanation screens, two on Quest and four on delegation
-  (`components/onboarding/HowItWorks.tsx`), then the choice
+- `/app/onboarding`, readable without a wallet: ten explanation screens in four chapters (Quest, The problem, Liquid voting, In Quest), under a
+  timeline with one track per chapter and a dot per beat, which plays through them
+  (`components/onboarding/HowItWorks.tsx`): Quest (the
+  week, the reward, members decide the split); Liquid voting, after the governance explainer
+  (explainer.dao.intuition.box: the two classic ways and their cost, its animated vote-flow
+  scene ported as `VoteFlowScene.tsx` and adapted to Quest: a voice split between two delegates,
+  delegates beside an own vote, a numbered quest that changes week to week so that a delegation for
+  every quest reads apart from one for a single quest, the last day; then what most DAOs do
+  against what Quest does); In Quest (everyone chooses delegates, they back your vote or stand in for it,
+  both names on a delegated vote, the three phases, the limits), then the choice
   (`components/onboarding/ChooseDelegates.tsx`): members first, then accounts that voted, by
   participation (ADR 0013), each with the voices it carries and its Atlas attestations; a search for
   anyone else.
