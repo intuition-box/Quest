@@ -1,0 +1,55 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "oxc", "unicorn", "jsx-a11y", "vitest"],
+  "options": {
+    "typeAware": true,
+    "denyWarnings": true,
+    "reportUnusedDisableDirectives": "error"
+  },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    "jsx-a11y/prefer-tag-over-role": "off",
+    // Vitest takes a failure message as expect's second argument.
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }]
+  },
+  "overrides": [
+    {
+      // Route modules export these beside the component, and the framework's
+      // Vite plugin keeps fast refresh working for them.
+      "files": ["apps/quest/app/root.tsx", "apps/quest/app/routes/**"],
+      "rules": {
+        "react/only-export-components": [
+          "warn",
+          {
+            "allowConstantExport": true,
+            "allowExportNames": [
+              "meta",
+              "links",
+              "headers",
+              "loader",
+              "clientLoader",
+              "action",
+              "clientAction",
+              "middleware",
+              "clientMiddleware",
+              "handle",
+              "shouldRevalidate",
+              "Layout",
+              "ErrorBoundary",
+              "HydrateFallback"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "ignorePatterns": [
+    "**/build",
+    "**/dist",
+    "contracts",
+    "spec",
+    "packages/1ui",
+    "packages/buildproof_ui"
+  ]
+}
