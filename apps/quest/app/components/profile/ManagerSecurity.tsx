@@ -139,10 +139,10 @@ const STEP_TITLE: Record<RecoveryStep, string> = {
 }
 
 /**
- * The recovery (ADRs 0051, 0055, 0057): the keys to remove, the new key's gas,
- * and what the lost key signed, each with its delegate and date; only the
- * ticked ones are re-signed. Recent ones start unticked: a stolen key may have
- * signed them.
+ * The recovery, shown as "Add this browser" (ADRs 0051, 0055, 0057, 0088): the
+ * keys to remove behind a disclosure, the new key's gas, and what the lost key
+ * signed, each with its delegate and date; only the ticked ones are re-signed.
+ * Recent ones start unticked: a stolen key may have signed them.
  */
 function Recovery({ security, onRecovered }: { security: SecurityHook; onRecovered: () => void }) {
   const recovery = security.data?.recovery
@@ -152,6 +152,8 @@ function Recovery({ security, onRecovered }: { security: SecurityHook; onRecover
   const [readError, setReadError] = useState<string | null>(null)
   const [ticked, setTicked] = useState<Set<Hex>>(new Set())
   const [remove, setRemove] = useState<Set<Address>>(new Set())
+  // the other keys are valid more often than not: kept out of sight until asked for (ADR 0088)
+  const [removing, setRemoving] = useState(false)
   const [float, setFloat] = useState(DEFAULT_FLOAT)
   const [progress, setProgress] = useState<Partial<Record<RecoveryStep, 'start' | 'done'>>>({})
   const { resignCandidates } = security
@@ -177,7 +179,8 @@ function Recovery({ security, onRecovered }: { security: SecurityHook; onRecover
     if (floatParsed.problem || candidates === null) return
     setProgress({})
     run(async () => {
-      await security.recover({ remove: [...remove], float: floatParsed.wei, resign: [...ticked] }, candidates, (step, phase) =>
+      // a key ticked then folded away is not removed: only what is shown is sent
+      await security.recover({ remove: removing ? [...remove] : [], float: floatParsed.wei, resign: [...ticked] }, candidates, (step, phase) =>
         setProgress((prev) => ({ ...prev, [step]: phase })),
       )
       onRecovered()
@@ -191,33 +194,48 @@ function Recovery({ security, onRecovered }: { security: SecurityHook; onRecover
     <form onSubmit={onSubmit} className="space-y-4 rounded-xl border border-amber-400/30 p-4">
       <p role="alert" className="text-sm text-amber-400">
         {recovery?.kind === 'pending-key-signer'
-          ? 'A recovery stopped after your new key was added. Finish it to vote and delegate from this browser.'
+          ? 'Adding this browser stopped after its new key was added: finish it.'
           : recovery?.kind === 'key-not-signer'
-            ? 'This browser’s key was removed from your delegation manager. Add a new key to vote and delegate from here.'
-            : 'This browser holds no key for your delegation manager. Add a new key to vote and delegate from here.'}
+            ? 'The key saved here no longer signs.'
+            : 'This browser can’t sign for you yet.'}
       </p>
 
       {!pending && otherKeys.length > 0 && (
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium text-white">Keys to remove</legend>
-          <p className="text-xs text-white/50">Remove a key you lost or no longer trust: what it signed stops counting.</p>
-          {otherKeys.map((k) => (
-            <div key={k.address} className="flex items-start gap-2 text-sm text-white/80">
-              <Checkbox id={`remove-${k.address}`} className="mt-0.5" checked={remove.has(k.address)} onCheckedChange={() => setRemove((s) => toggleIn(s, k.address))} />
-              <label htmlFor={`remove-${k.address}`}>
-                <span className="font-mono" title={k.address}>
-                  {shortAddress(k.address)}
-                </span>
-                {k.addedAt !== null && <span className="text-xs text-white/50"> · added at block <span className="font-mono">{k.addedAt.toString()}</span></span>}
-              </label>
+        <div className="space-y-2">
+          <button
+            type="button"
+            aria-expanded={removing}
+            aria-controls="recovery-remove"
+            onClick={() => setRemoving((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-full text-sm text-white/80 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+          >
+            <svg aria-hidden viewBox="0 0 12 12" className={`h-3 w-3 transition-transform ${removing ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M2.5 4.5 6 8l3.5-3.5" />
+            </svg>
+            Also remove a key
+          </button>
+          {removing && (
+            <div id="recovery-remove" role="group" aria-label="Keys to remove" className="space-y-2">
+              <p className="text-xs text-white/50">Remove a key you lost or no longer trust: what it signed stops counting.</p>
+              {otherKeys.map((k) => (
+                <div key={k.address} className="flex items-start gap-2 text-sm text-white/80">
+                  <Checkbox id={`remove-${k.address}`} className="mt-0.5" checked={remove.has(k.address)} onCheckedChange={() => setRemove((s) => toggleIn(s, k.address))} />
+                  <label htmlFor={`remove-${k.address}`}>
+                    <span className="font-mono" title={k.address}>
+                      {shortAddress(k.address)}
+                    </span>
+                    {k.addedAt !== null && <span className="text-xs text-white/50"> · added at block <span className="font-mono">{k.addedAt.toString()}</span></span>}
+                  </label>
+                </div>
+              ))}
             </div>
-          ))}
-        </fieldset>
+          )}
+        </div>
       )}
 
       {!pending && (
         <div className="w-44">
-          <Field id="recovery-float" label={`New key gas (${CURRENCY_SYMBOL})`} hint="Pays the new key for the transactions it sends.">
+          <Field id="recovery-float" label={`Gas for its key (${CURRENCY_SYMBOL})`}>
             <input
               id="recovery-float"
               inputMode="decimal"
@@ -236,7 +254,10 @@ function Recovery({ security, onRecovered }: { security: SecurityHook; onRecover
         </div>
       )}
 
-      <ResignList candidates={candidates} readError={readError} ticked={ticked} onToggle={(hash) => setTicked((s) => toggleIn(s, hash))} />
+      {/* nothing to tick, or not read yet: no block at all (ADR 0088) */}
+      {(readError !== null || (candidates !== null && candidates.length > 0)) && (
+        <ResignList candidates={candidates} readError={readError} ticked={ticked} onToggle={(hash) => setTicked((s) => toggleIn(s, hash))} />
+      )}
 
       {state.kind !== 'idle' && (
         <ol className="space-y-1 text-sm" aria-live="polite">
@@ -250,9 +271,9 @@ function Recovery({ security, onRecovered }: { security: SecurityHook; onRecover
         </ol>
       )}
 
-      {!pending && <p className="text-sm text-white/70">Your wallet sends the new key its gas, then signs adding it.</p>}
+      {!pending && <p className="text-sm text-white/70">Your wallet confirms twice.</p>}
       <SubmitButton busy={state.kind === 'busy'} authenticated={authenticated} disabled={!!floatParsed.problem || candidates === null}>
-        {pending ? 'Finish recovery' : 'Recover'}
+        {pending ? 'Finish adding this browser' : 'Add this browser'}
       </SubmitButton>
       {state.kind === 'error' && <TxError message={state.message} />}
     </form>
@@ -488,7 +509,7 @@ export function BrowserKeys({ security, children }: { security: SecurityHook; ch
         </p>
       ) : (
         needsRecovery(security) && (
-          <ModalSection title="Recovery">
+          <ModalSection title="Add this browser">
             <Recovery security={security} onRecovered={() => setRecovered(true)} />
           </ModalSection>
         )

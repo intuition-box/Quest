@@ -120,9 +120,11 @@ describe('ControlDashboard: who controls what, one card per account (ADR 0080)',
     render_({ recovery: 'no-key' })
     expect(within(card('Browser account')).getByText(/No working key in this browser/)).toBeTruthy()
     expect(within(card('Browser account')).getByText('No key in this browser')).toBeTruthy()
+    // the card says “add”, as the modal does (ADR 0088)
+    expect(within(card('Browser account')).queryByText(/recover/i)).toBeNull()
     fireEvent.click(within(card('Browser account')).getByRole('button', { name: 'Manage Browser account' }))
     const dialog = within(screen.getByRole('dialog'))
-    expect(dialog.getByRole('button', { name: 'Recover' })).toBeTruthy()
+    expect(dialog.getByRole('button', { name: 'Add this browser' })).toBeTruthy()
     // the recovery says it once: the card's note stays on the card
     expect(dialog.queryByText(/No working key in this browser/)).toBeNull()
   })
@@ -184,8 +186,8 @@ describe('ControlDashboard: every modal reads the same way (ADR 0087)', () => {
   it('opens a browser with no working key on the recovery, with no danger zone', () => {
     render_({ recovery: 'no-key' })
     const dialog = manage('Browser account')
-    expect(section(dialog, 'Recovery').getByRole('button', { name: 'Recover' })).toBeTruthy()
-    expect(dialog.getAllByRole('region')[0].textContent).toMatch(/^Recovery/)
+    expect(section(dialog, 'Add this browser').getByRole('button', { name: 'Add this browser' })).toBeTruthy()
+    expect(dialog.getAllByRole('region')[0].textContent).toMatch(/^Add this browser/)
     expect(dialog.queryByRole('region', { name: 'Danger zone' })).toBeNull()
   })
 

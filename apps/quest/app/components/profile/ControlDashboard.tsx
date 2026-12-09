@@ -100,7 +100,7 @@ export function ControlDashboard({
           noteInModal={browserState !== 'attention'}
           note={
             browserState === 'attention'
-              ? 'No working key in this browser: recover it to vote and delegate from here.'
+              ? 'No working key in this browser: add it to vote and delegate from here.'
               : 'The keys that sign for your delegation manager without a wallet popup, one per browser.'
           }
           figures={
