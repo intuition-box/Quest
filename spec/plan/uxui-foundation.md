@@ -86,19 +86,64 @@ splits three files in place, so the second one only moves.
 - [x] One alias, `@/`, in place of the seven left in `apps/quest/tsconfig.json`
 - [x] The `Dockerfile`, the README and every path that named `apps/quest`
 - [x] The tsconfigs without `baseUrl` and with relative `paths`, as TypeScript 7 asks. The
-  type-aware lint can now read them, so its findings rose from 276 to 303 for step 7.
+  type-aware lint can now read them, so it finds more for step 7: 312 when this step ended.
 
 ### 5. Platform
 
-Wave UI needs React 19 and Tailwind CSS 4.
+Wave UI needs React 19 and Tailwind CSS 4. ADRs 0092 and 0093.
 
-- [ ] React Router 8 in place of Remix 2, with `appDirectory` set to `src` and every URL listed
+- [x] React Router 8 in place of Remix 2, with `appDirectory` set to `src` and every URL listed
   in `src/routes.ts`. The URLs themselves do not change.
-- [ ] React 19
-- [ ] Tailwind CSS 4, with oxfmt's Tailwind sorting pointed at the new stylesheet
-- [ ] Pages rendered on the server. The `ClientOnly` around the whole app goes, wagmi restores
+- [x] React 19
+- [x] Tailwind CSS 4, with oxfmt's Tailwind sorting pointed at the new stylesheet
+- [x] Pages rendered on the server. The `ClientOnly` around the whole app goes, wagmi restores
   the wallet from a cookie, and only what needs the browser (browser keys, IndexedDB) waits for
-  it. The type error in `app/.client/providers.tsx` goes with it.
+  it. The type error in `components/providers.client.tsx` goes with it.
+
+How it went:
+
+- **The order.** React Router 7 first, as the official upgrade goes, then React 19, then Vite 8
+  and Vitest 5 with React Router's v8 flags on, then React Router 8. Vite now resolves the `@/`
+  alias itself, so `vite-tsconfig-paths` went, and so did `vite-env-only`, which nothing used.
+- **Routes.** Route files have kebab-case names. Each one with a loader, an action or props takes
+  its types from `./+types/<file>`. The URL list matches Remix's, except `/app+`, an accidental
+  copy of `/app`: Remix's own file convention, left on beside remix-flat-routes, read
+  `routes/app+/index.tsx` as a route named `app+`. Two bugs were fixed on the way:
+  - `/app/quest` redirected to itself forever; it now goes to `/app`.
+  - `/?redirectTo=` sent people to any site (an open redirect); it now takes only a path on this
+    site, read the way a browser reads it, like the login page.
+- **Entry files.** React Router's defaults do the same work, so `entry.client.tsx`,
+  `entry.server.tsx` and the unused `polyfills.ts` are gone.
+- **The image serves the app with Node.** Bun 1.3.13 cannot load React DOM 19.3's server build,
+  and `bun run` already ran the app on Node locally and in CI. Bun still installs the packages.
+- **Tailwind 4.** The brand font and the ib-* colors moved into `@theme` in `globals.css`. The
+  old kit's theme plugin loads through `@config` (`apps/web/tailwind.config.ts`). For the kit,
+  `globals.css` also keeps three things from Tailwind 3: the light border color, the button
+  cursor and the inherited line height of `text-2xl` to `text-6xl`. The classes Tailwind 4
+  renamed were renamed in the app and the kit: `outline-none`, `rounded-sm`, `flex-shrink`,
+  `flex-grow`, `bg-gradient-to-*` and the `!` prefix. The kit moved to tailwind-merge 3 with
+  them, which also fixed a hydration mismatch. It now declares that only its CSS has side
+  effects, so Tailwind's own code stays out of the server and browser bundles.
+- **`packages/1ui` is deleted.** Nothing used it once Tailwind 4 stopped loading its preset.
+- **Server rendering.** wagmi keeps its state in 30-day `wagmi.*` cookies. The root loader reads
+  `wagmi.store`, checks its shape with zod, and hands the page the wallet it holds; a cookie it
+  cannot trust reads as "not connected" instead of failing every page. The server builds a new
+  wallet setup and query cache for every request. The WalletConnect project ID now reaches the
+  browser through the root loader: before, `window.ENV` was never set, so production offered
+  only browser wallets. The kit's sidebar read `localStorage` while rendering; it now reads it in
+  an effect.
+- **One copy of React.** `use-sync-external-store` is overridden to 1.7, and the kit moved to
+  Testing Library 16, so the lockfile holds one React, 19.3.
+- **Review.** Three reviewers read the whole change. They found that a production-only install
+  could not start the server (Tailwind was in its bundle), that a bad `wagmi.store` cookie failed
+  every page, that a `redirectTo` with a character above U+00FF answered 500, and the heading line
+  heights. All four are fixed, with tests for the cookie and the redirect.
+- **Checks.** 137 type errors, all in the old kit, none left in the app. 862 tests pass in
+  `packages/core` and 205 in `apps/web`. Lint has 308 findings, down from 312 at the end of step
+  4: the four that went were in deleted code, and voiding the promises React Router now returns
+  kept the upgrade from adding any. The build passes. A production-only install served by Node
+  answers every page, `.data` request and endpoint as before, and pages hydrate with no mismatch
+  at 375 px and on desktop.
 
 ### 6. Wave UI
 
@@ -124,8 +169,20 @@ Wave UI needs React 19 and Tailwind CSS 4.
 | `EmptyStateCard`, `ClaimRow` | components in `packages/ui` built on `card` and `item` |
 | `Icon` and its 14 icons | `lucide-react` |
 
-- [ ] `packages/1ui` and `packages/buildproof_ui` deleted, with their Tailwind preset and
-  `brand.tailwind.ts`
+- [ ] `packages/buildproof_ui` deleted (`packages/1ui` went in step 5), with
+  `apps/web/tailwind.config.ts`, `tailwindcss-animate` and what `globals.css` keeps from
+  Tailwind 3 for it
+
+Notes for this step:
+
+- Wave UI's theme and the old kit's cannot share one stylesheet. Both define `--primary`, `--muted`,
+  `--radius`, the shadows and the dark variant, with other meanings. Every primitive is swapped
+  in one go.
+- The theme code goes with the kit (client hints, `/actions/set-theme`, the root loader's
+  `requestInfo`): Wave UI follows the system with a class on `<html>`.
+- The mobile "Connect" pill has no padding: `AuthButton` asks the kit's `Button` for a size `sm`
+  it does not have. Wave UI's button fixes it.
+- The kit's sidebar starts in its desktop layout on the server, so phones show it for a moment.
 
 ### 7. Modules on tokens
 
@@ -145,6 +202,17 @@ radii onto Wave UI's, its lint findings are fixed, and what several modules show
 - [ ] `activity`
 - [ ] `docs`
 - [ ] The shell
+
+Also in this step:
+
+- The auth helpers (`requireUser` and the rest) build `redirectTo` from `request.url`, which ends
+  in `.data` on a client navigation. Before any page loader calls them, switch them to the
+  loader's `url`. Today only the get-vault-details endpoint does.
+- wagmi's keys are now `wagmi.*` cookies (its state, the last connector, the disconnect flags),
+  and the loaders still read `bp-wallet`. They can share one source once the reconnect grace
+  period of `WalletCookieSync` is checked again.
+- `env.server.ts` checks the environment with zod in `init()`, but nothing calls it. Call it when
+  the server starts.
 
 | Role | Today | Token |
 |---|---|---|
@@ -192,7 +260,8 @@ Step 6 needs the first item. The others land in step 7 or after the merge.
 | Tools | oxlint and oxfmt | Saulo |
 | Structure | `apps/web/src`, `packages/core`, `packages/ui` | Saulo and Claude |
 | Platform | React Router 8, React 19, Tailwind CSS 4 | Claude |
+| Runtime | Node 26 runs the app and its tools, in the image too (ADR 0092) | Claude |
 | Icons | `lucide-react`, the set Wave UI's own icons are drawn from | Claude |
-| Package manager | bun, which the team, the `Dockerfile` and the scripts run on | Claude |
+| Package manager | bun, which installs the packages and starts the scripts | Claude |
 | Themes | Paper and Graphite, following the system | Claude |
 | FOR and AGAINST | `primary` and `warning` | Claude |

@@ -44,6 +44,7 @@ not to use. A new idea gets its glossary entry before it gets a name in the code
 | Tests | Vitest and Testing Library, Foundry for `contracts/` |
 | Lint and format | oxlint (type-aware) and oxfmt |
 | Package manager | bun, with workspaces |
+| Runtime | Node 26 (`.nvmrc`) for the app and its tools, in the image too. The testnet scripts run on bun |
 | Deploy | The `Dockerfile`, on Coolify |
 
 No second library for a job this table covers.
@@ -83,7 +84,7 @@ apps/web/                  the app, built and served by the Dockerfile
     components/            the shell, and the controls several modules share (account picker, forms)
     lib/                   app plumbing (session, environment, wagmi, theme, logger, constants)
     test/                  the module mocks the hook tests share
-    root.tsx  entry.client.tsx  entry.server.tsx  globals.css
+    root.tsx  globals.css     the document around every page, and the styles
   public/
 packages/
   core/                    the DAO's rules, with no React
@@ -102,7 +103,8 @@ spec/                      glossary, plans, ADRs, research
   `packages/ui` once it needs nothing from the app.
 - `packages/core` never imports React, wagmi or the app, so its rules run the same in tests,
   scripts and the server.
-- A server-only file ends in `.server.ts`, a browser-only one in `.client.ts`.
+- A server-only file ends in `.server.ts`. A browser-only one ends in `.client.ts`, and the server
+  sees it as empty, so nothing the server renders may import it.
 - Inside the app, `@/` points to `apps/web/src`. Packages are imported one file at a time
   (`@intuition-box/core/delegation/vote`, `@intuition-box/ui/delegate-card`,
   `@waveso/ui/button`).
@@ -126,7 +128,8 @@ spec/                      glossary, plans, ADRs, research
   sorted by the formatter. Never through a barrel (an `index.ts` that re-exports).
 - **React.** Rendered on the server unless a part needs the browser. Keys come from the data,
   never the index. Every effect cleans up what it starts. A component's props are an exported
-  interface.
+  interface. A route module takes its types from `./+types/<file>`, which
+  `react-router typegen` writes (`typecheck` and `lint` run it first).
 - **Style.** oxfmt decides (two spaces, semicolons, double quotes, trailing commas, 80 columns).
   Strict equality. Comments say why, not what, and are fixed or deleted with the code under
   them.

@@ -51,16 +51,20 @@ A small bun workspace:
 
 | Path | What |
 |---|---|
-| `apps/web` | The app: Remix + Vite, wagmi / RainbowKit, Tailwind |
+| `apps/web` | The app: React Router 8 on Vite 8, React 19, wagmi / RainbowKit, Tailwind CSS 4, rendered on the server |
 | `packages/core` | The rules with no React (quests, delegation, Intuition), the deployments and the testnet scripts |
 | `packages/ui` | intuition.box components, the brand marks for now |
-| `packages/buildproof_ui`, `packages/1ui` | The old UI kit and its Tailwind theme preset, until Wave UI replaces them |
+| `packages/buildproof_ui` | The old UI kit, with the Tailwind theme plugin the app loads, until Wave UI replaces it |
 
 The intuition.box brand (colors, Google Sans Flex, logomark) is applied in
-`apps/web/brand.tailwind.ts`, `apps/web/src/globals.css` and
-`packages/ui/src/brand.tsx`. Logos and icons are in `apps/web/public`.
+`apps/web/src/globals.css` and `packages/ui/src/brand.tsx`. Logos and icons are in
+`apps/web/public`.
 
 ## Run locally
+
+You need bun 1.3 and Node 26 (see `.nvmrc`). bun installs the packages and starts the scripts. The
+app's tools (React Router, Vitest, TypeScript) run on Node, and the testnet scripts in
+`packages/core` run on bun.
 
 ```sh
 bun install
@@ -68,11 +72,12 @@ cp .env.example apps/web/.env     # then fill it in (NODE_ENV=development, DEPLO
 bun dev                           # http://localhost:8080
 ```
 
-`bun run build` builds the app, `bun run typecheck` runs TypeScript.
+`bun run build` builds the app, `bun run typecheck` generates the route types and runs TypeScript.
 
 ## Deploy (Coolify)
 
-- Build pack: **Dockerfile**, base directory `/`, Dockerfile location `/Dockerfile`.
+- Build pack: **Dockerfile**, base directory `/`, Dockerfile location `/Dockerfile`. The image
+  installs with bun and serves the app with Node 26.
 - Port: **8080**.
 - Domain: `https://quest.dao.intuition.box`.
 - Environment variables: see [`.env.example`](./.env.example).
