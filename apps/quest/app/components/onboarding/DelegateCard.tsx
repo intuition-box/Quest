@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 
 import { Attributes, Faces, Named, isAttested, useAttesterNames } from '@components/profile/DelegateReputation'
 import { addressGradient, shortAddress } from '@components/quest/AccountPicker'
@@ -50,6 +50,10 @@ export const PROOF_ORDER: readonly Relation[] = ['trust', 'collaborates', 'follo
  * the people behind each count by name, each skill and tool with who
  * endorses it. Nothing is said twice; "Collapse" stays at the bottom right. Every card has the same height, closed: the four counts and the two
  * lines are always there, empty when Atlas says nothing.
+ *
+ * The same card shows a person wherever Quest lists one (ADR 0084): without
+ * `onToggle` there is nothing to choose, the header is plain, and `children`
+ * holds what the page says beside the person (the voices it gives, …).
  */
 export function DelegateCard({
   account,
@@ -58,9 +62,12 @@ export function DelegateCard({
   quests,
   reputation,
   memberCount,
-  chosen,
-  share,
+  chosen = false,
+  share = '',
   onToggle,
+  badge = 'Member',
+  href,
+  children,
 }: {
   account: Address
   name: string
@@ -69,10 +76,17 @@ export function DelegateCard({
   quests: number
   reputation: DelegateReputation
   memberCount: number
-  chosen: boolean
+  chosen?: boolean
   /** The share it starts with, shown once chosen. */
-  share: string
-  onToggle: () => void
+  share?: string
+  /** Choosing the person (the onboarding); without it the card only shows them. */
+  onToggle?: () => void
+  /** The pill a member wears. */
+  badge?: string
+  /** Where the address line links to (an explorer page), on a card with nothing to choose. */
+  href?: string
+  /** What the page shows under the person, above the footer. */
+  children?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const detailsId = useId()
@@ -87,31 +101,55 @@ export function DelegateCard({
     carried && carried.voices > 0 ? `carries ${plural(carried.voices, 'voice', 'voices')}${carried.members > 0 ? `, ${carried.members} from members` : ''}` : null,
   ].filter(Boolean)
 
+  const named = name !== shortAddress(account)
+  // the avatar, the name and the address: inside the toggle when choosing, plain otherwise
+  const person = (
+    <>
+      <span aria-hidden className={`shrink-0 rounded-full ring-2 ${member ? 'ring-ib-brand' : 'ring-transparent'} h-10 w-10`} style={{ background: addressGradient(account) }} />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className={`truncate font-medium text-white ${''}`}>{name}</span>
+          {member && <span className="shrink-0 rounded-full bg-ib-brand/10 px-2 py-0.5 text-[11px] font-medium text-ib-brand">{badge}</span>}
+        </span>
+        {href && !onToggle ? (
+          <a
+            href={href}
+            target="_blank"
+            rel="noreferrer"
+            title={account}
+            className="block truncate font-mono text-xs text-white/40 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40"
+          >
+            {named ? shortAddress(account) : 'View on explorer ↗'}
+          </a>
+        ) : (
+          <span className="block truncate font-mono text-xs text-white/40">{named ? shortAddress(account) : 'No name on Intuition'}</span>
+        )}
+      </span>
+      {chosen && <span className="shrink-0 font-mono text-sm tabular-nums text-ib-brand">{share}</span>}
+    </>
+  )
+
   return (
     <li className={`flex min-w-0 flex-col rounded-2xl border transition-colors ${open ? 'xl:col-span-2' : ''} ${chosen ? 'border-ib-brand/60 bg-ib-brand/[0.06]' : 'border-white/10 bg-ib-card hover:border-white/25'}`}>
-      <button
-        type="button"
-        aria-pressed={chosen}
-        onClick={onToggle}
-        className={`flex w-full items-center gap-3 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/50 px-4 pt-4`}
-      >
-        <span aria-hidden className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border ${chosen ? 'border-ib-brand bg-ib-brand text-ib-brand-dark' : 'border-white/25'}`}>
-          {chosen && (
-            <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M2.5 6.5 5 9l4.5-5.5" />
-            </svg>
-          )}
-        </span>
-        <span aria-hidden className={`shrink-0 rounded-full ring-2 ${member ? 'ring-ib-brand' : 'ring-transparent'} h-10 w-10`} style={{ background: addressGradient(account) }} />
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
-            <span className={`truncate font-medium text-white ${''}`}>{name}</span>
-            {member && <span className="shrink-0 rounded-full bg-ib-brand/10 px-2 py-0.5 text-[11px] font-medium text-ib-brand">Member</span>}
+      {onToggle ? (
+        <button
+          type="button"
+          aria-pressed={chosen}
+          onClick={onToggle}
+          className={`flex w-full items-center gap-3 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/50 px-4 pt-4`}
+        >
+          <span aria-hidden className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border ${chosen ? 'border-ib-brand bg-ib-brand text-ib-brand-dark' : 'border-white/25'}`}>
+            {chosen && (
+              <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M2.5 6.5 5 9l4.5-5.5" />
+              </svg>
+            )}
           </span>
-          <span className="block truncate font-mono text-xs text-white/40">{name !== shortAddress(account) ? shortAddress(account) : 'No name on Intuition'}</span>
-        </span>
-        {chosen && <span className="shrink-0 font-mono text-sm tabular-nums text-ib-brand">{share}</span>}
-      </button>
+          {person}
+        </button>
+      ) : (
+        <div className="flex w-full items-center gap-3 px-4 pt-4">{person}</div>
+      )}
 
       <div id={detailsId} className="space-y-3 px-4 pb-3 pt-3">
         <dl className={`grid grid-cols-2 gap-2 ${open ? 'items-start xl:grid-cols-4' : ''}`}>
@@ -155,6 +193,8 @@ export function DelegateCard({
           </div>
         )}
       </div>
+
+      {children && <div className="border-t border-white/[0.07] px-4 py-3">{children}</div>}
 
       <div className="mt-auto flex h-11 items-center justify-between gap-3 border-t border-white/[0.07] px-4 text-xs text-white/45">
         <span className={`truncate ${loaded ? 'text-amber-400' : ''}`} title={loaded ? `Already carries the voices of ${carried.members} of the ${memberCount} members` : undefined}>
