@@ -721,3 +721,266 @@ export function ShareSplit() {
     </div>
   )
 }
+
+type Way = {
+  label: string
+  text: string
+  lines: ReadonlyArray<readonly [number, number, number, number, boolean?]>
+  delegates: ReadonlyArray<readonly [number, number, string]>
+  idle: readonly number[]
+}
+const VOTERS = [30, 70, 110, 150, 190]
+const WAYS: readonly Way[] = [
+  {
+    label: 'Direct',
+    text: 'Everyone votes on everything. Nobody has the time to read every proposal, so turnout collapses.',
+    lines: [
+      [60, 30, 540, 110],
+      [60, 110, 540, 110],
+    ],
+    delegates: [],
+    idle: [1, 3, 4],
+  },
+  {
+    label: 'One delegate',
+    text: 'What most DAOs do today: you hand all of your weight to one person, on every subject, whether they know it or not. They cannot pass it on.',
+    lines: [
+      [60, 30, 300, 110],
+      [60, 70, 300, 110],
+      [60, 110, 300, 110],
+      [60, 150, 300, 110],
+      [60, 190, 300, 110],
+      [300, 110, 540, 110],
+    ],
+    delegates: [[300, 110, 'A']],
+    idle: [],
+  },
+  {
+    label: 'Liquid',
+    text: 'Vote yourself when you care, lend your voice when you do not: to several people, each for what they know, and take it back at any time. A delegate can pass it on to someone closer to the subject.',
+    lines: [
+      [60, 30, 540, 110, true],
+      [60, 70, 260, 50],
+      [60, 110, 260, 50],
+      [60, 110, 260, 170],
+      [60, 150, 260, 170],
+      [60, 190, 260, 170],
+      [260, 50, 540, 110],
+      [260, 170, 400, 190],
+      [400, 190, 540, 110],
+    ],
+    delegates: [
+      [260, 50, 'A'],
+      [260, 170, 'B'],
+      [400, 190, 'C'],
+    ],
+    idle: [],
+  },
+]
+
+/** Three ways to decide together, played in turn: direct, one delegate for everything, liquid. */
+export function ThreeWays() {
+  const { at, pick, hold } = useAutoStep(WAYS.length, 5200)
+  const way = WAYS[at]
+  return (
+    <div className={frame} {...hold}>
+      <div
+        className="flex flex-wrap gap-2"
+        role="tablist"
+        aria-label="Ways to decide"
+      >
+        {WAYS.map((w, i) => (
+          <button
+            key={w.label}
+            type="button"
+            role="tab"
+            aria-selected={i === at}
+            onClick={() => pick(i)}
+            className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60 ${
+              i === at
+                ? 'border-ib-brand bg-ib-brand text-ib-brand-dark'
+                : 'border-white/15 text-white/70 hover:text-white'
+            }`}
+          >
+            {w.label}
+          </button>
+        ))}
+      </div>
+      <svg
+        viewBox="0 0 640 220"
+        className="mt-4 w-full"
+        role="img"
+        aria-label={way.text}
+      >
+        {way.lines.map(([x1, y1, x2, y2, own], i) => (
+          <line
+            key={`${at}-${i}`}
+            x1={x1}
+            y1={y1}
+            x2={x2}
+            y2={y2}
+            stroke={own ? 'white' : '#7ef0c1'}
+            strokeWidth="2"
+            strokeDasharray={own ? undefined : '6 6'}
+            className={own ? undefined : 'docs-flow'}
+          />
+        ))}
+        {VOTERS.map((y, i) => (
+          <circle
+            key={y}
+            cx="60"
+            cy={y}
+            r="9"
+            className="transition-all duration-500"
+            fill={way.idle.includes(i) ? '#0f0f0f' : 'white'}
+            stroke="white"
+            strokeOpacity={way.idle.includes(i) ? 0.3 : 1}
+            strokeWidth="1.5"
+          />
+        ))}
+        {way.delegates.map(([x, y, name]) => (
+          <g key={`${at}-${name}`}>
+            <circle
+              cx={x}
+              cy={y}
+              r="14"
+              fill="#0f0f0f"
+              stroke="#7ef0c1"
+              strokeWidth="2"
+            />
+            <text
+              x={x}
+              y={y + 4}
+              textAnchor="middle"
+              className="fill-ib-brand font-mono text-[11px]"
+            >
+              {name}
+            </text>
+          </g>
+        ))}
+        <text
+          x="60"
+          y="216"
+          textAnchor="middle"
+          className="fill-white/50 text-[11px]"
+        >
+          members
+        </text>
+        <rect x="540" y="82" width="72" height="56" rx="10" fill="#7ef0c1" />
+        <text
+          x="576"
+          y="115"
+          textAnchor="middle"
+          className="fill-[#06281c] text-[12px] font-semibold"
+        >
+          Decision
+        </text>
+      </svg>
+      <p
+        className="mt-2 min-h-[4rem] text-sm leading-relaxed text-white/70"
+        aria-live="polite"
+      >
+        {way.text}
+      </p>
+    </div>
+  )
+}
+
+const CYCLE: ReadonlyArray<{ name: string; text: string }> = [
+  {
+    name: 'You vote, or lend your voice',
+    text: 'Every week, on a real quest with a real reward.',
+  },
+  {
+    name: 'The community values the outcome',
+    text: 'The result of each quest is written as claims on Intuition: who took part, and how much their work was valued.',
+  },
+  {
+    name: 'Reputation in the domain updates',
+    text: 'Together with other claims, such as skills and trust on Atlas, those results become what you have shown in a domain.',
+  },
+  {
+    name: 'Your next vote weighs more, or less',
+    text: 'Good voters gain weight where they have shown judgment; bad actors fade. Then the loop starts again.',
+  },
+]
+
+/** The end goal as a loop: votes become reputation, reputation weights the next vote. Not built yet. */
+export function ReputationCycle() {
+  const { at, pick, hold } = useAutoStep(CYCLE.length, 3000)
+  const spot = [
+    [160, 30],
+    [290, 110],
+    [160, 190],
+    [30, 110],
+  ]
+  return (
+    <div
+      className={`${frame} grid items-center gap-5 md:grid-cols-[20rem_1fr]`}
+      {...hold}
+    >
+      <svg viewBox="0 0 320 220" className="w-full" aria-hidden>
+        <circle
+          cx="160"
+          cy="110"
+          r="80"
+          fill="none"
+          stroke="#7ef0c1"
+          strokeOpacity="0.35"
+          strokeWidth="2"
+          strokeDasharray="6 6"
+          className="docs-flow"
+        />
+        {spot.map(([x, y], i) => (
+          <g key={i}>
+            <circle
+              cx={x}
+              cy={y}
+              r={i === at ? 20 : 15}
+              className="transition-all duration-500"
+              fill={i === at ? '#7ef0c1' : '#0f0f0f'}
+              stroke="#7ef0c1"
+              strokeWidth="2"
+            />
+            <text
+              x={x}
+              y={y + 4}
+              textAnchor="middle"
+              className={`font-mono text-[12px] ${i === at ? 'fill-[#06281c]' : 'fill-ib-brand'}`}
+            >
+              {i + 1}
+            </text>
+          </g>
+        ))}
+      </svg>
+      <div>
+        <span className="rounded-full bg-ib-orange/15 px-2 py-0.5 text-[11px] font-medium text-ib-orange">
+          step 2 · not built yet
+        </span>
+        <ol className="mt-3 space-y-1.5">
+          {CYCLE.map((c, i) => (
+            <li key={c.name}>
+              <button
+                type="button"
+                onClick={() => pick(i)}
+                aria-current={i === at ? 'step' : undefined}
+                className={`w-full rounded-lg px-2 py-1 text-left text-sm transition-colors duration-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60 ${i === at ? 'text-white' : 'text-white/45'}`}
+              >
+                <span className="mr-2 font-mono text-xs text-ib-brand">
+                  {i + 1}
+                </span>
+                {c.name}
+              </button>
+            </li>
+          ))}
+        </ol>
+        <p
+          className="mt-2 min-h-[3.5rem] px-2 text-sm leading-relaxed text-white/70"
+          aria-live="polite"
+        >
+          {CYCLE[at].text}
+        </p>
+      </div>
+    </div>
+  )
+}
