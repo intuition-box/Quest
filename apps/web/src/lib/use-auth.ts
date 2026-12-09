@@ -32,7 +32,7 @@ export function useAuth() {
     logout: () => {
       disconnect()
       writeWalletCookie(null)
-      revalidate()
+      void revalidate()
     },
   }
 }

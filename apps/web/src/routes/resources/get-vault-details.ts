@@ -1,9 +1,10 @@
 import logger from '@/lib/logger'
-import { LoaderFunctionArgs } from 'react-router'
 import { requireUserWallet } from '@/lib/auth.server'
 import { getVaultDetails, isTermId } from '@/intuition/multivault.server'
 
-export async function loader({ request }: LoaderFunctionArgs) {
+import type { Route } from './+types/get-vault-details'
+
+export async function loader({ request }: Route.LoaderArgs) {
   logger('request', request)
   const userWallet = await requireUserWallet(request)
   logger('userWallet', userWallet)

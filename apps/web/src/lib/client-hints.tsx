@@ -98,7 +98,7 @@ export function ClientHintCheck({ nonce }: { nonce: string }) {
     const themeQuery = window.matchMedia('(prefers-color-scheme: dark)')
     function handleThemeChange() {
       document.cookie = `${clientHints.theme.cookieName}=${themeQuery.matches ? 'dark' : 'light'}`
-      revalidate()
+      void revalidate()
     }
     themeQuery.addEventListener('change', handleThemeChange)
     return () => {

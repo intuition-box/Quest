@@ -19,11 +19,16 @@
         "./src/*"
       ]
     },
+    "rootDirs": [
+      ".",
+      "./.react-router/types"
+    ],
     "outDir": "./build"
   },
   "include": [
     "**/*.ts",
-    "**/*.tsx"
+    "**/*.tsx",
+    ".react-router/types/**/*"
   ],
   "exclude": [
     "node_modules",

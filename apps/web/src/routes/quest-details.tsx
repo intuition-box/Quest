@@ -20,11 +20,6 @@ import {
 import { LiveSplit } from '@/quests/live-split'
 import { Link, useParams } from 'react-router'
 
-export async function loader() {
-  // Parent route handles authentication and common data
-  return null
-}
-
 // ------------------------------------------------------------------ helpers
 
 const DAY = 24 * 60 * 60 * 1000

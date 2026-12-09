@@ -1,7 +1,8 @@
 import { PinError, pinThing } from '@/intuition/pin.server'
 import { getUser } from '@/lib/auth.server'
-import { type ActionFunctionArgs } from 'react-router'
 import { z } from 'zod'
+
+import type { Route } from './+types/pin-thing'
 
 const httpsUrlOrEmpty = z
   .string()
@@ -23,7 +24,7 @@ const thingSchema = z.object({
  * Pins atom metadata with the server's Intuition pin key. Connected wallets
  * only, so the key can't be used anonymously through this route.
  */
-export async function action({ request }: ActionFunctionArgs) {
+export async function action({ request }: Route.ActionArgs) {
   if (request.method !== 'POST') {
     return Response.json({ error: 'Method not allowed' }, { status: 405 })
   }

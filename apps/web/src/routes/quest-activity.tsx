@@ -1,11 +1,6 @@
 import { ActivityFeed } from '@/activity/activity-feed'
 import { useParams } from 'react-router'
 
-export async function loader() {
-  // Parent route handles authentication
-  return null
-}
-
 /** Live activity log of one quest: submissions, votes, withdrawals. */
 export default function QuestActivity() {
   // `$id` = the quest atom's bytes32 term_id

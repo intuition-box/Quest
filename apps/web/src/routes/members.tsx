@@ -22,13 +22,13 @@ import { useProtocolConfig } from '@/intuition/multivault'
 import { INTUITION } from '@intuition-box/core/intuition/network'
 import { useMembershipClaims, useNominate } from '@/members/members'
 import { useQuestMembers } from '@/quests/standings'
-import { LoaderFunctionArgs } from 'react-router'
-import { useLoaderData } from 'react-router'
 import { getUser } from '@/lib/auth.server'
 import { useQueryClient } from '@tanstack/react-query'
 import { formatEther, getAddress, isAddress, parseEther } from 'viem'
 
-export async function loader({ request }: LoaderFunctionArgs) {
+import type { Route } from './+types/members'
+
+export async function loader({ request }: Route.LoaderArgs) {
   const user = await getUser(request)
   return { userAddress: user?.wallet?.address ?? undefined }
 }
@@ -39,8 +39,8 @@ const short = shortAddress
  * Intuition.box members: who is approved (an approver backs the claim with a
  * FOR stake), and the open vote where anyone signals who should be a member.
  */
-export default function Members() {
-  const { userAddress } = useLoaderData<typeof loader>()
+export default function Members({ loaderData }: Route.ComponentProps) {
+  const { userAddress } = loaderData
   const { members, isLoading: loadingMembers } = useQuestMembers()
   const claims = useMembershipClaims(userAddress)
 

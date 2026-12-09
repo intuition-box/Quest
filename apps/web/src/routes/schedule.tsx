@@ -87,7 +87,7 @@ function ScheduleForm() {
       await refreshAfterTx(queryClient, [lastHash()])
       // the page stays while another admin's later schedule still counts: it says who must redeem it
       if (blocked.length > 0) setBlockers(blocked)
-      else navigate(`/app/quest/${questId}/details`)
+      else void navigate(`/app/quest/${questId}/details`)
     })
   }
 

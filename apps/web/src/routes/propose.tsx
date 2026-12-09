@@ -49,7 +49,7 @@ export default function ProposeQuest() {
       })
       // open the quest once the graph has it (the button stays busy meanwhile)
       await refreshAfterTx(queryClient, [lastHash()])
-      navigate(`/app/quest/${id}/details`)
+      void navigate(`/app/quest/${id}/details`)
     })
   }
 

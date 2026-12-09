@@ -11,11 +11,12 @@ import { questSchedule, useQuestAtom } from '@/quests/use-quests'
 import { useQuestTriples } from '@/quests/use-quest-triples'
 import { questReward } from '@/quests/reward'
 import { wholePercents } from '@intuition-box/core/quests/score-standings'
-import { LoaderFunctionArgs } from 'react-router'
-import { Link, useLoaderData, useParams, useSearchParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { getUser } from '@/lib/auth.server'
 
-export async function loader({ request }: LoaderFunctionArgs) {
+import type { Route } from './+types/quest-vote'
+
+export async function loader({ request }: Route.LoaderArgs) {
   // Anyone can browse submissions and votes; voting itself asks to connect.
   const user = await getUser(request)
   return { userAddress: user?.wallet?.address ?? undefined }
@@ -29,8 +30,8 @@ const fmtAmount = (n: number) => n.toLocaleString(undefined, { maximumFractionDi
 /** Percentages with 2 decimals, rounded toward 0 so the total never exceeds 100. */
 const pct = (x: number) => Math.trunc(x * 10000) / 100
 
-export default function VotePage() {
-  const { userAddress } = useLoaderData<typeof loader>()
+export default function VotePage({ loaderData }: Route.ComponentProps) {
+  const { userAddress } = loaderData
   // `id` is the quest atom term_id (bytes32 hex) — never Number() it
   const { id } = useParams()
   const { triplesData, loading, error } = useQuestTriples({

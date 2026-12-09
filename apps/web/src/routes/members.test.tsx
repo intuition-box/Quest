@@ -1,3 +1,4 @@
+import { createRoutesStub } from 'react-router'
 import { render, screen, within } from '@testing-library/react'
 import type { Address } from 'viem'
 import { describe, expect, it, vi } from 'vitest'
@@ -8,7 +9,6 @@ const M1: Address = '0xa0a0000000000000000000000000000000000001'
 const M2: Address = '0xb0b0000000000000000000000000000000000002'
 const NOBODY = { accounts: [], members: [] }
 
-vi.mock('react-router', () => ({ useLoaderData: () => ({ userAddress: undefined }) }))
 vi.mock('@/lib/auth.server', () => ({ getUser: vi.fn() }))
 vi.mock('@/lib/use-auth', () => ({ useAuth: () => ({ authenticated: false, login: () => {} }) }))
 vi.mock('@/members/use-account-names', () => ({ useAccountNames: () => ({ nameOf: (a: string) => a, hasName: () => false }) }))
@@ -40,10 +40,24 @@ vi.mock('@/members/use-people', () => ({
   }),
 }))
 
+/** The page as its route renders it, for a visitor with no wallet connected. */
+const renderMembers = () => {
+  const Stub = createRoutesStub([
+    {
+      path: '/app/members',
+      Component: Members,
+      loader: () => ({ userAddress: undefined }),
+      // the stub runs the loader before the first render, as a page load would
+      HydrateFallback: () => null,
+    },
+  ])
+  return render(<Stub initialEntries={['/app/members']} />)
+}
+
 describe('Members: each approved member is the onboarding’s delegate card (ADR 0084)', () => {
-  it('shows one card per member, with its name, its status and its Atlas stats', () => {
-    render(<Members />)
-    const list = screen.getByRole('list', { name: 'Approved members' })
+  it('shows one card per member, with its name, its status and its Atlas stats', async () => {
+    renderMembers()
+    const list = await screen.findByRole('list', { name: 'Approved members' })
     const cards = within(list).getAllByRole('listitem').filter((li) => li.parentElement === list)
     expect(cards).toHaveLength(2)
     expect(within(cards[0]).getByText('one.box')).toBeTruthy()
@@ -53,8 +67,8 @@ describe('Members: each approved member is the onboarding’s delegate card (ADR
     expect(within(cards[1]).getByText('two.box')).toBeTruthy()
   })
 
-  it('keeps the nomination form', () => {
-    render(<Members />)
-    expect(screen.getByRole('heading', { name: 'Nominate someone' })).toBeTruthy()
+  it('keeps the nomination form', async () => {
+    renderMembers()
+    expect(await screen.findByRole('heading', { name: 'Nominate someone' })).toBeTruthy()
   })
 })

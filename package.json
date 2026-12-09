@@ -7,7 +7,7 @@
     "dev": "bun run --cwd apps/web dev",
     "build": "bun run --cwd apps/web build",
     "start": "bun run --cwd apps/web start",
-    "lint": "oxlint",
+    "lint": "bun run --cwd apps/web typegen && oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "typecheck": "bun run --filter \"*\" typecheck",
@@ -17,6 +17,9 @@
     "apps/*",
     "packages/*"
   ],
+  "overrides": {
+    "use-sync-external-store": "^1.7.0"
+  },
   "devDependencies": {
     "oxfmt": "0.71.0",
     "oxlint": "^1.86.0",

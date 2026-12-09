@@ -2,7 +2,6 @@ import React from 'react'
 
 import { Icon, IconName, Text, Theme } from '@0xintuition/buildproof_ui'
 
-import { SubmitFunction } from 'react-router'
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 import { formatUnits } from 'viem'
@@ -308,39 +307,6 @@ export const DataErrorDisplay = ({
       {children}
     </div>
   )
-}
-
-interface LoadMoreParams {
-  currentPage: number
-  pagination: {
-    limit: number
-  }
-  sortBy: string
-  direction: string
-  submit: SubmitFunction
-}
-
-export function loadMore({
-  currentPage,
-  pagination,
-  sortBy,
-  direction,
-  submit,
-}: LoadMoreParams): () => void {
-  return () => {
-    const nextPage = currentPage + 1
-    const effectiveLimit = nextPage * pagination.limit
-    submit(
-      {
-        page: nextPage.toString(),
-        limit: pagination.limit.toString(),
-        effectiveLimit: effectiveLimit.toString(),
-        sortBy,
-        direction,
-      },
-      { method: 'get', replace: true },
-    )
-  }
 }
 
 export const calculatePointsFromFees = (totalProtocolFees: string): number => {

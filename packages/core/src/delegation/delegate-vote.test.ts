@@ -17,7 +17,7 @@ import {
   zeroHash,
   encodeErrorResult,
 } from 'viem'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi, type Mock } from 'vitest'
 
 import { multivaultV2Abi } from '../intuition/abi'
 import { planDelegateVote, scaleSplit, type CarriedChain, type DelegateVoteInput } from './delegate-vote'
@@ -112,6 +112,13 @@ const unusable: CarriedChain[] = [
 ]
 const hash = (d: Delegation) => getDelegationHashOffchain(d).toLowerCase()
 
+/** A read the fake chain answers, as the code under test calls it. */
+interface ReadCall {
+  address: Address
+  functionName: string
+  args?: readonly unknown[]
+}
+
 /**
  * The chain at the network boundary: vault reads (default curve, 100 shares
  * held, deposit previews from `curve`, fees in basis points of 10 000), the
@@ -139,7 +146,7 @@ function chainReads({
   } as Record<Address, bigint>,
 } = {}) {
   return {
-    readContract: vi.fn(async ({ address, functionName, args }: { address: Address; functionName: string; args?: readonly unknown[] }) => {
+    readContract: vi.fn(async ({ address, functionName, args }: ReadCall) => {
       const a = args ?? []
       switch (functionName) {
         case 'getBondingCurveConfig':
@@ -175,7 +182,7 @@ function chainReads({
       }
     }),
     getBalance: vi.fn(async ({ address }: { address: Address }) => balances[getAddress(address)] ?? 0n),
-  } as unknown as PublicClient & { readContract: ReturnType<typeof vi.fn> } // only these reads are reached
+  } as unknown as PublicClient & { readContract: Mock<(call: ReadCall) => Promise<unknown>> } // only these reads are reached
 }
 
 const input = (over: Partial<DelegateVoteInput> = {}): DelegateVoteInput => ({

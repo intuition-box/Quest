@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { RouterContextProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
 import { WALLET_COOKIE } from '@/lib/wallet-cookie'
@@ -44,7 +45,7 @@ const post = (body: unknown, cookie = `${WALLET_COOKIE}=${WALLET}`) => {
     url: new URL(request.url),
     pattern: '/resources/publish-delegation',
     params: {},
-    context: {},
+    context: new RouterContextProvider(),
   })
 }
 

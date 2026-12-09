@@ -8,13 +8,9 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
-  useLoaderData,
   useRouteError,
-  type LinksFunction,
-  type LoaderFunctionArgs,
-  type MetaFunction,
 } from 'react-router'
-import { useTheme } from '@/routes/actions/set-theme'
+import { useTheme } from '@/lib/use-theme'
 import { getEnv } from '@/lib/env.server'
 import { getTheme } from '@/lib/theme.server'
 
@@ -31,6 +27,8 @@ import { useAccount, useSwitchChain } from 'wagmi'
 
 import RootLayout from '@/components/root-layout'
 
+import type { Route } from './+types/root'
+
 // GraphQL: Intuition V2 indexer, see packages/core/src/intuition (endpoint chosen by deploy env).
 
 const SITE_URL = 'https://quest.dao.intuition.box'
@@ -39,9 +37,9 @@ const DESCRIPTION =
   'One quest every week. Members take it on, and the community picks the winners and splits the reward, on the Intuition graph.'
 const OG_IMAGE = `${SITE_URL}/og.png`
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => {
+export const meta: Route.MetaFunction = ({ loaderData }) => {
   return [
-    { title: data ? TITLE : `Error | ${TITLE}` },
+    { title: loaderData ? TITLE : `Error | ${TITLE}` },
     { name: 'description', content: DESCRIPTION },
     { name: 'theme-color', content: '#09090b' },
     { property: 'og:type', content: 'website' },
@@ -60,7 +58,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => {
   ]
 }
 
-export const links: LinksFunction = () => [
+export const links: Route.LinksFunction = () => [
   { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
   { rel: 'icon', href: '/brand/icon-dark.svg', type: 'image/svg+xml' },
   { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
@@ -76,12 +74,11 @@ export const links: LinksFunction = () => [
   },
 ]
 
-export async function loader({ request }: LoaderFunctionArgs) {
+export async function loader({ request }: Route.LoaderArgs) {
   return {
     env: getEnv(),
     requestInfo: {
       hints: getHints(request),
-      path: new URL(request.url).pathname,
       userPrefs: {
         theme: getTheme(request),
       },
@@ -122,7 +119,6 @@ export function Document({
 function App() {
   const nonce = useNonce()
   const theme = useTheme()
-  const { env } = useLoaderData<typeof loader>()
 
   return (
     <Document nonce={nonce} theme={theme}>

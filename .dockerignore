@@ -5,6 +5,7 @@
 **/build
 **/dist
 **/.cache
+**/.react-router
 **/storybook-static
 tmp/
 .git

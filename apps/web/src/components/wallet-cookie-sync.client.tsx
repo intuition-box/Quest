@@ -41,7 +41,7 @@ export function WalletCookieSync() {
       if (statusRef.current === 'connected') return
       if (readWalletCookie() === null) return
       writeWalletCookie(null)
-      revalidate()
+      void revalidate()
     }, DISCONNECT_GRACE_MS)
   }
 
@@ -52,7 +52,7 @@ export function WalletCookieSync() {
     const next = address.toLowerCase()
     if (readWalletCookie() === next) return
     writeWalletCookie(next)
-    revalidate()
+    void revalidate()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, address])
 

@@ -9,25 +9,25 @@ import {
 } from '@intuition-box/core/intuition/queries'
 import { useCurveId } from '@/intuition/multivault'
 import { useIntuitionQuery } from '@/intuition/use-intuition-query'
-import { LoaderFunctionArgs } from 'react-router'
-import { useLoaderData } from 'react-router'
 import { getUser } from '@/lib/auth.server'
 import { QUEST_SCOPE } from '@/quests/scope'
 
 import { StakeDistribution } from '@/voting/stake-distribution'
 import { SearchBar, type ClaimSearch } from '@/voting/search-bar'
 
+import type { Route } from './+types/vote-list'
+
 /** Safety cap on how many claims are listed. */
 const MAX_TRIPLES = 100
 
-export async function loader({ request }: LoaderFunctionArgs) {
+export async function loader({ request }: Route.LoaderArgs) {
   // Public: the wallet (if connected) only adds the visitor's own positions.
   const user = await getUser(request)
   return { userAddress: user?.wallet?.address ?? undefined }
 }
 
-const VotePage = () => {
-  const { userAddress } = useLoaderData<typeof loader>()
+const VotePage = ({ loaderData }: Route.ComponentProps) => {
+  const { userAddress } = loaderData
   const [searchConditions, setSearchConditions] = useState<any[]>([])
   const [currentSearch, setCurrentSearch] = useState<ClaimSearch>({
     subject: null,

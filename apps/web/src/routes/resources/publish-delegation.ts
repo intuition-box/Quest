@@ -1,8 +1,9 @@
 import { getUser } from '@/lib/auth.server'
 import { PublisherError, publishDelegation, publishThroughManager } from '@/delegation/publisher.server'
-import { type ActionFunctionArgs } from 'react-router'
 import { getAddress } from 'viem'
 import { z } from 'zod'
+
+import type { Route } from './+types/publish-delegation'
 
 const bodySchema = z.object({
   /** The publication's JSON, as `encodeManagerPublication` (or, deprecated, `encodePublication`) writes it in the pinned Thing's description. */
@@ -23,7 +24,7 @@ const bodySchema = z.object({
  * reason the client shows. 503 when the publisher is not available here: the
  * app then publishes from the signer's wallet, as before.
  */
-export async function action({ request }: ActionFunctionArgs) {
+export async function action({ request }: Route.ActionArgs) {
   if (request.method !== 'POST') return Response.json({ error: 'Method not allowed' }, { status: 405 })
   const user = await getUser(request)
   if (!user) return Response.json({ error: 'Connect your wallet first.' }, { status: 401 })

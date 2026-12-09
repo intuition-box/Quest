@@ -3,11 +3,12 @@ import { QUEST_COLLECTION } from '@intuition-box/core/quests/constants'
 import { useQuestTriples } from '@/quests/use-quest-triples'
 import { useQuests } from '@/quests/use-quests'
 import { useAtomIdByLabel } from '@/quests/ontology'
-import { LoaderFunctionArgs } from 'react-router'
-import { Link, useLoaderData } from 'react-router'
+import { Link } from 'react-router'
 import { getUser } from '@/lib/auth.server'
 
-export async function loader({ request }: LoaderFunctionArgs) {
+import type { Route } from './+types/proposals'
+
+export async function loader({ request }: Route.LoaderArgs) {
   const user = await getUser(request)
   return { userAddress: user?.wallet?.address ?? undefined }
 }
@@ -16,8 +17,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
  * Vote on quest proposals: every (quest, "best of", "Intuition.box Quest")
  * claim, with the same FOR / AGAINST staking as entries.
  */
-export default function Proposals() {
-  const { userAddress } = useLoaderData<typeof loader>()
+export default function Proposals({ loaderData }: Route.ComponentProps) {
+  const { userAddress } = loaderData
   const collection = useAtomIdByLabel(QUEST_COLLECTION)
   const { triplesData, loading, error } = useQuestTriples({
     questId: collection.data ?? undefined,

@@ -1,8 +1,9 @@
 import { getUser } from '@/lib/auth.server'
 import { PublisherError, withdrawRevoked } from '@/delegation/publisher.server'
-import { type ActionFunctionArgs } from 'react-router'
 import { isHex, size, type Hex } from 'viem'
 import { z } from 'zod'
+
+import type { Route } from './+types/unpublish-delegations'
 
 const bodySchema = z.object({
   tripleIds: z
@@ -17,7 +18,7 @@ const bodySchema = z.object({
  * triple whose delegation is disabled on chain (ADR 0027). Triples still
  * active are left alone, whoever asks.
  */
-export async function action({ request }: ActionFunctionArgs) {
+export async function action({ request }: Route.ActionArgs) {
   if (request.method !== 'POST') return Response.json({ error: 'Method not allowed' }, { status: 405 })
   if (!(await getUser(request))) return Response.json({ error: 'Connect your wallet first.' }, { status: 401 })
   const parsed = bodySchema.safeParse(await request.json().catch(() => null))
