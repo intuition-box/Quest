@@ -71,7 +71,7 @@ describe('the choice kept in the browser', () => {
 
 describe('rowsFromChoice', () => {
   it('splits every quest equally between the chosen delegates', () => {
-    const chosen = [A, B, C].reduce<ReturnType<typeof toggleDelegate>>((set, a) => toggleDelegate(set, a), [])
+    const chosen = toggleDelegate(toggleDelegate(toggleDelegate([], A), B), C)
     const rows = rowsFromChoice(chosen, COLLECTION)
     expect(rows.map((r) => r.percent)).toEqual([33.33, 33.33, 33.34])
     expect(rows.every((r) => r.domainId === COLLECTION)).toBe(true)

@@ -1,7 +1,7 @@
 import { getAddress, type Address } from 'viem'
 import { describe, expect, it } from 'vitest'
 
-import { ATLAS, atlasLabels, countAtlasSignals, readAtlasRows, type AtlasRows } from './atlas-signals'
+import { ATLAS, atlasLabels, countAtlasSignals, readAtlasAccounts, readAtlasRows, type AtlasRows } from './atlas-signals'
 
 const addr = (n: number): Address => getAddress(`0x${n.toString(16).padStart(40, '0')}`)
 const [MAX, ANA, SAULO, ZET, EVE] = [1, 2, 3, 4, 5].map(addr)
@@ -136,7 +136,7 @@ describe('atlasLabels', () => {
 })
 
 describe('readAtlasRows', () => {
-  it('asks once, for both spellings of each address, with Atlas’s six predicates', async () => {
+  it('asks for both spellings of each address, with Atlas’s six predicates', async () => {
     const asked: Array<Record<string, unknown>> = []
     const rows = await readAtlasRows(async (_q, variables) => {
       asked.push(variables)
@@ -149,7 +149,39 @@ describe('readAtlasRows', () => {
     expect(asked[0].delegates).toEqual([...new Set([SAULO, SAULO.toLowerCase()])])
   })
 
+  it('reads the next page while a list comes back full: the indexer returns 250 triples at most', async () => {
+    const full = Array.from({ length: 250 }, () => relation(ATLAS.trusts, { type: 'Account', data: MAX }, SAULO, MAX))
+    const offsets: unknown[] = []
+    const rows = await readAtlasRows(async (_q, variables) => {
+      offsets.push(variables.offset)
+      return { relations: variables.offset === 0 ? full : full.slice(0, 3), attributes: [] }
+    }, [SAULO])
+    expect(offsets).toEqual([0, 250])
+    expect(rows.relations).toHaveLength(253)
+  })
+
   it('rejects an answer that is not the two lists', async () => {
     await expect(readAtlasRows(async () => ({ relations: [{}] }), [SAULO])).rejects.toThrow()
+  })
+})
+
+describe('readAtlasAccounts', () => {
+  it('lists every account with an attestation, the most attested first', async () => {
+    const asked: Array<Record<string, unknown>> = []
+    const accounts = await readAtlasAccounts(async (_q, variables) => (asked.push(variables), {
+      relations: [
+        { object: { data: SAULO, label: 'saulo.box' }, positions_aggregate: { aggregate: { count: 3 } } },
+        { object: { data: ZET.toLowerCase(), label: null }, positions_aggregate: { aggregate: { count: 1 } } },
+        { object: { data: 'not an address', label: 'x' }, positions_aggregate: { aggregate: { count: 9 } } },
+      ],
+      attributes: [{ subject: { data: ZET, label: 'zet.box' } }, { subject: { data: SAULO, label: 'saulo.box' } }, { subject: { data: EVE, label: null } }],
+    }))
+    // everyone on Intuition is followed by someone: following does not make an Atlas account
+    expect(asked[0].relations).toEqual([ATLAS.trusts, ATLAS.interactedWith, ATLAS.collaboratesWith])
+    expect(accounts).toEqual([
+      { account: SAULO, label: 'saulo.box', attestations: 4 },
+      { account: ZET, label: null, attestations: 2 },
+      { account: EVE, label: null, attestations: 1 },
+    ])
   })
 })

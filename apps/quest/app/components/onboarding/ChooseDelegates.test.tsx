@@ -33,19 +33,19 @@ describe('ChooseDelegates', () => {
   it('lists the candidates, members marked, and cannot continue with nobody', () => {
     render(<Harness />)
     expect(screen.getAllByText('Member')).toHaveLength(3)
-    expect(screen.getByRole('button', { name: 'Choose at least one' })).toBeDisabled()
-    expect(screen.getByRole('status')).toHaveTextContent('Pick 5 to 10 people')
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Choose at least one' }).disabled).toBe(true)
+    expect(screen.getByRole('status', { name: 'Your choice' }).textContent).toContain('Pick 5 to 10 people')
   })
 
   it('counts the chosen against the recommended 5 to 10 and shows the equal share', () => {
     render(<Harness />)
     for (const n of [1, 2, 3]) fireEvent.click(card(`p${n}.box`))
-    expect(screen.getByRole('status')).toHaveTextContent('3 chosen. 2 more to reach the recommended 5')
+    expect(screen.getByRole('status', { name: 'Your choice' }).textContent).toContain('3 chosen. 2 more to reach the recommended 5')
     for (const n of [4, 5]) fireEvent.click(card(`p${n}.box`))
-    expect(screen.getByRole('status')).toHaveTextContent('5 chosen. Each starts with 20 % of your voice')
-    expect(card('p1.box')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('status', { name: 'Your choice' }).textContent).toContain('5 chosen. Each starts with 20 % of your voice')
+    expect(card('p1.box').getAttribute('aria-pressed')).toBe('true')
     for (const n of [6, 7, 8, 9, 10, 11]) fireEvent.click(card(`p${n}.box`))
-    expect(screen.getByRole('status')).toHaveTextContent('11 chosen. More than 10')
+    expect(screen.getByRole('status', { name: 'Your choice' }).textContent).toContain('11 chosen. More than 10')
   })
 
   it('takes a delegate out when clicked again, and continues with the set', () => {
@@ -58,13 +58,27 @@ describe('ChooseDelegates', () => {
     expect(onContinue).toHaveBeenCalledOnce()
   })
 
-  it('adds an account found by the search, and refuses the wallet itself', () => {
+  it('searches the list as the name or the address is typed', () => {
+    render(<Harness />)
+    const filter = screen.getByLabelText(/Search the list/)
+    fireEvent.change(filter, { target: { value: 'P1' } })
+    // p1, p10, p11, p12
+    expect(screen.getAllByRole('button', { pressed: false })).toHaveLength(4)
+    expect(screen.getByRole('status', { name: 'Matches' }).textContent).toBe('4 of 12')
+    fireEvent.change(filter, { target: { value: account(7).slice(0, 42) } })
+    expect(screen.getAllByRole('button', { pressed: false })).toHaveLength(1)
+    fireEvent.change(filter, { target: { value: 'nobody' } })
+    expect(screen.getByText(/Nobody on the list matches “nobody”/)).toBeTruthy()
+  })
+
+  it('adds an address that is not listed, and refuses the wallet itself', () => {
     render(<Harness wallet={account(99)} />)
-    const search = screen.getByLabelText(/Someone not listed/)
-    fireEvent.change(search, { target: { value: account(50) } })
-    expect(screen.getByRole('status')).toHaveTextContent('1 chosen')
-    fireEvent.change(search, { target: { value: account(99) } })
-    expect(screen.getByRole('alert')).toHaveTextContent('your own wallet')
-    expect(screen.getByRole('status')).toHaveTextContent('1 chosen')
+    const filter = screen.getByLabelText(/Search the list/)
+    fireEvent.change(filter, { target: { value: account(50) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add as a delegate' }))
+    expect(screen.getByRole('status', { name: 'Your choice' }).textContent).toContain('1 chosen')
+    fireEvent.change(filter, { target: { value: account(99) } })
+    expect(screen.getByRole('alert').textContent).toContain('your own wallet')
+    expect(screen.queryByRole('button', { name: 'Add as a delegate' })).toBeNull()
   })
 })

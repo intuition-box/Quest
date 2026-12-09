@@ -1,16 +1,20 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { DelegateReputation } from '@components/profile/DelegateReputation'
-import { AccountPicker, accountName, addressGradient, shortAddress } from '@components/quest/AccountPicker'
-import { RELATIONS } from '@lib/delegation/atlas-signals'
+import { AccountPicker, accountName } from '@components/quest/AccountPicker'
+import { NO_FILTERS, byTrust, filterCount, filterOptions, passesFilters, type DelegateFilters as Filters } from '@lib/delegation/delegate-filters'
 import { RECOMMENDED_DELEGATES, choiceAdvice, equalShareText, toggleDelegate } from '@lib/delegation/onboarding-choice'
 import { useAccountNames } from '@lib/hooks/useAccountNames'
 import { useDelegateCandidates } from '@lib/hooks/useDelegateCandidates'
 import { useDelegateReputation } from '@lib/hooks/useDelegateReputation'
 import { getAddress, isAddress, type Address } from 'viem'
 
-/** Candidates whose reputation is read: what fits a few screens of the list. */
-const REPUTATION_LIMIT = 60
+import { DelegateCard } from './DelegateCard'
+import { DelegateFilters } from './DelegateFilters'
+
+/** Cards listed at first, and added each time the end of the list is reached. */
+const PAGE = 24
+/** Accounts whose reputation is read: the whole list, as long as it stays near Atlas's size. */
+const READ_LIMIT = 400
 const { min: MIN, max: MAX } = RECOMMENDED_DELEGATES
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -44,8 +48,11 @@ function ChoiceMeter({ count }: { count: number }) {
 }
 
 /**
- * The onboarding's choice of delegates (user, 2026-12-08): members first, then
- * the accounts that voted, each with what the graph says about it. Choosing
+ * The onboarding's choice of delegates (user, 2026-12-08): the people of
+ * Atlas, members and the accounts that voted, the ones the most people trust
+ * first, each with what the graph says about it. Above the cards, a field searches the list as it is typed (a
+ * whole address that is not listed can be added); beside them, filters on
+ * Atlas's social proof, skills and tools. Choosing
  * signs nothing; the set is handed to "My delegates", split in equal parts.
  */
 export function ChooseDelegates({
@@ -70,37 +77,67 @@ export function ChooseDelegates({
   const listed = useMemo(() => new Set(candidates.map((c) => c.account)), [candidates])
   const extras = chosen.filter((a) => !listed.has(a))
   const shown = useMemo(
-    () => [...extras.map((account) => ({ account, label: null as string | null, quests: 0, member: false })), ...candidates],
+    () => [...extras.map((account) => ({ account, label: null as string | null, quests: 0, member: false, attestations: 0 })), ...candidates],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [extras.join(','), candidates],
   )
-  const read = useMemo(() => shown.slice(0, REPUTATION_LIMIT).map((c) => c.account), [shown])
-  const reputation = useDelegateReputation({ delegates: read, isMember })
   const names = useAccountNames(shown.map((c) => c.account))
   const nameOf = (c: { account: Address; label: string | null }) => accountName(c.label) ?? names.nameOf(c.account)
 
-  // most accounts carry no voice and have no attestation: their card stays bare
-  const known = (account: Address) => {
-    const { carried, atlas } = reputation.of(account)
-    return (carried?.voices ?? 0) > 0 || (!!atlas && RELATIONS.some((r) => atlas[r].accounts.length > 0)) || (atlas?.skills.length ?? 0) + (atlas?.tools.length ?? 0) > 0
-  }
+  // every account listed is read at once, so that the filters cover the whole list
+  const read = useMemo(() => shown.slice(0, READ_LIMIT).map((c) => c.account), [shown])
+  const reputation = useDelegateReputation({ delegates: read, isMember })
+  const atlasOf = (a: Address) => reputation.of(a).atlas
+  const options = filterOptions(shown.map((c) => atlasOf(c.account)))
+
+  // the search, as typed (a part of a name or of an address), and the filters ticked beside the list
+  const [query, setQuery] = useState('')
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS)
+  const asked = query.trim().toLowerCase()
+  const narrowed = !!asked || filterCount(filters) > 0
+  // the most trusted first; an account chosen from outside the list stays on top
+  const ranked = [...shown.slice(0, extras.length), ...byTrust(shown.slice(extras.length), (c) => atlasOf(c.account))]
+  const matching = ranked.filter(
+    (c) => (!asked || nameOf(c).toLowerCase().includes(asked) || c.account.toLowerCase().includes(asked)) && passesFilters(atlasOf(c.account), filters),
+  )
+  const [limit, setLimit] = useState(PAGE)
+  // with nothing narrowing the list, the chosen stay listed whatever the page
+  const visible = matching.filter((c, i) => i < limit || (!narrowed && chosen.includes(c.account)))
+  const more = matching.length > visible.length
+  // lazy loading (user, 2026-12-08): the next cards come when the end of the list nears the screen
+  const sentinel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = sentinel.current
+    if (!more || !el) return
+    // no observer (an old browser): everything is listed
+    if (typeof IntersectionObserver === 'undefined') return setLimit(Number.POSITIVE_INFINITY)
+    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setLimit((n) => n + PAGE), { rootMargin: '600px 0px' })
+    observer.observe(el)
+    return () => observer.disconnect()
+    // observed again after each page, so a list still short of the screen keeps filling
+  }, [more, visible.length])
 
   const count = chosen.length
   const advice = choiceAdvice(count)
   const self = wallet ? getAddress(wallet) : null
   const typedSelf = isAddress(typed.trim()) && getAddress(typed.trim()) === self
+  // a whole address typed in the filter: one that is not listed can be added as it is
+  const askedAddress = isAddress(query.trim()) ? getAddress(query.trim()) : null
+  const askedSelf = !!askedAddress && askedAddress === self
+  const canAdd = !!askedAddress && !askedSelf && !shown.some((c) => c.account === askedAddress)
 
   const onPick = (value: string) => {
     const address = isAddress(value.trim()) ? getAddress(value.trim()) : null
     if (!address || address === self) return setTyped(value)
     if (!chosen.includes(address)) onChange([...chosen, address])
     setTyped('')
+    setQuery('')
   }
 
   return (
     <section aria-labelledby="choose-title">
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-        <div>
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between lg:gap-10">
+        <div className="min-w-0">
           <h2 id="choose-title" className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
             Choose your delegates
           </h2>
@@ -109,28 +146,12 @@ export function ChooseDelegates({
             when you don’t. Nothing is signed here, and you can change the list at any time.
           </p>
         </div>
-        <div className="w-full lg:w-[26rem]">
-          <label htmlFor="onboarding-search" className="mb-1.5 block text-xs text-white/50">
-            Someone not listed? Search any Intuition account
-          </label>
-          <AccountPicker id="onboarding-search" value={typed} onChange={onPick} statusOf={(a) => (isMember(a) ? 'member' : undefined)} membersFirst invalid={typedSelf} />
-          {typedSelf && (
-            <p role="alert" className="mt-1.5 text-xs text-ib-red">
-              That is your own wallet: your own vote is already yours.
-            </p>
-          )}
-        </div>
-      </div>
-
-      <div className="sticky top-0 z-10 -mx-4 mt-5 border-y border-white/10 bg-ib-black/90 px-4 py-3 backdrop-blur">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center">
-          <div className="min-w-0 flex-1">
-            <ChoiceMeter count={count} />
-            <p role="status" className={`mt-2 text-sm ${advice === 'many' ? 'text-ib-orange' : 'text-white/70'}`}>
-              <span className="font-mono tabular-nums text-white">{count}</span> chosen. {adviceLine(count)}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-3">
+        <div className="w-full shrink-0 lg:w-[26rem]">
+          <ChoiceMeter count={count} />
+          <p role="status" aria-label="Your choice" className={`mt-2 text-sm ${advice === 'many' ? 'text-ib-orange' : 'text-white/70'}`}>
+            <span className="font-mono tabular-nums text-white">{count}</span> chosen. {adviceLine(count)}
+          </p>
+          <div className="mt-3 flex items-center gap-3">
             <button
               type="button"
               onClick={onBack}
@@ -150,60 +171,107 @@ export function ChooseDelegates({
         </div>
       </div>
 
-      {error ? (
-        <p role="alert" className="mt-6 text-sm text-ib-red">
-          The suggestions couldn’t be read: {(error instanceof Error ? error.message : String(error)).split('\n')[0]}. You can still search an account above.
-        </p>
-      ) : isLoading && shown.length === 0 ? (
-        <p className="mt-6 text-sm text-white/50">Reading members and voters…</p>
-      ) : shown.length === 0 ? (
-        <p className="mt-6 rounded-xl border border-dashed border-white/10 px-5 py-8 text-center text-sm text-white/55">
-          Nobody has voted on a quest yet. Search an account above to choose it.
-        </p>
-      ) : (
-        <ul className="mt-5 grid items-start gap-3 xl:grid-cols-2">
-          {shown.map((c) => {
-            const on = chosen.includes(c.account)
-            const name = nameOf(c)
-            return (
-              <li key={c.account} className={`rounded-xl border transition-colors ${on ? 'border-ib-brand/60 bg-ib-brand/[0.06]' : 'border-white/10 bg-ib-card hover:border-white/25'}`}>
-                <button
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => onChange(toggleDelegate(chosen, c.account))}
-                  className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/50"
-                >
-                  <span aria-hidden className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border ${on ? 'border-ib-brand bg-ib-brand text-ib-brand-dark' : 'border-white/25'}`}>
-                    {on && (
-                      <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M2.5 6.5 5 9l4.5-5.5" />
-                      </svg>
-                    )}
-                  </span>
-                  <span aria-hidden className={`h-9 w-9 shrink-0 rounded-full ring-2 ${c.member ? 'ring-ib-brand' : 'ring-transparent'}`} style={{ background: addressGradient(c.account) }} />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2">
-                      <span className="truncate font-medium text-white">{name}</span>
-                      {c.member && <span className="shrink-0 rounded-full bg-ib-brand/10 px-2 py-0.5 text-[11px] font-medium text-ib-brand">Member</span>}
-                    </span>
-                    <span className="block truncate text-xs text-white/45">
-                      {name === shortAddress(c.account) ? '' : `${shortAddress(c.account)} · `}
-                      {c.quests > 0 ? `voted on ${plural(c.quests, 'quest', 'quests')}` : 'has not voted on a quest yet'}
-                    </span>
-                  </span>
-                  {on && <span className="shrink-0 font-mono text-sm tabular-nums text-ib-brand">{equalShareText(count)}</span>}
-                </button>
-                {known(c.account) && (
-                  <div className="px-4 pb-3">
-                    <DelegateReputation reputation={reputation.of(c.account)} memberCount={memberCount} name={name} />
-                  </div>
+      <div className="mt-5 grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <DelegateFilters
+          options={options}
+          value={filters}
+          onChange={(f) => {
+            setFilters(f)
+            setLimit(PAGE)
+          }}
+          loading={reputation.isLoading}
+        />
+        <div className="min-w-0">
+            <div className="relative">
+              <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                <circle cx="9" cy="9" r="5.5" />
+                <path d="m13.5 13.5 3.5 3.5" />
+              </svg>
+              <input
+                id="onboarding-filter"
+                type="search"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value)
+                  setLimit(PAGE)
+                }}
+                aria-label="Search the list by name or address"
+                placeholder={`Search ${shown.length} people by name or address (0x…)`}
+                autoComplete="off"
+                spellCheck={false}
+                className="w-full rounded-xl border border-white/10 bg-ib-card py-3 pl-11 pr-28 text-[15px] text-white placeholder:text-white/35 focus:border-ib-brand/60 focus:outline-none"
+              />
+              {narrowed && (
+                <span role="status" aria-label="Matches" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs tabular-nums text-white/45">
+                  {matching.length} of {shown.length}
+                </span>
+              )}
+            </div>
+          {askedSelf && (
+            <p role="alert" className="mt-5 text-sm text-ib-red">
+              That is your own wallet: your own vote is already yours.
+            </p>
+          )}
+          {canAdd && askedAddress && (
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-white/15 px-5 py-4 text-sm text-white/70">
+              <span>
+                <span className="font-mono text-white">{askedAddress}</span> is not on the list.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  onChange([...chosen, askedAddress])
+                  setQuery('')
+                }}
+                className="rounded-full bg-ib-brand px-4 py-2 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/50"
+              >
+                Add as a delegate
+              </button>
+            </div>
+          )}
+          {error ? (
+            <p role="alert" className="mt-6 text-sm text-ib-red">
+              The suggestions couldn’t be read: {(error instanceof Error ? error.message : String(error)).split('\n')[0]}. Paste an address above to add an account.
+            </p>
+          ) : isLoading && shown.length === 0 ? (
+            <p className="mt-6 text-sm text-white/50">Reading Atlas, members and voters…</p>
+          ) : matching.length === 0 ? (
+            !canAdd &&
+            !askedSelf && (
+              <div className="mt-6 rounded-xl border border-dashed border-white/10 px-5 py-6 text-sm text-white/60">
+                <p>{asked ? `Nobody on the list matches “${query.trim()}”${filterCount(filters) > 0 ? ' with these filters' : ''}.` : filterCount(filters) > 0 ? 'Nobody on the list passes these filters.' : 'Nobody is listed yet.'} Search every Intuition account by name:</p>
+                <div className="mt-3 max-w-md">
+                  <AccountPicker id="onboarding-search" value={typed} onChange={onPick} statusOf={(a) => (isMember(a) ? 'member' : undefined)} membersFirst invalid={typedSelf} />
+                </div>
+                {typedSelf && (
+                  <p role="alert" className="mt-1.5 text-xs text-ib-red">
+                    That is your own wallet: your own vote is already yours.
+                  </p>
                 )}
-              </li>
+              </div>
             )
-          })}
-        </ul>
-      )}
-
+          ) : (
+            <ul className="mt-4 grid grid-flow-dense items-start gap-3 xl:grid-cols-2">
+              {visible.map((c) => (
+                <DelegateCard
+                  key={c.account}
+                  account={c.account}
+                  name={nameOf(c)}
+                  member={c.member}
+                  quests={c.quests}
+                  reputation={reputation.of(c.account)}
+                  memberCount={memberCount}
+                  chosen={chosen.includes(c.account)}
+                  share={equalShareText(count)}
+                  onToggle={() => onChange(toggleDelegate(chosen, c.account))}
+                />
+              ))}
+            </ul>
+          )}
+          {/* more cards are added as the end of the list comes into view */}
+          {more && <div ref={sentinel} aria-hidden className="h-24" />}
+        </div>
+      </div>
     </section>
   )
 }

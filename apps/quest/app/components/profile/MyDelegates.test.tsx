@@ -224,7 +224,7 @@ describe('MyDelegates: the editor’s rows (PR #21 review, finding 10)', () => {
     render(
       <MyDelegates hook={hook} funded quests={[]} isMember={() => false} memberCount={0} signalSource={{ quests: [], curveId: '1' }} />,
     )
-    expect(screen.getByText(/you chose while getting started/)).toHaveTextContent('These are the 3 delegates')
+    expect(screen.getByText(/you chose while getting started/).textContent).toContain('These are the 3 delegates')
     expect([B, C, D].map((a) => share(a).value)).toEqual(['33.33', '33.33', '33.34'])
   })
 

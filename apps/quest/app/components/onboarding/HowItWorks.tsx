@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 
 import { DELEGATE_CLOSES, DELEGATE_OPENS } from '@lib/delegation/quest-vote-enforcer'
 
@@ -413,11 +413,94 @@ const WATCH_MS = 5_200
 
 const iconCls = 'h-4 w-4'
 
+/** Where the timeline stands: a beat, and how far into it (0 to 1). */
+type Position = { beat: number; into: number }
+
 /**
- * The timeline: one track per chapter, a dot per beat, the played part filled.
- * Any beat can be clicked.
+ * The timeline: one track per chapter, a mark per beat, the played part
+ * filled. While playing, the cursor travels along the track, so that one sees
+ * the explanation moves on by itself. The cursor can be dragged along the
+ * tracks, forward or back; a beat can also be clicked, or reached from the
+ * keyboard.
  */
-function Timeline({ at, playing, onToggle, onSeek }: { at: number; playing: boolean; onToggle: () => void; onSeek: (beat: number) => void }) {
+function Timeline({
+  at,
+  from,
+  seek,
+  playing,
+  duration,
+  onToggle,
+  onSeek,
+  onEnd,
+}: {
+  at: number
+  /** Where in the beat to start from, set again at each seek. */
+  from: number
+  /** Changes at each seek, even to the same place. */
+  seek: number
+  playing: boolean
+  /** How long the current beat lasts, in ms. */
+  duration: number
+  onToggle: () => void
+  onSeek: (to: Position) => void
+  /** The current beat was played to its end. */
+  onEnd: () => void
+}) {
+  const [into, setInto] = useState(from)
+  const intoRef = useRef(from)
+  const [dragging, setDragging] = useState(false)
+  const tracks = useRef<Array<HTMLDivElement | null>>([])
+  const ended = useRef(onEnd)
+  ended.current = onEnd
+
+  useEffect(() => {
+    intoRef.current = from
+    setInto(from)
+  }, [at, from, seek])
+
+  // the cursor advances with time, frame by frame; a drag holds it
+  useEffect(() => {
+    if (!playing || dragging) return
+    const started = performance.now() - intoRef.current * duration
+    let frame = 0
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - started) / duration)
+      intoRef.current = p
+      setInto(p)
+      if (p >= 1) return ended.current()
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [playing, dragging, duration, at, seek])
+
+  const chapters = CHAPTERS.map((chapter) => {
+    const beats = BEATS.map((b, i) => ({ ...b, i })).filter((b) => SCREENS[b.screen].chapter === chapter)
+    return { chapter, beats, first: beats[0].i, end: beats[beats.length - 1].i }
+  })
+
+  /** The beat under a pointer: the track it is over, or the nearest one. */
+  const positionAt = (x: number): Position | null => {
+    let best: { index: number; gap: number } | null = null
+    tracks.current.forEach((el, index) => {
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      const gap = x < r.left ? r.left - x : x > r.right ? x - r.right : 0
+      if (!best || gap < best.gap) best = { index, gap }
+    })
+    const found = best as { index: number; gap: number } | null
+    const el = found ? tracks.current[found.index] : null
+    if (!found || !el) return null
+    const r = el.getBoundingClientRect()
+    const { beats, first } = chapters[found.index]
+    const along = Math.min(0.9999, Math.max(0, (x - r.left) / r.width)) * beats.length
+    return { beat: first + Math.floor(along), into: along - Math.floor(along) }
+  }
+  const scrub = (e: ReactPointerEvent) => {
+    const to = positionAt(e.clientX)
+    if (to) onSeek(to)
+  }
+
   return (
     <div className="flex items-start gap-3">
       <button
@@ -438,38 +521,59 @@ function Timeline({ at, playing, onToggle, onSeek }: { at: number; playing: bool
         )}
       </button>
       <ol className="flex min-w-0 flex-1 gap-1.5 pt-[13px]" aria-label="Chapters">
-        {CHAPTERS.map((chapter) => {
-          const beats = BEATS.map((b, i) => ({ ...b, i })).filter((b) => SCREENS[b.screen].chapter === chapter)
-          const first = beats[0].i
-          const on = at >= first && at <= beats[beats.length - 1].i
-          // filled up to the middle of the current beat, whole once the chapter is behind
-          const played = at > beats[beats.length - 1].i ? 1 : at < first ? 0 : (at - first + 0.5) / beats.length
+        {chapters.map(({ chapter, beats, first, end }, index) => {
+          const on = at >= first && at <= end
+          const played = at > end ? 1 : at < first ? 0 : (at - first + into) / beats.length
           return (
             <li key={chapter} style={{ flexGrow: beats.length + 1, flexBasis: 0 }} className="min-w-0">
-              <div className="relative h-2 rounded-full bg-white/10">
-                <div className="absolute inset-y-0 left-0 rounded-full bg-ib-brand motion-safe:transition-[width] motion-safe:duration-300" style={{ width: `${played * 100}%` }} />
-                <div className="absolute inset-0 flex">
-                  {beats.map((b) => (
-                    <button
-                      key={b.i}
-                      type="button"
-                      onClick={() => onSeek(b.i)}
-                      aria-label={`${chapter}: ${b.label}`}
-                      aria-current={b.i === at ? 'step' : undefined}
-                      className="group relative -my-3 flex-1 focus-visible:outline-none"
-                    >
-                      <span
-                        className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full transition-all group-focus-visible:ring-2 group-focus-visible:ring-white/60 ${
-                          b.i === at ? 'h-4 w-4 bg-white shadow' : b.i < at ? 'h-1 w-1 bg-ib-brand-dark/60' : 'h-1 w-1 bg-white/35 group-hover:h-2 group-hover:w-2 group-hover:bg-white/70'
-                        }`}
-                      />
-                    </button>
-                  ))}
+              <div
+                ref={(el) => {
+                  tracks.current[index] = el
+                }}
+                onPointerDown={(e) => {
+                  if (e.button !== 0) return
+                  e.currentTarget.setPointerCapture(e.pointerId)
+                  setDragging(true)
+                  scrub(e)
+                }}
+                onPointerMove={(e) => dragging && scrub(e)}
+                onPointerUp={() => setDragging(false)}
+                onPointerCancel={() => setDragging(false)}
+                className={`relative -my-3 touch-none select-none py-3 ${dragging ? 'cursor-grabbing' : 'cursor-pointer'}`}
+              >
+                <div className="relative h-2 rounded-full bg-white/10">
+                  <div className="absolute inset-y-0 left-0 rounded-full bg-ib-brand" style={{ width: `${played * 100}%` }} />
+                  <div className="absolute inset-0 flex">
+                    {beats.map((b) => (
+                      <button
+                        key={b.i}
+                        type="button"
+                        // a pointer is handled by the track; this is for the keyboard
+                        onClick={(e) => e.detail === 0 && onSeek({ beat: b.i, into: 0 })}
+                        aria-label={`${chapter}: ${b.label}`}
+                        aria-current={b.i === at ? 'step' : undefined}
+                        className="group relative flex-1 focus-visible:outline-none"
+                      >
+                        <span
+                          className={`absolute left-0 top-1/2 h-1 w-1 translate-x-1 -translate-y-1/2 rounded-full group-focus-visible:h-2 group-focus-visible:w-2 group-focus-visible:ring-2 group-focus-visible:ring-white/60 ${
+                            b.i < at || (b.i === at && into > 0.08) ? 'bg-ib-brand-dark/60' : 'bg-white/35'
+                          }`}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                  {on && (
+                    <span
+                      aria-hidden
+                      className={`pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow transition-transform ${dragging ? 'scale-125 cursor-grabbing' : ''}`}
+                      style={{ left: `${played * 100}%` }}
+                    />
+                  )}
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => onSeek(first)}
+                onClick={() => onSeek({ beat: first, into: 0 })}
                 className={`mt-2.5 block max-w-full truncate text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${on ? 'font-medium text-white' : 'text-white/50 hover:text-white'}`}
               >
                 {chapter}
@@ -486,41 +590,38 @@ function Timeline({ at, playing, onToggle, onSeek }: { at: number; playing: bool
  * The explanation before the first choice, in chapters: what a quest is, the
  * two classic ways to decide, liquid voting (the governance explainer's scene,
  * explainer.dao.intuition.box, adapted) and how Quest runs it. A timeline
- * shows every beat and plays through them.
+ * shows every beat and plays through them from the start, unless motion is
+ * not wanted: Next and Back are shortcuts, not the way forward.
  */
 export function HowItWorks({ onDone }: { onDone: () => void }) {
-  const [at, setAt] = useState(0)
+  const [{ beat: at, into, seek }, setPlace] = useState({ beat: 0, into: 0, seek: 0 })
   const [playing, setPlaying] = useState(false)
   const beat = BEATS[at]
   const screen = SCREENS[beat.screen]
   const last = at === BEATS.length - 1
 
-  // playing moves to the next beat, and stops on the last one
+  // it plays by itself from the first screen, unless motion is not wanted
   useEffect(() => {
-    if (!playing) return
-    if (last) return setPlaying(false)
-    const t = window.setTimeout(() => setAt((a) => a + 1), screen.steps ? WATCH_MS : READ_MS)
-    return () => window.clearTimeout(t)
-  }, [playing, at, last, screen.steps])
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(true)
+  }, [])
 
   /** The first beat of the screen before or after this one. */
   const screenStart = (index: number) => BEATS.findIndex((b) => b.screen === index)
-  const go = (to: number, play = false) => {
-    setAt(to)
-    setPlaying(play)
+  /** Moves the timeline; playing or paused stays as it is. */
+  const go = (to: number, startInto = 0) => setPlace((p) => ({ beat: to, into: startInto, seek: p.seek + 1 }))
+  // a beat played to its end gives way to the next; the last one stops
+  const onEnd = () => (last ? setPlaying(false) : go(at + 1))
+  const onToggle = () => {
+    if (!playing && last) go(0)
+    setPlaying(!playing)
   }
-  const next = () => {
-    const to = screenStart(beat.screen + 1)
-    // a visual with steps plays on its own, unless motion is not wanted
-    const animated = !!SCREENS[beat.screen + 1].steps && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    go(to, animated)
-  }
+  const next = () => go(screenStart(beat.screen + 1))
   const lastScreen = beat.screen === SCREENS.length - 1
 
   return (
     <section aria-labelledby="how-title" className="rounded-2xl border border-white/10 bg-ib-card p-5 sm:p-8">
       <div className="mb-7">
-        <Timeline at={at} playing={playing} onToggle={() => (last ? go(0, true) : setPlaying(!playing))} onSeek={(b) => go(b)} />
+        <Timeline at={at} from={into} seek={seek} playing={playing} duration={screen.steps ? WATCH_MS : READ_MS} onToggle={onToggle} onSeek={(to) => go(to.beat, to.into)} onEnd={onEnd} />
       </div>
 
       <div className={screen.wide ? 'grid gap-6' : 'grid items-center gap-8 lg:min-h-[19rem] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]'}>
