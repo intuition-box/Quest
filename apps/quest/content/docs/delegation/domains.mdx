@@ -1,0 +1,45 @@
+---
+title: Domains
+description: A delegation covers every quest or one quest only, and the two kinds add up.
+---
+
+The **domain** of a delegation is what it covers. In Quest there are two possible domains, and nothing in between.
+
+| Domain | What it covers | When it is useful |
+| --- | --- | --- |
+| Every quest | Each quest of Intuition.box Quest, this week and the following ones | The people you trust in general. You sign once and they stake for you every week. |
+| One quest | That quest only | Someone who knows the subject of one quest well. |
+
+You choose the domain for each delegate in "My delegates", in the "Quests" list of its row. The list offers "Every quest" and the quests that are upcoming or ongoing. A delegate chosen in the onboarding starts with "Every quest".
+
+## How the two combine
+
+Delegations that overlap add up. A delegation for one quest does not replace your delegations for every quest: on that quest, both kinds of delegates stake for you, each within its own cap and once.
+
+Example: you give Zet every quest with a cap of 2 TRUST, and Saulo quest 5 with a cap of 1 TRUST. On quest 5, both Zet and Saulo may stake for you, up to 3 TRUST together. On every other quest, only Zet may.
+
+Three consequences:
+
+- There is no way to switch a delegate for every quest off for one quest only. To stop it, revoke it. To correct what it staked, vote yourself and change or withdraw its positions: your own vote has the last word.
+- The same person can appear twice in your list, once for every quest and once for one quest. Listing the same person twice with the same domain is refused.
+- In "My delegates", all your rows share one total per quest, and their shares add up to 100 %. A row limited to one quest uses its share on that quest only. On the other quests that share is simply not spent.
+
+## When a voice is passed on
+
+A delegate who passes your voice on to its own delegates keeps the domain you set. A voice you gave for one quest stays limited to that quest all the way down the chain. A voice can be narrowed from every quest to one quest when it is passed on, never widened. See [chains](/docs/delegation/chains).
+
+## Expiry
+
+A delegation lasts until you revoke it.
+
+- A delegation for every quest has no end date. Nothing has to be signed again from week to week.
+- A delegation for one quest ends with the quest in practice: delegates can only vote inside that quest's delegation window, so it has nothing left to do once the window closes.
+- The contracts accept an optional expiry date on a delegation, but the app has no field for it in this version. Revoking is the way out. See [revoke and recover](/docs/delegation/revoke-and-recover).
+
+A delegate does not see a voice that was revoked or that does not cover the quest it is looking at. It gets no notice: the voice is simply no longer in its list.
+
+## Seeing the domains at work
+
+The "Delegations" page of the app draws who hands its voice to whom. Its "Perspective" list switches between the delegations that apply to every quest and what applies on one quest: the delegations for every quest plus those signed for that quest alone.
+
+Sources: spec/CONTEXT.md; spec/plan/quest-delegation.md; spec/plan/profile.md; spec/plan/delegate-phase.md; ADRs 0004, 0012, 0017, 0018, 0031; the app (MyDelegates.tsx, routes/app+/delegations.tsx, routes/app+/profile.tsx, VoteFlowScene.tsx, lib/delegation/delegate-split.ts).

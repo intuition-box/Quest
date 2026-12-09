@@ -1,0 +1,26 @@
+/*
+ * The documentation (/docs) is drawn by Fumadocs UI, whose stylesheet comes
+ * precompiled. This file only gives it Quest's colours: near-black surfaces
+ * and the mint accent, as in the app. The docs have one theme, so the same
+ * values stand with or without Fumadocs' `dark` class.
+ */
+:root,
+.dark {
+  color-scheme: dark;
+  --color-fd-background: #0a0a0a;
+  --color-fd-foreground: #ededed;
+  --color-fd-muted: #141414;
+  --color-fd-muted-foreground: #9b9b9b;
+  --color-fd-popover: #101010;
+  --color-fd-popover-foreground: #ededed;
+  --color-fd-card: #111111;
+  --color-fd-card-foreground: #ededed;
+  --color-fd-border: rgb(255 255 255 / 0.1);
+  --color-fd-primary: #7ef0c1;
+  --color-fd-primary-foreground: #06281c;
+  --color-fd-secondary: #171717;
+  --color-fd-secondary-foreground: #ededed;
+  --color-fd-accent: rgb(255 255 255 / 0.07);
+  --color-fd-accent-foreground: #ffffff;
+  --color-fd-ring: #7ef0c1;
+}

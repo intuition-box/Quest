@@ -59,7 +59,7 @@ const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
             <Link to="/app/delegations">
               <SidebarNavItem iconName={IconName.chainLink} label="Delegations" />
             </Link>
-            <Link to="/app/docs">
+            <Link to="/docs">
               <SidebarNavItem iconName={IconName.book} label="Docs" />
             </Link>
             <Link to="/app/profile">

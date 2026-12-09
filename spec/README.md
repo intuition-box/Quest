@@ -22,6 +22,7 @@ they explain why the code looks the way it does.
 | [plan/profile.md](plan/profile.md) | plan, built (step 5), testnet check pending: the profile page, voting account, delegations, voices carried and history |
 | [plan/delegate-phase.md](plan/delegate-phase.md) | plan, built (step 5), testnet check pending: the delegate's vote in phase 2 |
 | [brainstorm/onboarding.md](brainstorm/onboarding.md) | brainstorm: onboarding tutorial and phase indicator |
+| [plan/docs.md](plan/docs.md) | plan, being built (user, 2026-12-08): the documentation at `/docs`, with Fumadocs inside the app |
 | [plan/resolution.md](plan/resolution.md) | plan, built (step 7): the resolution script, run on testnet quest 1 (provisional) |
 | [plan/delegation-manager.md](plan/delegation-manager.md) | plan, decided (user, 2026-12-08), being built (steps 2-4 done and proven on 13579, `contracts/SECURITY_REVIEW.md` "Scenarios on 13579"; step 5 in progress): a delegation manager per wallet driven by a browser key, popup-free delegation and own votes (ADRs 0032-0074) |
 | [plan/delegation-manager-scenarios.md](plan/delegation-manager-scenarios.md) | plan, decided (user, 2026-12-08), done: all 30 scenarios pass on 13579; the vote and chain scenarios, from the playground's story and its edge cases |

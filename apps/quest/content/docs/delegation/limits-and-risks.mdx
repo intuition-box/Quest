@@ -1,0 +1,105 @@
+---
+title: Limits and risks
+description: What the contracts guarantee, what is only a convention of the app, and the limits to know before you delegate.
+---
+
+Delegation in Quest rests on smart contracts, and on choices the app makes on top of them. The two are not equally strong. A rule checked by a contract holds whatever software a delegate uses. A convention holds only as long as people use the Quest app as intended.
+
+## Guaranteed by the contracts
+
+These rules are checked on the chain every time a delegate stakes for you. A stake that breaks one of them is refused.
+
+| Rule | What checks it |
+| --- | --- |
+| A delegate only deposits. It can never withdraw. | The Quest contract that checks every delegated vote, and the vault: your voting account is approved for deposits only. |
+| Every stake is credited to your wallet. | The Quest contract: your wallet is the only receiver. |
+| Only your wallet can withdraw or move your positions, at any time. | The vault. |
+| A delegate stakes only on entries of a quest, for or against. | The Quest contract. |
+| A delegation covers every quest, or exactly one quest. No other domain passes. | The Quest contract. |
+| One stake through a delegation is at most its cap per quest. | The Quest contract. |
+| A delegation is used once per quest, by the delegate or by someone it passed your voice to. | The Quest contract. |
+| Delegates stake only from the quest's start plus 3 days to its end minus 1 day. The two offsets are fixed and the same on every network. | The Quest contract, which reads the dates an admin set on Intuition. |
+| A relay cannot widen the domain or raise the cap it received. | Every link of a chain is checked. |
+| Nobody can stake against an entry you hold a position for, or for an entry you hold a position against. | The vault. |
+| A revoked delegation is refused, with every relay below it. | The delegation framework. |
+| After "Revoke everything", nothing passes through your delegation manager: not the delegations you gave, not the voices given to you. | The Quest contract and the delegation framework. |
+
+The Quest contract cannot be upgraded. Its list of admins, whose quest dates it accepts, is kept by the contract's owner. See [how it works](/docs/how-it-works) for the contracts themselves.
+
+## Only a convention
+
+These hold in the Quest app. The contracts do not enforce them.
+
+| Convention | What is actually true |
+| --- | --- |
+| Your delegates' stakes are small beside your own vote. | Nothing enforces this. See the next section. |
+| A delegate repeats its own split for every voice it carries, and leaves none out. | This is how the app builds a delegate's vote. The contracts would accept another split, or a cast for some owners only, from a delegate using other software. What a delegate votes is its own decision in any case. |
+| A carrier passes voices on at the same shares as its own delegations. | The app does this. The contracts only require that a relay stays inside the limits it received. |
+| Delegates join after you had time to vote. | The window opens three days in, but nothing checks whether you voted. Delegates stake for you either way. |
+| Loops are prevented. | By the app, when you save. A loop on the chain does no harm: each delegation is still used once per quest, and stakes still land on the owner's wallet. |
+| Name 5 to 10 delegates. | A recommendation. One is enough, and more than 10 only shows a warning. |
+| No delegate should carry too many voices. | The app shows a note above a quarter of the members' voices. It never blocks, and the contracts set no limit. |
+| "Carries N voices" and the Delegations page show who holds which voice. | They read what is published on Intuition and do not check signatures. A link shown there is not a guarantee that the voice will be cast. |
+| The Atlas numbers describe a person. | Anyone can write these attestations, and one person can hold several wallets. Members are marked because an admin approved them. |
+
+## The cap is what keeps delegates small
+
+<Callout type="warn">
+Nothing enforces that your delegates' stakes are small beside your own vote. It depends on the cap you set.
+</Callout>
+
+Your voice on a quest is everything staked in your name on its entries, by you and by your delegates. It weighs 1 whatever the amounts, and only the proportions between the entries matter. So the larger your delegates' stakes are beside yours, the more they shape your voice.
+
+Example: you stake 10 TRUST yourself, and your total per quest is 1 TRUST. Your delegates add at most 1 TRUST beside your 10: they adjust your voice a little. Now suppose your total per quest is 10 TRUST and you stake 1 TRUST yourself. Your delegates' stakes can be ten times yours, and they decide most of your voice even though you voted.
+
+What you can do:
+
+- Set a total per quest that is small beside what you usually stake yourself.
+- Check your positions during the last day, when delegates can no longer stake, and withdraw or change what you disagree with.
+- Remember that a delegate cannot stake on the side opposite to a position you hold, but it can stake on entries you did not vote on.
+
+## Limits to know
+
+### About amounts
+
+- **A silent delegate's share is lost for that quest.** It is not given to your other delegates. With few delegates, one who does not vote costs you a large part of your voice.
+- **Small shares may not be cast.** If one line of a delegate's split, scaled to your cap and budget, is under the vault's minimum deposit, your whole voice is skipped for that delegate on that quest.
+- **One budget for everyone.** All your delegates, and your own popup-free votes, draw on the same voting account. When it runs out, the next voice is scaled down or skipped. There is no automatic refill: you top up by hand.
+- **Passing a voice on can use less than its cap.** A voice is used once per quest for a whole chain. If a wallet further down casts first with a part of the cap, the rest is not used on that quest.
+- **Staked TRUST stays staked.** Positions opened for you remain on your wallet after the quest ends, until you withdraw them. Deposits in the Intuition vault pay its fees.
+
+### About delegates
+
+- **A delegate cannot correct its vote.** A delegation is used once per quest. Only you can change the positions afterwards.
+- **You choose people, not votes.** A delegate splits its stake as it sees fit. You cannot tell it how to vote.
+- **Voices can concentrate.** Because delegates pass voices on, a few wallets can end up carrying most of them.
+- **A voice may stay with an inactive delegate.** A delegation for every quest has no end date, and the app has no expiry field in this version. It lasts until you revoke it.
+- **No notifications.** Quest does not tell you when a delegate cast for you, nor tell a delegate when you revoke. Look at your History. It filters the last 50 events.
+- **Whose voices pick the winners.** Anyone can delegate, but only members' voices decide how the reward is shared.
+
+### About the browser key
+
+The browser key acts without a wallet popup. It is stored in your browser, where a malicious script running in the page could copy it.
+
+| Someone with a copy of your browser key can | They cannot |
+| --- | --- |
+| Sign delegations in your name, for example to themselves | Withdraw any position: every stake lands on your wallet |
+| Stake your whole budget on quest entries at any time: your own votes have no cap and no window | Take the budget out of the voting account |
+| Cast the voices others gave you | Stake on anything other than quest entries |
+| Spend the key's gas balance | Stop your wallet from revoking everything |
+| Remove your wallet from the delegation manager | |
+
+The damage is misplaced stakes, not stolen TRUST: you withdraw them from your wallet. "Revoke everything" stops a copied key at once. See [revoke and recover](/docs/delegation/revoke-and-recover).
+
+During the setup, the budget passes through the browser key for a few seconds before it reaches the voting account. A key copied in that short moment could take it.
+
+Keep the key's gas balance small, and the budget at what you are ready to see staked.
+
+### About this version
+
+- Delegation is deployed on the Intuition testnet only for now. Nothing is deployed on mainnet.
+- When a delegate sets up again after revoking everything, the specification plans for delegations to follow it automatically. This is not part of the app's screens yet.
+- An automatic refill of the budget is designed, not built.
+- An expiry date on a delegation is supported by the contracts, not offered by the app.
+
+Sources: spec/CONTEXT.md; spec/plan/quest-delegation.md; spec/plan/delegation-manager.md; spec/plan/delegation-manager-scenarios.md; spec/brainstorm/onboarding.md; spec/brainstorm/delegate-picker-signals.md; ADRs 0001, 0004, 0005, 0008, 0012, 0013, 0018, 0021, 0024, 0026, 0031, 0032, 0033, 0038, 0039, 0060, 0065, 0073; the app (HowItWorks.tsx, MyDelegates.tsx, routes/app+/delegations.tsx, deployments/13579.json).

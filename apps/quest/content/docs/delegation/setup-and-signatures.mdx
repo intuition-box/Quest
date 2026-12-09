@@ -1,0 +1,105 @@
+---
+title: Setup and signatures
+description: What the one-time setup creates, what your wallet signs, and what your browser key signs afterwards with no popup.
+---
+
+Delegating needs a one-time setup. After it, most actions need no wallet popup. This page says what is created, and who signs what. For how the pieces work inside, see [how it works](/docs/how-it-works).
+
+You can vote from your wallet without the setup. You need it to name delegates, to cast voices that others gave you, and to vote without a popup.
+
+## What is created
+
+| Piece | What it is | What it holds |
+| --- | --- | --- |
+| Voting account | A smart account that your wallet owns. It deposits in your wallet's name and is approved for deposits only. | Your budget |
+| Delegation manager | A second smart account tied to your wallet. Delegations are signed in its name. It has no power over the voting account's funds. | Nothing |
+| Browser key | A key created in your browser and kept there. It signs for your delegation manager, so that you do not have to confirm each action in your wallet. | A small amount of TRUST for network fees |
+
+Both account addresses follow from your wallet's address. This is why someone can name you as a delegate before you have set anything up.
+
+The browser key belongs to one browser. Another browser or another device needs its own key, added by your wallet. Clearing the site's data in your browser loses the key: see [revoke and recover](/docs/delegation/revoke-and-recover).
+
+Your wallet stays in charge of the funds. It owns the voting account, and it remains a signer of the delegation manager, which is how it adds the key of another browser or replaces a lost one.
+
+## Running the setup
+
+The setup is on your profile, in the "Voting account" card. It is the third step of the onboarding, "Budget and signature".
+
+1. Type the **budget**: the TRUST your delegates, and your own popup-free votes, may stake with. The amount is yours to choose.
+2. Check the **key gas**: the TRUST sent to the browser key to pay its network fees. The field is pre-filled with 1 and you can change it.
+3. Press "Set up". The card lists every step in order, and says for each one who acts: your wallet with a popup, the browser key with no popup, or the Quest publisher with no popup.
+4. Confirm each wallet popup as it comes.
+
+The card states how many wallet popups the sequence asks for before you start. For a wallet that starts from nothing, it is four. If the sequence stops halfway, for example because you closed a popup, run it again: it reads what is already done and resumes where it stopped.
+
+### The steps and who acts
+
+For a wallet that starts from nothing, the sequence is the following. Steps already done are skipped.
+
+| Step | Who acts |
+| --- | --- |
+| Create this browser's key | Your browser |
+| Send your budget and the key's gas | Wallet popup, a transaction |
+| Create your voting account | Browser key |
+| Move the budget to your voting account | Browser key |
+| Approve your voting account for deposits only | Wallet popup, a transaction |
+| Let this browser's key sign for your delegation manager | Wallet popup, a signature |
+| Send that change | Browser key |
+| Link your voting account to your delegation manager | Wallet popup, a signature |
+| Share the link on Intuition | Quest publisher |
+
+The **Quest publisher** is the app's own wallet. It writes signed delegations on Intuition, at its cost, so that delegates can find them. It cannot sign anything for you.
+
+<Callout type="info">
+During the setup, your budget passes through the browser key for a few seconds before it reaches the voting account. If the transfer to the voting account fails, the next run shows that step again: the budget stays on your key or your voting account.
+</Callout>
+
+## What your wallet signs, and what the browser key signs
+
+After the setup, the browser key does the frequent work and your wallet keeps the decisions that matter most.
+
+| Action | Signed by | Wallet popups |
+| --- | --- | --- |
+| The one-time setup | Wallet | Four for a wallet that starts from nothing |
+| Save your delegates: sign delegations, pass on the voices you carry | Browser key | None when the Quest publisher shares them |
+| Revoke one delegate | Browser key | None |
+| Vote for yourself | Browser key | None |
+| Cast the voices you carry | Browser key | None |
+| Top up the budget | Wallet | One |
+| Top up the key's gas | Wallet | One |
+| Withdraw the budget to your wallet | Wallet | Two |
+| Withdraw or move a vote | Wallet | Yes: the voting account cannot withdraw |
+| Revoke everything | Wallet | One |
+| Recover a lost browser key | Wallet | Two |
+
+Before you save your delegates, the editor says exactly what the save asks of your wallet. "Show each step and what you sign" lists every delegation with its rules: which quests, deposits only, the cap per quest, the window, and that every stake is credited to your wallet.
+
+If the Quest publisher is unavailable, your wallet publishes each new delegation itself, in up to two transactions per delegation. The editor counts them before you start.
+
+## When your wallet signs a vote after all
+
+The browser key casts your own vote from the budget in your voting account. In some cases it cannot, and the app tells you why in one line:
+
+| Case | What happens |
+| --- | --- |
+| The browser key is low on gas | The vote is not sent. The app asks you to top up the key, with one wallet popup. Then you vote again with no popup. |
+| The voting account holds less than the vote | Your wallet signs the vote. |
+| Your account is not set up, or you revoked everything | Your wallet signs the vote. |
+| This browser has no key for your wallet, or its key was removed | Your wallet signs the vote. |
+
+A vote your wallet signs is staked from your wallet directly, not from the budget.
+
+## What the browser key can and cannot do
+
+The browser key is convenient because it acts without asking. That also defines what someone could do with a copy of it. See [limits and risks](/docs/delegation/limits-and-risks) for the full picture.
+
+| The browser key can | The browser key cannot |
+| --- | --- |
+| Sign and revoke delegations in your name | Withdraw any position: every stake lands on your wallet, and only your wallet withdraws |
+| Stake your budget on quest entries, for or against | Take the budget out of the voting account |
+| Spend its own gas balance | Stake on anything other than quest entries |
+| Act on the delegation manager as a full signer | Touch the voting account's settings or its owner |
+
+The "Security" section of the "Voting account" card lists this browser's key and the keys of your other devices.
+
+Sources: spec/plan/delegation-manager.md; spec/plan/voting-account.md; ADRs 0012, 0027, 0032, 0033, 0042, 0045, 0056, 0065, 0070, 0072, 0073; the app (VotingAccountSetup.tsx, ManagerSecurity.tsx, MyDelegates.tsx, StakeDistribution.tsx, hooks/useOwnVote.ts, lib/delegation/account-setup.ts, routes/app+/onboarding.tsx).

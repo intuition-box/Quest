@@ -1,0 +1,140 @@
+---
+title: Security model
+description: What each key can do, what a stolen browser key can and cannot do, what the contracts enforce and what only the app checks, and the review findings with their status.
+---
+
+Quest's delegation design rests on one idea: the account that holds TRUST and the account that signs are different accounts, and the key that is easy to steal controls only the second. This page states what follows from that, and where the limits are.
+
+<Callout type="warn">
+`QuestVoteEnforcer` is deployed on Intuition testnet only. The findings below come from the review recorded with the contract (`contracts/SECURITY_REVIEW.md`); the items listed under "Before mainnet" are open.
+</Callout>
+
+## What each key can do
+
+| Key | Controls | Can | Cannot |
+| --- | --- | --- | --- |
+| The wallet's key | The wallet, the voting account, and (as one signer) the delegation manager | Everything the owner can do: stake and withdraw, fund and empty the voting account, sign or disable the manager link, add and remove browser keys | Recover a delegation manager from which a stolen key removed it. It can only stop it and move to the next version. |
+| A browser key | The delegation manager, alone (threshold 1), and its own gas float | Sign delegations and relays, revoke them, vote the owner's own voice, vote carried voices, change the delegation manager's signers | Anything on the voting account or the wallet. Sign a manager link. Withdraw a position. Send TRUST anywhere but into a quest entry for the owner's wallet. |
+| A delegate's browser key | The delegate's delegation manager | Deposit the owner's TRUST on entries of quests in the delegation's domain, up to the cap, in the window, once per quest, for the owner's wallet. Relay that voice within the same limits. | Withdraw. Exceed the cap, leave the domain or the window. Credit anyone but the owner. |
+| The Quest publisher's key | The publisher's wallet | Publish or decline to publish claims; hold and withdraw its own positions on them | Create, alter or use a delegation. A signer can always publish from its own wallet. |
+| The enforcer owner's key | The admin list of `QuestVoteEnforcer` | List and delist admins | Change any other parameter; upgrade the contract; renounce ownership |
+| An admin's key | The admin's wallet | Schedule quests (and so open delegation windows), back members | Move anyone's TRUST |
+
+## A compromised browser key
+
+The browser key is stored in the browser as a plain private key, so a script running in the page could copy it. The design assumes this can happen.
+
+### What it can do
+
+- **Spend the voting budget as votes.** Own votes have no cap and no window. The thief can deposit the whole budget on entries of any quest of the collection. Every deposit is credited to the owner's wallet, which can withdraw it. The loss is the vault's fees and misplaced votes, bounded by the budget the owner chose.
+- **Sign delegations and relays in the owner's name**, for example to an account the thief controls. Each is still bound by the enforcer: deposits only, for the owner's wallet, in the window, once per quest, within its cap.
+- **Vote the voices other people delegated to the owner**, within each voice's own cap, domain and window.
+- **Revoke the owner's delegations**, and spend the key's gas float.
+- **Take the delegation manager over**, by removing the wallet from its signers. This was confirmed on a fork and on testnet.
+- **Take the budget during setup**, in the few seconds when it sits on the browser key between the transfer and the forward to the voting account. This trade-off was accepted to save wallet popups.
+
+### What it cannot do
+
+- **Move TRUST out.** A transfer to another address, a deposit for another receiver and a deposit on a term outside a quest are each refused by the enforcer (`InvalidTarget`, `InvalidReceiver`, `NotAQuestEntry`).
+- **Withdraw positions.** The enforcer refuses a redeem through the delegation manager, and the voting account is approved for deposits only.
+- **Touch the voting account.** It is not one of its signers.
+- **Sign or move the manager link.** Signing as the voting account fails the signature check; signing as the delegation manager fails `ManagerLinkNotFromVotingAccount`.
+- **Re-enable a disabled manager link.** Only the owner's wallet, through its voting account, controls it.
+- **Make delegators follow it.** The active delegation manager is named by a manager link only the wallet can sign.
+
+### How the owner stops it
+
+| Situation | Action | Effect |
+| --- | --- | --- |
+| The key is lost, or known to be copied, and the wallet is still a signer | Recovery: the wallet replaces the key in the same delegation manager and removes the keys the owner picks | Every delegation the removed key signed is void at once. The owner ticks which ones the new key signs again, so a thief's delegations are not brought back. |
+| The owner suspects a copy | Revoke everything: the wallet disables the manager link | Every chain through the link stops: own votes by the key, the owner's delegations, and the voices delegated to the owner. The owner sets up again. |
+| The key removed the wallet from the delegation manager | The wallet disables the manager link and moves to the next version | The stolen account can no longer use the owner's budget, and every voice naming the disabled link stops, relays included. |
+
+In every case the wallet can also vote directly, and withdraw whatever was placed.
+
+### The remaining exposure
+
+A delegation signed before its delegate had set up names no manager link, so disabling the delegate's link does not stop it. If that delegate's delegation manager is taken over, the voice stays usable by the thief, within its cap, domain and window, until the delegator's app follows the delegate to its new delegation manager or the delegator revokes. The follow runs when the delegator next opens the app.
+
+## What a delegate can do to an owner
+
+A delegate, honest or not, is bound by the contract on every vote. The worst it can do is place the owner's capped amount on entries the owner would not have chosen, once per quest, between the third day and the last day. The owner can withdraw or move those positions from the wallet, and has the last 24 hours of the session to adjust after delegates can no longer vote.
+
+One side effect to know: because the MultiVault refuses a deposit opposite to a position the receiver holds, a delegate's stake FOR an entry prevents the owner from staking AGAINST it until the owner withdraws the delegate's stake. The app names the line and offers the withdrawal.
+
+## What the contracts enforce and what the app only checks
+
+### Enforced on chain
+
+| Rule | Enforced by |
+| --- | --- |
+| A chain's signatures, its authority links, and that no link is disabled | DelegationManager contract |
+| Only the delegate of the last link can redeem | DelegationManager contract |
+| The call is a MultiVault deposit (or, for the owner path only, a redeem), on at most 32 terms | `QuestVoteEnforcer` |
+| The receiver is the wallet named in the signed terms | `QuestVoteEnforcer` |
+| Every term is an entry of the quest, or its counter-triple | `QuestVoteEnforcer` |
+| The quest is in the collection and in the link's domain | `QuestVoteEnforcer` |
+| A delegated vote only deposits, on the default curve, within the cap, in the window, once per delegation and quest | `QuestVoteEnforcer` |
+| Schedule claims count only when a listed admin holds shares on them | `QuestVoteEnforcer` |
+| A manager link comes from the voting account of the wallet it names | `QuestVoteEnforcer` |
+| A delegation stops when the delegate link it names is disabled | `QuestVoteEnforcer` |
+| A deposit for a receiver needs that receiver's approval of the sender | MultiVault |
+| An account approved for deposits only cannot redeem | MultiVault |
+| No deposit opposite to a position the receiver holds; no deposit under the minimum | MultiVault |
+| The delegation manager accepts a signature only from a current signer | `MultiSigDeleGator` |
+
+### Checked by the app only
+
+These are not enforced by any contract. A different client could behave differently, within the on-chain rules above.
+
+| Check | Why it is the app's | If a client skipped it |
+| --- | --- | --- |
+| The manager link's delegate is the delegation manager its terms name | The enforcer cannot see a link's delegate | A manager link signed to another delegate, or to anyone, could be redeemed repeatedly with no use flag, in the window, always for the wallet, until the budget is spent. The app builds the link in one place and refuses to sign anything else. |
+| The `delegateLink` hash is really the delegate's manager link | The enforcer only asks whether that hash is disabled | A wrong hash silently removes the protection. The app computes it from the delegate's full manager link. |
+| A disabled link is never re-enabled | The framework allows the delegator to re-enable | The delegate's wallet could revive an old link and every voice naming it. The app never calls `enableDelegation`. |
+| Old schedules are withdrawn on rescheduling | The contract cannot search for duplicate schedules | With two schedules held, a redeemer may present either, so the widest window applies. |
+| Which delegation manager is a wallet's active one | No on-chain registry | Decided from the wallet-signed manager link only, never from a signer list. |
+| Loops between delegations | Not blocked on chain | Harmless: a vote happens only when someone redeems. The app warns before signing one. |
+| The owner has not already voted | Not checked on chain | An owner and a delegate can both stake on a quest. The owner keeps the last word. |
+| Lines the vault would refuse are removed before sending | A refused line reverts the whole call | One bad line would block every voice in the vote. |
+| Published claims | Anyone can publish any claim | Nothing published is used before its chain is verified on chain. |
+| Admins for scheduling and membership in the app | The app reads `VITE_QUEST_ADMINS`; the contract has its own list | An admin is meant to be in both lists. A wallet in only one of them schedules quests the other side does not recognise. |
+
+## Review findings and their status
+
+The contract was reviewed in four passes, each ending with a pass verdict and no critical, high or medium finding in the contract as it then stood. The one high finding was found between passes and fixed.
+
+| Finding | Severity | Status |
+| --- | --- | --- |
+| Domain escape: a delegation for one quest could vote on any quest, by creating a triple linking the other quest to its domain | High | Fixed. The domain is compared by id (collection or the quest itself). The current testnet deployment carries the fix; the earlier deployment did not and is replaced. |
+| A stolen browser key controls the delegation manager and can remove the wallet | Medium, design | Open as a property of threshold 1; mitigated by versioned delegation managers, the wallet-signed manager link naming the active one, the delegate link that stops voices when a link is disabled, and the automatic follow. |
+| A stolen key spends the budget as own votes | Low, design | Accepted. Bounded by the budget; deposits stay on the wallet. |
+| Anyone can call the hook and emit a `DelegationUsed` event with chosen values | Low | Handled off chain: the resolution script keeps only events emitted under the canonical DelegationManager and pairs each with its `RedeemedDelegation`. No contract change. |
+| A manager link signed to the wrong delegate, or to anyone, is redeemable with no use flag | Low | Handled in the app: the link is built in one place with its delegate equal to the named delegation manager. |
+| The voting account address derivation could drift with a dependency update | Low | Handled: a test pins the derivation, so an update that moves it fails. A drift would make manager links revert, not lose funds. |
+| The delegate-link check does nothing when given a wrong hash | Info | Handled in the app: the hash is computed from the delegate's verified manager link. |
+| A disabled link can be re-enabled by its delegator | Info | Handled in the app: it never re-enables. |
+| Terms of 160 bytes used for a manager link were only partly tested | Low | Fixed by tests; such links are allowed and behave like 128-byte ones. |
+| Test and documentation gaps (a mock's error type, an invariant test that did not prove it reached the delegated path, stale comments) | Low | Fixed. |
+| No continuous integration runs the contract tests or the static analyser | Info | Open; planned before mainnet. |
+| Scheduling must leave the admin with shares, or the schedule does not count | Info | Handled: scheduling deposits the minimum on each schedule claim. |
+| Duplicate schedules held for one quest | Info | Handled in the app by withdrawing the old schedule; another admin's later schedule is named to the acting admin. |
+| Removing a browser key voids every delegation it signed | Info | By design; recovery signs the chosen ones again under the same hash. |
+| A failed user operation does not revert the outer transaction | Info | Handled: the app reads the EntryPoint's result events and simulates before sending. |
+
+Testing: the contract has unit, fuzz and invariant tests and fork tests against the real DelegationManager, and the review reports 100% line and branch coverage of the contract. Thirty scenarios covering chain shapes, the enforcer's rules, revocations, key loss and theft, and forgeries passed on testnet.
+
+### Not proven on testnet
+
+- The Quest publisher publishing with its own wallet: no publisher wallet was configured, so every publication used the wallet fallback.
+- The exact first and last second of the delegation window: they cannot be hit on a running chain. Before, inside and after the window were proven.
+- The app's screens running in a browser: the testnet check covered the server-rendered pages only.
+
+### Before mainnet
+
+- Check on mainnet that the MultiVault refuses a deposit for a receiver that has not approved the sender. This is what stops a stranger's account from depositing in someone's name, and it was verified on testnet only.
+- Decide whether the enforcer's owner should be a multisig.
+- Add continuous integration for the contract tests, coverage and static analysis.
+- Read the four atom ids on mainnet and record them, create the delegation predicates there, and deploy.
+
+Sources: `contracts/SECURITY_REVIEW.md`; `contracts/src/QuestVoteEnforcer.sol`; ADRs 0005, 0008, 0011, 0012, 0027, 0031, 0032, 0033, 0036, 0037, 0038, 0039, 0051, 0057, 0060, 0065, 0073; `spec/plan/delegation-manager.md`; `spec/plan/delegation-manager-scenarios.md`; `apps/quest/app/lib/delegation/manager-key.ts`, `manager-link.ts`, `chain-verification.ts`, `revocation.ts`.

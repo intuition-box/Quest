@@ -1,0 +1,155 @@
+---
+title: Operating a quest week
+description: What an admin does each week, from scheduling a quest and approving members to running the resolution script.
+---
+
+This page is for the people who run Quest: it covers scheduling a quest, setting its reward, approving members, and resolving the quest once it has ended. How a week looks to participants is in [Using Quest](/docs/guide).
+
+## Who is an admin
+
+An admin is a wallet listed in `VITE_QUEST_ADMINS`, a comma-separated list of addresses compiled into the app at build time. Admins schedule quests, set rewards and approve members.
+
+Two lists must agree:
+
+- `VITE_QUEST_ADMINS` is what the **app** reads. Changing it needs a new build.
+- The `QuestVoteEnforcer` contract keeps its own admin list on chain, which decides whether a schedule counts for **delegates**. Its owner changes it with `setAdmin`. The admins listed at deployment are recorded in the `admins` field of `apps/quest/deployments/<chainId>.json`.
+
+An admin missing from the contract's list can still schedule a quest in the app, but delegates will not be able to vote in its delegation window.
+
+<Callout>
+The admin check in the app only hides pages. The real rule is in the readers: a schedule counts when an admin holds shares on it, and a member counts when an admin backs the claim. A wallet that is not an admin can create the same claims, and they are ignored.
+</Callout>
+
+## Schedule a quest
+
+Scheduling turns a proposal into a scheduled quest. Open `/app/schedule` with an admin wallet. Any other wallet is sent back to `/app`.
+
+1. Pick a proposal. Only proposals are listed. If the quest is not there yet, propose it first at `/app/propose`.
+2. Set the start day. The form suggests the day after the last scheduled quest ends, or today.
+3. Set the end day. It defaults to six days after the start, which makes a seven-day quest.
+4. Set the reward and its currency. The defaults are 250 and USDC.
+5. Submit, and confirm each transaction in the wallet.
+
+### Dates are UTC
+
+The form takes calendar days. The app turns them into instants in UTC:
+
+- the quest starts on the start day at 00:00:00 UTC;
+- the quest ends on the end day at 23:59:59 UTC, its last whole second.
+
+Each instant is stored as a timestamp atom: the unix time in seconds, as plain decimal text. The enforcer contract parses that text on chain, which is why these atoms are not pinned to IPFS like the others. The delegation window follows from the two instants: it opens 3 days after the start and closes 1 day before the end.
+
+### What the wallet signs
+
+Scheduling takes up to four transactions, in this order:
+
+| Step | Transaction | Why |
+| --- | --- | --- |
+| 1 | `createAtoms` | The two timestamp atoms, and any predicate or reward atom that does not exist yet. |
+| 2 | `createTriples` | `(quest, starts_on, timestamp)`, `(quest, ends_on, timestamp)` and `(quest, total cash prize, amount)`, at the bare triple cost. |
+| 3 | `depositBatch` | A FOR stake of the vault's minimum deposit on each of the two schedule triples the admin holds no shares on. |
+| 4 | `redeemBatch` | The admin's shares on the quest's earlier schedule triples, if it holds any. |
+
+A step with nothing to do is skipped.
+
+### Why the minimum stake
+
+A schedule triple counts only while an admin **holds shares** on it. Creating a triple at its bare cost leaves its creator no shares, so the admin deposits afterwards. The deposit is the vault's minimum, read live from the contract: the enforcer only tests that the shares are above zero, so a larger stake adds nothing. Each scheduled quest therefore locks twice the minimum deposit of the admin's TRUST until the quest is rescheduled.
+
+### Rescheduling redeems the old schedule
+
+If two schedules of a quest were both held, both would be valid for delegates. So the same action that writes a new schedule redeems the admin's shares on the old one. The new schedule is written first and the old one redeemed last.
+
+- If something fails between the deposit and the redemption, both schedules stay held. Running the schedule again redeems the old one.
+- Only the acting admin's own shares are redeemed. If **another** admin still holds a later start or end for the quest, the latest instant held wins and the new dates do not count yet. The page then stays open and names that admin and the date: ask them to redeem it.
+- The form lists proposals only, so the app has no reschedule screen today. The scheduling service (`scheduleQuest`, `planDateSchedule`) and the seed script do reschedule.
+
+Code: `useQuestWrites().scheduleQuest` in `app/lib/quest/ontology.ts`, `planDateSchedule` in `app/lib/quest/schedule.ts`, the page in `app/routes/app+/schedule.tsx`.
+
+## Set the reward
+
+The reward is the claim `(quest, total cash prize, amount)`, where the amount is an atom labelled like `250 USDC`. The schedule form creates it together with the dates. The app reads a quest's reward from a reward claim that an admin created.
+
+The reward claim only states the total. The split between the three winners is not stored: it comes from the members' votes. See [How it works](/docs/how-it-works).
+
+## Approve members
+
+Only members' votes pick the winners. Membership is a claim plus an admin's backing:
+
+1. Anyone nominates an account at `/app/members`. This creates `(account, is member of, intuition.box)` and stakes FOR on it. A nomination alone approves nobody.
+2. An admin approves by staking FOR on that claim, on the same page, from an admin wallet.
+
+An account is a member while at least one admin holds a FOR stake on its claim. To remove a member, every admin backing the claim redeems its stake. Stakes from other wallets, FOR or AGAINST, never approve anyone: they show the admins who the community wants.
+
+Check the members before a quest ends. The resolution reads the admins' backing at the snapshot block, so a member approved after the end does not count for that quest.
+
+## Resolve a quest
+
+When a quest has ended, the resolution script snapshots the members' positions on its entries and computes the standings with the same function the app uses. It is read only: it needs no key and sends no transaction.
+
+```bash
+cd apps/quest && bun run resolve <questTermId>
+```
+
+The quest term id is the 32-byte hex id in the quest's URL, `/app/quest/<id>`.
+
+| Option | Meaning |
+| --- | --- |
+| `--chain <id>` | 13579 (the default) or 1155. A chain without a deployment manifest is refused. |
+| `--out <file>` | Where to write the result. The default is `apps/quest/resolutions/<chainId>/<questTermId>.json`. |
+| `--rpc <url>` | Another RPC, for example an archive node. |
+| `--snapshot-now` | Read the latest block of a quest that has not ended, and mark the file provisional. It has no effect on an ended quest. |
+
+The script takes the admins from `VITE_QUEST_ADMINS`, and from the manifest's `admins` when the variable is unset.
+
+### The snapshot block
+
+The snapshot is the last block whose timestamp is at or before the quest's end second, read after all its transactions. Every position is read at that block. For a quest that ended long ago, the RPC must serve historical state: use an archive node with `--rpc`.
+
+### Reading the console output
+
+```text
+quest      <label> (<questTermId>)
+chain      13579, snapshot block <block> at <time>
+members    <n>, <n> voted on <n> entries; <n> positions with a delegated part (<n> casts)
+top 1     <percent>%  <entry label>
+top 2     <percent>%  <entry label>
+top 3     <percent>%  <entry label>
+written    <path>
+```
+
+- `members` is the number of approved members at the snapshot block, then how many of them voted.
+- Each `top` line is a winner and its share of the reward. Multiply the share by the reward to get the amount.
+- When the `chain` line ends with `PROVISIONAL`, the quest has not ended and the file must not be used to pay.
+
+### Reading the JSON file
+
+| Field | Meaning |
+| --- | --- |
+| `quest`, `chainId`, `multivault`, `curveId` | What was resolved, and where. |
+| `snapshot` | `block`, its `timestamp` and `time`, `questEnd` (the end second plus one) and `provisional`. |
+| `members` | Each member's `address`, `votingAccount` and `positions`. A position has the entry, the `side` (FOR or AGAINST), `shares`, `amount` in wei, and `delegated`: the part a delegate cast, with its casts, or `null`. |
+| `memberVoters` | How many members voted on at least one entry. |
+| `standings` | Every entry, ranked, with its `score` and `split`. |
+| `top3` | The three winners and their `split`. |
+
+Amounts in wei and block numbers are decimal strings.
+
+### When the script refuses
+
+| Message | What to do |
+| --- | --- |
+| "the quest ends ... after the latest block" | The quest has not ended. Wait, or pass `--snapshot-now` for a provisional file. |
+| "the quest has no admin-held timestamp schedule" | No admin in the list holds the quest's schedule. Check `VITE_QUEST_ADMINS`. |
+| "no deployment manifest for chain ..." | The enforcer is not deployed on that chain. |
+| "no quest admin: set VITE_QUEST_ADMINS" | Neither the variable nor the manifest names an admin. |
+
+### After the resolution
+
+The script only computes. The members then meet, and the funds are sent by hand: nothing in the app pays the winners.
+
+## Not built yet
+
+Owners are not notified when a delegate votes for them. A Discord bot for that is a brainstorm (`spec/brainstorm/discord-notifications.md`), with open points. No code and no environment variable exist for it.
+
+Sources: `spec/CONTEXT.md`, `spec/plan/resolution.md`, `spec/adr/0011`, `spec/adr/0022`, `spec/adr/0068`, `spec/adr/0076`, `spec/brainstorm/discord-notifications.md`, `apps/quest/app/routes/app+/schedule.tsx`, `members.tsx`, `apps/quest/app/lib/quest/ontology.ts`, `schedule.ts`, `members.ts`, `standings.ts`, `resolution.ts`, `apps/quest/app/components/auth/admin-route.tsx`, `apps/quest/scripts/resolve-quest.ts`, `contracts/src/QuestVoteEnforcer.sol`.

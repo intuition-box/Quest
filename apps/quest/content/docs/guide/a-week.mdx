@@ -1,0 +1,67 @@
+---
+title: How a week runs
+description: The session of a quest, from its start to its end, with the days when delegates may vote, all in UTC.
+---
+
+A scheduled quest has a start and an end. The period between the two is its session: votes on the quest count during the session, and entries are submitted during it. The dates are whole days in UTC, the same instants for everyone.
+
+## The timeline
+
+A quest normally lasts seven days. The table uses day 1 for the start day and day 7 for the end day.
+
+| Moment | Instant (UTC) | What happens |
+| --- | --- | --- |
+| Start | Day 1, 00:00:00 | The session opens. Entries can be submitted. Everyone can vote from their own wallet. |
+| Days 1 to 3 | Start to start + 3 days | Owners vote. Delegates cannot vote yet, because entries are still coming in. |
+| Delegation window | Day 4, 00:00:00 to day 6, 23:59:59 (start + 3 days to end − 1 day) | Owners still vote. Delegates may also vote for the people who named them. |
+| Last day | Day 7 | Owners only. You can change or withdraw anything, including what a delegate cast for you. |
+| End | Day 7, 23:59:59 | The session closes. The votes are read as they stood at this instant. |
+
+An owner is the wallet a vote belongs to. A delegate is a wallet that an owner has allowed to vote for them. The delegation window is the only time delegates may vote; see [Delegation](/docs/delegation).
+
+The two offsets, three days after the start and one day before the end, are fixed when the voting contract is deployed. They are the same on the test network and on the main network.
+
+<Callout type="info">
+The end day is included. A quest that "ends on" a Sunday closes at 23:59:59 UTC that Sunday. East of UTC that instant is already Monday on your clock: in Paris it is 00:59:59. The app shows these dates as UTC days so that everyone sees the days the admin picked.
+</Callout>
+
+## How a quest gets its dates
+
+An admin schedules a quest by choosing a start day and an end day. The form proposes an end six days after the start, which makes seven days in total, and the admin can pick another end day. See [Proposing a quest](/docs/guide/proposals).
+
+Only dates set by an admin count. A quest with no dates is a proposal.
+
+## The status of a quest
+
+The app shows one of four statuses.
+
+| Status | Meaning | What the Overview tab says |
+| --- | --- | --- |
+| Proposal | No admin has scheduled it yet. | "Proposal: not scheduled yet. Support it below." |
+| Upcoming | Scheduled, and the start is in the future. | "Scheduled: entries open when the quest starts." A countdown shows the time left. |
+| Live | The session is running. | "Live: entries are open." |
+| Ended | The end has passed. | "Ended: entries and voting are closed." |
+
+While a quest is Live, the Overview tab adds a note that tells you where the week stands:
+
+| Part of the week | Note |
+| --- | --- |
+| Before the delegation window | "Your vote. Delegates vote from" followed by the date and time in UTC |
+| During the delegation window | "Delegates vote until" followed by the date and time in UTC |
+| Last day | "Last day: owners only." |
+
+The Details tab shows the schedule as a progress bar with the start day, the duration and the end day.
+
+## After the end
+
+1. The votes are read at the snapshot: the last block of the chain at or before the end second. Later changes do not count.
+2. The Overview tab shows the results: the winners, their share of the reward, and how many members voted.
+3. The reward is not paid by the app. The members meet after the end and the funds are sent outside the app.
+
+Your stakes stay where they are after the end. You can still withdraw them. See [How winners are decided](/docs/guide/results).
+
+## Quests with older dates
+
+Some quests were scheduled with an older date format, before dates were stored as UTC timestamps. The app reads their dates as whole days in your local time zone, and delegates have no window on them.
+
+Sources: spec/CONTEXT.md, ADR 0002, ADR 0005, ADR 0008, ADR 0010, ADR 0076, spec/plan/quest-delegation.md ("Quest window"), spec/plan/delegate-phase.md, spec/plan/resolution.md.

@@ -1,0 +1,13 @@
+diff --git a/dist/components/layout/toc.js b/dist/components/layout/toc.js
+index 14aabee234fbfd03dfb9fdb623f315fbc9532865..942aa1063a6cf639ee9719b1bff0a7f1dd5ede9a 100644
+--- a/dist/components/layout/toc.js
++++ b/dist/components/layout/toc.js
+@@ -11,7 +11,7 @@ export function useTOCItems() {
+     return useContext(TOCContext);
+ }
+ export function TOCProvider({ toc, children, ...props }) {
+-    return (_jsx(TOCContext, { value: toc, children: _jsx(Primitive.AnchorProvider, { toc: toc, ...props, children: children }) }));
++    return (_jsx(TOCContext.Provider, { value: toc, children: _jsx(Primitive.AnchorProvider, { toc: toc, ...props, children: children }) }));
+ }
+ export function TOCScrollArea({ ref, className, ...props }) {
+     const viewRef = useRef(null);

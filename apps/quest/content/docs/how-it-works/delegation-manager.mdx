@@ -1,0 +1,151 @@
+---
+title: The delegation manager
+description: The account each wallet has for signing delegations and votes, the browser key that drives it, and what happens when that key is lost or stolen.
+---
+
+Delegating, passing a voice on, revoking and voting would each cost a wallet popup if the wallet had to sign them. The delegation manager removes those popups without putting any funds at risk: it is a separate account that signs, driven by a key the browser keeps, and it holds nothing.
+
+## The account
+
+| Property | Value |
+| --- | --- |
+| Type | `MultiSigDeleGator` (Delegation Framework v1.3.0), threshold 1 |
+| Signers | The wallet, and one browser key per browser |
+| Address | Derived from the wallet: deployed by the framework's `SimpleFactory` with the wallet as the only initial signer, under a versioned salt |
+| Holds | Nothing |
+| Power over the voting account | None |
+
+Threshold 1 means any one signer acts alone. That is what lets the browser key sign without the wallet, and it is also why a stolen key matters; see below.
+
+The address is known before the account exists. Anyone can therefore delegate to a wallet whose owner has not set anything up yet: the delegation names the delegation manager that wallet will have.
+
+## Versions
+
+The salt carries a version number:
+
+```text
+salt = keccak256("quest.delegation-manager.v<n>")     n = 1, 2, 3, ...
+```
+
+Version 1 is the delegation manager every wallet starts with. A wallet moves to version `n + 1`, a different address, only when a browser key took its delegation manager over (see "A key that takes the account over"). Readers that need to map a delegation manager back to its wallet derive versions 1 to 5 of each known wallet; a vote cast by a delegation manager outside that range is not dropped, it is shown under the account's own address.
+
+## The manager link
+
+The **manager link** is the delegation from a wallet's voting account to its delegation manager. It is the root of every chain: the owner's own votes use it alone, and every delegation the owner gives hangs below it.
+
+| Field | Value |
+| --- | --- |
+| Delegator | The wallet's voting account |
+| Delegate | The wallet's delegation manager |
+| Authority | Root (it has no parent) |
+| Caveat | `QuestVoteEnforcer`, with terms naming the wallet, the collection as domain, a cap per quest and the delegation manager |
+| Signed by | The wallet, once, through the voting account (ERC-1271) |
+
+Three properties make it safe to build on:
+
+- **Only the wallet can make one.** The enforcer recomputes the wallet's voting account from the wallet named in the terms and refuses a manager link whose delegator is anything else (`ManagerLinkNotFromVotingAccount`). The voting account accepts only the wallet's signature. A browser key can therefore not sign a manager link for itself.
+- **It carries no cap.** The setup signs it with `capPerQuest` set to the largest possible number. The budget in the voting account is the real bound, and each delegation keeps its own cap.
+- **It is never marked as used.** The once-per-quest rule applies to the delegations and relays below it, not to the link itself.
+
+### The active delegation manager
+
+A wallet's **active** delegation manager is the one its live manager link names, where live means published, signed by the wallet and not disabled on the DelegationManager contract. A wallet with no such link is taken to use version 1.
+
+Nothing is inferred from an account's list of signers, because a thief holding a key can change that list. The manager link can only be signed by the wallet, so it is the one signal a stolen key cannot forge.
+
+If a wallet has two or more distinct live manager links, the app picks none. The setup stops, votes go from the wallet, and nothing follows that wallet until the tie is settled. The rule for breaking such a tie is still open.
+
+The signed manager link is also kept in the browser (IndexedDB) until the indexer serves the published copy, so an interrupted setup resumes without asking for the signature again.
+
+## The browser key
+
+The browser key is a random secp256k1 private key generated in the browser. It has two roles:
+
+1. **A signer of the delegation manager.** It signs delegations and relays (the delegation manager validates them through ERC-1271) and the delegation manager's operations: revocations and votes.
+2. **An ordinary account with a small TRUST float.** It sends those operations to the chain itself and pays their gas.
+
+| Property | Value |
+| --- | --- |
+| Key type | secp256k1, random, one per browser, chain and wallet |
+| Storage | The browser's IndexedDB, as a plain private key |
+| Added by | The wallet, with `addSigner` on the delegation manager |
+| Pays for | The gas of the operations it sends, from its float |
+
+<Callout type="warn">
+The key is extractable: a script running in the page could read it. This was accepted because the delegation manager holds no funds and has no power over the voting account, the float is small, and the wallet can remove a copied key. What a copied key can and cannot do is listed in [Security model](/docs/how-it-works/security).
+</Callout>
+
+An earlier design used a non-extractable P-256 key registered on the voting account. It was replaced: that key was a full signer of the account holding the budget, and a P-256 key cannot send a transaction on this chain, so a server would have had to send its operations.
+
+### How the key sends an operation
+
+A `MultiSigDeleGator` only executes calls that come from the ERC-4337 EntryPoint. No bundler and no paymaster run on the Intuition chains, so the key does the bundler's job itself:
+
+1. The app builds a user operation for the delegation manager, with zero fees and fixed gas limits.
+2. The browser key signs the operation's digest, read from the account itself.
+3. The browser key sends `EntryPoint.handleOps` as an ordinary transaction and pays its gas from the float.
+
+The delegation manager prefunds nothing, which is why it can hold nothing. When the float is too low for an operation, nothing is sent through the delegation manager and the app asks for a top-up of the key (an editable amount, pre-filled with 1 TRUST).
+
+The outer transaction succeeds even when the inner call reverts, so the app reads the result from the EntryPoint's `UserOperationEvent` and `UserOperationRevertReason` events.
+
+## The one-time setup
+
+The whole setup runs as one guided sequence the first time the owner acts (a vote, a delegation, an entry). It can be interrupted and resumes where it stopped. For a wallet that has nothing yet it takes four wallet popups:
+
+| # | Step | Who acts |
+| --- | --- | --- |
+| 1 | One transfer: the budget and the key's gas float, sent to the browser key | Wallet popup |
+| 2 | The key deploys the voting account | Browser key |
+| 3 | The key forwards the budget to the voting account | Browser key |
+| 4 | The wallet approves the voting account for deposits on the MultiVault | Wallet popup |
+| 5 | The wallet signs the operation that adds the key to the delegation manager | Wallet popup |
+| 6 | The key sends that operation, which also deploys the delegation manager | Browser key |
+| 7 | The wallet signs the manager link | Wallet popup |
+
+Without the four popup savers used here, the same setup takes eight popups. Two savers (the float sent before the key is added, the delegation manager deployed by its first operation) were kept once a fork test confirmed them; the other two (the key deploys the voting account, one transfer for budget and float) once a fresh wallet completed the setup on testnet in four popups.
+
+The setup stops, rather than guess, in two cases: the delegation manager exists and the wallet is no longer one of its signers (`manager-taken-over`), or two manager links are live (`ambiguous-manager-link`).
+
+## When the key is lost
+
+A key is lost when the browser's storage is cleared or the owner changes device. The wallet is still a signer of the delegation manager, so nothing is lost for good. When a browser has no usable key for a delegation manager that is already set up, the app shows the recovery, not the setup.
+
+1. The app lists the delegation manager's browser keys. The owner picks which ones to remove.
+2. The wallet signs one operation that adds the new key and removes the picked ones (`replaceSigner`, or `addSigner` when the old key is unknown).
+3. The app lists the delegations and relays the old key had signed. The owner ticks the ones to keep. Recent ones start unticked, marked "Created recently: check it".
+4. The new key signs the ticked ones again, with no popup.
+
+Two details matter:
+
+- **The manager link is kept.** The delegation manager and its link do not change, so the voices other people delegated to this owner stay usable and those people do nothing.
+- **A re-signed delegation keeps its salt, so its hash does not change.** Relays that other delegates built below it name that hash as their authority and stay valid. The old signature is void simply because its key is no longer a signer: the delegation manager checks signatures against its current signers at the time of each vote.
+
+The second point has a consequence: removing a key voids every delegation that key signed, at once. Delegations the owner does not tick stay void.
+
+## When the key may have been copied
+
+A key that was copied while still present in the owner's browser looks healthy, so the recovery does not offer itself. There is no separate "my key was copied" entry. An owner who suspects a copy uses **revoke everything**: the wallet has the voting account disable the manager link. Every chain through that link stops, including the owner's own votes through the key and every voice delegated to this owner. The owner then sets up again, and the people who delegated to this owner follow to the new link (see "Following a delegate").
+
+## A key that takes the account over
+
+Because the threshold is 1, a stolen key can remove the wallet from the delegation manager's signers. The wallet then cannot recover that account. It can still stop it:
+
+1. The wallet disables its manager link through the voting account, which the key cannot touch. Every chain rooted at this owner's voting account stops.
+2. The wallet deploys the next version of its delegation manager, adds a new browser key and signs a new manager link. That link now names the active delegation manager.
+
+What about the voices other people gave to the stolen account? Each delegation names, in its signed terms, the hash of its delegate's manager link. Once that link is disabled, every delegation and relay naming it stops at once, relays below included (`DelegateLinkDisabled`). So step 1 also takes those voices out of the thief's hands. A delegation signed before its delegate had set up names no link and has no such protection until it is signed again.
+
+A disabled link is never enabled again by the app.
+
+## Following a delegate
+
+When a delegate moves to a new delegation manager or signs a new manager link, the delegations pointing at the old one are dead. By default the delegator's app repairs this on its own. When the app opens, for each delegation or relay the owner's delegation manager signed:
+
+1. It compares the delegation's delegate with the active delegation manager of the delegate's wallet, and the link it names with the delegate's live link.
+2. On a mismatch, the browser key disables the old delegation (one operation, paid from the float).
+3. Only after that succeeds, it signs the same delegation (same domain, cap, authority and expiry, a fresh salt) to the active delegation manager, and the new delegation is published.
+
+No wallet popup is involved. The follow is all or nothing: if the float cannot pay every revocation due, none runs and the app shows a warning with the amount needed. It does not act on an expired or already disabled delegation, on a delegate with no live link, or on a delegate whose active delegation manager is ambiguous. The owner can turn the follow off; the app then shows a warning with the actions to revoke and delegate again.
+
+Sources: `spec/plan/delegation-manager.md`; ADRs 0032, 0033, 0036, 0037, 0038, 0039, 0042, 0044, 0045, 0048, 0049, 0051, 0054, 0055, 0056, 0057, 0060, 0065, 0071, 0072, 0073, 0074 (0028 for the design it replaced); `contracts/SECURITY_REVIEW.md` ("Manager link and own votes", "Setup savers on 13579"); `apps/quest/app/lib/delegation/delegation-manager.ts`, `manager-key.ts`, `manager-key-store.ts`, `manager-link.ts`, `active-manager.ts`, `account-setup.ts`, `user-operation.ts`, `manager-recovery.ts`, `follow.ts`; `apps/quest/app/components/docs/DelegationFlowDoc.tsx`.

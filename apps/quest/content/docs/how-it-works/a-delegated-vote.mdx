@@ -1,0 +1,199 @@
+---
+title: A delegated vote, step by step
+description: What happens between a delegate's click and the deposit landing as the owner's position.
+---
+
+This page follows one vote. Max has delegated his voice to Saulo for every quest, with a cap of 2 TRUST per quest. A quest is in its delegation window. Saulo opens the quest, sets his own split between the entries, and clicks once.
+
+That one action casts Saulo's own vote and every voice he carries, in a single operation, with no wallet popup.
+
+## Who is involved
+
+| Party | Account | Role in this vote |
+| --- | --- | --- |
+| Max | Wallet | Receives the shares |
+| Max | Voting account | Pays the deposit from Max's budget |
+| Max | Delegation manager | Signed the delegation to Saulo, earlier |
+| Saulo | Browser key | Signs the operation and sends it |
+| Saulo | Delegation manager | Redeems the chain |
+| Framework | EntryPoint, DelegationManager | Carry and verify the call |
+| Quest | `QuestVoteEnforcer` | Checks every link |
+| Intuition | MultiVault | Takes the deposit |
+
+The chain Saulo redeems for Max has two links, leaf first:
+
+```text
+[ delegation: Max's manager -> Saulo's manager ,  manager link: Max's voting account -> Max's manager ]
+```
+
+## Before anything is sent
+
+### 1. Find the voices carried
+
+The app reads every claim `(payload, delegates to, Saulo's wallet)` from the indexer, rebuilds each chain from its published parents and verifies it on chain. Only verified chains go further. See [Publication](/docs/how-it-works/publication).
+
+### 2. Read the delegation window
+
+The indexer lists which admins hold which schedule claims for the quest. The app checks each candidate on chain the way the contract will: the admin is listed in the enforcer, the schedule triple exists, the admin holds shares on it. The first pair that passes gives the start, the end, and the two witnesses that the vote's `args` will carry.
+
+### 3. Decide which voices are usable
+
+For each carried chain the planner reads the chain's state and sets aside any voice that cannot be cast, with its reason. The full list is in "Voices and lines that are skipped" below.
+
+### 4. Size each voice
+
+A carried vote repeats the delegate's own split. For each owner:
+
+1. Take the amount available: the lowest cap among the chain's links, or what is left in the owner's voting account if that is less.
+2. Scale the delegate's split to that amount, keeping the percentages. Every line is rounded down.
+3. Drop the lines where the owner already holds the opposite side of the entry. Their share stays unspent.
+4. If any remaining line is under the MultiVault's minimum deposit, skip the whole voice.
+
+Each line gets a slippage floor: the minimum shares it must receive, computed after the deposits that come before it on the same term in the same call.
+
+The app shows the amounts before anything is sent, and lists each voice not cast with its reason.
+
+### 5. Build one call
+
+All the voices go into a single call to the DelegationManager contract:
+
+```solidity
+redeemDelegations(bytes[] permissionContexts, bytes32[] modes, bytes[] executionCallDatas)
+```
+
+- One entry per voice. `permissionContexts[i]` is that voice's chain, leaf to root, with the `args` filled in on every `QuestVoteEnforcer` caveat: the quest, the entry behind each term, the two schedule witnesses.
+- `modes[i]` is the single-call, default execution mode.
+- `executionCallDatas[i]` is one MultiVault `depositBatch` with the owner's wallet as receiver and the stake as value.
+
+If Saulo also votes his own voice in the same action, his own chain (his manager link alone) comes first.
+
+### 6. Simulate
+
+The app runs the call as a read (`eth_call`) with Saulo's delegation manager as the caller. Every signature check and every enforcer runs; nothing is spent. A revert comes back with its exact reason, and nothing is signed or sent.
+
+The simulation is done on `redeemDelegations` itself, not on the outer transaction, because the EntryPoint catches a failing inner call and only logs it: a dry run of the outer transaction would look like a success.
+
+Two cases get special handling:
+
+- **An owner withdrew its approval.** If the simulation reverts with `MultiVault_SenderNotApproved`, each voice is simulated alone, the refused ones are left out (`not-approved`) and the rest is planned again.
+- **A voting account is short.** A transfer that fails for lack of balance reverts with no reason, so the app compares each root voting account's balance with what the call would spend from it, and names the budget (`budget-low`).
+
+## Sending
+
+### 7. Wrap the call in a user operation
+
+Saulo's delegation manager only executes calls that come from the ERC-4337 EntryPoint, so the call is wrapped in a user operation:
+
+| Field | Value |
+| --- | --- |
+| `sender` | Saulo's delegation manager |
+| `nonce` | Read from the delegation manager |
+| `callData` | The `redeemDelegations` call above, as is |
+| Call gas limit | 500,000 plus 1,000,000 per voice |
+| Verification gas limit | 300,000 |
+| Pre-verification gas | 60,000 |
+| Fees | Zero |
+| Paymaster | None |
+
+The gas limits are fixed rather than estimated, because there is no bundler to estimate them. They come from a testnet stress test in which eight relayed voices, three links each, used 4,072,745 gas in one operation. Since the operation asks no fee, unused gas costs nothing.
+
+### 8. Sign and send with the browser key
+
+The browser key signs the operation's digest, which the app reads from the delegation manager itself. The browser key then sends `EntryPoint.handleOps` as an ordinary transaction, naming itself as beneficiary, and pays the transaction's gas from its float. If the float cannot cover it, nothing is sent and the app asks for a top-up of the key.
+
+No bundler, no paymaster and no server take part.
+
+## On chain
+
+### 9. EntryPoint to delegation manager
+
+The EntryPoint validates the operation against Saulo's delegation manager, which accepts it because the browser key is one of its signers. The EntryPoint then calls the delegation manager with the operation's `callData`, and the delegation manager forwards `redeemDelegations` to the DelegationManager contract. Saulo's delegation manager is the redeemer.
+
+### 10. The DelegationManager contract checks the chain
+
+For each voice, the DelegationManager contract:
+
+1. checks that the redeemer is the delegate of the leaf link;
+2. verifies each link's signature. Max's delegation was signed by his browser key, so Max's delegation manager confirms the signature against its current signers (ERC-1271). Max's manager link was signed by his wallet, so his voting account confirms it;
+3. checks that each link's `authority` is the hash of the link above, up to the root;
+4. checks that no link has been disabled;
+5. calls the `beforeHook` of every caveat of every link.
+
+### 11. QuestVoteEnforcer checks each link
+
+The enforcer runs twice for Max's voice:
+
+| Link | What it establishes |
+| --- | --- |
+| The delegation, Max to Saulo | Saulo's manager link is not disabled. The call is a deposit on entries of this quest, for Max's wallet, on the default curve. The quest is in the delegation's domain. The value is within the 2 TRUST cap. The window is open. The delegation was not yet used on this quest: it is now marked used and `DelegationUsed` is emitted. |
+| Max's manager link | The link comes from Max's voting account. Because the redeemer is Saulo's delegation manager and not Max's, this is a delegated vote: the same deposit, domain and window checks apply. No use flag is set. |
+
+Any failure reverts the whole `redeemDelegations` call, every voice with it. That is why the planner removes doomed voices beforehand.
+
+### 12. The deposit
+
+The DelegationManager contract has the account at the root of the chain, Max's voting account, execute the call. The voting account sends its TRUST to the MultiVault with `receiver` set to Max's wallet. The MultiVault accepts, because Max's wallet approved the voting account for deposits, and credits the shares to Max's wallet.
+
+Three events mark the vote, all in the same transaction:
+
+| Event | Emitted by | Says |
+| --- | --- | --- |
+| `RedeemedDelegation(rootDelegator, redeemer, delegation)` | DelegationManager contract | Max's voting account was the root; Saulo's delegation manager redeemed |
+| `DelegationUsed(delegationManager, delegationHash, questId, wallet, redeemer)` | `QuestVoteEnforcer` | This delegation is used on this quest |
+| `Deposited` | MultiVault | Max's voting account paid, Max's wallet received |
+
+## After
+
+### 13. Read the outcome
+
+The outer transaction succeeds even if the inner call reverted. The app reads the EntryPoint's `UserOperationEvent` (its `success` field) and, on failure, `UserOperationRevertReason`, and shows the decoded cause.
+
+### 14. How the vote reads afterwards
+
+The position is Max's. In the activity feed and in each profile's history the deposit appears as Max's vote, "cast by" Saulo. Saulo's history lists it among the votes he cast for others. The app finds the delegate from the `RedeemedDelegation` event: the redeemer is a delegation manager, mapped back to its wallet by recomputing the delegation managers of known wallets.
+
+Max can withdraw or move this position from his wallet at any time. Saulo cannot: the delegation is used for this quest, and a delegate only deposits.
+
+## Chains and relays
+
+The same steps apply to longer chains.
+
+- **A relayed voice.** If Saulo relayed Max's voice to Zet, Zet redeems `[relay, delegation, manager link]`. The enforcer runs on all three links. The use flag is set on Max's delegation to Saulo, so once Zet has voted on this quest, Saulo cannot use that voice there, and the reverse.
+- **Several owners.** A delegate carrying voices from several owners casts them all in one operation. Each chain executes on its own owner's voting account and credits its own owner's wallet.
+- **Two delegations from one owner.** Both can be cast in one call, each within its cap. They share the owner's manager link, which has no use flag, and the owner's balance: the second is sized on what the first leaves.
+- **Two chains sharing a delegation.** Only the first is cast; the second is reported `shares-a-delegation`, because the shared link's use flag would refuse it and revert the whole call.
+- **Depth.** On testnet a chain of six links (five delegates deep) used about 1.07 million call gas, the practical edge of the fixed limit per voice.
+
+## Voices and lines that are skipped
+
+A voice the planner sets aside is not an error: the others are still cast, the skipped delegation stays unused for the quest and its budget stays unspent.
+
+| Reason | Meaning |
+| --- | --- |
+| `own-voice` | The chain's root is the delegate's own voice; it is voted as an own vote instead |
+| `unscheduled` | No admin-held timestamp schedule: delegates cannot vote on this quest |
+| `window-not-open`, `window-closed` | Outside the delegation window |
+| `revoked` | A link was disabled, or the manager link a link names as its delegate's was disabled |
+| `expired`, `not-yet-valid` | A link's expiry caveat rules it out at this time |
+| `out-of-domain` | A link's domain does not cover this quest |
+| `used` | A link was already used on this quest, by this delegate or another |
+| `shares-a-delegation` | A link is already in another chain of this vote |
+| `no-split` | The delegate's own vote stakes nothing to repeat |
+| `empty-balance` | The owner's voting account has no TRUST left for this vote |
+| `holds-other-side` | The owner holds the opposite side of every entry in the split |
+| `below-minimum` | A line, once scaled, is under the MultiVault's minimum deposit |
+| `not-approved` | The owner withdrew its voting account's approval on the MultiVault |
+
+Individual lines are dropped in one case only: the owner holds the opposite side of that entry. The line's share is left unspent. The planner never raises a small line to the minimum, never redistributes a dropped share to other entries, and never changes the percentages.
+
+Between the plan and the transaction something can still change: another delegate votes first, an owner stakes the other side, the minimum deposit is raised. The simulation or the on-chain revert then names the cause and the delegate plans again.
+
+## The owner's own vote, for comparison
+
+An own vote uses the same machinery with a chain of one link: the owner's browser key has the owner's delegation manager redeem the manager link alone. The enforcer applies no window, no cap and no use flag. If one line would be refused (the opposite side is held, or it is under the minimum), the own vote is not sent at all and the app names the line.
+
+When the delegation manager cannot cast the vote, the app votes from the wallet directly and says why: `no-manager-link`, `link-disabled`, `ambiguous-manager-link`, `no-key`, `key-not-signer`, `float-low` or `budget-low`.
+
+For the guide to voting as a delegate, see [Delegation](/docs/delegation).
+
+Sources: `spec/plan/delegation-manager.md` ("Chains", "Vote", "Reading and attribution"); `spec/plan/delegation-manager-scenarios.md`; ADRs 0013, 0020, 0023, 0026, 0033, 0046, 0052, 0059, 0061, 0069; `contracts/src/QuestVoteEnforcer.sol`; `contracts/SECURITY_REVIEW.md` ("Shared use across relays", stress tests); `apps/quest/app/lib/delegation/vote.ts`, `redemption.ts`, `user-operation.ts`, `delegate-vote.ts`, `carrier-vote.ts`, `own-vote.ts`, `delegation-window.ts`, `counter-stake.ts`, `manager-attribution.ts`; `apps/quest/app/components/docs/DelegationFlowDoc.tsx`.

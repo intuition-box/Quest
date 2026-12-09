@@ -1,0 +1,76 @@
+---
+title: How winners are decided
+description: Members only, one voice each, read at a snapshot at the end of the session, with the top three entries sharing the reward.
+---
+
+The winners of a quest are the three entries with the highest scores, and the scores come from the members' votes only. Each member counts once, whatever they staked. The votes are read once, at the end of the session, so nothing that happens later changes the result.
+
+## The rules
+
+1. **Members only.** The score counts the stakes of members. The stakes of participants, people who are not members, are not in the score.
+2. **One voice each.** For each member, the app adds up everything the member staked on the quest's entries, FOR and AGAINST. That total is the member's whole voice, 100%. Each stake becomes a share of it.
+3. **AGAINST subtracts.** An entry's score is the sum, over all members, of the member's FOR share minus the member's AGAINST share on that entry. A score below zero is counted as zero.
+4. **Top three.** The three entries with the highest scores above zero are the winners.
+5. **Split in proportion.** The winners share the reward in proportion to their scores. There are no fixed amounts for first, second and third place.
+
+A member who did not stake on the quest adds nothing. If no member voted, the quest has no winner.
+
+## A worked example
+
+Two members vote on a quest with a reward of $250.
+
+| Member | Stakes | Shares of the member's voice |
+| --- | --- | --- |
+| Ada | 1 TRUST FOR entry X | X: 1 |
+| Ben | 60 TRUST FOR entry X, 40 TRUST FOR entry Y | X: 0.6, Y: 0.4 |
+
+| Entry | Score | Share of the reward | Amount |
+| --- | --- | --- | --- |
+| X | 1 + 0.6 = 1.6 | 1.6 of 2 = 80% | $200 |
+| Y | 0.4 | 0.4 of 2 = 20% | $50 |
+
+Ben staked a hundred times more than Ada, and both count for exactly one voice. Only two entries have a score above zero, so there are two winners.
+
+## The snapshot
+
+Stakes stay open after a quest ends: people can still withdraw. To keep the result from drifting, the votes are read at one block of the chain, the snapshot.
+
+- The snapshot is the last block at or before the quest's end second, read after all of its transactions.
+- The members are those approved at the snapshot.
+- A stake made or withdrawn after the snapshot does not change the result.
+
+During the session the app shows a "Live split": the same calculation on current stakes, which moves as people vote. After the end it shows the "Final split", counted at the close.
+
+<Callout type="warn">
+When the app cannot read the snapshot, it falls back to current stakes and says so: "Counted from current positions, which can still move". In that case the figures on screen are not the final result.
+</Callout>
+
+## Where to read the results
+
+| Place | What it shows |
+| --- | --- |
+| Overview tab of an ended quest | The "Results" card: when the vote ran, the reward, the winners with their place, their percentage and their amount, and how many members voted. |
+| Details tab | The reward and the split, entry by entry, with each entry's number of member votes. |
+| Vote tab, perspective "Intuition.box members" | The full ranking. Each card shows the members' total and how much of their voice each member gave to that entry. Entries outside the top three are marked "Not in the top 3: no reward". |
+
+## The resolution file
+
+The official result is computed by an open-source script that uses the same formula as the app. Run for a quest after its end, it writes one file with the snapshot block, the members, each member's positions, the standings and the top three. For each member, the file also shows the part of the position that a delegate cast and which delegate cast it.
+
+The reward is not paid by the app. After the end the members meet, and the funds are sent outside the app.
+
+## Community prediction and community signal
+
+The specification names two more standings, built from every wallet's voice instead of the members' only.
+
+| Name | Whose voices | When |
+| --- | --- | --- |
+| Result | Members | At the end of the session |
+| Community prediction | Every wallet | When the delegation window opens, three days after the start |
+| Community signal | Every wallet | At the end of the session |
+
+Neither changes who wins. They show what the whole community thought, early and at the end, beside what the members decided.
+
+The community prediction and the community signal are specified but not built yet: the resolution file does not contain them. The closest view in the app today is the "Global" perspective of the Vote tab, which ranks entries by everyone's stakes in TRUST, not by one voice per wallet.
+
+Sources: spec/CONTEXT.md, ADR 0007, ADR 0015, ADR 0022, ADR 0068, ADR 0076, spec/plan/resolution.md, spec/plan/quest-ontology.md, `standings.ts` and `score-standings.ts`.

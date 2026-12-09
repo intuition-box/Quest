@@ -1,0 +1,74 @@
+---
+title: Specs and decisions
+description: How the spec folder is organised, how to find why the code is the way it is, and the rule for adding a document.
+---
+
+The reasons behind the code are written down in `spec/`, at the repository root. Before you change how something works, look there: most choices that look odd have a decision record that explains them.
+
+## The folders
+
+| Path | What goes there |
+| --- | --- |
+| `spec/README.md` | The index: every document, with its status. Start here. |
+| `spec/CONTEXT.md` | The glossary: the project's terms, and for each the words to avoid. |
+| `spec/brainstorm/` | Ideas being explored, with open points not settled. |
+| `spec/plan/` | What is decided: ready to build, being built, or done. |
+| `spec/adr/` | Decision records, one decision per file. |
+| `spec/research/` | Background reading the decisions draw on. Not a decision and not a plan. |
+
+A brainstorm moves to `plan/` once its open points are settled. A plan that is done stays in `plan/`: it explains why the code looks the way it does.
+
+## The glossary
+
+`spec/CONTEXT.md` defines the words used in the code, the interface and these docs: quest, proposal, scheduled quest, admin, session, delegation window, entry, member, participant, delegate, voice, voting account, delegation, Quest publisher, browser key, relay, domain. Each entry also lists the words to avoid, for example "entry", not "submission".
+
+Use these terms in code, in comments and in the docs. When a new concept needs a name, add it to the glossary first.
+
+## Decision records
+
+An ADR (architecture decision record) is a file named `spec/adr/NNNN-<decision>.md`, with a four-digit number given in order. The file name states the decision, for example `0011-the-scheduling-admin-stakes-the-minimum-and-redeems-the-old-schedule.md`.
+
+Each record has the same parts:
+
+- a header with **Status**, **Date**, and **Details** pointing to the plan and the code files concerned;
+- **Context**: what forced a choice;
+- **Decision**: what was chosen;
+- **Alternatives considered**: what was rejected, and why;
+- **Consequences**: what follows, including the costs.
+
+A decision is never edited away. When a later one replaces it, the old record stays and the index marks it as superseded or amended, in whole or in part. For example, ADR 0022 chose the resolution script's snapshot block, and ADR 0076 later replaced that one rule. So read the status in `spec/README.md` before you rely on an ADR.
+
+Code comments cite the records by number ("ADR 0027"). To find where a decision is applied, search the code for its number.
+
+## Find the reason for something
+
+1. Look for an ADR number in the comments around the code.
+2. Otherwise open `spec/README.md` and scan the index: each line summarises its document.
+3. Read the ADR, then check its status in the index and follow any "superseded by" to the newer one.
+4. For the wider picture, read the plan the ADR's **Details** line points to.
+
+## The rule for adding a document
+
+Plans and design notes live in `spec/`, never at the repository root.
+
+- An idea with open points goes in `spec/brainstorm/<topic>.md`.
+- Something decided goes in `spec/plan/<topic>.md`.
+- One decision goes in `spec/adr/NNNN-<decision>.md`, with the next free number.
+
+Then, every time:
+
+1. **Add the document to the index** in `spec/README.md`, with its status.
+2. When a brainstorm's open points are settled, **move it** to `plan/`.
+3. When the work is done, **update its status** in the index.
+
+By the practice the existing records follow, an ADR that replaces another says so in its header ("Supersedes"), and the index line of the old one is updated.
+
+<Callout>
+The same rule is in `CLAUDE.md` at the repository root, so coding agents working in the repository follow it too.
+</Callout>
+
+## Specs and these docs
+
+The specs record decisions as they were made, in order, including the ones later replaced. These docs describe the system as it is now. When the two disagree, the code and the newest ADR win, and the docs page should be fixed. See [Writing docs](/docs/developers/writing-docs).
+
+Sources: `CLAUDE.md`, `spec/README.md`, `spec/CONTEXT.md`, the files under `spec/adr`, `spec/plan` and `spec/brainstorm`.

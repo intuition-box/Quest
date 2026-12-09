@@ -15,6 +15,8 @@ ARG BUN_VERSION=1.3.13
 FROM oven/bun:${BUN_VERSION} AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
+# package patches named in package.json (patchedDependencies): the install applies them
+COPY patches patches
 COPY apps/quest/package.json apps/quest/
 COPY packages/1ui/package.json packages/1ui/
 COPY packages/api/package.json packages/api/
@@ -49,6 +51,8 @@ ENV NODE_ENV=production \
     PORT=8080 \
     HOST=0.0.0.0
 COPY package.json bun.lock ./
+# package patches named in package.json (patchedDependencies): the install applies them
+COPY patches patches
 COPY apps/quest/package.json apps/quest/
 COPY packages/1ui/package.json packages/1ui/
 COPY packages/api/package.json packages/api/

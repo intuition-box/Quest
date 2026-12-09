@@ -1,0 +1,92 @@
+---
+title: Voting on entries
+description: How to stake FOR and AGAINST the entries of a quest, what a voice is, and how to change or withdraw a vote.
+---
+
+You vote on a quest by staking TRUST on its entries: FOR an entry you think should win, AGAINST one you think should not. All your stakes on one quest together make one voice, and a voice weighs 1 whatever the amounts.
+
+## What a voice is
+
+A voice is one wallet's vote on one quest: everything that wallet staked FOR and AGAINST the quest's entries.
+
+- The amounts do not change the weight. 1 TRUST spread over ten entries weighs the same as 1000 TRUST on one entry.
+- What matters is how you spread your stake. If you put 60% of your stake FOR one entry and 40% FOR another, the first gets 0.6 of your voice and the second 0.4.
+- A stake AGAINST an entry subtracts that share of your voice from the entry.
+
+Anyone can vote. Only the voices of members pick the winners; see [How winners are decided](/docs/guide/results).
+
+## Cast a vote
+
+1. Open the quest and go to its **Vote** tab. Each card is one entry, with a link to the work.
+2. Connect your wallet if you have not yet. Without a wallet the button reads "Connect wallet to vote".
+3. Enter your total stake in the field "Your total stake, split across this list". It starts at 0.01, or at the value of what you already staked on this quest.
+4. Move the slider of each entry you want to vote on. To the positive side is FOR, to the negative side is AGAINST. Each slider is a percentage of your total stake.
+5. Check the bar "Total Stakes placed". The percentages of all sliders, FOR and AGAINST together, cannot go over 100%.
+6. Press the button at the bottom. It reads "Submit vote" for a first vote and "Update vote" afterwards, with the number of votes, flips and withdrawals it will make.
+
+You can also drag a card to another place in the list. The places keep their percentages and the entries trade places: moving the third entry to the top gives it the percentage the first one had.
+
+### Start from someone else's view
+
+The **Perspective** menu above the list sorts the entries and pre-fills the sliders. The pre-filled values are a starting point: adjust them, then vote. Nothing is sent until you press the button.
+
+| Perspective | What it shows |
+| --- | --- |
+| Global | Everyone's stakes, FOR minus AGAINST. |
+| Intuition.box members | How the members voted, one voice each. This ranking decides the reward split. |
+| My current vote | Your own stakes. Listed only when your wallet is connected. |
+
+## The first vote sets up your account
+
+The first time you vote on a quest, the app opens "Set up your account to vote". The setup creates a voting account, which holds a budget of TRUST, and a key kept in your browser that sends your votes without a wallet popup. Every vote still lands on your wallet: the positions and the identity stay yours.
+
+- Closing the setup sends nothing. You vote once it is done.
+- After the setup, the browser key casts your vote. If the app cannot use the key for a vote, it sends that vote from your wallet and tells you why.
+- The key pays the network fee of the votes it sends. When it runs low, the app asks you to top it up from your wallet, in a field pre-filled with 1 TRUST, and then to vote again.
+
+The setup and the voting account are explained in [Delegation](/docs/delegation).
+
+## Minimum deposit
+
+The Intuition protocol refuses a deposit under its minimum. The app reads the minimum from the protocol when you vote; on the test network it was 0.001 tTRUST on 6 December 2026.
+
+- A new stake under the minimum is left out, and the app tells you which entry was skipped.
+- A change smaller than the minimum, or smaller than 1% of the position, is ignored as rounding.
+
+## What happens to the TRUST you stake
+
+- Your stake is deposited on the entry's claim on Intuition, on the FOR side or the AGAINST side. In return your wallet holds a position on that claim.
+- The stake is not sent to the author of the entry and it is not the reward. The reward is a separate amount.
+- You can withdraw a position at any time, during the session and after it.
+- The app values a position as its shares times the current share price of the claim, so the amount shown can move. The withdrawal dialog states its maximum "before exit fees".
+
+## Change or withdraw a vote
+
+You can change your vote as often as you like until the end of the session. The app compares your sliders with what you hold and shows each pending change on the card before you send it.
+
+| What you want | What to do | What the app sends |
+| --- | --- | --- |
+| Stake more on an entry | Raise its slider, or raise your total stake | A deposit of the difference |
+| Stake less on an entry | Lower its slider | A partial withdrawal |
+| Remove your vote from one entry | Press the ✕ on its card, then "Update vote" | A withdrawal of the whole position |
+| Withdraw one position right away | Press "Redeem now" on its card | A separate transaction, from a dialog where you choose the amount |
+| Switch side on an entry (a flip) | Move its slider to the other side | A withdrawal of the whole position, then a stake on the other side |
+
+Two rules explain what you see:
+
+- **You cannot hold both sides of one entry.** A flip always withdraws the old side first.
+- **Withdrawals go first.** When a vote has both withdrawals and new stakes, the app withdraws, then stakes.
+
+<Callout type="warn">
+If you try to stake on the side opposite to a position you already hold, the whole vote is held back and nothing is sent. This also happens when a delegate voted the other side for you, because that stake is on your wallet. The app names the entry, for example "You hold FOR on" followed by its title, and asks you to withdraw it first.
+</Callout>
+
+## After the session ends
+
+Once the quest has ended, the Vote tab is read-only and opens on the members' ranking. New stakes no longer count. You can still withdraw yours.
+
+## If a delegate voted for you
+
+A delegate may stake for you during the delegation window, from your voting account. The stake is on your wallet, so it appears in "My current vote" like any other. You can change or withdraw it, and the last day of the session is reserved for that. See [Delegation](/docs/delegation).
+
+Sources: spec/CONTEXT.md, README.md, ADR 0011, ADR 0033, ADR 0034, ADR 0042, ADR 0052, ADR 0070, ADR 0072, spec/plan/quest-ontology.md, the Vote tab's components (`StakeDistribution.tsx`, `VotingPageView.tsx`, `RedeemStakeModal.tsx`).

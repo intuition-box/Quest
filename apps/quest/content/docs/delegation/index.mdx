@@ -1,0 +1,64 @@
+---
+title: Liquid voting in one page
+description: Why Quest lets you lend your voice to delegates, and the four promises that come with it.
+---
+
+Every week a quest ends, and the Intuition.box members share its reward between the three best entries by voting. A vote is TRUST staked for or against an entry on Intuition. This page explains why Quest adds delegation on top of that, and what it promises you. For voting itself, see the [guide](/docs/guide).
+
+## Two words first
+
+- A **voice** is one wallet's vote on one quest: everything it staked for and against the quest's entries. A voice weighs 1 whatever the amounts. Only how the stakes are spread between the entries matters.
+- A **delegate** is a wallet you name to stake for you. A delegate only deposits, once per quest, within the limits you set.
+
+## The problem with the two classic ways
+
+A quest every week means a decision every week. There are two classic ways to decide together, and each has a cost.
+
+| Way | How it works | What it costs |
+| --- | --- | --- |
+| Direct | Everyone votes on everything. | Nobody has time to read every entry of every quest, so fewer and fewer people vote. |
+| Representative | You pick one person to vote on everything for you. | One person holds your voice on every subject, whether they know it or not, and a few people end up deciding everything. |
+
+Both are a bad fit for a community that wants every member to count.
+
+## The third way: liquid voting
+
+Your voice stays yours. You can cast it yourself, or lend it to people you trust. They can pass it on to people they trust. You can take it back whenever you disagree.
+
+Many DAOs stop halfway. Here is what Quest does differently.
+
+| Question | Most DAOs today | Quest |
+| --- | --- | --- |
+| Who can hold your vote | One delegate, with all your weight | Several delegates, each with a share you set |
+| Can they pass it on | No | Yes: trust forms chains |
+| On what | Everything, until you switch | Every quest, or one quest only |
+| When you disagree | Move your whole weight elsewhere | Vote yourself: your vote has the last word |
+| What the record shows | The delegate and a total | The delegate and each person behind the vote |
+
+In Quest, delegating is not a way to skip voting. Everyone is invited to name delegates. When you vote, they add stakes beside yours. When you do not vote, their stakes together are your whole vote on that quest.
+
+## The four promises
+
+| Promise | What it means in practice |
+| --- | --- |
+| Your voice stays yours | Every stake a delegate makes for you lands on your wallet, in your name. The record shows the vote as yours, "cast by" the delegate. A delegate can deposit and nothing else: it cannot withdraw anything. |
+| Your own vote leads | You can vote from the first day to the last. Delegates only join three days in and stop one day before the end, so the last day is yours alone. You can change or withdraw anything a delegate staked for you. |
+| A delegate never stakes on the side opposite to yours | If you hold a position for an entry, no delegate can stake against that entry for you, and the reverse. The vault refuses such a deposit. |
+| You can take it back | You can revoke one delegate, or all of them at once, at any time. |
+
+<Callout type="warn">
+One thing is not promised by the contracts: that your delegates' stakes stay small beside your own. That depends on the cap you set. Read [limits and risks](/docs/delegation/limits-and-risks) before you choose your amounts.
+</Callout>
+
+## Where to go next
+
+<Cards>
+  <Card title="Choose delegates" href="/docs/delegation/choose-delegates" />
+  <Card title="Shares and budget" href="/docs/delegation/shares-and-budget" />
+  <Card title="How delegates vote" href="/docs/delegation/how-delegates-vote" />
+  <Card title="Chains" href="/docs/delegation/chains" />
+  <Card title="Revoke and recover" href="/docs/delegation/revoke-and-recover" />
+  <Card title="Limits and risks" href="/docs/delegation/limits-and-risks" />
+</Cards>
+
+Sources: spec/CONTEXT.md; spec/brainstorm/onboarding.md; ADRs 0001, 0004, 0012, 0013, 0020; the onboarding explanation in the app (HowItWorks.tsx, VoteFlowScene.tsx).

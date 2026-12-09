@@ -1,0 +1,85 @@
+---
+title: Chains
+description: A delegate has delegates too, so voices travel along chains of trust.
+---
+
+In Quest everyone names delegates, and that includes your delegates. When a delegate names its own delegates, the voices it carries follow. This is how trust forms chains.
+
+## The words
+
+| Word | Meaning |
+| --- | --- |
+| Carried voice | A voice someone else gave to a wallet, directly or through a chain. The wallet may cast it. |
+| Carrier | A wallet that carries voices. |
+| Relay | A delegation that a carrier signs to pass on one voice it carries. |
+| Chain | The path of a voice: the owner, then each wallet it was passed to. |
+
+Example: Max delegates to Saulo. Saulo names Zet as a delegate, so Saulo's app signs a relay of Max's voice to Zet. The chain is Max, then Saulo, then Zet. Whoever casts the voice, the stake lands on Max's wallet and is paid from Max's voting account.
+
+## Passing voices on at the same split
+
+A carrier does not choose a delegate for each voice it carries. When it saves its own delegates in "My delegates", the same save passes on every voice it carries, at the same shares.
+
+Example: Saulo gives Zet 70 % and Ana 30 %. Max's voice reaches Saulo with a cap of 6 TRUST per quest. It is passed on to Zet with a cap of 4.2 TRUST and to Ana with a cap of 1.8 TRUST.
+
+The rules of a relay:
+
+| Rule | Detail |
+| --- | --- |
+| Same owner | The relay still stakes for the owner's wallet, from the owner's voting account. |
+| Same domain | A voice given for one quest stays limited to that quest. A voice given for every quest stays so, whatever domains the carrier uses for its own delegations. |
+| Cap | The carried cap multiplied by the carrier's share for that delegate. Along a chain, the lowest cap applies. |
+| Limits can only shrink | The contracts refuse a relay that widens the domain or raises the cap. |
+| One relay per voice and delegate | Carrying 3 voices with 2 delegates means 6 relays. The editor states the count before you save. |
+
+A voice that reaches a carrier after it saved its delegates is not passed on by itself. It shows in "Voices I carry" with a "Pass on to my delegates" button. Until the carrier uses it, the carrier casts that voice itself.
+
+When a carrier changes its shares, its relays are revoked and signed again at the new shares.
+
+## Who casts a voice that was passed on
+
+Passing a voice on does not give it away. Every wallet in the chain can still cast it, but the voice is used once per quest for the whole chain.
+
+In the chain Max, Saulo, Zet: once Zet casts Max's voice on a quest, Saulo cannot cast it on that quest, and the reverse. Whoever casts first uses it. The delegation window opens three days into the quest, which leaves everyone time to vote for themselves first.
+
+The use is shared by everyone below the same delegation. If Saulo passed Max's voice on to both Zet and Ana, only one of Saulo, Zet and Ana casts it on a given quest: the first to do so. A relay carries only a part of the cap, so when Zet casts first with a 4.2 TRUST cap, the rest of Max's 6 TRUST cap is not used on that quest.
+
+As the owner, you see the relays under each of your delegates in "My delegates", one line each: who relayed your voice to whom, for which quests, with which cap. You revoke at the root: revoking your delegation stops every relay below it.
+
+## Loops and how they are skipped
+
+A loop is a chain that comes back to a wallet already in it: Max delegates to Saulo and Saulo's delegates include Max.
+
+| Case | What the app does |
+| --- | --- |
+| You pick your own wallet as a delegate | Refused at once: "You can't delegate to yourself." |
+| Your own delegations would close a loop | The save is refused before anything is signed, and the app shows the path of the loop. |
+| A voice you carry would loop back to its owner or to a wallet already in its chain | That voice is skipped, not refused: it is not passed on, the rest of your save goes through, and its row says "Not passed on: it would loop back to" that delegate. You keep carrying it. |
+| A relay's cap would come to zero at your shares | Skipped the same way: "Not passed on: its cap rounds to zero at your shares". |
+
+Loops are prevented by the app, not by the contracts. A loop does no harm on the chain: a vote only happens when someone casts it, each delegation is used once per quest, and the stake always lands on the owner's wallet.
+
+## What "carries N voices" means
+
+On a delegate's card you may read "carries 4 voices, 3 from members".
+
+- The first number counts the distinct owners whose voice this wallet can cast now, through a delegation or a relay that is not revoked and not expired.
+- An owner counts once per delegate, however many delegations it gave.
+- A voice that was passed on counts for every wallet that can cast it: the carrier and the wallet it was relayed to.
+- The second number counts the owners who are members. Only members' voices pick the winners.
+
+The count is read from what is published on Intuition. It is there to inform your choice. It does not check signatures, so it is not a guarantee that each voice will be cast.
+
+## The warning on a loaded delegate
+
+Chains concentrate voices. If A and B both pass everything on to C, C carries most of the room.
+
+When one account carries the voices of more than a quarter of the members, the app shows a note on its card and under its row in "My delegates": "Already carries the voices of N of the M members. Choosing someone else too keeps more people deciding."
+
+It is a note, never a block. You can still choose that account. The contracts set no limit on how many voices one wallet carries.
+
+## Seeing the whole picture
+
+The "Delegations" page of the app draws who hands its voice to whom, for every quest or from the perspective of one quest. It reads the delegations and relays published on Intuition, and needs no wallet.
+
+Sources: spec/CONTEXT.md; spec/plan/profile.md; spec/plan/delegation-manager-scenarios.md; spec/brainstorm/delegate-picker-signals.md; ADRs 0004, 0012, 0016, 0017, 0018, 0079; the app (MyDelegates.tsx, VoicesICarry.tsx, DelegateCard.tsx, DelegateReputation.tsx, routes/app+/delegations.tsx, lib/delegation/relay-plan.ts, voices-carried.ts, hooks/useMyDelegations.ts, VoteFlowScene.tsx).

@@ -16,6 +16,7 @@ import {
   ScrollRestoration,
   useLoaderData,
   useRouteError,
+  useLocation,
 } from '@remix-run/react'
 import { useTheme } from '@routes/actions+/set-theme'
 import { getEnv } from '@server/env'
@@ -146,6 +147,7 @@ function App() {
 }
 
 export function AppLayout() {
+  const { pathname } = useLocation()
   const { chain } = useAccount()
   const { switchChain } = useSwitchChain()
 
@@ -156,6 +158,8 @@ export function AppLayout() {
       })
     }
   }, [chain, switchChain])
+  // the documentation has its own layout (Fumadocs): the app's menu and page width step aside
+  if (pathname === '/docs' || pathname.startsWith('/docs/')) return <Outlet />
   return (
     <RootLayout>
       <Outlet />

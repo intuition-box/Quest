@@ -1,0 +1,140 @@
+---
+title: Writing docs
+description: How to add or edit a page of this documentation, the components you can use, the MDX pitfalls, and why the docs run on Fumadocs 15.
+---
+
+This documentation is part of the app. The pages are MDX files in `apps/quest/content/docs`, compiled by Fumadocs when the app builds, and served at `/docs`. There is no separate site to deploy: a page ships with the next deployment of the app.
+
+## Where files go
+
+```text
+apps/quest/content/docs/
+  index.mdx            the page at /docs
+  meta.json            the order of the sections
+  developers/
+    index.mdx          the page at /docs/developers
+    scripts.mdx        the page at /docs/developers/scripts
+    meta.json          the title and page order of this section
+```
+
+A file's path is its URL: drop `content/docs` and the extension, and an `index.mdx` is the folder's own page.
+
+## Add a page
+
+1. Create the `.mdx` file in the right folder.
+2. Start it with frontmatter (below).
+3. Add its file name, without the extension, to the `pages` array of that folder's `meta.json`, where it should appear in the sidebar.
+4. Run `bun dev` and open the page under `http://localhost:8080/docs`.
+
+## Frontmatter
+
+Every page starts with a title and a one-sentence description.
+
+```mdx
+---
+title: Writing docs
+description: One sentence that says what the page covers.
+---
+
+The first paragraph starts here.
+```
+
+The layout prints the title and the description at the top of the page, and uses them for the browser tab and the search index. So do not repeat the title as a `#` heading: start your headings at `##`.
+
+## `meta.json`
+
+Each folder has a `meta.json` that gives the section its sidebar title and its page order.
+
+```json
+{
+  "title": "Developers",
+  "pages": ["index", "project-structure", "environment"]
+}
+```
+
+The `meta.json` at the root of `content/docs` lists the sections themselves, by folder name. To add a section, create the folder with its own `meta.json` and add the folder name there.
+
+## Components
+
+Two sets of components work in every page with no import.
+
+A callout, for a note or a warning:
+
+```mdx
+<Callout type="warn">
+Never commit a secret.
+</Callout>
+```
+
+`type` is optional and takes `info` or `warn`.
+
+Cards, for links to other pages:
+
+```mdx
+<Cards>
+  <Card title="Scripts" href="/docs/developers/scripts" />
+  <Card title="Testing" href="/docs/developers/testing">
+    A card can also hold a short description.
+  </Card>
+</Cards>
+```
+
+Beyond these, write plain Markdown: headings, lists, tables, links, and fenced code blocks. Always give a code block a language, such as `bash`, `ts`, `tsx`, `json`, `text` or `mdx`.
+
+## Links
+
+Write internal links as absolute paths: `/docs/developers/scripts`, not `./scripts` or `scripts.mdx`.
+
+## MDX pitfalls
+
+MDX is Markdown that also understands JSX. Three things that are harmless in Markdown break the build in MDX:
+
+| What you wrote | What MDX thinks | Fix |
+| --- | --- | --- |
+| A bare curly brace, as in an object literal | The start of a JavaScript expression | Put it in backticks, or in a code block. |
+| A bare angle bracket, as in a placeholder like `<chainId>` | The start of a JSX tag | Put it in backticks, or in a code block. |
+| An HTML comment | Invalid syntax | Delete it. |
+
+Inside backticks and fenced code blocks, anything goes. When the build fails with an error that names an `.mdx` file and a line, look for one of these three first.
+
+One more: a pipe character inside a table cell ends the cell, even inside backticks. Reword the cell, or move the content out of the table.
+
+## Writing style
+
+- Write for a developer who is new to the codebase. Use full sentences and plain words.
+- Use the glossary's terms from `spec/CONTEXT.md`: quest, entry, member, voice, voting account, delegation. It also lists the words to avoid.
+- Copy commands, paths, names and numbers from the repository. If you cannot confirm something, leave it out.
+- One purpose per code block.
+- End a page with a "Sources" line naming the files it rests on, so the next writer can check it.
+- Link to another page rather than repeating it.
+
+## How it is wired
+
+You do not need this to write a page, only to change how the docs work.
+
+| Piece | File |
+| --- | --- |
+| Where the content is | `apps/quest/source.config.ts` declares the `content/docs` folder. |
+| Compilation | The `fumadocs-mdx` Vite plugin, wrapped by `docsMdx()` in `apps/quest/vite.config.ts`. |
+| The list of files | `app/lib/docs/collections.ts`, a hand-written glob over `content/docs`. New files are picked up without editing it. |
+| The page tree | `app/lib/docs/source.server.ts`, with `/docs` as the base URL. |
+| The route | `app/routes/docs.$.tsx` renders every page in the Fumadocs layout, with the sidebar and the table of contents. |
+| Search | `app/routes/api.docs-search.ts` serves `/api/docs-search`, an index of every page built once on the server. |
+| Styles | `app/routes/docs-styles[.css].ts` serves the Fumadocs stylesheet at `/docs-styles.css`. `app/styles/docs.css` gives it Quest's colours. Only the docs routes load them. |
+| Remix adapter | `app/lib/docs/framework.tsx` tells Fumadocs how the app routes. |
+
+The old page at `/app/docs` redirects to `/docs`.
+
+## Why Fumadocs 15
+
+The app runs on React 18, Vite 5 and Tailwind 3. The docs use `fumadocs-core` and `fumadocs-ui` 15.8.5 with `fumadocs-mdx` 13.0.8, pinned to exact versions, because Fumadocs 15 is the last line that supports React 18. A newer Fumadocs would force the whole app onto a newer React.
+
+Running a current docs framework on this stack needs three workarounds. Each is commented where it lives, and each goes away when the app upgrades:
+
+- **Vite 5.** The Fumadocs MDX plugin reads a property that only exists from Vite 6. `docsMdx()` in `vite.config.ts` supplies it. The generated file index also needs Vite 6, which is why `collections.ts` is written by hand.
+- **Tailwind 3.** The Fumadocs stylesheet is compiled with Tailwind 4 and wraps every rule in a cascade layer. The app's own CSS is not layered, and an unlayered rule always beats a layered one, so the app's reset would undo the docs' styles. `unlayer()` in `app/lib/docs/unlayer.ts` takes the rules out of their layers, and the stylesheet is served raw, around the app's CSS pipeline.
+- **Remix 2.** Fumadocs ships adapters for other frameworks but none for Remix 2, so `framework.tsx` provides the four routing hooks from Remix's own.
+
+Do not bump the Fumadocs packages on their own. Upgrade them together with React, Vite and Tailwind.
+
+Sources: `apps/quest/source.config.ts`, `apps/quest/vite.config.ts`, `apps/quest/package.json`, `apps/quest/app/routes/docs.$.tsx`, `api.docs-search.ts`, `docs-styles[.css].ts`, `apps/quest/app/lib/docs/collections.ts`, `source.server.ts`, `framework.tsx`, `unlayer.ts`, `apps/quest/app/styles/docs.css`, `apps/quest/content/docs/meta.json`, `spec/CONTEXT.md`.

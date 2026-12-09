@@ -1,0 +1,171 @@
+---
+title: Results
+description: How a quest's result is fixed at a snapshot block from members' positions, how delegated votes are counted, and what the resolution script writes.
+---
+
+Positions on the graph keep moving after a quest ends: anyone can still stake or withdraw. A result therefore has to be read at one fixed block. The resolution script does that: it reads the members' positions at the quest's snapshot block, computes the standings with the same function the app uses, and writes one JSON file. The members then meet outside the app and the reward is sent.
+
+The script is read only. It needs no key and sends no transaction.
+
+## The snapshot block
+
+The **snapshot block** is the last block whose timestamp is at or before the quest's end second, read after all of that block's transactions.
+
+- The end is the latest `ends_on` timestamp an admin holds shares on, read the same way the app reads it. It is the last whole second of the session (23:59:59 UTC of the end day).
+- A stake made in the quest's last second counts. A stake made in any later block does not.
+- The block is found by binary search over block timestamps: the first block at or after `end + 1`, minus one. The search starts at the enforcer's deployment block; for a quest that ended before that deployment it runs from block 0, so the quest is read at its own end.
+- While no block exists after the end second, the snapshot block is undefined, because a later block could still share that second.
+
+An earlier rule took the first block at or after the end; it was replaced because every transaction of that block comes after the quest's end.
+
+Reading positions at a past block needs an RPC endpoint that serves historical state. The public endpoints of both Intuition networks did when this was checked; if one stops, the script takes another endpoint with `--rpc`.
+
+A quest dated with the older pinned dates, from before timestamp atoms, is refused: its end cannot be read.
+
+## Members only
+
+The result counts members and nobody else.
+
+1. The script reads every membership claim `(account, is member of, intuition.box)` from the indexer.
+2. For each claim it reads, on chain and at the snapshot block, whether an admin holds shares on it. This is not taken from the indexer's current state, which would drift if an admin backed or unbacked a member later.
+3. The accounts whose claim an admin backed at that block are the members.
+
+The admins are those of `VITE_QUEST_ADMINS`, or the deployment manifest's when that setting is absent.
+
+## Positions and standings
+
+For each member, the script reads at the snapshot block, on the default curve:
+
+- its shares on each entry's triple (FOR) and counter-triple (AGAINST);
+- the share price of each of those vaults.
+
+The entries are the quest's `best of` claims created by the snapshot time.
+
+These rows go through `scoreStandings`, the app's own function:
+
+1. Each member's stakes on the quest, valued at the snapshot's share prices, are normalised to 1.
+2. An entry's score is the sum of the members' FOR shares minus their AGAINST shares, floored at 0.
+3. The top 3 entries share the reward in proportion to their scores.
+
+Every member weighs the same, whatever amount it staked.
+
+## How delegated votes are counted
+
+A delegated deposit lands on the owner's wallet, so at the snapshot it is simply part of the member's position. It counts in the member's voice like any other stake of that member. The delegate's own voice is not affected.
+
+On top of that, the script marks which part of each position a delegate cast. A deposit counts as cast by a delegate when one transaction holds all three of these events:
+
+| Event | From | Condition |
+| --- | --- | --- |
+| `Deposited` | MultiVault | Paid by the member's voting account, credited to the member, on one of the quest's terms |
+| `RedeemedDelegation` | The canonical DelegationManager contract | Rooted in that voting account; it names the redeemer |
+| `DelegationUsed` | `QuestVoteEnforcer` | Emitted under the canonical DelegationManager, for that member's wallet |
+
+Three details:
+
+- **Only the canonical DelegationManager counts.** The enforcer's hook is public, so anyone can call it directly and emit a `DelegationUsed` event with values of their choice. Such an event proves nothing; the script keeps only those emitted under the framework's DelegationManager and pairs each with the `RedeemedDelegation` of the same transaction.
+- **An own vote is not a delegated vote.** A deposit redeemed by the member's own delegation manager is the member's own vote through the manager link. It is left out of the delegated part.
+- **The delegate is a wallet.** The redeemer in the event is a delegation manager. The script maps it to its wallet by recomputing versions 1 to 5 of each member's delegation manager. A redeemer it cannot map, such as the delegation manager of a delegate who is not a member, is credited under its own address. For a relayed voice, the delegate shown is the one who redeemed, the last in the chain.
+
+The delegated part of a position is capped at the shares still held: if the owner withdrew part of what a delegate placed, the file does not claim more than remains.
+
+Events are scanned from the enforcer's deployment block to the snapshot block.
+
+## Running the script
+
+```bash
+cd apps/quest
+bun run resolve <questTermId> [--chain 13579|1155] [--out <file>] [--rpc <url>] [--snapshot-now]
+```
+
+| Option | Effect |
+| --- | --- |
+| `<questTermId>` | The quest atom's id, 32 bytes in hex |
+| `--chain` | The network; 13579 by default. A network without a deployment manifest is refused. |
+| `--out` | The output file. Default: `resolutions/<chainId>/<questTermId>.json` |
+| `--rpc` | Another RPC endpoint, for example an archive node |
+| `--snapshot-now` | For a quest that has not ended: read the latest block and mark the file provisional. No effect on an ended quest. |
+
+Without `--snapshot-now`, the script stops on a quest that has not ended.
+
+## The JSON output
+
+One file per quest, validated against a schema before it is written. Amounts in wei and block numbers are decimal strings.
+
+```json
+{
+  "version": 1,
+  "quest": { "id": "0x...", "label": "..." },
+  "chainId": 13579,
+  "multivault": "0x...",
+  "curveId": "1",
+  "snapshot": {
+    "block": "...",
+    "timestamp": 0,
+    "time": "...",
+    "questEnd": 0,
+    "provisional": false
+  },
+  "members": [
+    {
+      "address": "0x...",
+      "votingAccount": "0x...",
+      "positions": [
+        {
+          "entryId": "0x...",
+          "tripleId": "0x...",
+          "label": "...",
+          "side": "FOR",
+          "termId": "0x...",
+          "shares": "...",
+          "amount": "...",
+          "delegated": {
+            "shares": "...",
+            "amount": "...",
+            "casts": [
+              { "delegate": "0x...", "txHash": "0x...", "block": "...", "shares": "...", "assets": "..." }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "memberVoters": 0,
+  "standings": [
+    {
+      "rank": 1, "tripleId": "0x...", "entryId": "0x...", "label": "...",
+      "score": 0, "net": 0, "voters": 0, "split": 0,
+      "memberFor": "...", "memberAgainst": "...", "membersFor": 0, "membersAgainst": 0
+    }
+  ],
+  "top3": [
+    { "rank": 1, "entryId": "0x...", "tripleId": "0x...", "label": "...", "split": 0 }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `snapshot.block`, `snapshot.timestamp`, `snapshot.time` | The block read and its time |
+| `snapshot.questEnd` | The quest's end second plus one, in unix seconds |
+| `snapshot.provisional` | `true` when the file was written with `--snapshot-now` before the end |
+| `members[].positions[].side` | `FOR` or `AGAINST` |
+| `members[].positions[].termId` | The vault held: the triple for FOR, its counter-triple for AGAINST |
+| `members[].positions[].amount` | The position's value at the snapshot block's share price, in wei |
+| `members[].positions[].delegated` | The part cast by delegates, with each cast; `null` when none |
+| `casts[].assets` | The TRUST the voting account paid in with that cast, in wei |
+| `memberVoters` | How many members hold a stake on the quest |
+| `standings[].score` | The sum of member shares for the entry, floored at 0 |
+| `standings[].net` | The same before flooring |
+| `standings[].split` | The entry's share of the reward, 0 to 1; non-zero for the top 3 only |
+| `top3` | The winners and their split |
+
+<Callout type="info">
+The decision that introduced the script also lists two more outputs: the **community prediction** (every wallet's voice when delegations open) and the **community signal** (every wallet's voice at the end). The script as built writes the members' result and the delegated parts only; these two are specified and not in the output.
+</Callout>
+
+## Status
+
+The script is built and was run on testnet as a provisional snapshot. In the testnet checks of delegated votes, the resolution credited the right delegate for each delegated cast and kept own votes out of the delegated part.
+
+Sources: `spec/plan/resolution.md`; ADRs 0007, 0008, 0015, 0022, 0044, 0068, 0076; `apps/quest/scripts/resolve-quest.ts`; `apps/quest/app/lib/quest/resolution.ts`, `resolution-reads.ts`, `score-standings.ts`; `apps/quest/app/lib/delegation/manager-attribution.ts`; `contracts/SECURITY_REVIEW.md` ("Remaining checks on 13579").

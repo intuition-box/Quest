@@ -1,0 +1,92 @@
+---
+title: Reading the graph
+description: How the app reads Intuition, through the GraphQL indexer and through chain reads, with paging and batching.
+---
+
+Quest keeps no database. Every quest, entry, vote and member is a claim on the Intuition graph, and the app reads it from two places:
+
+- the **GraphQL indexer**, for lists and for anything that needs a join (a quest with its entries, positions per account);
+- the **chain** itself, for values that must be exact or current (costs, shares, share prices at a block, delegation state).
+
+What the claims mean is covered in [How it works](/docs/how-it-works). This page is about the plumbing.
+
+## The network configuration
+
+`app/lib/intuition/network.ts` describes both Intuition networks in `INTUITION_NETWORKS`:
+
+| Key | Chain id | Currency | Indexer |
+| --- | --- | --- | --- |
+| `testnet` | 13579 | tTRUST | `https://testnet.intuition.sh/v1/graphql` |
+| `mainnet` | 1155 | TRUST | `https://mainnet.intuition.sh/v1/graphql` |
+
+Each entry also carries the viem chain (with its RPC and explorer), the websocket URL of the indexer and the MultiVault address.
+
+`INTUITION` is the network the build talks to. It is chosen once from `VITE_DEPLOY_ENV`: `production` gives mainnet, anything else gives testnet. Import `INTUITION` rather than hard-coding a URL, an address or a chain id.
+
+## `gqlRequest`
+
+`app/lib/intuition/graphql.ts` holds the client. The indexer is a Hasura endpoint and needs no key.
+
+```ts
+gqlRequest<TData, TVars>(query, variables?, url = INTUITION.graphqlUrl): Promise<TData>
+```
+
+It posts the query, throws on an HTTP error, and throws an `IntuitionGraphQLError` when the answer carries GraphQL errors. The third argument lets a caller read another network's indexer (see Atlas below).
+
+The query documents and their types are in `app/lib/intuition/queries.ts` (`GET_ATOM`, `GET_ATOMS_BY_LABEL`, `GET_TRIPLES_DETAILED`, `GET_TRIPLES_WITH_POSITIONS` and others). Queries used by one feature only sit next to that feature, for example in `app/lib/quest/standings.ts`.
+
+### Finding an atom by its label
+
+Term ids are never hard-coded. `findCanonicalAtomByLabel(label)` in `app/lib/intuition/atoms.ts` asks for the atoms with that exact label and returns the first one that is not a plain `TextObject`. It returns `null` when none exists yet, and the caller then pins and creates it.
+
+## React-query hooks
+
+`useIntuitionQuery(key, query, variables, options)` wraps `gqlRequest` in react-query. Its query key always starts with `'intuition'` and the network key, followed by your key and the variables.
+
+Two things follow from that:
+
+- After a write, `refreshAfterTx(queryClient, hashes)` in `app/lib/intuition/indexer.ts` waits until the indexer has the last transaction, then invalidates every query under `'intuition'`. `waitForIndexer` polls every 1.5 seconds and gives up after 60 seconds.
+- Passing `live: true` keeps the data current. After the first load, the hook opens one GraphQL subscription per top-level field of the query (Hasura accepts one root field per subscription) and patches the cached data as updates arrive. Subscriptions run in the browser only.
+
+Feature hooks build on it: `useQuests` and `useQuestAtom` (`app/lib/hooks/useQuests.ts`), `useQuestTriples` (the entries of a quest, or the proposals), `useQuestMembers` and `useQuestStandings` (`app/lib/quest/standings.ts`), `useMembershipClaims` (`app/lib/quest/members.ts`).
+
+## Paging: 250 rows per request
+
+The indexer returns at most 250 rows per request, whatever limit is asked. A reader that must see every row has to page.
+
+- **Published delegations** (`app/lib/delegation/published-delegations.ts`) page through every matching row: 250 per page with `limit` and `offset`, ordered by `created_at desc, term_id asc`, until a page comes back short. A row seen twice is kept once, by its term id. Publishing is open to anyone, so a fixed bound would let junk rows push real ones out of the page (ADR 0067).
+- **Atlas attestations** (`app/lib/delegation/atlas-signals.ts`) page the same way, 250 per kind, for at most 16 pages.
+- **The entry list and the standings** of a quest ask for a single page of 250 (`MAX_TRIPLES` in `useQuestTriples.ts`, `limit: 250` in `standings.ts`).
+
+When you add a reader, decide which case you are in. If missing a row would change a result, page to the end and order by a stable key.
+
+## Chain reads and batching
+
+The Intuition RPC limits requests per client. It answers 429 and "Bandwidth limit exceeded" when a page sends too many. Three clients exist, for three uses:
+
+| Client | Where | Used for |
+| --- | --- | --- |
+| wagmi's public client | `usePublicClient` in `app/lib/intuition/multivault.ts` | The MultiVault reads around a wallet write: costs, ids, previews, shares. |
+| The delegation client | `delegationClient()` in `app/lib/delegation/rpc-client.ts` | Every delegation read. |
+| The server client | `publicClient` in `app/.server/viem.ts` | Reads made by resource routes and by the Quest publisher. Multicall batching is on. |
+
+The delegation client is created once. Contract reads made within 16 ms are folded into one Multicall3 call, other requests into one JSON-RPC batch, and a refused request is retried twice. Multicall3 is at its canonical address on both networks.
+
+Delegation queries also share one freshness rule, `DELEGATION_QUERY` in `app/lib/hooks/useDelegationEnv.ts`: retry once, stay fresh for 30 seconds, and do not refetch when the window regains focus. They all sit under the key `DELEGATION_KEY`, so one call to `refresh()` refetches them after a write.
+
+Log scans start at the enforcer's deployment block, the `deployBlock` field of the manifest in `apps/quest/deployments`, never at block 0 (ADR 0019).
+
+`readProtocolConfig` reads the atom cost, the triple cost, the default curve and the minimum deposit from the MultiVault. `useProtocolConfig` caches them for 10 minutes. None of these values is hard-coded.
+
+## Atlas attestations, on both networks
+
+The delegate picker shows what other accounts say about a delegate: who trusts or follows it, and the skills and tools it is said to have. Atlas (atlas.box) writes these as triples on the wallet's account atom, so a delegate is matched by its address.
+
+These reads ignore the network the build votes on:
+
+- `useDelegateReputation` reads the attestations on mainnet **and** testnet and merges them. It calls `readAtlasRows` once per network, passing each network's `graphqlUrl` to `gqlRequest`. An account that attests on both counts once, and one network failing leaves the other's result.
+- `useDelegateCandidates` lists the accounts Atlas attests about with `readAtlasAccounts`, read from the mainnet indexer.
+
+The predicate ids are in the `ATLAS` constant of `atlas-signals.ts`. They are the same on both networks. Anyone can write such triples, so every list says which of its accounts are members.
+
+Sources: `apps/quest/app/lib/intuition/network.ts`, `graphql.ts`, `indexer.ts`, `atoms.ts`, `queries.ts`, `multivault.ts`, `apps/quest/app/lib/delegation/rpc-client.ts`, `published-delegations.ts`, `atlas-signals.ts`, `apps/quest/app/lib/hooks/useDelegationEnv.ts`, `useDelegateReputation.ts`, `useDelegateCandidates.ts`, `useQuestTriples.ts`, `apps/quest/app/lib/quest/standings.ts`, `apps/quest/app/.server/viem.ts`, `spec/adr/0019`, `spec/adr/0067`.
