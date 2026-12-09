@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { parseEther, type Address, type Hex } from 'viem'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ResignCandidate } from '@lib/hooks/useManagerSecurity'
+import type { OwnKeyOutcome, ResignCandidate } from '@lib/hooks/useManagerSecurity'
 
 import { BrowserKeys, RevokeEverything } from './ManagerSecurity'
 
@@ -48,7 +48,7 @@ const securityHook = (recover = vi.fn(async (_input: unknown) => {})) =>
     recover,
     declareLost: vi.fn(async () => {}),
     resign: vi.fn(async () => {}),
-    removeOwnKey: vi.fn(async () => ({ amount: parseEther('0.9'), hash: '0xbac0' as Hex })),
+    removeOwnKey: vi.fn(async (): Promise<OwnKeyOutcome> => ({ kind: 'removed', returned: { amount: parseEther('0.9'), hash: '0xbac0' } })),
   }) as unknown as Parameters<typeof BrowserKeys>[0]['security'] // the fields the cards read
 
 describe('ManagerSecurity: the recovery’s tick list (ADR 0057)', () => {
@@ -135,13 +135,17 @@ describe('BrowserKeys: declare another device’s key lost (ADR 0081)', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove this browser’s key' }))
   })
 
-  it('keeps saying the gas did not go back once the refreshed data shows the key removed', async () => {
+  it('says the key is removed but its gas stayed, no longer asking, once the refreshed data shows the key removed', async () => {
     const hook = healthy()
-    vi.mocked(hook.removeOwnKey).mockRejectedValueOnce(new Error('The key was removed, but its gas did not go back to your wallet (nonce too low); it is kept in this browser'))
+    vi.mocked(hook.removeOwnKey).mockResolvedValueOnce({
+      kind: 'gas-kept',
+      message: 'The key was removed, but its gas did not go back to your wallet (nonce too low); it is kept in this browser',
+    })
     const { rerender } = render(<BrowserKeys security={hook} />)
     fireEvent.click(screen.getByRole('button', { name: 'Remove this browser’s key' }))
     fireEvent.click(screen.getByRole('button', { name: 'Yes, remove it' }))
     await screen.findByRole('alert')
+    expect(screen.queryByRole('button', { name: 'Yes, remove it' })).toBeNull()
     // the hook refreshed: this browser's key is no longer a signer
     rerender(<BrowserKeys security={{ ...hook, data: { ...hook.data, recovery: { kind: 'key-not-signer', manager: { address: DM, wallet: DM, version: 1 } }, keys: [{ address: LOST, thisDevice: false, addedAt: 12n }] } } as typeof hook} />) // the same hook, refreshed
     expect(screen.getByText(/its gas did not go back to your wallet .* kept in this browser/)).toBeTruthy()

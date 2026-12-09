@@ -6,7 +6,7 @@ import { DEFAULT_FLOAT, fmtTrust, parseAmount } from '@components/profile/Amount
 import { shortAddress } from '@components/quest/AccountPicker'
 import { Field, inputCls, SubmitButton, TxError, useTxAction } from '@components/quest/forms'
 import { CURRENCY_SYMBOL } from '@consts/general'
-import type { ResignCandidate, RecoveryStep, useManagerSecurity } from '@lib/hooks/useManagerSecurity'
+import type { OwnKeyOutcome, ResignCandidate, RecoveryStep, useManagerSecurity } from '@lib/hooks/useManagerSecurity'
 import { maxUint256, type Address, type Hex } from 'viem'
 
 type SecurityHook = ReturnType<typeof useManagerSecurity>
@@ -378,7 +378,7 @@ function DeclareLost({ security, address }: { security: SecurityHook; address: A
 function RemoveOwnKey({ security, onOpen }: { security: SecurityHook; onOpen: (open: boolean) => void }) {
   const { state, run } = useTxAction()
   const [phase, setPhase] = useState<'idle' | 'asking' | 'removed'>('idle')
-  const [returned, setReturned] = useState(0n)
+  const [outcome, setOutcome] = useState<OwnKeyOutcome | null>(null)
   const confirm = useRef<HTMLButtonElement>(null)
   const ask = useRef<HTMLButtonElement>(null)
   const asked = useRef(false)
@@ -395,7 +395,15 @@ function RemoveOwnKey({ security, onOpen }: { security: SecurityHook; onOpen: (o
     onOpen(next === 'asking')
   }
 
+  if (phase === 'removed' && outcome?.kind === 'gas-kept') {
+    return (
+      <div className="mt-3">
+        <TxError message={`${outcome.message}. A recovery in this browser sends that gas back first.`} />
+      </div>
+    )
+  }
   if (phase === 'removed') {
+    const returned = outcome?.kind === 'removed' ? (outcome.returned?.amount ?? 0n) : 0n
     return (
       <p role="status" className="mt-3 text-sm text-white/80">
         This browser’s key is removed
@@ -432,8 +440,7 @@ function RemoveOwnKey({ security, onOpen }: { security: SecurityHook; onOpen: (o
           disabled={state.kind === 'busy'}
           onClick={() =>
             run(async () => {
-              const back = await security.removeOwnKey()
-              setReturned(back?.amount ?? 0n)
+              setOutcome(await security.removeOwnKey())
               setPhase('removed')
             })
           }

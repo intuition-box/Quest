@@ -73,6 +73,11 @@ export type RecoveryInput = {
 export type RecoveryStep = 'float' | 'replace' | 'resign'
 export type RecoveryProgress = (step: RecoveryStep, phase: 'start' | 'done') => void
 
+/** How "Remove this browser's key" ended (ADR 0083): removed, or removed with its gas kept on the key. */
+export type OwnKeyOutcome =
+  | { kind: 'removed'; returned: { amount: bigint; hash: Hex } | null }
+  | { kind: 'gas-kept'; message: string }
+
 export function useManagerSecurity() {
   const { wallet, client, deployment, scanFrom, keys, managerLinks, published, ready, send, walletSubmitter, keySubmitter, refresh } = useDelegationEnv()
 
@@ -268,7 +273,7 @@ export function useManagerSecurity() {
    * operation removing it, the key submits it, sends its gas back to the
    * wallet and is forgotten; this browser then shows the recovery.
    */
-  const removeOwnKey = useCallback(async () => {
+  const removeOwnKey = useCallback(async (): Promise<OwnKeyOutcome> => {
     const { wallet: owner, client: c, walletClient } = await ready()
     if (deployment.kind !== 'deployed') throw new Error('Delegation is not available on this network')
     const state = await detectRecovery({ config: deployment.config, client: c, keys, links: await managerLinks() }, owner)
@@ -277,8 +282,9 @@ export function useManagerSecurity() {
     const result = await removeOwnKeyFromManager({ config: deployment.config, client: c, wallet: walletClient, state, key, keys, submitter: keySubmitter(key) })
     await refresh()
     // the gas that did not go back follows a removal that landed: not a failure of the removal
-    if (!result.ok) throw new Error(result.reason === 'gas-not-returned' ? result.message : `Removing this browser’s key failed: ${result.message}`)
-    return result.returned
+    if (!result.ok && result.reason === 'gas-not-returned') return { kind: 'gas-kept', message: result.message }
+    if (!result.ok) throw new Error(`Removing this browser’s key failed: ${result.message}`)
+    return { kind: 'removed', returned: result.returned }
   }, [ready, deployment, keys, managerLinks, keySubmitter, refresh])
 
   return { data: query.data, isLoading: query.isLoading, error: query.error, revokeEverything, resignCandidates, recover, declareLost, resign, removeOwnKey }
