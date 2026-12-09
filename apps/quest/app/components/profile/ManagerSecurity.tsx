@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { Checkbox } from '@0xintuition/buildproof_ui'
 
 import { DEFAULT_FLOAT, fmtTrust, parseAmount } from '@components/profile/AmountForm'
+import { DangerZone, dangerPillCls, ModalSection, pillCls } from '@components/profile/ModalLayout'
 import { shortAddress } from '@components/quest/AccountPicker'
 import { Field, inputCls, SubmitButton, TxError, useTxAction } from '@components/quest/forms'
 import { CURRENCY_SYMBOL } from '@consts/general'
@@ -12,9 +13,6 @@ import { maxUint256, type Address, type Hex } from 'viem'
 type SecurityHook = ReturnType<typeof useManagerSecurity>
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
-
-const pillCls =
-  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-50'
 
 /** The set with `value` added, or removed when it was in. */
 const toggleIn = <T,>(set: Set<T>, value: T) => {
@@ -33,7 +31,7 @@ export const needsRecovery = (security: SecurityHook) => {
   return kind === 'no-key' || kind === 'key-not-signer' || kind === 'pending-key-signer'
 }
 
-/** "Revoke everything" (ADR 0039): says what stops before the one wallet popup. */
+/** "Revoke everything" (ADR 0039), the delegation manager's danger zone (ADR 0087): says what stops before the one wallet popup. */
 function RevokeEverythingButton({ security, onRevoked }: { security: SecurityHook; onRevoked: () => void }) {
   const { state, run } = useTxAction()
   const [asking, setAsking] = useState(false)
@@ -43,18 +41,21 @@ function RevokeEverythingButton({ security, onRevoked }: { security: SecurityHoo
     if (asking) confirm.current?.focus()
   }, [asking])
   return (
-    <div className="mt-4 space-y-2">
-      <p className="max-w-[62ch] text-sm text-white/70">
-        Cuts the link from your voting account to this delegation manager: every delegation you gave and the voices
-        entrusted to you stop, and delegating again takes a new setup. Use it when you no longer know who controls this
-        manager; a lost or stolen browser key is answered by “Declare lost”. Your wallet signs, then sends the transaction.
-      </p>
+    <DangerZone
+      explanation={
+        <>
+          Cuts the link from your voting account to this manager: every delegation you gave and the voices entrusted to
+          you stop, and delegating again takes a new setup. Use it when you no longer know who controls this manager; a
+          lost or stolen browser key is answered by “Declare lost”. Your wallet signs, then sends the transaction.
+        </>
+      }
+    >
       {asking ? (
         <div className="flex flex-wrap items-center gap-2">
           <button
             ref={confirm}
             type="button"
-            className="inline-flex items-center rounded-full border border-ib-red/60 bg-ib-red/10 px-3 py-1 text-xs font-medium text-ib-red transition-colors hover:bg-ib-red/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-red/50 disabled:cursor-not-allowed disabled:opacity-50"
+            className={dangerPillCls}
             disabled={state.kind === 'busy'}
             onClick={() =>
               run(async () => {
@@ -70,12 +71,12 @@ function RevokeEverythingButton({ security, onRevoked }: { security: SecurityHoo
           </button>
         </div>
       ) : (
-        <button type="button" className={pillCls} onClick={() => setAsking(true)}>
+        <button type="button" className={dangerPillCls} onClick={() => setAsking(true)}>
           Revoke everything
         </button>
       )}
       {state.kind === 'error' && <TxError message={state.message} />}
-    </div>
+    </DangerZone>
   )
 }
 
@@ -187,7 +188,7 @@ function Recovery({ security, onRecovered }: { security: SecurityHook; onRecover
   const steps: RecoveryStep[] = pending ? ['resign'] : ['float', 'replace', 'resign']
 
   return (
-    <form onSubmit={onSubmit} className="mt-4 space-y-4 rounded-xl border border-amber-400/30 p-4">
+    <form onSubmit={onSubmit} className="space-y-4 rounded-xl border border-amber-400/30 p-4">
       <p role="alert" className="text-sm text-amber-400">
         {recovery?.kind === 'pending-key-signer'
           ? 'A recovery stopped after your new key was added. Finish it to vote and delegate from this browser.'
@@ -263,7 +264,7 @@ export function RevokeEverything({ security }: { security: SecurityHook }) {
   const [revoked, setRevoked] = useState(false)
   if (revoked && !security.data?.revocable) {
     return (
-      <p role="status" className="mt-4 text-sm text-white/80">
+      <p role="status" className="text-sm text-white/80">
         Revoked: your delegations and the voices entrusted to you no longer count.
       </p>
     )
@@ -342,7 +343,7 @@ function DeclareLost({ security, address }: { security: SecurityHook; address: A
   }
   return phase === 'asking' ? (
     <div className="mt-2 space-y-2">
-      <p className="text-xs text-white/60">
+      <p className="text-sm text-white/60">
         Remove this key from your delegation manager? What it signed stops counting; you then pick what to re-sign. Your
         wallet signs the removal; this browser’s key pays the gas.
       </p>
@@ -350,7 +351,7 @@ function DeclareLost({ security, address }: { security: SecurityHook; address: A
         <button
           ref={confirm}
           type="button"
-          className="inline-flex items-center rounded-full border border-ib-red/60 bg-ib-red/10 px-3 py-1 text-xs font-medium text-ib-red transition-colors hover:bg-ib-red/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-red/50 disabled:cursor-not-allowed disabled:opacity-50"
+          className={dangerPillCls}
           disabled={state.kind === 'busy'}
           onClick={declare}
         >
@@ -397,15 +398,13 @@ function RemoveOwnKey({ security, onOpen }: { security: SecurityHook; onOpen: (o
 
   if (phase === 'removed' && outcome?.kind === 'gas-kept') {
     return (
-      <div className="mt-3">
-        <TxError message={`${outcome.message}. A recovery in this browser sends that gas back first.`} />
-      </div>
+      <TxError message={`${outcome.message}. A recovery in this browser sends that gas back first.`} />
     )
   }
   if (phase === 'removed') {
     const returned = outcome?.kind === 'removed' ? (outcome.returned?.amount ?? 0n) : 0n
     return (
-      <p role="status" className="mt-3 text-sm text-white/80">
+      <p role="status" className="text-sm text-white/80">
         This browser’s key is removed
         {returned > 0n ? (
           <>
@@ -420,14 +419,14 @@ function RemoveOwnKey({ security, onOpen }: { security: SecurityHook; onOpen: (o
   }
   if (phase === 'idle') {
     return (
-      <button ref={ask} type="button" className={`${pillCls} mt-2`} onClick={() => open('asking')}>
+      <button ref={ask} type="button" className={dangerPillCls} onClick={() => open('asking')}>
         Remove this browser’s key
       </button>
     )
   }
   return (
-    <div className="mt-2 space-y-2">
-      <p className="text-xs text-white/60">
+    <div className="space-y-2">
+      <p className="text-sm text-white/60">
         Remove this browser’s key from your delegation manager? What it signed stops counting; another device’s key can
         re-sign it. Your wallet signs the removal, the key pays its gas and sends the rest back to your wallet. This
         browser then needs a recovery to vote and delegate without your wallet.
@@ -436,7 +435,7 @@ function RemoveOwnKey({ security, onOpen }: { security: SecurityHook; onOpen: (o
         <button
           ref={confirm}
           type="button"
-          className="inline-flex items-center rounded-full border border-ib-red/60 bg-ib-red/10 px-3 py-1 text-xs font-medium text-ib-red transition-colors hover:bg-ib-red/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-red/50 disabled:cursor-not-allowed disabled:opacity-50"
+          className={dangerPillCls}
           disabled={state.kind === 'busy'}
           onClick={() =>
             run(async () => {
@@ -457,52 +456,67 @@ function RemoveOwnKey({ security, onOpen }: { security: SecurityHook; onOpen: (o
 }
 
 /**
- * Every browser key of the delegation manager (ADRs 0080, 0081): this
- * browser's marked; another device's can be declared lost while this browser
- * holds a working key; the recovery when it does not.
+ * The browser account's modal below its note (ADRs 0080, 0081, 0087): the
+ * recovery first when this browser holds no working key, then what the card
+ * gives (its details and top-up), every key of the delegation manager with
+ * this browser's marked and "Declare lost" on another device's while this
+ * browser holds a working key, and "Remove this browser's key" in the danger
+ * zone.
  */
-export function BrowserKeys({ security }: { security: SecurityHook }) {
+export function BrowserKeys({ security, children }: { security: SecurityHook; children?: ReactNode }) {
   const { data, error } = security
   const [recovered, setRecovered] = useState(false)
   // while the removal is asked or ran: the key leaves the list when the data refreshes, its outcome stays
   const [ownStarted, setOwnStarted] = useState(false)
   if (error) {
     return (
-      <p role="alert" className="mt-3 text-sm text-ib-red">
-        Your delegation manager couldn’t be read: {error.message.replace(/\.+$/, '')}. Refresh the page to retry.
-      </p>
+      <>
+        <p role="alert" className="text-sm text-ib-red">
+          Your delegation manager couldn’t be read: {error.message.replace(/\.+$/, '')}. Refresh the page to retry.
+        </p>
+        {children}
+      </>
     )
   }
-  if (!data || data.recovery.kind === 'not-set-up') return null
+  if (!data || data.recovery.kind === 'not-set-up') return <>{children}</>
   const healthy = data.recovery.kind === 'healthy'
   return (
-    <div className="mt-3">
-      {data.keys.length > 0 && (
-        <ul className="divide-y divide-white/5" aria-label="Browser keys">
-          {data.keys.map((k) => (
-            <li key={k.address} className="py-2">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <span className="text-sm text-white/60">{k.thisDevice ? 'This browser' : 'Another device'}</span>
-                <span className="font-mono text-sm text-white/90" title={k.address}>
-                  {shortAddress(k.address)}
-                  {k.addedAt !== null && <span className="text-white/50"> · block {k.addedAt.toString()}</span>}
-                </span>
-              </div>
-              {!k.thisDevice && healthy && <DeclareLost security={security} address={k.address} />}
-            </li>
-          ))}
-        </ul>
-      )}
-      {!recovered && (ownStarted || (healthy && data.keys.some((k) => k.thisDevice))) && (
-        <RemoveOwnKey security={security} onOpen={setOwnStarted} />
-      )}
+    <>
       {recovered ? (
-        <p role="status" className="mt-3 text-sm text-ib-brand">
+        <p role="status" className="text-sm text-ib-brand">
           Recovered: this browser’s key signs for your delegation manager. Vote and delegate from here.
         </p>
       ) : (
-        needsRecovery(security) && <Recovery security={security} onRecovered={() => setRecovered(true)} />
+        needsRecovery(security) && (
+          <ModalSection title="Recovery">
+            <Recovery security={security} onRecovered={() => setRecovered(true)} />
+          </ModalSection>
+        )
       )}
-    </div>
+      {children}
+      {data.keys.length > 0 && (
+        <ModalSection title="Browser keys">
+          <ul className="divide-y divide-white/5" aria-label="Browser keys">
+            {data.keys.map((k) => (
+              <li key={k.address} className="py-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <span className="text-sm text-white/60">{k.thisDevice ? 'This browser' : 'Another device'}</span>
+                  <span className="font-mono text-sm text-white/90" title={k.address}>
+                    {shortAddress(k.address)}
+                    {k.addedAt !== null && <span className="text-white/50"> · block {k.addedAt.toString()}</span>}
+                  </span>
+                </div>
+                {!k.thisDevice && healthy && <DeclareLost security={security} address={k.address} />}
+              </li>
+            ))}
+          </ul>
+        </ModalSection>
+      )}
+      {!recovered && (ownStarted || (healthy && data.keys.some((k) => k.thisDevice))) && (
+        <DangerZone explanation="Takes this browser’s key off your delegation manager and sends its gas back to your wallet.">
+          <RemoveOwnKey security={security} onOpen={setOwnStarted} />
+        </DangerZone>
+      )}
+    </>
   )
 }

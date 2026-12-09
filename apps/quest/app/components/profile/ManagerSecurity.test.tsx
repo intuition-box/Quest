@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { parseEther, type Address, type Hex } from 'viem'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -174,5 +174,34 @@ describe('BrowserKeys: declare another device’s key lost (ADR 0081)', () => {
     render(<BrowserKeys security={securityHook()} />)
     expect(screen.queryByRole('button', { name: /^Declare lost/ })).toBeNull()
     expect(screen.getByRole('button', { name: 'Recover' })).toBeTruthy()
+  })
+})
+
+describe('ManagerSecurity: the modal’s sections (ADR 0087)', () => {
+  it('asks for “Revoke everything” inside a danger zone that says what stops', () => {
+    render(<RevokeEverything security={securityHook()} />)
+    const zone = within(screen.getByRole('region', { name: 'Danger zone' }))
+    expect(zone.getByText(/every delegation you gave and the voices[\s\S]*entrusted to you stop/)).toBeTruthy()
+    fireEvent.click(zone.getByRole('button', { name: 'Revoke everything' }))
+    expect(zone.getByRole('button', { name: 'Yes, revoke everything' })).toBeTruthy()
+  })
+
+  it('shows no danger zone once nothing is left to revoke', () => {
+    const hook = securityHook()
+    render(<RevokeEverything security={{ ...hook, data: hook.data && { ...hook.data, revocable: false } } as typeof hook} />) // the same hook, nothing linked
+    expect(screen.queryByRole('region', { name: 'Danger zone' })).toBeNull()
+  })
+
+  it('lists the keys under “Browser keys”, the recovery under “Recovery” first, and what it is given between', () => {
+    render(
+      <BrowserKeys security={securityHook()}>
+        <p>the browser account’s details</p>
+      </BrowserKeys>,
+    )
+    const regions = screen.getAllByRole('region')
+    expect(regions.map((r) => r.getAttribute('aria-labelledby') && document.getElementById(r.getAttribute('aria-labelledby') ?? '')?.textContent)).toEqual(['Recovery', 'Browser keys'])
+    expect(within(regions[0]).getByRole('button', { name: 'Recover' })).toBeTruthy()
+    expect(regions[0].compareDocumentPosition(screen.getByText('the browser account’s details')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(regions[1]).getByRole('list', { name: 'Browser keys' })).toBeTruthy()
   })
 })
