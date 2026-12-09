@@ -32,7 +32,7 @@ above a "control" band; voting account, "delegate", delegation account below).
 
 A card shows its figures, in the style of the onboarding's delegate cards
 (`components/onboarding/DelegateCard.tsx`); "Manage" opens its settings in a modal (ADR 0082). One
-modal is open at a time. Every modal reads the same way (ADR 0087): the card's note, "Details" as a
+modal is open at a time. No divider separates a card's footer ("Manage", "Add") from its body (user, 2026-12-09). Every modal reads the same way (ADR 0087): the card's note, "Details" as a
 label/value list, one section per group of actions, then a red "Danger zone" where an action cannot
 be undone.
 
