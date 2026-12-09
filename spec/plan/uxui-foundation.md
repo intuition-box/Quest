@@ -63,20 +63,30 @@ step 6 deletes the kits.
 
 ### 4. Structure
 
-Pure moves and renames, with only the imports changed, so git follows every file.
+Pure moves and renames, with only the imports changed, so git follows every file. A first commit
+splits three files in place, so the second one only moves.
 
-- [ ] `apps/quest` becomes `apps/web` (`@intuition-box/web`), its code in `src/`
-- [ ] Each module in its folder (`quests/`, `voting/`, `delegation/`, `members/`, `profile/`,
+- [x] Split in place. `useIntuitionQuery` leaves `graphql.ts`, the quest names leave the app's
+  constants for `constants.ts` beside the quest rules, and the test harness's fake network leaves
+  its React wrappers.
+- [x] `apps/quest` becomes `apps/web` (`@intuition-box/web`), its code in `src/`
+- [x] Each module in its folder (`quests/`, `voting/`, `delegation/`, `members/`, `profile/`,
   `onboarding/`, `activity/`, `docs/`, `home/`), with its components, its hooks from
-  `lib/hooks` and its server code, and the shell in `components/`
-- [ ] Every file in kebab-case (`MyDelegates.tsx` becomes `my-delegates.tsx`, and the misspelled
-  `CalcuateStakeValue.tsx` becomes `calculate-stake-value.tsx`)
-- [ ] `packages/core` with `lib/delegation`, `lib/quest` and `lib/intuition` (as `delegation/`,
-  `quests/` and `intuition/`), the deployments and the scripts. The hooks inside `ontology.ts`,
-  `members.ts`, `indexer.ts`, `multivault.ts` and `graphql.ts` stay in the app's modules.
-- [ ] `packages/ui` with the brand marks (`brand.tsx` today) and `DelegateCard` (ADR 0084)
-- [ ] One alias, `@/`, in place of the seven left in `apps/quest/tsconfig.json`
-- [ ] The `Dockerfile`, the README and every path that named `apps/quest`
+  `lib/hooks` and its server code. The app's side of Intuition is in `intuition/`, the shell and
+  the controls several modules share in `components/`, app plumbing in `lib/`.
+- [x] Every file in kebab-case (`MyDelegates.tsx` becomes `my-delegates.tsx`, and the misspelled
+  `CalcuateStakeValue.tsx` becomes `calculate-stake-value.tsx`). Route files keep their names
+  until step 5, because the flat routes read the URLs from them.
+- [x] `packages/core` with `lib/delegation`, `lib/quest` and `lib/intuition` (as `delegation/`,
+  `quests/` and `intuition/`), the deployments and the scripts. The files that hold or call hooks
+  (`ontology.ts`, `members.ts`, `scope.ts`, `standings.ts`, `multivault.ts`, `indexer.ts`) and
+  `reward.ts`, which reads the app's admin list, went to the app whole.
+- [x] `packages/ui` with the brand marks. `DelegateCard` stays in the app until step 7, as it
+  imports app components.
+- [x] One alias, `@/`, in place of the seven left in `apps/quest/tsconfig.json`
+- [x] The `Dockerfile`, the README and every path that named `apps/quest`
+- [x] The tsconfigs without `baseUrl` and with relative `paths`, as TypeScript 7 asks. The
+  type-aware lint can now read them, so its findings rose from 276 to 303 for step 7.
 
 ### 5. Platform
 
@@ -128,7 +138,8 @@ radii onto Wave UI's, its lint findings are fixed, and what several modules show
 - [ ] `quests`
 - [ ] `voting`, where the redeemed amount is also parsed with `parseEther` instead of
   `parseFloat`
-- [ ] `delegation`
+- [ ] `delegation`, with `DelegateCard` (ADR 0084) moving into `packages/ui` once it needs
+  nothing from the app
 - [ ] `profile`, with `ModalLayout` (ADR 0087) moving into `packages/ui`
 - [ ] `members`
 - [ ] `activity`

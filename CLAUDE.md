@@ -79,12 +79,15 @@ apps/web/                  the app, built and served by the Dockerfile
     routes/                one thin module per page (loader, action, meta, the page)
     quests/  voting/  delegation/  members/  profile/  onboarding/  activity/  docs/  home/
                            one folder per module, with its components, hooks and server code
-    components/            the shell (sidebar, account menu, error page)
+    intuition/             the app's side of Intuition (queries, MultiVault hooks, indexer, pins)
+    components/            the shell, and the controls several modules share (account picker, forms)
+    lib/                   app plumbing (session, environment, wagmi, theme, logger, constants)
+    test/                  the module mocks the hook tests share
     root.tsx  entry.client.tsx  entry.server.tsx  globals.css
   public/
 packages/
   core/                    the DAO's rules, with no React
-    src/                   quests/, delegation/, intuition/
+    src/                   quests/, delegation/, intuition/, test/ (the fake network)
     scripts/               testnet seeding, quest resolution, testnet runs
     deployments/           the deployed contracts by chain ID (mainnet 1155, testnet 13579)
   ui/                      intuition.box's components on Wave UI
@@ -93,8 +96,10 @@ contracts/                 QuestVoteEnforcer (Foundry)
 spec/                      glossary, plans, ADRs, research
 ```
 
-- A file used by one module lives in that module. What several modules show goes to
-  `packages/ui`, and what several of them decide goes to `packages/core`.
+- A file lives in the module that owns its subject, and other modules import it from there.
+  Controls several modules share go to `components/`, app plumbing to `lib/`.
+- Rules with no React go to `packages/core`. A component several modules show goes to
+  `packages/ui` once it needs nothing from the app.
 - `packages/core` never imports React, wagmi or the app, so its rules run the same in tests,
   scripts and the server.
 - A server-only file ends in `.server.ts`, a browser-only one in `.client.ts`.
