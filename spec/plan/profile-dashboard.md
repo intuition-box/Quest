@@ -1,6 +1,6 @@
 # Profile dashboard: who controls what
 
-**Status:** decided (user, 2026-12-09), being built. ADRs 0080, 0081, 0082.
+**Status:** decided (user, 2026-12-09), being built. ADRs 0080-0083.
 
 The top of the profile page shows the wallet's accounts as cards, with the arrows that say who
 controls whom. Each card holds the settings of the object it stands for. The page below keeps
@@ -39,7 +39,7 @@ modal is open at a time.
 | Wallet | its name, its address | explorer link; no setting |
 | Voting account | TRUST held, casts covered, low-budget warning | top up, withdraw |
 | Delegation manager | delegations given, voices "N passed on · M you cast yourself", its address | its signers; links to "My delegates" and "Voices I carry"; revoke everything |
-| Browser account | this browser's key (present or missing), its gas | top up the key's gas; every key of the manager, this browser's marked; "Declare lost" on another device's key (ADR 0081); the recovery when this browser has no key |
+| Browser account | this browser's key (present or missing), its gas | top up the key's gas; every key of the manager, this browser's marked; "Declare lost" on another device's key (ADR 0081); "Remove this browser's key" (ADR 0083); the recovery when this browser has no key |
 | Agent account | greyed, "Add" disabled | none; "Coming soon" on hover and focus |
 
 - "N passed on · M you cast yourself": of the voices the wallet carries, N have a live relay to its
@@ -62,3 +62,5 @@ the accounts not yet created drawn dashed, "Not set up"; each card fills as its 
 - Every action of the former "Voting account" and "Security" sections is reachable from a card.
 - "Declare lost" removes another device's key and offers the re-signing (ADR 0081), with a service
   test, then a testnet check on two devices.
+- "Remove this browser's key" removes it, sends its gas back to the wallet and forgets it
+  (ADR 0083), with a service test, then a testnet check.

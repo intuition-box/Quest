@@ -11,6 +11,7 @@ import {
   prepareNewKey,
   recoverKey,
   removeLostKeys,
+  removeOwnKey as removeOwnKeyFromManager,
   runResign,
   type ListedKey,
   type RecoveryState,
@@ -251,5 +252,22 @@ export function useManagerSecurity() {
     [ready, deployment, keys, managerLinks, keySubmitter, refresh],
   )
 
-  return { data: query.data, isLoading: query.isLoading, error: query.error, revokeEverything, resignCandidates, recover, declareLost, resign }
+  /**
+   * "Remove this browser's key" (ADR 0083): the wallet signs the manager's
+   * operation removing it, the key submits it, sends its gas back to the
+   * wallet and is forgotten; this browser then shows the recovery.
+   */
+  const removeOwnKey = useCallback(async () => {
+    const { wallet: owner, client: c, walletClient } = await ready()
+    if (deployment.kind !== 'deployed') throw new Error('Delegation is not available on this network')
+    const state = await detectRecovery({ config: deployment.config, client: c, keys, links: await managerLinks() }, owner)
+    const key = await loadManagerKey(DELEGATION_CHAIN_ID, owner, keys)
+    if (state.kind !== 'healthy' || !key) throw new Error('This browser has no working key to remove')
+    const result = await removeOwnKeyFromManager({ config: deployment.config, client: c, wallet: walletClient, state, key, keys, submitter: keySubmitter(key) })
+    await refresh()
+    if (!result.ok) throw new Error(`Removing this browser’s key failed: ${result.message}`)
+    return result.returned
+  }, [ready, deployment, keys, managerLinks, keySubmitter, refresh])
+
+  return { data: query.data, isLoading: query.isLoading, error: query.error, revokeEverything, resignCandidates, recover, declareLost, resign, removeOwnKey }
 }

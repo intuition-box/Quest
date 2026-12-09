@@ -4,7 +4,7 @@ import { privateKeyToAccount } from 'viem/accounts'
 import { entryPoint07Abi } from 'viem/account-abstraction'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { deriveDelegationManager, type DelegationManager } from '@lib/delegation/delegation-manager'
+import { deriveDelegationManager, multiSigDeleGatorAbi, type DelegationManager } from '@lib/delegation/delegation-manager'
 import { buildDelegation } from '@lib/delegation/delegations'
 import { loadQuestVoteEnforcer } from '@lib/delegation/deployments'
 import { FRAMEWORK } from '@lib/delegation/framework'
@@ -47,10 +47,22 @@ function simulateChain(tx: Sent, _by: 'wallet' | 'key', from: Address) {
   if (value > 0n) net.balances[getAddress(tx.to)] = (net.balances[getAddress(tx.to)] ?? 0n) + value
   if (!isAddressEqual(tx.to, FRAMEWORK.entryPoint) || !tx.data) return
   const decoded = decodeFunctionData({ abi: entryPoint07Abi, data: tx.data })
-  if (decoded.functionName === 'handleOps' && decoded.args[0].some((op) => isAddressEqual(op.sender, manager.address)) && from !== OWNER.address) {
-    // the new key submits the operation that adds it and removes the picked ones
-    net.signers[manager.address] = [OWNER.address, from]
+  const op = decoded.functionName === 'handleOps' ? decoded.args[0].find((o) => isAddressEqual(o.sender, manager.address)) : undefined
+  if (!op || from === OWNER.address) return
+  const call = (() => {
+    try {
+      return decodeFunctionData({ abi: multiSigDeleGatorAbi, data: op.callData })
+    } catch {
+      return null // a batch: decoded as the recovery below
+    }
+  })()
+  if (call?.functionName === 'removeSigner' && isAddressEqual(call.args[0], from)) {
+    // this browser's key submits its own removal (ADR 0083)
+    net.signers[manager.address] = net.signers[manager.address].filter((k) => !isAddressEqual(k, from))
+    return
   }
+  // the new key submits the operation that adds it and removes the picked ones
+  net.signers[manager.address] = [OWNER.address, from]
 }
 
 beforeEach(async () => {
@@ -217,5 +229,15 @@ describe('useManagerSecurity: declare another device’s key lost (ADR 0081)', (
     const { result } = await loaded()
     await expect(result.current.declareLost([THIS.address])).rejects.toThrow(/this browser/i)
     expect(net.senders).toEqual([])
+  })
+
+  it('removes this browser’s own key (ADR 0083): the key submits the removal, sends its gas back to the wallet, and is forgotten', async () => {
+    const { result } = await loaded()
+    await act(() => result.current.removeOwnKey())
+    expect(net.senders).toEqual(['key', 'key'])
+    expect(net.signers[manager.address].some((k) => isAddressEqual(k, THIS.address))).toBe(false)
+    expect(net.sent[1]).toMatchObject({ to: OWNER.address, data: '0x' })
+    expect(await loadManagerKey(CHAIN, OWNER.address, memoryKeyStorage())).toBeNull()
+    await waitFor(() => expect(result.current.data?.recovery.kind).toBe('no-key'))
   })
 })

@@ -48,6 +48,7 @@ const securityHook = (recover = vi.fn(async (_input: unknown) => {})) =>
     recover,
     declareLost: vi.fn(async () => {}),
     resign: vi.fn(async () => {}),
+    removeOwnKey: vi.fn(async () => ({ amount: parseEther('0.9'), hash: '0xbac0' as Hex })),
   }) as unknown as Parameters<typeof BrowserKeys>[0]['security'] // the fields the cards read
 
 describe('ManagerSecurity: the recovery’s tick list (ADR 0057)', () => {
@@ -113,6 +114,22 @@ describe('BrowserKeys: declare another device’s key lost (ADR 0081)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Re-sign 1 ticked' }))
     await waitFor(() => expect(hook.resign).toHaveBeenCalled())
     expect(vi.mocked(hook.resign).mock.calls[0][1]).toEqual([OLD])
+  })
+
+  it('removes this browser’s own key after asking, and says where its gas went (ADR 0083)', async () => {
+    const hook = healthy()
+    render(<BrowserKeys security={hook} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove this browser’s key' }))
+    expect(hook.removeOwnKey).not.toHaveBeenCalled()
+    expect(screen.getByText(/What it signed stops counting/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove it' }))
+    await waitFor(() => expect(hook.removeOwnKey).toHaveBeenCalled())
+    expect((await screen.findByRole('status')).textContent).toMatch(/^This browser’s key is removed: 0\.9 t?TRUST back to your wallet\./)
+  })
+
+  it('offers no removal of its own key in a browser with no key', () => {
+    render(<BrowserKeys security={securityHook()} />)
+    expect(screen.queryByRole('button', { name: 'Remove this browser’s key' })).toBeNull()
   })
 
   it('shows the recovery, not “Declare lost”, in a browser with no key', () => {

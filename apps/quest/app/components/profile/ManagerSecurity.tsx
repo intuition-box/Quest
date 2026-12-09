@@ -370,6 +370,56 @@ function DeclareLost({ security, address }: { security: SecurityHook; address: A
 }
 
 /**
+ * "Remove this browser's key" (ADR 0083): asked once, then the wallet signs
+ * the removal, the key pays for it and sends its gas back to the wallet.
+ */
+function RemoveOwnKey({ security, onRemoved }: { security: SecurityHook; onRemoved: (returned: bigint) => void }) {
+  const { state, run } = useTxAction()
+  const [asking, setAsking] = useState(false)
+  const confirm = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (asking) confirm.current?.focus()
+  }, [asking])
+
+  if (!asking) {
+    return (
+      <button type="button" className={pillCls} onClick={() => setAsking(true)}>
+        Remove this browser’s key
+      </button>
+    )
+  }
+  return (
+    <div className="mt-2 space-y-2">
+      <p className="text-xs text-white/60">
+        Remove this browser’s key from your delegation manager? What it signed stops counting; another device’s key can
+        re-sign it. Your wallet signs the removal, the key pays its gas and sends the rest back to your wallet. This
+        browser then needs a recovery to vote and delegate without your wallet.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          ref={confirm}
+          type="button"
+          className="inline-flex items-center rounded-full border border-ib-red/60 bg-ib-red/10 px-3 py-1 text-xs font-medium text-ib-red transition-colors hover:bg-ib-red/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-red/50 disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={state.kind === 'busy'}
+          onClick={() =>
+            run(async () => {
+              const returned = await security.removeOwnKey()
+              onRemoved(returned?.amount ?? 0n)
+            })
+          }
+        >
+          {state.kind === 'busy' ? 'Confirm in your wallet…' : 'Yes, remove it'}
+        </button>
+        <button type="button" className={pillCls} disabled={state.kind === 'busy'} onClick={() => setAsking(false)}>
+          Cancel
+        </button>
+      </div>
+      {state.kind === 'error' && <TxError message={state.message} />}
+    </div>
+  )
+}
+
+/**
  * Every browser key of the delegation manager (ADRs 0080, 0081): this
  * browser's marked; another device's can be declared lost while this browser
  * holds a working key; the recovery when it does not.
@@ -377,6 +427,7 @@ function DeclareLost({ security, address }: { security: SecurityHook; address: A
 export function BrowserKeys({ security }: { security: SecurityHook }) {
   const { data, error } = security
   const [recovered, setRecovered] = useState(false)
+  const [removedOwn, setRemovedOwn] = useState<bigint | null>(null)
   if (error) {
     return (
       <p role="alert" className="mt-3 text-sm text-ib-red">
@@ -400,9 +451,23 @@ export function BrowserKeys({ security }: { security: SecurityHook }) {
                 </span>
               </div>
               {!k.thisDevice && healthy && <DeclareLost security={security} address={k.address} />}
+              {k.thisDevice && healthy && <RemoveOwnKey security={security} onRemoved={setRemovedOwn} />}
             </li>
           ))}
         </ul>
+      )}
+      {removedOwn !== null && (
+        <p role="status" className="mt-3 text-sm text-white/80">
+          This browser’s key is removed
+          {removedOwn > 0n ? (
+            <>
+              : <span className="font-mono">{fmtTrust(removedOwn)}</span> back to your wallet.
+            </>
+          ) : (
+            '.'
+          )}{' '}
+          What it signed no longer counts.
+        </p>
       )}
       {recovered ? (
         <p role="status" className="mt-3 text-sm text-ib-brand">
