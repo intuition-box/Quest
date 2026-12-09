@@ -265,7 +265,8 @@ export function useManagerSecurity() {
     if (state.kind !== 'healthy' || !key) throw new Error('This browser has no working key to remove')
     const result = await removeOwnKeyFromManager({ config: deployment.config, client: c, wallet: walletClient, state, key, keys, submitter: keySubmitter(key) })
     await refresh()
-    if (!result.ok) throw new Error(`Removing this browser’s key failed: ${result.message}`)
+    // the gas that did not go back follows a removal that landed: not a failure of the removal
+    if (!result.ok) throw new Error(result.reason === 'gas-not-returned' ? result.message : `Removing this browser’s key failed: ${result.message}`)
     return result.returned
   }, [ready, deployment, keys, managerLinks, keySubmitter, refresh])
 

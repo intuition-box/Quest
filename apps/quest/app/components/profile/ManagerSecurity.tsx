@@ -371,19 +371,48 @@ function DeclareLost({ security, address }: { security: SecurityHook; address: A
 
 /**
  * "Remove this browser's key" (ADR 0083): asked once, then the wallet signs
- * the removal, the key pays for it and sends its gas back to the wallet.
+ * the removal, the key pays for it and sends its gas back to the wallet. It
+ * stays mounted once started: the refreshed data no longer lists the key, and
+ * the outcome, an error included, must still show.
  */
-function RemoveOwnKey({ security, onRemoved }: { security: SecurityHook; onRemoved: (returned: bigint) => void }) {
+function RemoveOwnKey({ security, onOpen }: { security: SecurityHook; onOpen: (open: boolean) => void }) {
   const { state, run } = useTxAction()
-  const [asking, setAsking] = useState(false)
+  const [phase, setPhase] = useState<'idle' | 'asking' | 'removed'>('idle')
+  const [returned, setReturned] = useState(0n)
   const confirm = useRef<HTMLButtonElement>(null)
+  const ask = useRef<HTMLButtonElement>(null)
+  const asked = useRef(false)
+  // the button clicked is gone: focus follows to the confirmation, and back to the trigger on Cancel
   useEffect(() => {
-    if (asking) confirm.current?.focus()
-  }, [asking])
+    if (phase === 'asking') {
+      asked.current = true
+      confirm.current?.focus()
+    } else if (phase === 'idle' && asked.current) ask.current?.focus()
+  }, [phase])
 
-  if (!asking) {
+  const open = (next: 'idle' | 'asking') => {
+    setPhase(next)
+    onOpen(next === 'asking')
+  }
+
+  if (phase === 'removed') {
     return (
-      <button type="button" className={pillCls} onClick={() => setAsking(true)}>
+      <p role="status" className="mt-3 text-sm text-white/80">
+        This browser’s key is removed
+        {returned > 0n ? (
+          <>
+            : <span className="font-mono">{fmtTrust(returned)}</span> back to your wallet.
+          </>
+        ) : (
+          '.'
+        )}{' '}
+        What it signed no longer counts.
+      </p>
+    )
+  }
+  if (phase === 'idle') {
+    return (
+      <button ref={ask} type="button" className={`${pillCls} mt-2`} onClick={() => open('asking')}>
         Remove this browser’s key
       </button>
     )
@@ -403,14 +432,15 @@ function RemoveOwnKey({ security, onRemoved }: { security: SecurityHook; onRemov
           disabled={state.kind === 'busy'}
           onClick={() =>
             run(async () => {
-              const returned = await security.removeOwnKey()
-              onRemoved(returned?.amount ?? 0n)
+              const back = await security.removeOwnKey()
+              setReturned(back?.amount ?? 0n)
+              setPhase('removed')
             })
           }
         >
           {state.kind === 'busy' ? 'Confirm in your wallet…' : 'Yes, remove it'}
         </button>
-        <button type="button" className={pillCls} disabled={state.kind === 'busy'} onClick={() => setAsking(false)}>
+        <button type="button" className={pillCls} disabled={state.kind === 'busy'} onClick={() => open('idle')}>
           Cancel
         </button>
       </div>
@@ -427,7 +457,8 @@ function RemoveOwnKey({ security, onRemoved }: { security: SecurityHook; onRemov
 export function BrowserKeys({ security }: { security: SecurityHook }) {
   const { data, error } = security
   const [recovered, setRecovered] = useState(false)
-  const [removedOwn, setRemovedOwn] = useState<bigint | null>(null)
+  // while the removal is asked or ran: the key leaves the list when the data refreshes, its outcome stays
+  const [ownStarted, setOwnStarted] = useState(false)
   if (error) {
     return (
       <p role="alert" className="mt-3 text-sm text-ib-red">
@@ -451,23 +482,12 @@ export function BrowserKeys({ security }: { security: SecurityHook }) {
                 </span>
               </div>
               {!k.thisDevice && healthy && <DeclareLost security={security} address={k.address} />}
-              {k.thisDevice && healthy && <RemoveOwnKey security={security} onRemoved={setRemovedOwn} />}
             </li>
           ))}
         </ul>
       )}
-      {removedOwn !== null && (
-        <p role="status" className="mt-3 text-sm text-white/80">
-          This browser’s key is removed
-          {removedOwn > 0n ? (
-            <>
-              : <span className="font-mono">{fmtTrust(removedOwn)}</span> back to your wallet.
-            </>
-          ) : (
-            '.'
-          )}{' '}
-          What it signed no longer counts.
-        </p>
+      {!recovered && (ownStarted || (healthy && data.keys.some((k) => k.thisDevice))) && (
+        <RemoveOwnKey security={security} onOpen={setOwnStarted} />
       )}
       {recovered ? (
         <p role="status" className="mt-3 text-sm text-ib-brand">

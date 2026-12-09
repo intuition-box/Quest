@@ -127,6 +127,40 @@ describe('BrowserKeys: declare another device’s key lost (ADR 0081)', () => {
     expect((await screen.findByRole('status')).textContent).toMatch(/^This browser’s key is removed: 0\.9 t?TRUST back to your wallet\./)
   })
 
+  it('gives focus back to “Remove this browser’s key” on Cancel', () => {
+    render(<BrowserKeys security={healthy()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove this browser’s key' }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Yes, remove it' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove this browser’s key' }))
+  })
+
+  it('keeps saying the gas did not go back once the refreshed data shows the key removed', async () => {
+    const hook = healthy()
+    vi.mocked(hook.removeOwnKey).mockRejectedValueOnce(new Error('The key was removed, but its gas did not go back to your wallet (nonce too low); it is kept in this browser'))
+    const { rerender } = render(<BrowserKeys security={hook} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove this browser’s key' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove it' }))
+    await screen.findByRole('alert')
+    // the hook refreshed: this browser's key is no longer a signer
+    rerender(<BrowserKeys security={{ ...hook, data: { ...hook.data, recovery: { kind: 'key-not-signer', manager: hook.data.recovery.manager }, keys: [{ address: LOST, thisDevice: false, addedAt: 12n }] } } as typeof hook} />) // the same hook, refreshed
+    expect(screen.getByText(/its gas did not go back to your wallet .* kept in this browser/)).toBeTruthy()
+  })
+
+  it('shows one line once this browser recovered after removing its key', async () => {
+    const hook = healthy()
+    const { rerender } = render(<BrowserKeys security={hook} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove this browser’s key' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove it' }))
+    await screen.findByText(/This browser’s key is removed/)
+    const removed = { ...hook, data: { ...hook.data, recovery: { kind: 'no-key', manager: hook.data.recovery.manager }, keys: [{ address: LOST, thisDevice: false, addedAt: 12n }] } } as typeof hook // the same hook, refreshed
+    rerender(<BrowserKeys security={removed} />)
+    await screen.findByText('Created recently: check it')
+    fireEvent.click(screen.getByRole('button', { name: 'Recover' }))
+    await screen.findByText(/^Recovered: /)
+    expect(screen.getAllByRole('status')).toHaveLength(1)
+  })
+
   it('offers no removal of its own key in a browser with no key', () => {
     render(<BrowserKeys security={securityHook()} />)
     expect(screen.queryByRole('button', { name: 'Remove this browser’s key' })).toBeNull()
