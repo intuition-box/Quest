@@ -3,6 +3,7 @@ import { ChangeEvent, useState } from 'react'
 import { Input } from '@0xintuition/buildproof_ui'
 
 import { Logomark } from '@components/brand'
+import { OnboardingBanner } from '@components/onboarding/OnboardingBanner'
 import { QuestCard } from '@components/quest/QuestCard'
 import { useQuests, type Quest } from '@lib/hooks/useQuests'
 import { Link } from '@remix-run/react'
@@ -55,6 +56,7 @@ export function Home() {
   return (
     <div className="w-full pb-16">
       <Hero />
+      <OnboardingBanner />
 
       <section className="mt-12" aria-labelledby="quests-title">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">

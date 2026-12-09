@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { useIntuitionQuery } from '@lib/intuition'
 import { QUEST_SCOPE } from '@lib/quest/scope'
@@ -50,6 +50,9 @@ const SEARCH = /* GraphQL */ `
   }
 `
 
+/** Options whose extra line is asked for: one screen of the list and a little more. */
+const SHOWN_LIMIT = 24
+
 const useDebounced = <T,>(value: T, ms: number) => {
   const [v, setV] = useState(value)
   useEffect(() => {
@@ -70,6 +73,8 @@ export function AccountPicker({
   statusOf,
   invalid,
   membersFirst = false,
+  metaOf,
+  onShown,
 }: {
   id: string
   /** selected address (checksummed) or the raw text typed */
@@ -79,6 +84,10 @@ export function AccountPicker({
   invalid?: boolean
   /** suggest approved members first, as the delegate picker does (ADR 0013) */
   membersFirst?: boolean
+  /** One more line under an option, such as the signals on a delegate. */
+  metaOf?: (address: string) => ReactNode
+  /** The first options listed while the list is open: what `metaOf` will be asked about. */
+  onShown?: (addresses: string[]) => void
 }) {
   const listId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -126,6 +135,14 @@ export function AccountPicker({
   }, [searching, suggestions, search.data, query])
 
   useEffect(() => setHighlight(0), [debounced, open])
+
+  // told once per distinct list: the parent reads the signals of what is on screen
+  const shownKey = open ? options.slice(0, SHOWN_LIMIT).map((a) => a.id).join(',') : ''
+  useEffect(() => {
+    if (shownKey) onShown?.(shownKey.split(','))
+    // `onShown` is the parent's setter: only a new list matters
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownKey])
 
   const pick = (a: Account) => {
     setPicked(a)
@@ -232,11 +249,13 @@ export function AccountPicker({
                       <>
                         <span className="block truncate text-sm font-medium text-white">{name}</span>
                         <span className="block font-mono text-xs text-white/45">{shortAddress(a.id)}</span>
+                        {metaOf?.(a.id)}
                       </>
                     ) : (
                       <>
                         <span className="block truncate font-mono text-sm text-white">{shortAddress(a.id)}</span>
                         <span className="block text-xs text-white/35">No name</span>
+                        {metaOf?.(a.id)}
                       </>
                     )}
                   </span>

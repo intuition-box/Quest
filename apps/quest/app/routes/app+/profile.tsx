@@ -1,3 +1,5 @@
+import { useCallback } from 'react'
+
 import { ActivityFeed } from '@components/activity/ActivityFeed'
 import { MyDelegates } from '@components/profile/MyDelegates'
 import { VoicesICarry } from '@components/profile/VoicesICarry'
@@ -11,6 +13,7 @@ import { useMyDelegations } from '@lib/hooks/useMyDelegations'
 import { useQuests } from '@lib/hooks/useQuests'
 import { useCurveId } from '@lib/intuition'
 import { useQuestMembers } from '@lib/quest/standings'
+import { Link } from '@remix-run/react'
 import type { Hex } from 'viem'
 
 /**
@@ -28,7 +31,8 @@ export default function Profile() {
   const { members } = useQuestMembers()
   const curveId = useCurveId()
 
-  const isMember = (a: string) => members.some((m) => m.toLowerCase() === a.toLowerCase())
+  // stable while the member list is: the delegates form derives counts from it
+  const isMember = useCallback((a: string) => members.some((m) => m.toLowerCase() === a.toLowerCase()), [members])
   const openQuests = quests.filter((q) => q.status === 'upcoming' || q.status === 'ongoing').map((q) => ({ id: q.id, title: q.title }))
   const domainLabel = (id: Hex) =>
     delegations.collectionId && id.toLowerCase() === delegations.collectionId.toLowerCase()
@@ -72,7 +76,10 @@ export default function Profile() {
             <p className="mb-4 mt-1 max-w-[70ch] text-[15px] leading-relaxed text-ib-text">
               From three days into a quest until its last day, each delegate votes for you with their own split, up to
               their cap, from your voting account. Your own vote always has the last word: you can change or withdraw
-              what they cast.
+              what they cast.{' '}
+              <Link to="/app/onboarding" className="text-ib-brand underline-offset-4 hover:underline">
+                How delegation works
+              </Link>
             </p>
             {delegations.error ? (
               <p role="alert" className="text-sm text-ib-red">
@@ -85,6 +92,7 @@ export default function Profile() {
                 funded={funded}
                 quests={openQuests}
                 isMember={isMember}
+                memberCount={members.length}
                 signalSource={{ quests, curveId }}
               />
             )}
