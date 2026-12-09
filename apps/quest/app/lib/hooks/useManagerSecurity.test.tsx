@@ -180,3 +180,42 @@ describe('useManagerSecurity: keys, revoke everything, recovery (ADRs 0051, 0055
     expect(fetchBodies).toHaveLength(1)
   })
 })
+
+describe('useManagerSecurity: declare another device’s key lost (ADR 0081)', () => {
+  // this browser keeps its own key (a throwaway Hardhat key); the old key, now on a lost device, signed the published delegation
+  const THIS = { privateKey: '0x4bbbf85ce3377467afe5d46f804f221813b2bb87f24d81f60f1fcdbf7cbf4356' as Hex, address: privateKeyToAccount('0x4bbbf85ce3377467afe5d46f804f221813b2bb87f24d81f60f1fcdbf7cbf4356').address }
+
+  beforeEach(async () => {
+    net.stored.clear()
+    await keepManagerLink(CHAIN, OWNER.address, link, memoryKeyStorage())
+    await saveManagerKey(CHAIN, OWNER.address, THIS, memoryKeyStorage())
+    net.signers[manager.address] = [OWNER.address, THIS.address, OLD_KEY.address]
+    net.balances[THIS.address] = parseEther('1')
+  })
+
+  it('removes the lost key: one wallet signature, this browser’s key submits, and its own key stays', async () => {
+    const { result } = await loaded()
+    expect(result.current.data?.recovery.kind).toBe('healthy')
+    await act(() => result.current.declareLost([OLD_KEY.address]))
+    expect(net.senders).toEqual(['key'])
+    expect(net.signers[manager.address].some((k) => isAddressEqual(k, OLD_KEY.address))).toBe(false)
+    expect((await loadManagerKey(CHAIN, OWNER.address, memoryKeyStorage()))?.address).toBe(THIS.address)
+  })
+
+  it('then lists only what the lost key signed, and re-signs the ticked with this browser’s key, same hash', async () => {
+    const { result } = await loaded()
+    expect(await result.current.resignCandidates()).toEqual([])
+    await act(() => result.current.declareLost([OLD_KEY.address]))
+    await waitFor(async () => expect(await result.current.resignCandidates()).toHaveLength(1))
+    const candidates = await result.current.resignCandidates()
+    expect(candidates[0]).toMatchObject({ hash: published.hash, delegate: DELEGATE.address })
+    await act(() => result.current.resign(candidates, [published.hash]))
+    expect(fetchBodies).toHaveLength(1)
+  })
+
+  it('refuses this browser’s own key before anything is signed', async () => {
+    const { result } = await loaded()
+    await expect(result.current.declareLost([THIS.address])).rejects.toThrow(/this browser/i)
+    expect(net.senders).toEqual([])
+  })
+})

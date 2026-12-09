@@ -45,11 +45,14 @@ import {
   detectRecovery,
   keyReplacementGas,
   listManagerKeys,
+  planKeyRemoval,
   planKeyReplacement,
   planResign,
   prepareNewKey,
   recoverKey,
+  removeLostKeys,
   runResign,
+  type HealthyState,
   type RecoverableState,
 } from './manager-recovery'
 import type { QuestVoteEnforcerConfig } from './quest-vote-enforcer'
@@ -473,6 +476,64 @@ describe('recoverKey', () => {
       functionName: 'addSigner',
       args: [NEW_KEY.address],
     })
+  })
+})
+
+const healthyState = async (): Promise<HealthyState> => ({ kind: 'healthy', manager: await dmOf(), key: NEW_KEY.address })
+
+describe('planKeyRemoval (ADR 0081)', () => {
+  it('removes one lost key with a direct removeSigner, several in one batch to the DM itself', async () => {
+    const dm = await dmOf()
+    expect(planKeyRemoval(await healthyState(), [OLD_KEY.address])).toEqual({
+      kind: 'remove',
+      callData: removeSignerCallData(OLD_KEY.address),
+      removed: [OLD_KEY.address],
+    })
+    const two = planKeyRemoval(await healthyState(), [OLD_KEY.address, OTHER_KEY.address])
+    expect(batchOf(two.callData)).toEqual([
+      { target: dm.address, value: 0n, callData: removeSignerCallData(OLD_KEY.address) },
+      { target: dm.address, value: 0n, callData: removeSignerCallData(OTHER_KEY.address) },
+    ])
+  })
+
+  it('refuses nothing picked, the wallet, this browser’s key, or a key picked twice', async () => {
+    const state = await healthyState()
+    expect(() => planKeyRemoval(state, [])).toThrow(/no key/i)
+    expect(() => planKeyRemoval(state, [OWNER])).toThrow(/wallet/)
+    expect(() => planKeyRemoval(state, [NEW_KEY.address])).toThrow(/this browser/)
+    expect(() => planKeyRemoval(state, [OLD_KEY.address, OLD_KEY.address])).toThrow(/twice/)
+  })
+})
+
+describe('removeLostKeys (ADR 0081)', () => {
+  async function removeLost({ remove = [OLD_KEY.address] as Address[], float = parseEther('1'), success = true } = {}) {
+    const dm = await dmOf()
+    const { client } = clientOf({ code: [dm.address], signers: [OWNER, OLD_KEY.address, NEW_KEY.address], balances: [[NEW_KEY.address, float]] })
+    const { submitter, sent } = submitterOf(NEW_KEY.address, success)
+    const result = await removeLostKeys({ config: CONFIG, client, wallet: walletClient, state: await healthyState(), remove, submitter })
+    return { result, sent, dm }
+  }
+
+  it('sends the wallet-signed removal, submitted by this browser’s key', async () => {
+    const { result, sent, dm } = await removeLost()
+    expect(result).toEqual({ ok: true, hash: '0xfeed' })
+    expect(sent).toHaveLength(1)
+    const [[op]] = decodeFunctionData({ abi: entryPoint07Abi, data: sent[0].data }).args as readonly [readonly PackedUserOp[], Address] // handleOps(ops, beneficiary)
+    expect(op.sender).toBe(dm.address)
+    expect(decodeFunctionData({ abi: multiSigDeleGatorAbi, data: op.callData })).toEqual({ functionName: 'removeSigner', args: [OLD_KEY.address] })
+    const expected = await signUserOpWithWallet(walletClient, { ...op, signature: '0x' }, { chainId: CHAIN, accountName: 'MultiSigDeleGator' })
+    expect(op.signature).toBe(expected.signature)
+  })
+
+  it('refuses a key the DM does not hold, or a key short of gas, before the wallet signs', async () => {
+    expect((await removeLost({ remove: [OTHER_KEY.address] })).result).toMatchObject({ ok: false, reason: 'not-a-signer' })
+    const short = await removeLost({ float: 1n })
+    expect(short.result).toMatchObject({ ok: false, reason: 'float-too-low' })
+    expect(short.sent).toHaveLength(0)
+  })
+
+  it('reports a failed operation', async () => {
+    expect((await removeLost({ success: false })).result).toMatchObject({ ok: false })
   })
 })
 

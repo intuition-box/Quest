@@ -10,6 +10,7 @@ import {
   planResign,
   prepareNewKey,
   recoverKey,
+  removeLostKeys,
   runResign,
   type ListedKey,
   type RecoveryState,
@@ -119,12 +120,25 @@ export function useManagerSecurity() {
   /** What the lost key signed, for the user to tick (ADR 0057): the manager's own, newest first. */
   const resignCandidates = useCallback(async (): Promise<ResignCandidate[]> => {
     const recovery = query.data?.recovery
-    if (!wallet || !recovery || (recovery.kind !== 'no-key' && recovery.kind !== 'key-not-signer' && recovery.kind !== 'pending-key-signer')) return []
+    const kinds = ['no-key', 'key-not-signer', 'pending-key-signer', 'healthy']
+    if (!wallet || !client || deployment.kind !== 'deployed' || !recovery || !kinds.includes(recovery.kind) || !('manager' in recovery)) return []
     const reads = await published()
     if (reads.kind !== 'found') return []
     const now = Date.now()
-    return (await listSignedByThroughManager(reads.ctx, wallet))
-      .filter(({ publication }) => publication.delegation.delegator.toLowerCase() === recovery.manager.address.toLowerCase())
+    const own = (await listSignedByThroughManager(reads.ctx, wallet)).filter(
+      ({ publication }) => publication.delegation.delegator.toLowerCase() === recovery.manager.address.toLowerCase(),
+    )
+    // with a working key, only what the manager no longer accepts: what a key declared lost signed (ADR 0081)
+    const void_ =
+      recovery.kind === 'healthy'
+        ? new Set(
+            (await planResign({ config: deployment.config, client }, { manager: recovery.manager.address, signed: own.map((o) => o.publication.delegation) })).replacements.map(
+              (r) => r.old.hash.toLowerCase(),
+            ),
+          )
+        : null
+    return own
+      .filter(({ publication }) => !void_ || void_.has(publication.delegation.hash.toLowerCase()))
       .map(({ publication, publishedAt }) => {
         const terms = delegationTerms(publication.delegation, reads.ctx.config)
         return {
@@ -138,7 +152,52 @@ export function useManagerSecurity() {
           publication,
         }
       })
-  }, [query.data, wallet, published])
+  }, [query.data, wallet, client, deployment, published])
+
+  /**
+   * Re-signs the ticked candidates with this browser's key, same hash, no
+   * popup (ADR 0051), and shares each by the publisher or, when it is
+   * unavailable, by the wallet. Nothing ticked, nothing sent.
+   */
+  const resign = useCallback(
+    async (candidates: ResignCandidate[], hashes: Hex[], onProgress?: RecoveryProgress) => {
+      const ticked = candidates.filter((cand) => hashes.some((h) => h.toLowerCase() === cand.hash.toLowerCase()))
+      if (ticked.length > 0) {
+        const { wallet: owner, client: c } = await ready()
+        if (deployment.kind !== 'deployed') throw new Error('Delegation is not available on this network')
+        onProgress?.('resign', 'start')
+        const key = await loadManagerKey(DELEGATION_CHAIN_ID, owner, keys)
+        if (!key) throw new Error('The new key was not kept: reload the page')
+        const plan = await planResign({ config: deployment.config, client: c }, { manager: ticked[0].publication.delegation.delegator, signed: ticked.map((t) => t.publication.delegation) })
+        const signed = await runResign(key, DELEGATION_CHAIN_ID, plan)
+        for (const delegation of signed) {
+          const source = ticked.find((t) => t.hash.toLowerCase() === delegation.hash.toLowerCase())
+          if (source) await publish({ ...source.publication, delegation }, c)
+        }
+        onProgress?.('resign', 'done')
+      }
+      await refresh()
+
+      /** The re-signed delegation, shared by the publisher or, when it is unavailable, by the wallet. */
+      async function publish(publication: ManagerPublication, c: Parameters<typeof prepareManagerPublication>[0]['client']) {
+        const asked = deployment.kind === 'deployed' && deployment.publisher ? await askPublisher(publication) : ({ kind: 'unavailable' } as const)
+        if (asked.kind === 'refused') throw new Error(`The Quest publisher refused a re-signed delegation: ${asked.message}`)
+        if (asked.kind === 'published') return
+        const reads = await published()
+        if (reads.kind !== 'found') throw new Error('Delegations cannot be published on this network yet')
+        const plan = await prepareManagerPublication({
+          client: c,
+          pin: async (thing) => (await hashDataToIPFS(thing)).ipfsHash,
+          multivault: reads.ctx.config.multivault,
+          predicateId: reads.ctx.predicateId,
+          publication,
+        })
+        if (plan.kind === 'pin-failed') throw new Error(`A re-signed delegation could not be pinned: ${plan.reason}`)
+        for (const call of plan.calls) await send(call)
+      }
+    },
+    [ready, deployment, keys, send, published, refresh],
+  )
 
   /**
    * The recovery (ADRs 0051, 0054, 0055, 0057): the wallet sends the new
@@ -148,7 +207,7 @@ export function useManagerSecurity() {
    * them. A recovery interrupted after the key was added only promotes it.
    */
   const recover = useCallback(
-    async ({ remove, float, resign }: RecoveryInput, candidates: ResignCandidate[], onProgress?: RecoveryProgress) => {
+    async ({ remove, float, resign: resignHashes }: RecoveryInput, candidates: ResignCandidate[], onProgress?: RecoveryProgress) => {
       const { wallet: owner, client: c, walletClient } = await ready()
       if (deployment.kind !== 'deployed') throw new Error('Delegation is not available on this network')
       const ctx = { config: deployment.config, client: c, keys, links: await managerLinks() }
@@ -166,41 +225,31 @@ export function useManagerSecurity() {
         if (!result.ok) throw new Error(`Adding the new key failed: ${result.message}`)
         onProgress?.('replace', 'done')
       }
-      const ticked = candidates.filter((cand) => resign.some((h) => h.toLowerCase() === cand.hash.toLowerCase()))
-      if (ticked.length > 0) {
-        onProgress?.('resign', 'start')
-        const key = await loadManagerKey(DELEGATION_CHAIN_ID, owner, keys)
-        if (!key) throw new Error('The new key was not kept: reload the page')
-        const plan = await planResign({ config: deployment.config, client: c }, { manager: ticked[0].publication.delegation.delegator, signed: ticked.map((t) => t.publication.delegation) })
-        const signed = await runResign(key, DELEGATION_CHAIN_ID, plan)
-        for (const delegation of signed) {
-          const source = ticked.find((t) => t.hash.toLowerCase() === delegation.hash.toLowerCase())
-          if (source) await publish({ ...source.publication, delegation })
-        }
-        onProgress?.('resign', 'done')
-      }
-      await refresh()
-
-      /** The re-signed delegation, shared by the publisher or, when it is unavailable, by the wallet. */
-      async function publish(publication: ManagerPublication) {
-        const asked = deployment.kind === 'deployed' && deployment.publisher ? await askPublisher(publication) : ({ kind: 'unavailable' } as const)
-        if (asked.kind === 'refused') throw new Error(`The Quest publisher refused a re-signed delegation: ${asked.message}`)
-        if (asked.kind === 'published') return
-        const reads = await published()
-        if (reads.kind !== 'found') throw new Error('Delegations cannot be published on this network yet')
-        const plan = await prepareManagerPublication({
-          client: c,
-          pin: async (thing) => (await hashDataToIPFS(thing)).ipfsHash,
-          multivault: reads.ctx.config.multivault,
-          predicateId: reads.ctx.predicateId,
-          publication,
-        })
-        if (plan.kind === 'pin-failed') throw new Error(`A re-signed delegation could not be pinned: ${plan.reason}`)
-        for (const call of plan.calls) await send(call)
-      }
+      await resign(candidates, resignHashes, onProgress)
     },
-    [ready, deployment, keys, managerLinks, send, keySubmitter, published, refresh],
+    [ready, deployment, keys, managerLinks, send, keySubmitter, resign],
   )
 
-  return { data: query.data, isLoading: query.isLoading, error: query.error, revokeEverything, resignCandidates, recover }
+  /**
+   * "Declare lost" (ADR 0081): from a browser that keeps its key, the wallet
+   * signs the manager's operation removing the picked keys (one popup) and this
+   * browser's key submits it. What they signed is void from then on;
+   * `resignCandidates` lists it and `resign` re-signs the ticked.
+   */
+  const declareLost = useCallback(
+    async (remove: Address[]) => {
+      const { wallet: owner, client: c, walletClient } = await ready()
+      if (deployment.kind !== 'deployed') throw new Error('Delegation is not available on this network')
+      const state = await detectRecovery({ config: deployment.config, client: c, keys, links: await managerLinks() }, owner)
+      if (state.kind !== 'healthy') throw new Error('This browser has no working key: recover it first')
+      const key = await loadManagerKey(DELEGATION_CHAIN_ID, owner, keys)
+      if (!key) throw new Error('This browser has no working key: recover it first')
+      const result = await removeLostKeys({ config: deployment.config, client: c, wallet: walletClient, state, remove, submitter: keySubmitter(key) })
+      if (!result.ok) throw new Error(`Removing the key failed: ${result.message}`)
+      await refresh()
+    },
+    [ready, deployment, keys, managerLinks, keySubmitter, refresh],
+  )
+
+  return { data: query.data, isLoading: query.isLoading, error: query.error, revokeEverything, resignCandidates, recover, declareLost, resign }
 }
