@@ -1,6 +1,6 @@
 # 0093 — Pages are rendered on the server
 
-**Status:** Proposed (Claude, 2026-12-09)
+**Status:** Accepted (Saulo, 2026-12-09)
 **Date:** 2026-12-09
 **Details:** `apps/web/src/root.tsx`, `apps/web/src/components/providers.tsx`,
 `apps/web/src/lib/wagmi.ts`, `spec/plan/uxui-foundation.md` (step 5)

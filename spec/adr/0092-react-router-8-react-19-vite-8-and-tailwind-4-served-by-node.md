@@ -1,6 +1,6 @@
 # 0092 — React Router 8, React 19, Vite 8 and Tailwind CSS 4, served by Node
 
-**Status:** Proposed (Claude, 2026-12-09)
+**Status:** Accepted (Saulo, 2026-12-09)
 **Date:** 2026-12-09
 **Details:** `apps/web/react-router.config.ts`, `apps/web/src/routes.ts`, `apps/web/vite.config.ts`,
 `apps/web/src/globals.css`, `apps/web/tailwind.config.ts`, `Dockerfile`,
