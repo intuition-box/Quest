@@ -101,6 +101,22 @@ Shown in three places of "My delegates": one compact line under each suggestion 
 account adds it at once, so there is no separate line under a delegate being picked. Voices carried, trust and the Governance skill each come with the
 members' part.
 
+Extended (user, 2026-12-08): the count alone hid who is behind it. Each delegate listed now has a
+line of counts that opens to the accounts themselves, by name, members highlighted: who trusts it,
+follows it, interacted with it and collaborates with it, then every skill and tool it is said to
+have, each with who endorses and who opposes it. A skill or tool only the delegate holds is shown as
+its own claim. Governance stays first among the skills. Lists show the first 12 names. The picker's
+compact line adds followers and the number of skills. Predicates read: `trusts`, `follows`,
+`interacted with`, `collaborates with`, `is skilled in`, `uses` (ids in `atlas-signals.ts`).
+
+Decided (user, 2026-12-08): Atlas's attestations are read on **both** Intuition networks and
+merged, whatever network Quest votes on. atlas.box has minted on each: checked for zet.box, whose
+six skills (Engineering, Community, Product, DevRel, Project Management, Education) exist on
+testnet only, and most of whose trust and follows exist on mainnet only. A wallet has the same
+address on both, and an account attesting on both counts once. Counts still differ from atlas.box,
+which also lists attestations not minted yet ("zet.box uses VS Code": 3 supporters on atlas.box, 1
+minted on each network).
+
 Code: `lib/delegation/voices-carried.ts`, `lib/delegation/atlas-signals.ts`,
 `delegationLinksThroughManager` in `published-delegations.ts` (the links read through the delegation
 managers, ADR 0047), `lib/hooks/useDelegateReputation.ts`,

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { ChangeEvent } from 'react'
+import type { ChangeEvent, ReactNode } from 'react'
 import type { Hex } from 'viem'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -13,10 +13,12 @@ vi.mock('@components/quest/AccountPicker', () => ({
   addressGradient: () => '',
   shortAddress: (a: string) => a,
 }))
+// the editor links back to the onboarding; no router in these tests
+vi.mock('@remix-run/react', () => ({ Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a> }))
 vi.mock('@lib/hooks/useAuth', () => ({ useAuth: () => ({ authenticated: true, login: () => {} }) }))
 vi.mock('@lib/intuition', () => ({ useProtocolConfig: () => ({ data: undefined }) }))
-vi.mock('@lib/hooks/useAccountNames', () => ({ useAccountNames: () => ({ nameOf: (a: string) => a }) }))
-vi.mock('@lib/hooks/useDelegateReputation', () => ({ useDelegateReputation: () => ({ of: () => ({ carried: undefined, atlas: undefined }), isLoading: false }) }))
+vi.mock('@lib/hooks/useAccountNames', () => ({ useAccountNames: () => ({ nameOf: (a: string) => a, hasName: () => false }) }))
+vi.mock('@lib/hooks/useDelegateReputation', () => ({ useDelegateReputation: () => ({ of: () => ({ carried: undefined, atlas: undefined, names: {} }), isLoading: false }) }))
 vi.mock('@lib/hooks/useDelegateSignals', () => ({ useDelegateSignals: () => ({ signals: {}, isLoading: false, error: null }) }))
 
 const COLLECTION: Hex = `0x${'c0'.repeat(32)}`
@@ -43,7 +45,10 @@ const hook = {
 const add = (address: string) => fireEvent.change(screen.getByLabelText('Add a delegate'), { target: { value: address } })
 const share = (address: string) => screen.getByRole<HTMLInputElement>('slider', { name: new RegExp(`^Share of ${address}$`, 'i') }) // the row shows the checksummed address
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  window.localStorage.clear()
+})
 
 describe('MyDelegates: the editor’s rows (PR #21 review, finding 10)', () => {
   it('gives every added row its own key, after a row was removed', () => {
@@ -212,6 +217,15 @@ describe('MyDelegates: the editor’s rows (PR #21 review, finding 10)', () => {
     expect(share(B).value).toBe('75')
     expect(share(C).value).toBe('25')
     expect(share(B).min).toBe('0')
+  })
+
+  it('starts from the delegates chosen in the onboarding, in equal parts, the wallet itself left out', () => {
+    window.localStorage.setItem('quest:onboarding:delegates', JSON.stringify([B, A, C, D]))
+    render(
+      <MyDelegates hook={hook} funded quests={[]} isMember={() => false} memberCount={0} signalSource={{ quests: [], curveId: '1' }} />,
+    )
+    expect(screen.getByText(/you chose while getting started/).textContent).toContain('These are the 3 delegates')
+    expect([B, C, D].map((a) => share(a).value)).toEqual(['33.33', '33.33', '33.34'])
   })
 
   it('refuses an account already listed for every quest', () => {

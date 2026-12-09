@@ -13,6 +13,7 @@ import { useMyDelegations } from '@lib/hooks/useMyDelegations'
 import { useQuests } from '@lib/hooks/useQuests'
 import { useCurveId } from '@lib/intuition'
 import { useQuestMembers } from '@lib/quest/standings'
+import { Link } from '@remix-run/react'
 import type { Hex } from 'viem'
 
 /**
@@ -75,7 +76,10 @@ export default function Profile() {
             <p className="mb-4 mt-1 max-w-[70ch] text-[15px] leading-relaxed text-ib-text">
               From three days into a quest until its last day, each delegate votes for you with their own split, up to
               their cap, from your voting account. Your own vote always has the last word: you can change or withdraw
-              what they cast.
+              what they cast.{' '}
+              <Link to="/app/onboarding" className="text-ib-brand underline-offset-4 hover:underline">
+                How delegation works
+              </Link>
             </p>
             {delegations.error ? (
               <p role="alert" className="text-sm text-ib-red">
