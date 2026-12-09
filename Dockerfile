@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1
 #
-# Intuition.box Quest: installed and built with bun, served with bun (react-router-serve).
+# Intuition.box Quest: installed with bun, built and served with Node
+# (react-router-serve), the runtime React Router supports and the one `bun run`
+# uses locally and in CI.
 #
 #   docker build -t quest .
 #   docker run -p 8080:8080 --env-file .env quest
@@ -10,10 +12,17 @@
 # the image installs with --frozen-lockfile.
 
 ARG BUN_VERSION=1.3.13
+ARG NODE_VERSION=26.7.0
+
+FROM oven/bun:${BUN_VERSION} AS bun
+
+# ---- Node, with bun to install packages ----------------------------------
+FROM node:${NODE_VERSION}-slim AS base
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+WORKDIR /app
 
 # ---- dependencies (dev included: needed to build) -------------------------
-FROM oven/bun:${BUN_VERSION} AS deps
-WORKDIR /app
+FROM base AS deps
 COPY package.json bun.lock ./
 COPY apps/web/package.json apps/web/
 COPY packages/1ui/package.json packages/1ui/
@@ -43,8 +52,7 @@ WORKDIR /app/apps/web
 RUN bun run build
 
 # ---- runtime: production dependencies + build output only ----------------
-FROM oven/bun:${BUN_VERSION} AS runtime
-WORKDIR /app
+FROM base AS runtime
 ENV NODE_ENV=production \
     PORT=8080 \
     HOST=0.0.0.0
@@ -63,9 +71,9 @@ COPY --from=build /app/apps/web/build apps/web/build
 # The Quest publisher (ADR 0027) is optional: QUEST_PUBLISHER_WALLET and
 # QUEST_PUBLISHER_OWS_TOKEN, with the OWS vault mounted as a volume at
 # OWS_VAULT_PATH (e.g. /data/ows); without them, wallets publish their own.
-USER bun
+USER node
 WORKDIR /app/apps/web
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD bun -e "fetch('http://127.0.0.1:' + (process.env.PORT || 8080) + '/app').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
-CMD ["bun", "node_modules/@react-router/serve/bin.js", "./build/server/index.js"]
+  CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 8080) + '/app').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+CMD ["node", "node_modules/.bin/react-router-serve", "./build/server/index.js"]
