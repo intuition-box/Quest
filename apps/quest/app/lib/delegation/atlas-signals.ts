@@ -43,14 +43,16 @@ const RELATION_OF: Record<string, Relation> = {
 }
 const ATTRIBUTE_OF: Record<string, 'skills' | 'tools'> = { [ATLAS.skilledIn]: 'skills', [ATLAS.uses]: 'tools' }
 
-/** Triples read per kind; a delegate shown with more attestations than this is undercounted. */
-const TRIPLE_LIMIT = 1000
+/** Triples the indexer returns per request and kind, whatever limit is asked (seen on both networks, 2026-12-08). */
+const PAGE = 250
+/** Pages read at most per kind: past it, the delegates shown are undercounted. */
+const MAX_PAGES = 16
 /** Positions read per triple and side. */
 const POSITION_LIMIT = 500
 
 const ATLAS_SIGNALS = /* GraphQL */ `
-  query DelegateAtlasSignals($delegates: [String!]!, $relations: [String!]!, $attributes: [String!]!, $limit: Int!, $positions: Int!) {
-    relations: triples(where: { predicate_id: { _in: $relations }, object: { data: { _in: $delegates } } }, limit: $limit) {
+  query DelegateAtlasSignals($delegates: [String!]!, $relations: [String!]!, $attributes: [String!]!, $limit: Int!, $offset: Int!, $positions: Int!) {
+    relations: triples(where: { predicate_id: { _in: $relations }, object: { data: { _in: $delegates } } }, order_by: [{ term_id: asc }], limit: $limit, offset: $offset) {
       predicate_id
       subject {
         type
@@ -66,7 +68,7 @@ const ATLAS_SIGNALS = /* GraphQL */ `
         }
       }
     }
-    attributes: triples(where: { predicate_id: { _in: $attributes }, subject: { data: { _in: $delegates } } }, limit: $limit) {
+    attributes: triples(where: { predicate_id: { _in: $attributes }, subject: { data: { _in: $delegates } } }, order_by: [{ term_id: asc }], limit: $limit, offset: $offset) {
       predicate_id
       subject {
         data
@@ -229,16 +231,96 @@ export function atlasLabels(rows: AtlasRows): Record<string, string> {
   return labels
 }
 
-/** One indexer request for every delegate shown. Account atoms hold the checksummed address; the lowercase form is asked for too. */
+/**
+ * Every attestation on the delegates shown, read page after page: the indexer
+ * returns 250 triples per kind at most. Account atoms hold the checksummed
+ * address; the lowercase form is asked for too.
+ */
 export async function readAtlasRows(gql: GraphqlRequest, delegates: readonly Address[]): Promise<AtlasRows> {
   const asked = [...new Set(delegates.flatMap((d) => [getAddress(d), d.toLowerCase()]))]
-  return schema.parse(
-    await gql(ATLAS_SIGNALS, {
-      delegates: asked,
-      relations: Object.keys(RELATION_OF),
-      attributes: Object.keys(ATTRIBUTE_OF),
-      limit: TRIPLE_LIMIT,
-      positions: POSITION_LIMIT,
-    }),
-  )
+  const rows: AtlasRows = { relations: [], attributes: [] }
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const read = schema.parse(
+      await gql(ATLAS_SIGNALS, {
+        delegates: asked,
+        relations: Object.keys(RELATION_OF),
+        attributes: Object.keys(ATTRIBUTE_OF),
+        limit: PAGE,
+        offset: page * PAGE,
+        positions: POSITION_LIMIT,
+      }),
+    )
+    rows.relations.push(...read.relations)
+    rows.attributes.push(...read.attributes)
+    if (read.relations.length < PAGE && read.attributes.length < PAGE) break
+  }
+  return rows
+}
+
+const ATLAS_ACCOUNTS = /* GraphQL */ `
+  query AtlasAccounts($relations: [String!]!, $attributes: [String!]!, $limit: Int!, $offset: Int!) {
+    relations: triples(
+      where: { predicate_id: { _in: $relations }, object: { type: { _eq: "Account" } }, positions: { shares: { _gt: "0" } } }
+      order_by: [{ term_id: asc }]
+      limit: $limit
+      offset: $offset
+    ) {
+      object {
+        data
+        label
+      }
+      positions_aggregate(where: { shares: { _gt: "0" } }) {
+        aggregate {
+          count
+        }
+      }
+    }
+    attributes: triples(
+      where: { predicate_id: { _in: $attributes }, subject: { type: { _eq: "Account" } }, positions: { shares: { _gt: "0" } } }
+      order_by: [{ term_id: asc }]
+      limit: $limit
+      offset: $offset
+    ) {
+      subject {
+        data
+        label
+      }
+    }
+  }
+`
+const atom = z.object({ data: z.string().nullable(), label: z.string().nullable() }).nullable()
+const accountsSchema = z.object({
+  relations: z.array(z.object({ object: atom, positions_aggregate: z.object({ aggregate: z.object({ count: z.number() }).nullable() }) })),
+  attributes: z.array(z.object({ subject: atom })),
+})
+
+/** An account Atlas's attestations are about: how many relations others hold on it, how many skills and tools it is given. */
+export type AtlasAccount = { account: Address; label: string | null; attestations: number }
+
+/**
+ * Every account with an Atlas attestation on one network (user, 2026-12-08:
+ * the onboarding offers Atlas's people as delegates). Atlas keeps its member
+ * list in its own database, not on the graph, so a held attestation stands
+ * for it: trust, interacted with, collaborates with, a skill or a tool.
+ * "Follow" is left out of the test: all of Intuition uses that claim (859
+ * accounts followed on mainnet against 89 with another attestation, about
+ * Atlas's size, 2026-12-08). Most attested first, ties by address.
+ */
+export async function readAtlasAccounts(gql: GraphqlRequest): Promise<AtlasAccount[]> {
+  const found = new Map<Address, AtlasAccount>()
+  const add = (a: z.infer<typeof atom>, count: number) => {
+    const account = address(a?.data)
+    if (!account) return
+    const known = found.get(account) ?? { account, label: a?.label ?? null, attestations: 0 }
+    found.set(account, { ...known, attestations: known.attestations + count })
+  }
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const read = accountsSchema.parse(
+      await gql(ATLAS_ACCOUNTS, { relations: Object.keys(RELATION_OF).filter((id) => id !== ATLAS.follows), attributes: Object.keys(ATTRIBUTE_OF), limit: PAGE, offset: page * PAGE }),
+    )
+    for (const t of read.relations) add(t.object, t.positions_aggregate.aggregate?.count ?? 0)
+    for (const t of read.attributes) add(t.subject, 1)
+    if (read.relations.length < PAGE && read.attributes.length < PAGE) break
+  }
+  return [...found.values()].sort((a, b) => b.attestations - a.attestations || a.account.toLowerCase().localeCompare(b.account.toLowerCase()))
 }

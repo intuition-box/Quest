@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { addressGradient } from '@components/quest/AccountPicker'
-import { RELATIONS, type Attribute, type Relation, type Who } from '@lib/delegation/atlas-signals'
+import { RELATIONS, type AtlasSignals, type Attribute, type Relation, type Who } from '@lib/delegation/atlas-signals'
 import { LOADED_SHARE, memberShare } from '@lib/delegation/voices-carried'
 import { useAccountNames } from '@lib/hooks/useAccountNames'
 import type { DelegateReputation as Reputation } from '@lib/hooks/useDelegateReputation'
@@ -13,7 +13,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  * ("I trust zet.box", as Atlas words its attestations), and the picker's short form.
  * The delegate is always named: nothing says whether it is a he, a she or a team.
  */
-const RELATION_TEXT: Record<Relation, { stat: (n: number) => string; verb: string; chip: (n: number) => string }> = {
+export const RELATION_TEXT: Record<Relation, { stat: (n: number) => string; verb: string; chip: (n: number) => string }> = {
   trust: { stat: () => 'trust', verb: 'trust', chip: (n) => `trusted by ${n}` },
   follow: { stat: (n) => (n === 1 ? 'follower' : 'followers'), verb: 'follow', chip: (n) => `followed by ${n}` },
   interacted: { stat: () => 'interacted', verb: 'interacted with', chip: (n) => `${n} interacted` },
@@ -46,6 +46,14 @@ export function ReputationChips({ reputation }: { reputation: Reputation }) {
   return <span className="block truncate text-[11px] text-white/45">{parts.join(' · ')}</span>
 }
 
+/** A name that is only the address, shortened: the account has no name. */
+const isBareAddress = (name: string) => /^0x[0-9a-f]{2,}(\.{3}|…)[0-9a-f]+$/i.test(name) || /^0x[0-9a-f]{40}$/i.test(name)
+
+/** The accounts with a name first (user, 2026-12-08), each group in the order it came: members lead both. */
+export function namedFirst<T extends string>(accounts: readonly T[], nameOf: (address: string) => string): T[] {
+  return [...accounts.filter((a) => !isBareAddress(nameOf(a))), ...accounts.filter((a) => isBareAddress(nameOf(a)))]
+}
+
 /** An account as its colour: the same gradient as its avatar elsewhere, ringed in green for a member. */
 function Face({ address, member, size = 16 }: { address: string; member: boolean; size?: number }) {
   return (
@@ -58,7 +66,7 @@ function Face({ address, member, size = 16 }: { address: string; member: boolean
 }
 
 /** The first faces of a list, overlapping: who is behind a number, at a glance. */
-function Faces({ who, size = 16 }: { who: Who; size?: number }) {
+export function Faces({ who, size = 16 }: { who: Who; size?: number }) {
   const members = new Set(who.members)
   return (
     <span aria-hidden className="inline-flex items-center" style={{ paddingLeft: size / 4 }}>
@@ -75,7 +83,8 @@ function Faces({ who, size = 16 }: { who: Who; size?: number }) {
 function People({ verb, about, who, nameOf }: { verb: string; about: string; who: Who; nameOf: (address: string) => string }) {
   const [all, setAll] = useState(false)
   const members = new Set(who.members)
-  const shown = all ? who.accounts : who.accounts.slice(0, PEOPLE_SHOWN)
+  const ordered = namedFirst(who.accounts, nameOf)
+  const shown = all ? ordered : ordered.slice(0, PEOPLE_SHOWN)
   const hidden = who.accounts.length - shown.length
   return (
     <div>
@@ -113,11 +122,11 @@ function People({ verb, about, who, nameOf }: { verb: string; about: string; who
 }
 
 /** The accounts of a list, each as its face and name, members in green. */
-function Named({ who, nameOf }: { who: Who; nameOf: (address: string) => string }) {
+export function Named({ who, nameOf }: { who: Who; nameOf: (address: string) => string }) {
   const members = new Set(who.members)
   return (
     <>
-      {who.accounts.map((a) => (
+      {namedFirst(who.accounts, nameOf).map((a) => (
         <span key={a} title={a} className="inline-flex items-center gap-1.5 whitespace-nowrap">
           <Face address={a} member={members.has(a)} size={14} />
           <span className={members.has(a) ? 'text-ib-brand' : 'text-white/70'}>{nameOf(a)}</span>
@@ -131,7 +140,7 @@ function Named({ who, nameOf }: { who: Who; nameOf: (address: string) => string 
  * Skills or tools, one line each: the name, how many endorse and oppose it,
  * then who, by name. The most endorsed come first; a long list opens on demand.
  */
-function Attributes({ title, list, nameOf }: { title: string; list: Attribute[]; nameOf: (address: string) => string }) {
+export function Attributes({ title, list, nameOf }: { title: string; list: Attribute[]; nameOf: (address: string) => string }) {
   const [all, setAll] = useState(false)
   if (list.length === 0) return null
   const shown = all ? list : list.slice(0, ATTRIBUTES_SHOWN)
@@ -182,6 +191,53 @@ function Attributes({ title, list, nameOf }: { title: string; list: Attribute[];
 }
 
 /**
+ * The names of the accounts behind an account's attestations: the name this
+ * network gives an attester, as everywhere else on the page; else the name
+ * the attestation's own network gives it. Reads nothing without `atlas`.
+ */
+export function useAttesterNames(atlas: AtlasSignals | undefined, names: Readonly<Record<string, string>>) {
+  const everyone = atlas
+    ? [...RELATIONS.flatMap((r) => atlas[r].accounts), ...[...atlas.skills, ...atlas.tools].flatMap((a) => [...a.for.accounts, ...a.against.accounts])]
+    : []
+  const local = useAccountNames(everyone)
+  return (a: string) => (local.hasName(a) ? local.nameOf(a) : (names[a] ?? local.nameOf(a)))
+}
+
+/** Atlas says something of this account: a relation, a skill or a tool. */
+export const isAttested = (atlas: AtlasSignals | undefined): atlas is AtlasSignals =>
+  !!atlas && RELATIONS.some((r) => atlas[r].accounts.length > 0) || (!!atlas && atlas.skills.length + atlas.tools.length > 0)
+
+/**
+ * Every attestation on one account, opened: the people behind each relation
+ * under the claim they made, then the skills and tools with who endorses or
+ * opposes each.
+ */
+export function AtlasDetails({ atlas, names, name }: { atlas: AtlasSignals; names: Readonly<Record<string, string>>; name: string }) {
+  const nameOf = useAttesterNames(atlas, names)
+  const relations = RELATIONS.filter((r) => atlas[r].accounts.length > 0)
+  return (
+    <div className="grid gap-x-8 gap-y-5 rounded-xl border border-white/[0.07] bg-black/20 p-4 text-xs text-white/60 md:grid-cols-2">
+      {relations.length > 0 && (
+        <div className="space-y-4">
+          {relations.map((r) => (
+            <People key={r} verb={RELATION_TEXT[r].verb} about={name} who={atlas[r]} nameOf={nameOf} />
+          ))}
+        </div>
+      )}
+      {atlas.skills.length + atlas.tools.length > 0 && (
+        <div className="space-y-4">
+          <Attributes title="Skills" list={atlas.skills} nameOf={nameOf} />
+          <Attributes title="Tools" list={atlas.tools} nameOf={nameOf} />
+        </div>
+      )}
+      <p className="text-[11px] text-white/35 md:col-span-2">
+        Attestations minted on Intuition, mainnet and testnet together, as Atlas writes them. Those not minted yet show on atlas.box only. Anyone can make one; members are in green. +2 is two endorsements, −1 one opposition.
+      </p>
+    </div>
+  )
+}
+
+/**
  * The signals on one delegate (spec/brainstorm/delegate-picker-signals.md):
  * the voices it carries now, and what Atlas's attestations say of it on the
  * Intuition graph. A strip of counts, each with the faces behind it, opens
@@ -201,16 +257,10 @@ export function DelegateReputation({
   name: string
 }) {
   const { carried, atlas } = reputation
-  const everyone = atlas
-    ? [...RELATIONS.flatMap((r) => atlas[r].accounts), ...[...atlas.skills, ...atlas.tools].flatMap((a) => [...a.for.accounts, ...a.against.accounts])]
-    : []
-  // the name this network gives an attester, as everywhere else on the page; else the name the attestation's own network gives it
-  const local = useAccountNames(everyone)
-  const nameOf = (a: string) => (local.hasName(a) ? local.nameOf(a) : (reputation.names[a] ?? local.nameOf(a)))
   if (!carried && !atlas) return null
   const share = memberShare(carried, memberCount)
   const relations = atlas ? RELATIONS.filter((r) => atlas[r].accounts.length > 0) : []
-  const attested = !!atlas && relations.length + atlas.skills.length + atlas.tools.length > 0
+  const attested = isAttested(atlas)
 
   const stat = (count: number, label: string, faces?: Who, key?: string) => (
     <span key={key} className="inline-flex items-center gap-2">
@@ -250,23 +300,8 @@ export function DelegateReputation({
               </svg>
             </span>
           </summary>
-          <div className="mt-3 grid gap-x-8 gap-y-5 rounded-xl border border-white/[0.07] bg-black/20 p-4 md:grid-cols-2">
-            {relations.length > 0 && (
-              <div className="space-y-4">
-                {relations.map((r) => (
-                  <People key={r} verb={RELATION_TEXT[r].verb} about={name} who={atlas[r]} nameOf={nameOf} />
-                ))}
-              </div>
-            )}
-            {atlas.skills.length + atlas.tools.length > 0 && (
-              <div className="space-y-4">
-                <Attributes title="Skills" list={atlas.skills} nameOf={nameOf} />
-                <Attributes title="Tools" list={atlas.tools} nameOf={nameOf} />
-              </div>
-            )}
-            <p className="text-[11px] text-white/35 md:col-span-2">
-              Attestations minted on Intuition, mainnet and testnet together, as Atlas writes them. Those not minted yet show on atlas.box only. Anyone can make one; members are in green. +2 is two endorsements, −1 one opposition.
-            </p>
+          <div className="mt-3">
+            <AtlasDetails atlas={atlas} names={reputation.names} name={name} />
           </div>
         </details>
       )}

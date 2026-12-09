@@ -15,8 +15,10 @@ import { saveSteps, type SaveProgressEvent, type SaveStep, type SaveStepId } fro
 import { useProtocolConfig } from '@lib/intuition'
 import { useAccountNames } from '@lib/hooks/useAccountNames'
 import { useDelegateReputation } from '@lib/hooks/useDelegateReputation'
+import { browserStore, clearChoice, readChoice, rowsFromChoice } from '@lib/delegation/onboarding-choice'
 import { useDelegateSignals } from '@lib/hooks/useDelegateSignals'
 import type { GivenDelegation, SaveLeft, useMyDelegations } from '@lib/hooks/useMyDelegations'
+import { Link } from '@remix-run/react'
 import { formatEther, getAddress, isAddress, isAddressEqual, parseEther, type Address, type Hex } from 'viem'
 
 type MyDelegationsHook = ReturnType<typeof useMyDelegations>
@@ -419,6 +421,8 @@ export function MyDelegates({
   // a save that stopped midway (PR #21 review, finding 5): what landed, what is left, and the edit to resume
   const [stopped, setStopped] = useState<{ done: number; left: SaveLeft } | null>(null)
   const resume = useRef<{ total: string; rows: EditRow[] } | null>(null)
+  // the rows come from the onboarding's choice, not from the chain: said above the editor until saved
+  const [fromOnboarding, setFromOnboarding] = useState(false)
   const pickedAddress = isAddress(picked.trim()) ? getAddress(picked.trim()) : null
   const signals = useDelegateSignals({
     ...signalSource,
@@ -462,7 +466,12 @@ export function MyDelegates({
       reset()
     }
     // after a stopped save the edit stays as typed, its rows linked to what already landed
-    const start = resume.current ?? fromLive(live)
+    // a wallet with no delegate yet starts from the set chosen in the onboarding, in equal parts
+    const chosen = live.length === 0 && collectionId ? rowsFromChoice(readChoice(browserStore()), collectionId, wallet) : []
+    const start =
+      resume.current ??
+      (chosen.length > 0 ? { total: '', rows: chosen.map((r) => ({ ...r, key: `new:${(added.current += 1)}` })) } : fromLive(live))
+    setFromOnboarding(!resume.current && chosen.length > 0)
     setTotal(start.total)
     setRows(start.rows)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -588,6 +597,9 @@ export function MyDelegates({
           throw new Error(`Stopped: ${outcome.message}`)
         }
         resume.current = null
+        // saved: the onboarding's choice is on chain now
+        clearChoice(browserStore())
+        setFromOnboarding(false)
         setOpRun((prev) => prev && { ...prev, status: 'done' })
       } catch (error) {
         const raw = error instanceof Error ? error.message : String(error)
@@ -615,6 +627,15 @@ export function MyDelegates({
 
   return (
     <form onSubmit={onSubmit} className="rounded-2xl border border-white/10 bg-ib-card p-4 text-white sm:p-6">
+      {fromOnboarding && (
+        <p role="status" className="mb-5 rounded-xl border border-ib-brand/30 bg-ib-brand/[0.06] px-4 py-3 text-sm leading-relaxed text-white/85">
+          These are the {rows.length === 1 ? 'delegate' : `${rows.length} delegates`} you chose while getting started, in equal parts. Set your
+          total per quest, adjust the shares if you want, then save.{' '}
+          <Link to="/app/onboarding?step=delegates" className="text-ib-brand underline-offset-4 hover:underline">
+            Change the list
+          </Link>
+        </p>
+      )}
       <div className="w-48">
         <Field id="delegates-total" label={`Total per quest (${CURRENCY_SYMBOL})`} hint="The most your delegates spend for you on one quest, all together.">
           <input
