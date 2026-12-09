@@ -65,6 +65,16 @@ describe('ManagerSecurity: the recovery’s tick list (ADR 0057)', () => {
     expect(recover.mock.calls[0][0]).toEqual({ remove: [LOST], float: parseEther('1'), resign: [OLD] })
   })
 
+  it('names no wallet popup in the recovery, and says so once it succeeded', async () => {
+    render(<BrowserKeys security={securityHook()} />)
+    await screen.findByText('Created recently: check it')
+    expect(screen.queryByText(/popup/i)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Recover' }))
+    expect(screen.queryByText(/popup/i)).toBeNull() // the steps, while the transactions run
+    expect((await screen.findByRole('status')).textContent).toMatch(/^Recovered: /)
+    expect(screen.queryByRole('button', { name: 'Recover' })).toBeNull()
+  })
+
   it('asks before revoking everything, and says what stops', async () => {
     const hook = securityHook()
     const { rerender } = render(<RevokeEverything security={hook} />)
@@ -100,7 +110,7 @@ describe('BrowserKeys: declare another device’s key lost (ADR 0081)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yes, declare it lost' }))
     await waitFor(() => expect(hook.declareLost).toHaveBeenCalledWith([LOST]))
     await screen.findByText('Created recently: check it')
-    fireEvent.click(screen.getByRole('button', { name: 'Re-sign 1 ticked · no popup' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Re-sign 1 ticked' }))
     await waitFor(() => expect(hook.resign).toHaveBeenCalled())
     expect(vi.mocked(hook.resign).mock.calls[0][1]).toEqual([OLD])
   })

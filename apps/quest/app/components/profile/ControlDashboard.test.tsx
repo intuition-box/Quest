@@ -31,7 +31,7 @@ type Props = Parameters<typeof ControlDashboard>[0]
 const setupHook = (ready: boolean) =>
   ({
     status: { kind: 'read', setup: { ready, state: { votingAccount: VA, budget: parseEther('35'), key: KEY, keyFloat: parseEther('0.5') } } },
-    fundBudget: vi.fn(),
+    fundBudget: vi.fn(async () => {}),
     withdraw: vi.fn(),
     topUpKey: vi.fn(),
   }) as unknown as Props['setup'] // the fields the cards read
@@ -108,7 +108,19 @@ describe('ControlDashboard: who controls what, one card per account (ADR 0080)',
     expect(within(card('Browser account')).getByText(/No working key in this browser/)).toBeTruthy()
     expect(within(card('Browser account')).getByText('No key in this browser')).toBeTruthy()
     fireEvent.click(within(card('Browser account')).getByRole('button', { name: 'Manage Browser account' }))
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Recover' })).toBeTruthy()
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByRole('button', { name: 'Recover' })).toBeTruthy()
+    // the recovery says it once: the card's note stays on the card
+    expect(dialog.queryByText(/No working key in this browser/)).toBeNull()
+  })
+
+  it('says when a top-up landed', async () => {
+    render_()
+    fireEvent.click(within(card('Voting account')).getByRole('button', { name: 'Manage Voting account' }))
+    const dialog = within(screen.getByRole('dialog'))
+    fireEvent.change(dialog.getByLabelText(/^Add /), { target: { value: '2' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Top up' }))
+    expect((await dialog.findByRole('status')).textContent).toBe('Voting account topped up.')
   })
 
   it('flags a delegation manager the wallet no longer signs for', () => {

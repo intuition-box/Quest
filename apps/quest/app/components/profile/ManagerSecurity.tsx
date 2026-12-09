@@ -132,9 +132,9 @@ function ResignList({
 }
 
 const STEP_TITLE: Record<RecoveryStep, string> = {
-  float: 'Send the new key its gas · wallet popup',
-  replace: 'Add the new key, remove the ones you picked · wallet popup',
-  resign: 'Re-sign the delegations you ticked · this browser’s key, no popup',
+  float: 'Send the new key its gas',
+  replace: 'Add the new key, remove the ones you picked',
+  resign: 'Re-sign the delegations you ticked',
 }
 
 /**
@@ -143,7 +143,7 @@ const STEP_TITLE: Record<RecoveryStep, string> = {
  * ticked ones are re-signed. Recent ones start unticked: a stolen key may have
  * signed them.
  */
-function Recovery({ security }: { security: SecurityHook }) {
+function Recovery({ security, onRecovered }: { security: SecurityHook; onRecovered: () => void }) {
   const recovery = security.data?.recovery
   const pending = recovery?.kind === 'pending-key-signer'
   const { state, run, authenticated } = useTxAction()
@@ -175,11 +175,12 @@ function Recovery({ security }: { security: SecurityHook }) {
     e.preventDefault()
     if (floatParsed.problem || candidates === null) return
     setProgress({})
-    run(() =>
-      security.recover({ remove: [...remove], float: floatParsed.wei, resign: [...ticked] }, candidates, (step, phase) =>
+    run(async () => {
+      await security.recover({ remove: [...remove], float: floatParsed.wei, resign: [...ticked] }, candidates, (step, phase) =>
         setProgress((prev) => ({ ...prev, [step]: phase })),
-      ),
-    )
+      )
+      onRecovered()
+    })
   }
 
   const otherKeys = security.data?.keys.filter((k) => !k.thisDevice) ?? []
@@ -248,9 +249,7 @@ function Recovery({ security }: { security: SecurityHook }) {
         </ol>
       )}
 
-      <p className="text-sm text-white/70">
-        {pending ? 'No wallet popup.' : 'Two wallet popups: the new key’s gas, then a signature adding it.'}
-      </p>
+      {!pending && <p className="text-sm text-white/70">Your wallet sends the new key its gas, then signs adding it.</p>}
       <SubmitButton busy={state.kind === 'busy'} authenticated={authenticated} disabled={!!floatParsed.problem || candidates === null}>
         {pending ? 'Finish recovery' : 'Recover'}
       </SubmitButton>
@@ -332,7 +331,7 @@ function DeclareLost({ security, address }: { security: SecurityHook; address: A
                   })
                 }
               >
-                {state.kind === 'busy' ? 'Re-signing…' : `Re-sign ${ticked.size} ticked · no popup`}
+                {state.kind === 'busy' ? 'Re-signing…' : `Re-sign ${ticked.size} ticked`}
               </button>
             )}
           </>
@@ -344,8 +343,8 @@ function DeclareLost({ security, address }: { security: SecurityHook; address: A
   return phase === 'asking' ? (
     <div className="mt-2 space-y-2">
       <p className="text-xs text-white/60">
-        Remove this key from your delegation manager? What it signed stops counting; you then pick what to re-sign. One
-        wallet popup; this browser’s key pays the gas.
+        Remove this key from your delegation manager? What it signed stops counting; you then pick what to re-sign. Your
+        wallet signs the removal; this browser’s key pays the gas.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -377,6 +376,7 @@ function DeclareLost({ security, address }: { security: SecurityHook; address: A
  */
 export function BrowserKeys({ security }: { security: SecurityHook }) {
   const { data, error } = security
+  const [recovered, setRecovered] = useState(false)
   if (error) {
     return (
       <p role="alert" className="mt-3 text-sm text-ib-red">
@@ -404,7 +404,13 @@ export function BrowserKeys({ security }: { security: SecurityHook }) {
           ))}
         </ul>
       )}
-      {needsRecovery(security) && <Recovery security={security} />}
+      {recovered ? (
+        <p role="status" className="mt-3 text-sm text-ib-brand">
+          Recovered: this browser’s key signs for your delegation manager. Vote and delegate from here.
+        </p>
+      ) : (
+        needsRecovery(security) && <Recovery security={security} onRecovered={() => setRecovered(true)} />
+      )}
     </div>
   )
 }

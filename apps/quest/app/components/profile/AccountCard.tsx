@@ -41,6 +41,7 @@ export function AccountCard({
   subtitleId,
   state,
   note,
+  noteInModal = true,
   figures,
   summary,
   open,
@@ -58,6 +59,8 @@ export function AccountCard({
   state: CardState
   /** One line under the title: what the account is, or what it needs. */
   note: ReactNode
+  /** False when the settings already say what the note says, as the recovery does. */
+  noteInModal?: boolean
   figures?: ReactNode
   /** A line under the figures. */
   summary?: ReactNode
@@ -109,13 +112,16 @@ export function AccountCard({
       </div>
       {children && (
         <Dialog open={!!open} onOpenChange={(next) => !next && onToggle?.()}>
-          <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
+          {/* without the note, the settings' own alert describes the dialog: no aria-describedby */}
+          <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto" {...(noteInModal ? {} : { 'aria-describedby': undefined })}>
             <DialogHeader>
               <DialogTitle>{title}</DialogTitle>
             </DialogHeader>
-            <DialogDescription className={`text-xs leading-relaxed ${state === 'attention' ? 'text-amber-400' : 'text-white/55'}`}>
-              {note}
-            </DialogDescription>
+            {noteInModal && (
+              <DialogDescription className={`text-xs leading-relaxed ${state === 'attention' ? 'text-amber-400' : 'text-white/55'}`}>
+                {note}
+              </DialogDescription>
+            )}
             {children}
           </DialogContent>
         </Dialog>

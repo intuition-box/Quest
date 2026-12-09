@@ -86,6 +86,7 @@ export function ControlDashboard({
           account={state?.key ?? undefined}
           subtitle={browserState === 'attention' ? 'No key in this browser' : undefined}
           state={browserState}
+          noteInModal={browserState !== 'attention'}
           note={
             browserState === 'attention'
               ? 'No working key in this browser: recover it to vote and delegate from here.'
@@ -110,6 +111,7 @@ export function ControlDashboard({
                   label={`Key gas (${CURRENCY_SYMBOL})`}
                   defaultAmount={DEFAULT_FLOAT}
                   cta="Top up key"
+                  success="Key topped up."
                   action={async (wei) => void (await setup.topUpKey(wei))}
                 />
               )}
@@ -180,9 +182,9 @@ export function ControlDashboard({
           {ready && state && (
             <div className="space-y-1">
               <Explorer address={state.votingAccount} />
-              <AmountForm id="va-topup" label={`Add ${CURRENCY_SYMBOL}`} defaultAmount="" cta="Top up" action={setup.fundBudget} />
+              <AmountForm id="va-topup" label={`Add ${CURRENCY_SYMBOL}`} defaultAmount="" cta="Top up" success="Voting account topped up." action={setup.fundBudget} />
               {state.budget > 0n && (
-                <AmountForm id="va-withdraw" label={`Withdraw ${CURRENCY_SYMBOL}`} defaultAmount={formatEther(state.budget)} cta="Withdraw" action={setup.withdraw} />
+                <AmountForm id="va-withdraw" label={`Withdraw ${CURRENCY_SYMBOL}`} defaultAmount={formatEther(state.budget)} cta="Withdraw" success="Withdrawn to your wallet." action={setup.withdraw} />
               )}
               <p className="text-xs text-white/45">
                 A top-up takes one wallet popup. Withdrawing takes two: a signature for the voting account, then the
