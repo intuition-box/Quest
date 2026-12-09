@@ -19,6 +19,8 @@ any more, so these texts pointed to an action the user cannot find.
   again to vote and delegate." (no mention of the wallet).
 - The warning after a removal whose gas stayed ends with "Adding this browser again sends that gas
   back first."
+- The errors a vote or a delegation raise when this browser has no key say "This browser can't sign
+  for you yet: add it on your Browser account card" (the voting account card no longer holds it).
 - Refines ADR 0088's note that these texts stay unchanged; the rest of 0088 stands.
 
 ## Alternatives considered
