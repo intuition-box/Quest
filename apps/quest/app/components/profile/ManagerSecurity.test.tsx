@@ -143,7 +143,7 @@ describe('BrowserKeys: declare another device’s key lost (ADR 0081)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yes, remove it' }))
     await screen.findByRole('alert')
     // the hook refreshed: this browser's key is no longer a signer
-    rerender(<BrowserKeys security={{ ...hook, data: { ...hook.data, recovery: { kind: 'key-not-signer', manager: hook.data.recovery.manager }, keys: [{ address: LOST, thisDevice: false, addedAt: 12n }] } } as typeof hook} />) // the same hook, refreshed
+    rerender(<BrowserKeys security={{ ...hook, data: { ...hook.data, recovery: { kind: 'key-not-signer', manager: { address: DM, wallet: DM, version: 1 } }, keys: [{ address: LOST, thisDevice: false, addedAt: 12n }] } } as typeof hook} />) // the same hook, refreshed
     expect(screen.getByText(/its gas did not go back to your wallet .* kept in this browser/)).toBeTruthy()
   })
 
@@ -153,7 +153,7 @@ describe('BrowserKeys: declare another device’s key lost (ADR 0081)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove this browser’s key' }))
     fireEvent.click(screen.getByRole('button', { name: 'Yes, remove it' }))
     await screen.findByText(/This browser’s key is removed/)
-    const removed = { ...hook, data: { ...hook.data, recovery: { kind: 'no-key', manager: hook.data.recovery.manager }, keys: [{ address: LOST, thisDevice: false, addedAt: 12n }] } } as typeof hook // the same hook, refreshed
+    const removed = { ...hook, data: { ...hook.data, recovery: { kind: 'no-key', manager: { address: DM, wallet: DM, version: 1 } }, keys: [{ address: LOST, thisDevice: false, addedAt: 12n }] } } as typeof hook // the same hook, refreshed
     rerender(<BrowserKeys security={removed} />)
     await screen.findByText('Created recently: check it')
     fireEvent.click(screen.getByRole('button', { name: 'Recover' }))
