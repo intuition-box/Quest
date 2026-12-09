@@ -30,27 +30,36 @@ members directory, payments) are built on one structure, Wave UI and one set of 
 
 Less code to move, lint and upgrade in every step after this one.
 
-- [ ] Remove the 17 dependencies of the app that nothing imports (`@conform-to/react`,
+- [x] Remove the 17 dependencies of the app that nothing imports (`@conform-to/react`,
   `@conform-to/zod`, `@epic-web/remember`, `@paralleldrive/cuid2`, `@pinata/sdk`, `@urql/core`,
   `urql`, `@vidstack/react`, `axios`, `cloudinary`, `date-fns`, `did-session`,
   `domain-functions`, `dotenv`, `form-data`, `framer-motion`, `jotai`) and its 6 unused dev
   dependencies (the four `@content-collections/*`, `@types/express`, `@types/morgan`)
-- [ ] Delete `packages/api` and `packages/graphql`, which nothing imports
-- [ ] Delete `app/styles/vote.css` (its selectors are used nowhere), the unused files of
+- [x] Delete `packages/api` and `packages/graphql`, which nothing imports
+- [x] Delete `app/styles/vote.css` (its selectors are used nowhere), the unused files of
   `app/types`, and the `@images` and `@assets` paths that point to missing folders
-- [ ] Replace the three barrels (`app/types/index.ts`, `lib/intuition/index.ts`,
+- [x] Replace the three barrels (`app/types/index.ts`, `lib/intuition/index.ts`,
   `app/consts/index.ts`) with imports from the files that define each thing
-- [ ] Drop `maximum-scale=1.0, user-scalable=no` from the viewport, so pages can be zoomed
+- [x] Drop `maximum-scale=1.0, user-scalable=no` from the viewport, so pages can be zoomed
+
+Each commit of this step was checked on its own. It installs from its own lockfile, adds no type
+error, passes the tests and builds.
 
 ### 3. Tools
 
-- [ ] oxlint (type-aware) and oxfmt in place of Prettier and its two plugins, configured as
+- [x] oxlint (type-aware) and oxfmt in place of Prettier and its two plugins, configured as
   `CLAUDE.md` says, with oxfmt sorting imports and Tailwind classes. Lint findings are fixed
   module by module in step 7, and the format runs once in step 8.
-- [ ] Root scripts `dev`, `build`, `start`, `lint`, `format`, `format:check`, `typecheck` and
+- [x] Root scripts `dev`, `build`, `start`, `lint`, `format`, `format:check`, `typecheck` and
   `test`, each run across the workspaces
-- [ ] A CI workflow running `lint`, `format:check`, `typecheck`, `test` and `build` on every pull
+- [x] A CI workflow running `lint`, `format:check`, `typecheck`, `test` and `build` on every pull
   request into `dev` and `main`
+- [x] `.nvmrc` pins Node 26.7.0. On Node 25 and later the tests turn off Node's own
+  localStorage, which hid jsdom's and failed 13 tests.
+- [x] Markdown stays out of the formatter, so the specs keep their hand-written tables
+
+Typecheck was already red on `dev` (139 errors, 136 of them in the old kit). It stays red until
+step 6 deletes the kits.
 
 ### 4. Structure
 
@@ -76,10 +85,10 @@ Wave UI needs React 19 and Tailwind CSS 4.
 - [ ] React Router 8 in place of Remix 2, with `appDirectory` set to `src` and every URL listed
   in `src/routes.ts`. The URLs themselves do not change.
 - [ ] React 19
-- [ ] Tailwind CSS 4
+- [ ] Tailwind CSS 4, with oxfmt's Tailwind sorting pointed at the new stylesheet
 - [ ] Pages rendered on the server. The `ClientOnly` around the whole app goes, wagmi restores
   the wallet from a cookie, and only what needs the browser (browser keys, IndexedDB) waits for
-  it.
+  it. The type error in `app/.client/providers.tsx` goes with it.
 
 ### 6. Wave UI
 
