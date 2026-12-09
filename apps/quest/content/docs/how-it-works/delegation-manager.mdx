@@ -11,6 +11,14 @@ description: The account each wallet has for signing delegations and votes, the 
 
 Delegating, passing a voice on, revoking and voting would each cost a wallet popup if the wallet had to sign them. The delegation manager is a separate account that signs, driven by a key the browser keeps.
 
+## Where it sits
+
+<AccountChain />
+
+No account stores a delegation: each one is a signed message, published so others can find it. Nothing is written on chain until someone uses or revokes it. The delegation manager is the stable name in those messages. Its address stays the same when the browser key changes.
+
+Both accounts run MetaMask's code, unmodified. See [the contracts, their documentation and their audits](/docs/how-it-works/deployments#sources-documentation-and-audits).
+
 ## The account
 
 | Property | Value |

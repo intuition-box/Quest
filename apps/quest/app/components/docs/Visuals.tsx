@@ -1091,3 +1091,138 @@ export function Expansion() {
     </div>
   )
 }
+
+const ACCOUNTS: ReadonlyArray<{
+  name: string
+  contract: string
+  holds: string
+}> = [
+  {
+    name: 'Your voting account',
+    contract: 'HybridDeleGator',
+    holds: 'your voting budget',
+  },
+  {
+    name: 'Your delegation manager',
+    contract: 'MultiSigDeleGator',
+    holds: 'nothing',
+  },
+  {
+    name: "Your delegate's delegation manager",
+    contract: 'MultiSigDeleGator',
+    holds: 'nothing',
+  },
+  {
+    name: 'The next delegation manager',
+    contract: 'MultiSigDeleGator',
+    holds: 'nothing',
+  },
+]
+const LINKS: ReadonlyArray<{ name: string; signer: string; popup: boolean }> = [
+  { name: 'manager link', signer: 'your wallet, once', popup: true },
+  { name: 'delegation', signer: 'your browser key', popup: false },
+  { name: 'relay', signer: "the delegate's browser key", popup: false },
+]
+const CHAIN: ReadonlyArray<{
+  text: string
+  accounts: readonly number[]
+  link: number | null
+}> = [
+  {
+    accounts: [0, 1],
+    link: 0,
+    text: 'Your voting account delegates to your own delegation manager. Your wallet signs this once, at setup. It only allows deposits on quest entries, credited to your wallet.',
+  },
+  {
+    accounts: [1, 2],
+    link: 1,
+    text: "Your delegation manager delegates to your delegate's delegation manager. Your browser key signs: no wallet popup.",
+  },
+  {
+    accounts: [2, 3],
+    link: 2,
+    text: 'A delegate can pass your voice on, from its delegation manager to another one. Its own browser key signs.',
+  },
+  {
+    accounts: [0, 3],
+    link: null,
+    text: 'The vote: the last delegation manager presents the whole chain. Every link is checked, then your voting account makes the deposit, credited to your wallet.',
+  },
+]
+
+/** How a voice travels between accounts: voting account, then delegation manager to delegation manager, with each account's contract. */
+export function AccountChain() {
+  const { at, pick, hold } = useAutoStep(CHAIN.length, 4200)
+  const step = CHAIN[at]
+  return (
+    <div className={frame} {...hold}>
+      <ol className="grid gap-2 lg:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] lg:items-stretch">
+        {ACCOUNTS.map((a, i) => (
+          <li key={a.name} className="contents">
+            <div
+              className={`rounded-xl border p-3 transition-all duration-500 ${
+                step.accounts.includes(i)
+                  ? 'border-ib-brand bg-ib-brand/10'
+                  : 'border-white/10 opacity-50'
+              }`}
+            >
+              <p className="text-sm font-medium leading-snug text-white">
+                {a.name}
+              </p>
+              <p className="mt-1 font-mono text-[11px] text-ib-brand">
+                {a.contract}
+              </p>
+              <p className="mt-1 text-[11px] leading-snug text-white/50">
+                holds {a.holds}
+              </p>
+            </div>
+            {i < LINKS.length && (
+              <div
+                className={`flex items-center gap-2 px-1 transition-opacity duration-500 lg:w-24 lg:flex-col lg:justify-center ${step.link === i ? 'opacity-100' : 'opacity-40'}`}
+              >
+                <span
+                  aria-hidden
+                  className={`font-mono text-lg ${step.link === i ? 'text-ib-brand' : 'text-white/40'}`}
+                >
+                  <span className="lg:hidden">↓</span>
+                  <span className="hidden lg:inline">→</span>
+                </span>
+                <span className="text-center text-[11px] leading-tight text-white/70">
+                  {LINKS[i].name}
+                  <br />
+                  <span
+                    className={
+                      LINKS[i].popup ? 'text-ib-orange' : 'text-white/45'
+                    }
+                  >
+                    signed by {LINKS[i].signer}
+                  </span>
+                </span>
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+      <div className="mt-4 flex items-start gap-3">
+        <div className="flex shrink-0 gap-1.5 pt-1.5">
+          {CHAIN.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => pick(i)}
+              aria-label={`Step ${i + 1}`}
+              aria-current={i === at ? 'step' : undefined}
+              className={`h-2 w-2 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/60 ${i === at ? 'bg-ib-brand' : 'bg-white/20'}`}
+            />
+          ))}
+        </div>
+        <p
+          className="min-h-[4rem] text-sm leading-relaxed text-white/70"
+          aria-live="polite"
+        >
+          {step.text}
+        </p>
+      </div>
+    </div>
+  )
+}

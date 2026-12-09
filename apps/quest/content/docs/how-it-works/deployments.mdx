@@ -122,6 +122,43 @@ The MetaMask Delegation Framework v1.3.0 is deployed at the same addresses on ev
 
 The app takes these addresses from the framework's own published environment for version 1.3.0, not from a list of its own.
 
+## Sources, documentation and audits
+
+Quest wrote one contract, `QuestVoteEnforcer`. Everything else is the MetaMask Delegation Framework, used as deployed, with no change.
+
+| Contract | Our name for it | Written by | Source (v1.3.0) | Documentation |
+| --- | --- | --- | --- | --- |
+| `HybridDeleGator` | Voting account | MetaMask | [HybridDeleGator.sol](https://github.com/MetaMask/delegation-framework/blob/v1.3.0/src/HybridDeleGator.sol) | [HybridDeleGator.md](https://github.com/MetaMask/delegation-framework/blob/main/documents/HybridDeleGator.md) |
+| `MultiSigDeleGator` | Delegation manager | MetaMask | [MultiSigDeleGator.sol](https://github.com/MetaMask/delegation-framework/blob/v1.3.0/src/MultiSigDeleGator.sol) | [MultisigDeleGator.md](https://github.com/MetaMask/delegation-framework/blob/main/documents/MultisigDeleGator.md) |
+| `DelegationManager` | DelegationManager contract | MetaMask | [DelegationManager.sol](https://github.com/MetaMask/delegation-framework/blob/v1.3.0/src/DelegationManager.sol) | [DelegationManager.md](https://github.com/MetaMask/delegation-framework/blob/main/documents/DelegationManager.md) |
+| `QuestVoteEnforcer` | The enforcer | Quest | `contracts/src/QuestVoteEnforcer.sol` | [Delegations and the enforcer](/docs/how-it-works/delegations) |
+
+<Compare>
+<Side title="MetaMask Delegation Framework: audited" tone="good">
+
+Audited by Consensys Diligence:
+
+- [May 2024](https://diligence.consensys.io/audits/2024/06/metamask-delegator), the MultiSig and Hybrid accounts
+- [August 2024](https://diligence.consensys.io/audits/2024/08/metamask-delegation-framework)
+- [October 2024](https://diligence.consensys.io/audits/2024/10/metamask-delegation-framework), with both accounts in scope
+- [April 2025](https://diligence.consensys.io/audits/2025/04/metamask-delegation-framework-april-2025)
+
+The reports shipped with the release are in its [audits folder](https://github.com/MetaMask/delegation-framework/tree/v1.3.0/audits).
+
+</Side>
+<Side title="QuestVoteEnforcer: not externally audited" tone="warn">
+
+- Reviewed internally only: `contracts/SECURITY_REVIEW.md`
+- Every limit of a delegation depends on it
+- Testnet only today
+
+</Side>
+</Compare>
+
+<Callout type="info">
+Which of the four reports covers the exact v1.3.0 release was not checked report by report: compare the commit each one names with the [v1.3.0 tag](https://github.com/MetaMask/delegation-framework/releases/tag/v1.3.0).
+</Callout>
+
 ## Per-wallet accounts
 
 A wallet's voting account and delegation manager have no fixed address to list: each is derived from the wallet.
