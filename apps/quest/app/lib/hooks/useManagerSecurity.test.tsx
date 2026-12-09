@@ -65,6 +65,14 @@ function simulateChain(tx: Sent, _by: 'wallet' | 'key', from: Address) {
   net.signers[manager.address] = [OWNER.address, from]
 }
 
+/** A key's plain transfer fails (the RPC refuses it); the chain moves as before otherwise. */
+function failKeyTransfers() {
+  net.onSend = (tx, by, from) => {
+    if (by === 'key' && tx.data === '0x') throw new Error('nonce too low')
+    simulateChain(tx, by, from)
+  }
+}
+
 beforeEach(async () => {
   resetNet(OWNER.address)
   net.onSend = simulateChain
@@ -182,6 +190,18 @@ describe('useManagerSecurity: keys, revoke everything, recovery (ADRs 0051, 0055
     expect(newKey && !isAddressEqual(newKey.address, OLD_KEY.address)).toBe(true)
   })
 
+  it('stops a recovery before anything changes when the removed key’s gas cannot go back (ADR 0085)', async () => {
+    net.signers[manager.address] = [OWNER.address, OTHER_DEVICE]
+    net.balances[OLD_KEY.address] = parseEther('1')
+    failKeyTransfers()
+    const { result } = await loaded()
+    await expect(result.current.recover({ remove: [], float: parseEther('1'), resign: [] }, [])).rejects.toThrow(/gas did not go back to your wallet .* nothing was changed/)
+    expect(net.senders).toEqual([]) // the failed transfer only: no float, no operation
+    expect(net.sent).toHaveLength(1)
+    expect((await loadManagerKey(CHAIN, OWNER.address, memoryKeyStorage()))?.address).toBe(OLD_KEY.address)
+    expect(net.signers[manager.address]).toEqual([OWNER.address, OTHER_DEVICE])
+  })
+
   it('re-signs nothing the user left unticked', async () => {
     net.stored.clear()
     await keepManagerLink(CHAIN, OWNER.address, link, memoryKeyStorage())
@@ -247,11 +267,27 @@ describe('useManagerSecurity: declare another device’s key lost (ADR 0081)', (
 
   it('removes this browser’s own key (ADR 0083): the key submits the removal, sends its gas back to the wallet, and is forgotten', async () => {
     const { result } = await loaded()
-    await act(() => result.current.removeOwnKey())
+    let outcome: Awaited<ReturnType<typeof result.current.removeOwnKey>> | undefined
+    await act(async () => {
+      outcome = await result.current.removeOwnKey()
+    })
+    expect(outcome).toEqual({ kind: 'removed', returned: { amount: parseEther('1') - 2n * 21_000n * net.maxFeePerGas, hash: expect.any(String) } })
     expect(net.senders).toEqual(['key', 'key'])
     expect(net.signers[manager.address].some((k) => isAddressEqual(k, THIS.address))).toBe(false)
     expect(net.sent[1]).toMatchObject({ to: OWNER.address, data: '0x' })
     expect(await loadManagerKey(CHAIN, OWNER.address, memoryKeyStorage())).toBeNull()
     await waitFor(() => expect(result.current.data?.recovery.kind).toBe('no-key'))
+  })
+
+  it('says the gas stayed when the key’s transfer back fails, the key removed and kept', async () => {
+    failKeyTransfers()
+    const { result } = await loaded()
+    let outcome: Awaited<ReturnType<typeof result.current.removeOwnKey>> | undefined
+    await act(async () => {
+      outcome = await result.current.removeOwnKey()
+    })
+    expect(outcome).toMatchObject({ kind: 'gas-kept', message: expect.stringMatching(/gas did not go back to your wallet .* kept in this browser/) })
+    expect(net.signers[manager.address].some((k) => isAddressEqual(k, THIS.address))).toBe(false)
+    expect((await loadManagerKey(CHAIN, OWNER.address, memoryKeyStorage()))?.address).toBe(THIS.address)
   })
 })
