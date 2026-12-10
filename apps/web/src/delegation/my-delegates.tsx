@@ -30,6 +30,17 @@ import {
   type SaveStep,
   type SaveStepId,
 } from "@intuition-box/core/delegation/save-steps";
+import { Button } from "@waveso/ui/button";
+import { Input } from "@waveso/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@waveso/ui/select";
+import { Toggle } from "@waveso/ui/toggle";
+import { Lock, LockOpen } from "lucide-react";
 import {
   formatEther,
   getAddress,
@@ -38,6 +49,7 @@ import {
   parseEther,
   type Address,
   type Hex,
+  isHex,
 } from "viem";
 
 import {
@@ -45,13 +57,8 @@ import {
   addressGradient,
   shortAddress,
 } from "@/components/account-picker";
-import {
-  Field,
-  inputCls,
-  SubmitButton,
-  TxError,
-  useTxAction,
-} from "@/components/forms";
+import { fmtTrust } from "@/components/amount-form";
+import { Field, SubmitButton, TxError, useTxAction } from "@/components/forms";
 import { useProtocolConfig } from "@/intuition/multivault";
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 import { useReorder } from "@/lib/use-reorder";
@@ -89,14 +96,6 @@ const fmtAmount = (wei: bigint) =>
   Number(formatEther(wei))
     .toFixed(4)
     .replace(/\.?0+$/, "");
-
-const fmt = (wei: bigint) =>
-  `${Number(formatEther(wei))
-    .toFixed(4)
-    .replace(/\.?0+$/, "")} ${CURRENCY_SYMBOL}`;
-
-const pillCls =
-  "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** The editor's starting point: the live delegations, their caps as shares of their sum. */
 function fromLive(delegations: GivenDelegation[]): {
@@ -182,7 +181,7 @@ function rules(s: SaveStep, ctx: StepContext) {
     line(
       "Cap",
       s.cap !== undefined
-        ? `${fmt(s.cap)} per quest, used once per quest`
+        ? `${fmtTrust(s.cap)} per quest, used once per quest`
         : "—",
     ),
     line("When", "from a quest’s start + 3 days to its end − 1 day"),
@@ -205,7 +204,7 @@ function shareSubstep(
 ): OpSubstep {
   const name = s.delegate ? ctx.nameOf(s.delegate) : "your delegate";
   const cost = (wei: bigint | undefined) =>
-    wei !== undefined ? fmt(wei) : "—";
+    wei !== undefined ? fmtTrust(wei) : "—";
   const payer = ctx.publisher ? "paid by the publisher" : "plus gas";
   return {
     key: "share",
@@ -245,7 +244,7 @@ function stepView(step: SaveStep, ctx: StepContext): OpStep {
         lines: (step.revoked ?? []).map((d) =>
           line(
             ctx.nameOf(d.delegate),
-            `${ctx.domainLabel(d.domainId)} · ${fmt(d.cap)} per quest`,
+            `${ctx.domainLabel(d.domainId)} · ${fmtTrust(d.cap)} per quest`,
             "withdraw",
           ),
         ),
@@ -299,7 +298,9 @@ function stepView(step: SaveStep, ctx: StepContext): OpStep {
               ),
               line(
                 "Cap",
-                step.cap !== undefined ? `${fmt(step.cap)} per quest` : "—",
+                step.cap !== undefined
+                  ? `${fmtTrust(step.cap)} per quest`
+                  : "—",
                 "withdraw",
               ),
             ],
@@ -559,18 +560,18 @@ function Person({
         style={{ background: addressGradient(address) }}
       />
       <span
-        className={`truncate text-sm text-white ${named ? "font-medium" : "font-mono"}`}
+        className={`truncate text-sm text-contrast ${named ? "font-medium" : "font-mono"}`}
         title={address}
       >
         {name}
       </span>
       {named && (
-        <span className="hidden shrink-0 font-mono text-xs text-white/40 sm:inline">
+        <span className="hidden shrink-0 font-mono text-xs text-subtle sm:inline">
           {shortAddress(address)}
         </span>
       )}
       {member && (
-        <span className="shrink-0 rounded-full border border-ib-brand/30 bg-ib-brand/10 px-2 py-0.5 text-[11px] text-ib-brand">
+        <span className="shrink-0 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs text-primary">
           Member
         </span>
       )}
@@ -588,15 +589,15 @@ function RevokeButton({
   const { state, run } = useTxAction();
   return (
     <span className="flex flex-col items-end gap-1">
-      <button
-        type="button"
-        className={pillCls}
+      <Button
+        variant="outline"
+        size="xs"
         disabled={state.kind === "busy"}
         onClick={() => run(action)}
         aria-label={label}
       >
         {state.kind === "busy" ? "Revoking…" : "Revoke"}
-      </button>
+      </Button>
       {state.kind === "error" && <TxError message={state.message} />}
     </span>
   );
@@ -753,12 +754,12 @@ export function MyDelegates({
   );
 
   if (!data)
-    return <p className="text-sm text-white/50">Loading your delegates…</p>;
+    return <p className="text-sm text-muted">Loading your delegates…</p>;
   if (data.kind === "predicate-missing") {
     return (
       <p
         role="status"
-        className="rounded-xl border border-dashed border-white/10 px-5 py-6 text-sm text-white/55"
+        className="rounded-lg border border-dashed border-edge px-5 py-6 text-sm text-muted"
       >
         Delegations are published on Intuition with the “{data.label}”
         predicate, which doesn’t exist on this network yet. Delegating opens
@@ -976,12 +977,12 @@ export function MyDelegates({
   return (
     <form
       onSubmit={onSubmit}
-      className="rounded-2xl border border-white/10 bg-ib-card p-4 text-white sm:p-6"
+      className="rounded-lg border border-edge bg-surface p-4 text-contrast sm:p-6"
     >
       {fromOnboarding && (
         <p
           role="status"
-          className="mb-5 rounded-xl border border-ib-brand/30 bg-ib-brand/[0.06] px-4 py-3 text-sm leading-relaxed text-white/85"
+          className="mb-5 rounded-lg border border-primary/30 bg-primary/6 px-4 py-3 text-sm leading-relaxed text-contrast"
         >
           These are the{" "}
           {rows.length === 1 ? "delegate" : `${rows.length} delegates`} you
@@ -989,7 +990,7 @@ export function MyDelegates({
           adjust the shares if you want, then save.{" "}
           <Link
             to="/app/onboarding?step=delegates"
-            className="text-ib-brand underline-offset-4 hover:underline"
+            className="text-primary underline-offset-4 hover:underline"
           >
             Change the list
           </Link>
@@ -1001,10 +1002,10 @@ export function MyDelegates({
           label={`Total per quest (${CURRENCY_SYMBOL})`}
           hint="The most your delegates spend for you on one quest, all together."
         >
-          <input
+          <Input
             id="delegates-total"
             inputMode="decimal"
-            className={`${inputCls} font-mono`}
+            className="font-mono"
             value={total}
             onChange={(e) => setTotal(e.target.value)}
             aria-invalid={totalWei === null && total.trim() !== ""}
@@ -1013,7 +1014,7 @@ export function MyDelegates({
       </div>
 
       {rows.length === 0 ? (
-        <p className="mt-5 rounded-xl border border-dashed border-white/10 px-5 py-6 text-center text-sm text-white/55">
+        <p className="mt-5 rounded-lg border border-dashed border-edge px-5 py-6 text-center text-sm text-muted">
           No delegates yet. Add someone below: they will vote for you, with
           their own split, on the quests you choose.
         </p>
@@ -1030,10 +1031,10 @@ export function MyDelegates({
                   reorder.rows.current[index] = el;
                 }}
                 style={reorder.style(index)}
-                className={`relative rounded-xl border border-white/10 p-3 ${canDrag ? "pl-10" : ""} ${
+                className={`relative rounded-lg border border-edge p-3 ${canDrag ? "pl-10" : ""} ${
                   reorder.dragging === index
-                    ? "z-20 bg-ib-card shadow-2xl ring-1 shadow-black/70 ring-ib-brand/40"
-                    : `bg-white/[0.02] ${reorder.dragging !== null ? "transition-transform duration-200 ease-out" : ""}`
+                    ? "z-20 border-primary/40 bg-surface shadow-lg"
+                    : `bg-surface ${reorder.dragging !== null ? "transition-transform duration-(--duration-md) ease-(--ease)" : ""}`
                 }`}
               >
                 {canDrag && (
@@ -1042,7 +1043,7 @@ export function MyDelegates({
                     {...reorder.handleProps(index)}
                     aria-label={`Move ${nameOf(r.delegate)}: drag, or use the arrow keys (position ${index + 1})`}
                     title="Drag to trade places: each position keeps its share"
-                    className="absolute top-1/2 left-1.5 z-10 grid h-10 w-7 -translate-y-1/2 cursor-grab touch-none place-items-center rounded-lg text-white/35 transition-colors hover:bg-white/5 hover:text-white/80 focus-visible:ring-2 focus-visible:ring-ib-brand/50 focus-visible:outline-hidden active:cursor-grabbing"
+                    className="absolute top-1/2 left-1.5 z-10 grid h-10 w-7 -translate-y-1/2 cursor-grab touch-none place-items-center rounded-lg text-subtle motion-color hover:bg-highlighted hover:text-contrast focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-hidden active:cursor-grabbing"
                   >
                     <svg
                       aria-hidden
@@ -1067,89 +1068,80 @@ export function MyDelegates({
                   />
                   <div className="flex items-center gap-2">
                     {rows.length >= 3 && (
-                      <button
-                        type="button"
-                        className={`${pillCls} ${r.locked ? "border-ib-brand/50 bg-ib-brand/10 text-ib-brand hover:border-ib-brand/70 hover:bg-ib-brand/15 hover:text-ib-brand" : ""}`}
-                        aria-pressed={!!r.locked}
+                      <Toggle
+                        variant="outline"
+                        size="xs"
+                        pressed={!!r.locked}
                         aria-label={`Lock the share of ${nameOf(r.delegate)}`}
                         title={
                           r.locked
                             ? "Locked: this share stays while the others move"
                             : "Lock this share while you move the others"
                         }
-                        onClick={() => update(r.key, { locked: !r.locked })}
+                        onPressedChange={(locked) => update(r.key, { locked })}
                       >
-                        <svg
-                          aria-hidden
-                          viewBox="0 0 16 16"
-                          className="h-3.5 w-3.5"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <rect x="3" y="7" width="10" height="7" rx="1.5" />
-                          <path
-                            d={
-                              r.locked
-                                ? "M5.5 7V5a2.5 2.5 0 0 1 5 0v2"
-                                : "M5.5 7V5a2.5 2.5 0 0 1 4.8-1"
-                            }
-                          />
-                        </svg>
+                        {r.locked ? (
+                          <Lock aria-hidden />
+                        ) : (
+                          <LockOpen aria-hidden />
+                        )}
                         {r.locked ? "Locked" : "Lock"}
-                      </button>
+                      </Toggle>
                     )}
                     {given && !changed(r) && (
-                      <span className="text-xs text-white/45">Signed</span>
+                      <span className="text-xs text-subtle">Signed</span>
                     )}
                     {given && changed(r) && (
-                      <span className="text-xs text-amber-400">
+                      <span className="text-xs text-warning">
                         Saving revokes and re-signs it
                       </span>
                     )}
-                    {!given && (
-                      <span className="text-xs text-white/45">New</span>
-                    )}
+                    {!given && <span className="text-xs text-subtle">New</span>}
                     {given ? (
                       <RevokeButton
                         label={`Revoke the delegation to ${r.delegate}`}
                         action={() => revoke(given)}
                       />
                     ) : (
-                      <button
-                        type="button"
-                        className={pillCls}
+                      <Button
+                        variant="outline"
+                        size="xs"
                         onClick={() => remove(r.key)}
                         aria-label={`Remove ${r.delegate}`}
                       >
                         Remove
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
                 <div className="mt-3 flex flex-wrap items-start gap-4">
-                  <label className="flex shrink-0 items-center gap-2 text-sm text-white/60">
-                    Quests
-                    <select
+                  <div className="flex shrink-0 items-center gap-2 text-sm text-muted">
+                    <span aria-hidden>Quests</span>
+                    <Select
+                      items={domainOptions.map((o) => ({
+                        value: o.id,
+                        label: o.title,
+                      }))}
                       value={r.domainId}
-                      onChange={(e) =>
-                        update(r.key, {
-                          domainId: e.target
-                            .value as Hex /* an option value: a term id */,
-                        })
-                      }
-                      className="rounded-full border border-white/10 bg-ib-card px-3 py-1.5 text-sm text-white focus:border-ib-brand/50 focus:ring-2 focus:ring-ib-brand/30 focus:outline-hidden"
+                      onValueChange={(next) => {
+                        const domain = domainOptions.find((o) => o.id === next);
+                        if (domain && isHex(domain.id))
+                          update(r.key, { domainId: domain.id });
+                      }}
                     >
-                      {domainOptions.map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.title}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <div className="min-w-[280px] flex-1">
+                      <SelectTrigger size="sm" aria-label="Quests">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {domainOptions.map((o) => (
+                          <SelectItem key={o.id} value={o.id}>
+                            {o.title}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="min-w-70 flex-1">
                     <ShareSlider
                       label={`Share of ${nameOf(r.delegate)}`}
                       value={r.percent}
@@ -1163,8 +1155,8 @@ export function MyDelegates({
                     />
                   </div>
                   {/* a fixed width, wide enough for four decimals: the slider keeps its length as the amount changes */}
-                  <span className="w-[24ch] shrink-0 text-right font-mono text-sm whitespace-nowrap text-white/80 tabular-nums">
-                    {cap !== null ? `${fmt(cap)} per quest` : "—"}
+                  <span className="w-[24ch] shrink-0 text-right font-mono text-sm whitespace-nowrap text-contrast tabular-nums">
+                    {cap !== null ? `${fmtTrust(cap)} per quest` : "—"}
                   </span>
                 </div>
                 <div className="mt-3 space-y-2 pl-11">
@@ -1176,7 +1168,7 @@ export function MyDelegates({
                   <DelegateSignal view={signalView(r.delegate)} />
                 </div>
                 {given && given.relays.length > 0 && (
-                  <ul className="mt-2 space-y-1 pl-11 text-xs text-white/55">
+                  <ul className="mt-2 space-y-1 pl-11 text-xs text-muted">
                     {given.relays.map((relay) => (
                       <li key={relay.hash}>
                         <span title={relay.carrier}>
@@ -1187,7 +1179,7 @@ export function MyDelegates({
                           {nameOf(relay.delegate)}
                         </span>
                         , {domainLabel(relay.domainId)}, cap{" "}
-                        <span className="font-mono">{fmt(relay.cap)}</span>
+                        <span className="font-mono">{fmtTrust(relay.cap)}</span>
                       </li>
                     ))}
                   </ul>
@@ -1201,7 +1193,7 @@ export function MyDelegates({
       <div className="mt-5 max-w-xl">
         <label
           htmlFor="delegate-picker"
-          className="mb-1.5 block text-sm font-medium text-white"
+          className="mb-1.5 block text-sm font-medium text-contrast"
         >
           Add a delegate
         </label>
@@ -1221,15 +1213,15 @@ export function MyDelegates({
           }
         />
         {pickedSelf ? (
-          <p role="alert" className="mt-2 text-xs text-ib-red">
+          <p role="alert" className="mt-2 text-xs text-danger">
             You can’t delegate to yourself.
           </p>
         ) : pickedListed ? (
-          <p role="alert" className="mt-2 text-xs text-ib-red">
+          <p role="alert" className="mt-2 text-xs text-danger">
             Already one of your delegates for every quest.
           </p>
         ) : (
-          <p className="mt-2 text-xs text-white/45">
+          <p className="mt-2 text-xs text-subtle">
             Picking an account adds it with an equal part of your total. The
             shares of your other delegates shrink to make room, in the same
             order.
@@ -1237,14 +1229,14 @@ export function MyDelegates({
         )}
       </div>
 
-      <div className="mt-6 space-y-3 border-t border-white/5 pt-4">
+      <div className="mt-6 space-y-3 border-t border-edge pt-4">
         <p
-          className={`text-sm ${rows.length > 0 && sum !== 100 ? "text-amber-400" : "text-white/55"}`}
+          className={`text-sm ${rows.length > 0 && sum !== 100 ? "text-warning" : "text-muted"}`}
         >
           Shares: <span className="font-mono tabular-nums">{sum} %</span>
           {rows.length > 0 && sum !== 100 && " — they must add up to 100 %."}
         </p>
-        <p className="max-w-[70ch] text-xs leading-relaxed text-white/45">
+        <p className="max-w-prose text-xs leading-relaxed text-subtle">
           A signed delegation cannot be modified. Saving a changed share or
           quest revokes the old delegation and signs a new one. This browser’s
           key signs and revokes for your delegation manager, with no popup;
@@ -1256,12 +1248,12 @@ export function MyDelegates({
             " The voices you carry go to your delegates at the same shares: one relay per voice and delegate, signed and published the same way."}
         </p>
         {plan.kind === "invalid" && rows.length > 0 && sum === 100 && (
-          <p role="status" className="text-sm text-amber-400">
+          <p role="status" className="text-sm text-warning">
             {plan.reason}
           </p>
         )}
         {plan.kind === "ok" && steps.length > 0 && (
-          <p role="status" className="text-sm text-white/80">
+          <p role="status" className="text-sm text-contrast">
             {asked.transactions > 0 ? (
               <>
                 Saving asks your wallet for up to{" "}
@@ -1284,8 +1276,8 @@ export function MyDelegates({
           </p>
         )}
         {steps.length > 0 && (
-          <details className="group rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2">
-            <summary className="cursor-pointer text-sm text-white/70 hover:text-white">
+          <details className="group rounded-lg border border-edge bg-surface px-3 py-2">
+            <summary className="cursor-pointer text-sm text-muted hover:text-contrast">
               Show each step and what you sign
             </summary>
             <ol className="mt-3 space-y-3">
@@ -1302,7 +1294,7 @@ export function MyDelegates({
           </details>
         )}
         {!funded && (
-          <p role="status" className="text-sm text-amber-400">
+          <p role="status" className="text-sm text-warning">
             Set up and fund your voting account above before you sign a
             delegation.
           </p>
@@ -1321,14 +1313,14 @@ export function MyDelegates({
         </SubmitButton>
         {state.kind === "error" && <TxError message={state.message} />}
         {stopped && state.kind !== "busy" && (
-          <p role="status" className="text-sm text-white/80">
+          <p role="status" className="text-sm text-contrast">
             <span className="font-mono tabular-nums">{stopped.done}</span>{" "}
             {stopped.done === 1 ? "step" : "steps"} landed and stay on chain.
             Left: {leftLine(stopped.left)}. Retrying runs only these.
           </p>
         )}
         {state.kind === "done" && (
-          <p className="text-sm text-ib-brand">
+          <p className="text-sm text-primary">
             Saved. Your delegates can find their delegations on Intuition.
           </p>
         )}

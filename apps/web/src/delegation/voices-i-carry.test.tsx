@@ -77,7 +77,7 @@ const renderWith = (
       } // the fields the list reads
       domainLabel={() => "Every quest"}
       passOnPlan={passOnPlan}
-      passOn={vi.fn()}
+      passOn={vi.fn<(hash: Hex) => Promise<void>>()}
       publisher
     />,
   );

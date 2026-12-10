@@ -1,24 +1,19 @@
 import { useState, type FormEvent } from "react";
 
 import { INTUITION } from "@intuition-box/core/intuition/network";
+import { Input } from "@waveso/ui/input";
 
 import { DEFAULT_FLOAT, parseAmount } from "@/components/amount-form";
-import {
-  Field,
-  inputCls,
-  SubmitButton,
-  TxError,
-  useTxAction,
-} from "@/components/forms";
+import { Field, SubmitButton, TxError, useTxAction } from "@/components/forms";
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from "@/lib/constants";
 
-import { needsRecovery } from "./manager-security";
 import type {
   SetupActor,
   SetupProgressEvent,
   SetupSequenceStepId,
   useAccountSetup,
 } from "./use-account-setup";
+import { needsRecovery } from "./use-manager-security";
 import type { useManagerSecurity } from "./use-manager-security";
 
 type AccountSetupHook = ReturnType<typeof useAccountSetup>;
@@ -33,10 +28,10 @@ const STEP_STATUS: Record<"done" | "current" | "waiting", string> = {
 function StepIcon({ status }: { status: "done" | "current" | "waiting" }) {
   const [glyph, cls] =
     status === "done"
-      ? ["✓", "text-ib-brand"]
+      ? ["✓", "text-primary"]
       : status === "current"
-        ? ["●", "text-white"]
-        : ["○", "text-white/40"];
+        ? ["●", "text-contrast"]
+        : ["○", "text-subtle"];
   return (
     <>
       <span
@@ -126,10 +121,10 @@ function SetupSequence({
               label={`Budget (${CURRENCY_SYMBOL})`}
               hint="What your delegates may vote with for you."
             >
-              <input
+              <Input
                 id="setup-budget"
                 inputMode="decimal"
-                className={`${inputCls} font-mono`}
+                className="font-mono"
                 value={budget}
                 onChange={(e) => setBudget(e.target.value)}
                 aria-invalid={!!budgetParsed.problem && budget !== ""}
@@ -143,10 +138,10 @@ function SetupSequence({
             label={`Key gas (${CURRENCY_SYMBOL})`}
             hint="Pays this browser’s key for the transactions it sends."
           >
-            <input
+            <Input
               id="setup-float"
               inputMode="decimal"
-              className={`${inputCls} font-mono`}
+              className="font-mono"
               value={float}
               onChange={(e) => setFloat(e.target.value)}
               aria-invalid={!!floatParsed.problem}
@@ -167,14 +162,14 @@ function SetupSequence({
           return (
             <li
               key={s.id}
-              className={`rounded-lg border p-3 ${icon === "current" ? "border-white/30" : "border-white/10"}`}
+              className={`rounded-lg border p-3 ${icon === "current" ? "border-line" : "border-edge"}`}
             >
               <div className="flex flex-wrap items-center gap-2">
                 <StepIcon status={icon} />
-                <span className="text-white/90">
+                <span className="text-contrast">
                   {i + 1}. {STEP_TITLE[s.id]}
                 </span>
-                <span className="ml-auto text-xs text-white/50">
+                <span className="ml-auto text-xs text-muted">
                   {ACTOR[s.by]}
                 </span>
               </div>
@@ -183,7 +178,7 @@ function SetupSequence({
                   href={`${BLOCK_EXPLORER_URL}/tx/${p.hash}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-1 ml-6 inline-block font-mono text-xs text-white/50 underline hover:text-gray-200"
+                  className="mt-1 ml-6 inline-block font-mono text-xs text-muted underline hover:text-contrast"
                 >
                   tx {p.hash.slice(0, 10)}… ↗
                 </a>
@@ -191,7 +186,7 @@ function SetupSequence({
               {p.phase === "failed" && (
                 <p
                   role="alert"
-                  className="mt-1 ml-6 text-xs break-words text-ib-red"
+                  className="mt-1 ml-6 text-xs break-words text-danger"
                 >
                   {p.message}
                 </p>
@@ -201,14 +196,14 @@ function SetupSequence({
         })}
       </ol>
 
-      <p className="text-sm text-white/70">
+      <p className="text-sm text-muted">
         Asks your wallet for{" "}
         <span className="font-mono tabular-nums">{popups}</span>{" "}
         {popups === 1 ? "popup" : "popups"}; this browser’s key does the rest.
         If it stops, run it again: it resumes where it stopped.
       </p>
       {problem && (budget !== "" || !needsBudget) && (
-        <p className="text-xs text-white/50">{problem}</p>
+        <p className="text-xs text-muted">{problem}</p>
       )}
       <SubmitButton
         busy={state.kind === "busy"}
@@ -239,13 +234,11 @@ export function AccountSetup({
   const { status } = hook;
   if (status.kind === "no-wallet") return null;
   if (status.kind === "loading") {
-    return (
-      <p className="text-sm text-white/50">Loading your voting account…</p>
-    );
+    return <p className="text-sm text-muted">Loading your voting account…</p>;
   }
   if (status.kind === "no-client" || status.kind === "failed") {
     return (
-      <p role="alert" className="text-sm text-ib-red">
+      <p role="alert" className="text-sm text-danger">
         Your voting account couldn’t be read:{" "}
         {status.kind === "no-client"
           ? `no connection to ${INTUITION.chain.name} (chain ${INTUITION.chain.id}).`
@@ -257,7 +250,7 @@ export function AccountSetup({
   const { state, steps, popups, blocked } = status.setup;
   if (blocked) {
     return (
-      <p role="alert" className="text-sm text-amber-400">
+      <p role="alert" className="text-sm text-warning">
         {blocked === "manager-taken-over"
           ? "Your wallet is no longer a signer of your delegation manager: someone holding a browser key removed it. Revoke everything, then set up again."
           : "Two live manager links name your wallet. Revoke everything, then set up again."}
@@ -269,12 +262,12 @@ export function AccountSetup({
   return (
     <section
       aria-labelledby="setup-title"
-      className="w-full rounded-2xl border border-white/10 bg-ib-card p-4 text-white sm:p-6"
+      className="w-full rounded-lg border border-edge bg-surface p-4 text-contrast sm:p-6"
     >
-      <h2 id="setup-title" className="text-xl font-semibold text-white">
+      <h2 id="setup-title" className="text-xl font-semibold text-contrast">
         Setup
       </h2>
-      <p className="mt-1 max-w-[62ch] text-[15px] leading-relaxed text-ib-text">
+      <p className="mt-1 max-w-prose text-base leading-relaxed text-muted">
         Set up once: a voting account that holds your budget, a delegation
         manager, and a key in this browser that votes and delegates without a
         wallet popup. The cards below fill as each step lands. Every vote lands

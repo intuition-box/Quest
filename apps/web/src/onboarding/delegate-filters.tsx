@@ -13,7 +13,7 @@ import { Button } from "@waveso/ui/button";
 import { Checkbox } from "@waveso/ui/checkbox";
 import { Slider } from "@waveso/ui/slider";
 
-import { PROOF_ORDER } from "@/delegation/delegate-card";
+import { PROOF_ORDER } from "@/delegation/proof-order";
 
 /** The sliders, named and ordered as the counts on a card. */
 const SLIDER_TEXT: Record<Relation, string> = {

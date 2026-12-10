@@ -39,7 +39,9 @@ const candidate = (
 const OLD: Hex = `0x${"01".repeat(32)}`;
 const NEW: Hex = `0x${"02".repeat(32)}`;
 
-const securityHook = (recover = vi.fn(async (_input: unknown) => {})) =>
+const securityHook = (
+  recover = vi.fn<(input: unknown) => Promise<void>>(async () => {}),
+) =>
   ({
     data: {
       recovery: {
@@ -51,15 +53,15 @@ const securityHook = (recover = vi.fn(async (_input: unknown) => {})) =>
     },
     isLoading: false,
     error: null,
-    revokeEverything: vi.fn(),
+    revokeEverything: vi.fn<() => void>(),
     resignCandidates: async () => [
       candidate(OLD, B, false),
       candidate(NEW, C, true),
     ],
     recover,
-    declareLost: vi.fn(async () => {}),
-    resign: vi.fn(async () => {}),
-    removeOwnKey: vi.fn(async (): Promise<OwnKeyOutcome> => ({
+    declareLost: vi.fn<() => Promise<void>>(async () => {}),
+    resign: vi.fn<() => Promise<void>>(async () => {}),
+    removeOwnKey: vi.fn<() => Promise<OwnKeyOutcome>>(async () => ({
       kind: "removed",
       returned: { amount: parseEther("0.9"), hash: "0xbac0" },
     })),
@@ -67,7 +69,7 @@ const securityHook = (recover = vi.fn(async (_input: unknown) => {})) =>
 
 describe("ManagerSecurity: the recovery’s tick list (ADR 0057)", () => {
   it("ticks the older delegations, leaves the recent ones unticked with a warning, and re-signs only the ticked", async () => {
-    const recover = vi.fn(async (_input: unknown) => {});
+    const recover = vi.fn<(input: unknown) => Promise<void>>(async () => {});
     render(<BrowserKeys security={securityHook(recover)} />);
     await screen.findByText("Created recently: check it");
     // the two delegations; the key to remove waits behind “Also remove a key”
@@ -429,7 +431,7 @@ describe("ManagerSecurity: adding this browser reads short (ADR 0088)", () => {
   });
 
   it("removes no key ticked then folded away", async () => {
-    const recover = vi.fn(async (_input: unknown) => {});
+    const recover = vi.fn<(input: unknown) => Promise<void>>(async () => {});
     render(<BrowserKeys security={securityHook(recover)} />);
     await screen.findByText("Created recently: check it");
     fireEvent.click(screen.getByRole("button", { name: "Also remove a key" }));

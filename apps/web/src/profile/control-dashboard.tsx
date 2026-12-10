@@ -6,13 +6,10 @@ import { formatEther, type Address, type Hex } from "viem";
 
 import { shortAddress } from "@/components/account-picker";
 import { AmountForm, DEFAULT_FLOAT, fmtTrust } from "@/components/amount-form";
-import {
-  BrowserKeys,
-  needsRecovery,
-  RevokeEverything,
-} from "@/delegation/manager-security";
+import { BrowserKeys, RevokeEverything } from "@/delegation/manager-security";
 import type { useAccountSetup } from "@/delegation/use-account-setup";
 import type { DelegationBudget } from "@/delegation/use-delegation-budget";
+import { needsRecovery } from "@/delegation/use-manager-security";
 import type { useManagerSecurity } from "@/delegation/use-manager-security";
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from "@/lib/constants";
 

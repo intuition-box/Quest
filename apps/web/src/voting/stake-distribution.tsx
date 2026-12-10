@@ -20,8 +20,9 @@ import { formatUnits, parseEther, type Hex } from "viem";
 
 import { AmountForm, DEFAULT_FLOAT, fmtTrust } from "@/components/amount-form";
 import { AccountSetup } from "@/delegation/account-setup";
-import { BrowserKeys, needsRecovery } from "@/delegation/manager-security";
+import { BrowserKeys } from "@/delegation/manager-security";
 import { useAccountSetup } from "@/delegation/use-account-setup";
+import { needsRecovery } from "@/delegation/use-manager-security";
 import { useManagerSecurity } from "@/delegation/use-manager-security";
 import { refreshAfterTx } from "@/intuition/indexer";
 import { useMultivault, useProtocolConfig } from "@/intuition/multivault";

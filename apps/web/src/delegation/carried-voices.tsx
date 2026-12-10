@@ -115,7 +115,7 @@ function CarriedVoicesView({
 
   if (error) {
     return (
-      <p role="alert" className="mx-auto w-full max-w-4xl text-sm text-ib-red">
+      <p role="alert" className="mx-auto w-full max-w-4xl text-sm text-danger">
         The voices you carry couldn’t be read:{" "}
         {
           (error instanceof Error ? error.message : String(error)).split(
@@ -130,7 +130,7 @@ function CarriedVoicesView({
   if (data.kind === "closed") {
     if (data.status !== "not-open" || data.opensAt === null) return null;
     return (
-      <p className="mx-auto w-full max-w-4xl text-sm text-white/55">
+      <p className="mx-auto w-full max-w-4xl text-sm text-muted">
         You carry voices others gave you. Delegates vote on this quest from{" "}
         <span className="font-mono">{utc(data.opensAt)}</span>.
       </p>
@@ -147,24 +147,24 @@ function CarriedVoicesView({
   return (
     <section
       aria-labelledby="carried-voices-title"
-      className="mx-auto w-full max-w-4xl rounded-2xl border border-ib-brand/25 bg-ib-card p-4 text-white sm:p-6"
+      className="mx-auto w-full max-w-4xl rounded-lg border border-primary/25 bg-surface p-4 text-contrast sm:p-6"
     >
       <h2
         id="carried-voices-title"
-        className="text-xl font-semibold text-white"
+        className="text-xl font-semibold text-contrast"
       >
         You carry {data.voices.length}{" "}
         {data.voices.length === 1 ? "voice" : "voices"}
       </h2>
       {casting.length > 0 && (
-        <p className="mt-1 text-sm text-white/75">
+        <p className="mt-1 text-sm text-muted">
           Total to cast{" "}
-          <span className="font-mono text-ib-brand tabular-nums">
+          <span className="font-mono text-primary tabular-nums">
             {fmt(total)}
           </span>
         </p>
       )}
-      <p className="mt-1 max-w-[65ch] text-[15px] leading-relaxed text-ib-text">
+      <p className="mt-1 max-w-prose text-base leading-relaxed text-muted">
         Delegates vote until{" "}
         <span className="font-mono">{utc(data.closesAt)}</span>. Your split
         above is repeated for each owner, scaled down to their cap and budget,
@@ -172,7 +172,7 @@ function CarriedVoicesView({
         its gas from its float: no wallet popup.
       </p>
 
-      <ul className="mt-4 divide-y divide-white/5">
+      <ul className="mt-4 divide-y divide-line">
         {data.voices.map((v) => (
           <li key={v.hash} className="py-3">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -180,33 +180,33 @@ function CarriedVoicesView({
                 href={`${BLOCK_EXPLORER_URL}/address/${v.owner}`}
                 target="_blank"
                 rel="noreferrer"
-                className="font-mono text-sm text-white hover:underline focus-visible:ring-2 focus-visible:ring-ib-brand/40 focus-visible:outline-hidden"
+                className="font-mono text-sm text-contrast hover:underline focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-hidden"
                 title={v.owner}
               >
                 {shortAddress(v.owner)}
               </a>
-              <span className="font-mono text-xs text-white/55 tabular-nums">
+              <span className="font-mono text-xs text-muted tabular-nums">
                 cap {fmt(v.cap)} · budget {fmt(v.budget)}
               </span>
             </div>
             {v.outcome.kind === "cast" ? (
-              <div className="mt-1 text-sm text-white/75">
-                <span className="font-mono text-ib-brand tabular-nums">
+              <div className="mt-1 text-sm text-muted">
+                <span className="font-mono text-primary tabular-nums">
                   {fmt(stakeOf(v.outcome.deposits))}
                 </span>
                 {v.outcome.scaled && (
-                  <span className="text-white/50">
+                  <span className="text-muted">
                     {" "}
                     (scaled to the cap or budget)
                   </span>
                 )}
-                <ul className="mt-1 space-y-0.5 text-xs text-white/55">
+                <ul className="mt-1 space-y-0.5 text-xs text-muted">
                   {v.outcome.deposits.map((d) => (
                     <li key={d.termId}>
                       <span className="font-mono tabular-nums">
                         {fmt(d.assets)}
                       </span>{" "}
-                      <span className="font-mono text-white/40 tabular-nums">
+                      <span className="font-mono text-subtle tabular-nums">
                         (
                         {percentOf(
                           d.assets,
@@ -220,7 +220,7 @@ function CarriedVoicesView({
                     </li>
                   ))}
                   {v.outcome.dropped.map((d) => (
-                    <li key={`dropped:${d.termId}`} className="text-amber-400">
+                    <li key={`dropped:${d.termId}`} className="text-warning">
                       Left out: they already hold{" "}
                       {d.holds === "for" ? "FOR" : "AGAINST"} on{" "}
                       {entryLabel(d.termId)}.
@@ -229,7 +229,7 @@ function CarriedVoicesView({
                 </ul>
               </div>
             ) : (
-              <p className="mt-1 text-sm text-amber-400">
+              <p className="mt-1 text-sm text-warning">
                 Not cast: {reasonOf(v.outcome)}
               </p>
             )}
@@ -242,10 +242,10 @@ function CarriedVoicesView({
           e.preventDefault();
           void run(cast);
         }}
-        className="mt-4 space-y-2 border-t border-white/5 pt-4"
+        className="mt-4 space-y-2 border-t border-edge pt-4"
       >
         {!data.hasSplit && (
-          <p className="text-sm text-white/60">
+          <p className="text-sm text-muted">
             You haven’t voted on this quest yet. Vote for yourself above; your
             split is then repeated for the voices you carry.
           </p>
@@ -260,7 +260,7 @@ function CarriedVoicesView({
         </SubmitButton>
         {state.kind === "error" && <TxError message={state.message} />}
         {state.kind === "done" && lastCast && (
-          <div role="status" className="text-sm text-ib-brand">
+          <div role="status" className="text-sm text-primary">
             Cast for{" "}
             {lastCast.casts.map((c, i) => (
               <span key={c.owner}>
@@ -274,7 +274,7 @@ function CarriedVoicesView({
               href={`${BLOCK_EXPLORER_URL}/tx/${lastCast.hash}`}
               target="_blank"
               rel="noreferrer"
-              className="underline hover:text-ib-brand/80"
+              className="underline hover:text-primary/80"
             >
               View transaction ↗
             </a>

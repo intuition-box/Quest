@@ -17,13 +17,13 @@ export type SignalView =
 export function DelegateSignal({ view }: { view: SignalView }) {
   if (view.kind === "loading")
     return (
-      <p className="text-xs text-white/45">
+      <p className="text-xs text-subtle">
         Reading its positions on the last quests…
       </p>
     );
   if (view.kind === "error") {
     return (
-      <p role="alert" className="text-xs text-ib-red">
+      <p role="alert" className="text-xs text-danger">
         Its past votes couldn’t be read: {view.message}
       </p>
     );
@@ -31,39 +31,39 @@ export function DelegateSignal({ view }: { view: SignalView }) {
   const signal = view.signal;
   if (!signal || signal.votes.length === 0) {
     return (
-      <p className="text-xs text-white/45">
+      <p className="text-xs text-subtle">
         No quest has ended yet, so there are no past votes to show.
       </p>
     );
   }
   return (
-    <details className="group text-xs text-white/60">
-      <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden [&::-webkit-details-marker]:hidden">
+    <details className="group text-xs text-muted">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-hidden [&::-webkit-details-marker]:hidden">
         <span
           aria-hidden
-          className="text-white/40 transition-transform group-open:rotate-90"
+          className="text-subtle transition-transform group-open:rotate-90"
         >
           ›
         </span>
         <span>
           Voted on{" "}
-          <span className="font-mono text-white/80 tabular-nums">
+          <span className="font-mono text-contrast tabular-nums">
             {signal.voted}
           </span>{" "}
           of the last {signal.votes.length}{" "}
           {signal.votes.length === 1 ? "quest" : "quests"}
         </span>
       </summary>
-      <p className="mt-2 pl-5 text-white/45">
+      <p className="mt-2 pl-5 text-subtle">
         Its positions when each quest ended, as a share of its stake on that
         quest.
       </p>
       <ul className="mt-2 space-y-2 pl-5">
         {signal.votes.map((v) => (
           <li key={v.questId}>
-            <span className="text-white/70">{v.title}</span>
+            <span className="text-muted">{v.title}</span>
             {v.positions.length === 0 ? (
-              <span className="ml-2 text-white/45">Did not vote</span>
+              <span className="ml-2 text-subtle">Did not vote</span>
             ) : (
               <ul className="mt-1 space-y-1">
                 {v.positions.map((p) => (
@@ -72,20 +72,20 @@ export function DelegateSignal({ view }: { view: SignalView }) {
                     className="flex flex-wrap items-baseline gap-x-2"
                   >
                     <span
-                      className={`w-[4.5rem] rounded-full border px-2 py-0.5 text-center text-[11px] font-medium ${
+                      className={`w-18 rounded-full border px-2 py-0.5 text-center text-xs font-medium ${
                         p.side === "for"
-                          ? "border-ib-brand/30 bg-ib-brand/10 text-ib-brand"
-                          : "border-ib-orange/30 bg-ib-orange/10 text-ib-orange"
+                          ? "border-primary/30 bg-primary/10 text-primary"
+                          : "border-warning/30 bg-warning/10 text-warning"
                       }`}
                     >
                       {p.side === "for" ? "FOR" : "AGAINST"}
                     </span>
-                    <span className="text-white/80">{p.label}</span>
-                    <span className="font-mono text-white/80 tabular-nums">
+                    <span className="text-contrast">{p.label}</span>
+                    <span className="font-mono text-contrast tabular-nums">
                       {p.percent} %
                     </span>
                     {p.top3 && (
-                      <span className="rounded-full border border-white/20 px-2 py-0.5 text-white/70">
+                      <span className="rounded-full border border-line px-2 py-0.5 text-muted">
                         Top 3
                       </span>
                     )}
