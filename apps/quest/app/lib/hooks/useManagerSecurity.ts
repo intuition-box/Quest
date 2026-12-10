@@ -10,6 +10,9 @@ import {
   planResign,
   prepareNewKey,
   recoverKey,
+  removeLostKeys,
+  removeOwnKey as removeOwnKeyFromManager,
+  returnKeyGas,
   runResign,
   type ListedKey,
   type RecoveryState,
@@ -70,6 +73,11 @@ export type RecoveryInput = {
 export type RecoveryStep = 'float' | 'replace' | 'resign'
 export type RecoveryProgress = (step: RecoveryStep, phase: 'start' | 'done') => void
 
+/** How "Remove this browser's key" ended (ADR 0083): removed, or removed with its gas kept on the key. */
+export type OwnKeyOutcome =
+  | { kind: 'removed'; returned: { amount: bigint; hash: Hex } | null }
+  | { kind: 'gas-kept'; message: string }
+
 export function useManagerSecurity() {
   const { wallet, client, deployment, scanFrom, keys, managerLinks, published, ready, send, walletSubmitter, keySubmitter, refresh } = useDelegationEnv()
 
@@ -119,12 +127,25 @@ export function useManagerSecurity() {
   /** What the lost key signed, for the user to tick (ADR 0057): the manager's own, newest first. */
   const resignCandidates = useCallback(async (): Promise<ResignCandidate[]> => {
     const recovery = query.data?.recovery
-    if (!wallet || !recovery || (recovery.kind !== 'no-key' && recovery.kind !== 'key-not-signer' && recovery.kind !== 'pending-key-signer')) return []
+    const kinds = ['no-key', 'key-not-signer', 'pending-key-signer', 'healthy']
+    if (!wallet || !client || deployment.kind !== 'deployed' || !recovery || !kinds.includes(recovery.kind) || !('manager' in recovery)) return []
     const reads = await published()
     if (reads.kind !== 'found') return []
     const now = Date.now()
-    return (await listSignedByThroughManager(reads.ctx, wallet))
-      .filter(({ publication }) => publication.delegation.delegator.toLowerCase() === recovery.manager.address.toLowerCase())
+    const own = (await listSignedByThroughManager(reads.ctx, wallet)).filter(
+      ({ publication }) => publication.delegation.delegator.toLowerCase() === recovery.manager.address.toLowerCase(),
+    )
+    // with a working key, only what the manager no longer accepts: what a key declared lost signed (ADR 0081)
+    const void_ =
+      recovery.kind === 'healthy'
+        ? new Set(
+            (await planResign({ config: deployment.config, client }, { manager: recovery.manager.address, signed: own.map((o) => o.publication.delegation) })).replacements.map(
+              (r) => r.old.hash.toLowerCase(),
+            ),
+          )
+        : null
+    return own
+      .filter(({ publication }) => !void_ || void_.has(publication.delegation.hash.toLowerCase()))
       .map(({ publication, publishedAt }) => {
         const terms = delegationTerms(publication.delegation, reads.ctx.config)
         return {
@@ -138,51 +159,34 @@ export function useManagerSecurity() {
           publication,
         }
       })
-  }, [query.data, wallet, published])
+  }, [query.data, wallet, client, deployment, published])
 
   /**
-   * The recovery (ADRs 0051, 0054, 0055, 0057): the wallet sends the new
-   * key its gas (one popup) and signs the manager's operation that adds it and
-   * removes the picked keys (one popup); the new key submits it, then re-signs
-   * the ticked delegations, same hash, with no popup, and the publisher shares
-   * them. A recovery interrupted after the key was added only promotes it.
+   * Re-signs the ticked candidates with this browser's key, same hash, no
+   * popup (ADR 0051), and shares each by the publisher or, when it is
+   * unavailable, by the wallet. Nothing ticked, nothing sent.
    */
-  const recover = useCallback(
-    async ({ remove, float, resign }: RecoveryInput, candidates: ResignCandidate[], onProgress?: RecoveryProgress) => {
-      const { wallet: owner, client: c, walletClient } = await ready()
-      if (deployment.kind !== 'deployed') throw new Error('Delegation is not available on this network')
-      const ctx = { config: deployment.config, client: c, keys, links: await managerLinks() }
-      const state = await detectRecovery(ctx, owner)
-      if (state.kind === 'pending-key-signer') {
-        await promotePendingManagerKey(DELEGATION_CHAIN_ID, owner, state.key, keys)
-      } else {
-        if (state.kind !== 'no-key' && state.kind !== 'key-not-signer') throw new Error('Nothing to recover')
-        const newKey = await prepareNewKey(DELEGATION_CHAIN_ID, owner, keys)
-        onProgress?.('float', 'start')
-        if (float > 0n) await send({ to: newKey.address, value: float })
-        onProgress?.('float', 'done')
-        onProgress?.('replace', 'start')
-        const result = await recoverKey({ ctx, client: c, wallet: walletClient, state, newKey, remove, submitter: keySubmitter(newKey) })
-        if (!result.ok) throw new Error(`Adding the new key failed: ${result.message}`)
-        onProgress?.('replace', 'done')
-      }
-      const ticked = candidates.filter((cand) => resign.some((h) => h.toLowerCase() === cand.hash.toLowerCase()))
+  const resign = useCallback(
+    async (candidates: ResignCandidate[], hashes: Hex[], onProgress?: RecoveryProgress) => {
+      const ticked = candidates.filter((cand) => hashes.some((h) => h.toLowerCase() === cand.hash.toLowerCase()))
       if (ticked.length > 0) {
+        const { wallet: owner, client: c } = await ready()
+        if (deployment.kind !== 'deployed') throw new Error('Delegation is not available on this network')
         onProgress?.('resign', 'start')
         const key = await loadManagerKey(DELEGATION_CHAIN_ID, owner, keys)
-        if (!key) throw new Error('The new key was not kept: reload the page')
+        if (!key) throw new Error('This browser has no key to re-sign with: reload the page')
         const plan = await planResign({ config: deployment.config, client: c }, { manager: ticked[0].publication.delegation.delegator, signed: ticked.map((t) => t.publication.delegation) })
         const signed = await runResign(key, DELEGATION_CHAIN_ID, plan)
         for (const delegation of signed) {
           const source = ticked.find((t) => t.hash.toLowerCase() === delegation.hash.toLowerCase())
-          if (source) await publish({ ...source.publication, delegation })
+          if (source) await publish({ ...source.publication, delegation }, c)
         }
         onProgress?.('resign', 'done')
       }
       await refresh()
 
       /** The re-signed delegation, shared by the publisher or, when it is unavailable, by the wallet. */
-      async function publish(publication: ManagerPublication) {
+      async function publish(publication: ManagerPublication, c: Parameters<typeof prepareManagerPublication>[0]['client']) {
         const asked = deployment.kind === 'deployed' && deployment.publisher ? await askPublisher(publication) : ({ kind: 'unavailable' } as const)
         if (asked.kind === 'refused') throw new Error(`The Quest publisher refused a re-signed delegation: ${asked.message}`)
         if (asked.kind === 'published') return
@@ -199,8 +203,89 @@ export function useManagerSecurity() {
         for (const call of plan.calls) await send(call)
       }
     },
-    [ready, deployment, keys, managerLinks, send, keySubmitter, published, refresh],
+    [ready, deployment, keys, send, published, refresh],
   )
 
-  return { data: query.data, isLoading: query.isLoading, error: query.error, revokeEverything, resignCandidates, recover }
+  /**
+   * The recovery (ADRs 0051, 0054, 0055, 0057): the wallet sends the new
+   * key its gas (one popup) and signs the manager's operation that adds it and
+   * removes the picked keys (one popup); the new key submits it, then re-signs
+   * the ticked delegations, same hash, with no popup, and the publisher shares
+   * them. A recovery interrupted after the key was added only promotes it.
+   */
+  const recover = useCallback(
+    async ({ remove, float, resign: resignHashes }: RecoveryInput, candidates: ResignCandidate[], onProgress?: RecoveryProgress) => {
+      const { wallet: owner, client: c, walletClient } = await ready()
+      if (deployment.kind !== 'deployed') throw new Error('Delegation is not available on this network')
+      const ctx = { config: deployment.config, client: c, keys, links: await managerLinks() }
+      const state = await detectRecovery(ctx, owner)
+      if (state.kind === 'pending-key-signer') {
+        await promotePendingManagerKey(DELEGATION_CHAIN_ID, owner, state.key, keys)
+      } else {
+        if (state.kind !== 'no-key' && state.kind !== 'key-not-signer') throw new Error('Nothing to recover')
+        // a removed key still stored keeps gas: it goes back to the wallet before the new key takes its place (ADR 0085)
+        const old = state.kind === 'key-not-signer' ? await loadManagerKey(DELEGATION_CHAIN_ID, owner, keys) : null
+        if (old) {
+          try {
+            await returnKeyGas({ client: c, to: owner, submitter: keySubmitter(old) })
+          } catch (error) {
+            const cause = error instanceof Error ? error.message : String(error)
+            throw new Error(`The removed key’s gas did not go back to your wallet (${cause}); nothing was changed, try again`)
+          }
+        }
+        const newKey = await prepareNewKey(DELEGATION_CHAIN_ID, owner, keys)
+        onProgress?.('float', 'start')
+        if (float > 0n) await send({ to: newKey.address, value: float })
+        onProgress?.('float', 'done')
+        onProgress?.('replace', 'start')
+        const result = await recoverKey({ ctx, client: c, wallet: walletClient, state, newKey, remove, submitter: keySubmitter(newKey) })
+        if (!result.ok) throw new Error(`Adding the new key failed: ${result.message}`)
+        onProgress?.('replace', 'done')
+      }
+      await resign(candidates, resignHashes, onProgress)
+    },
+    [ready, deployment, keys, managerLinks, send, keySubmitter, resign],
+  )
+
+  /**
+   * "Declare lost" (ADR 0081): from a browser that keeps its key, the wallet
+   * signs the manager's operation removing the picked keys (one popup) and this
+   * browser's key submits it. What they signed is void from then on;
+   * `resignCandidates` lists it and `resign` re-signs the ticked.
+   */
+  const declareLost = useCallback(
+    async (remove: Address[]) => {
+      const { wallet: owner, client: c, walletClient } = await ready()
+      if (deployment.kind !== 'deployed') throw new Error('Delegation is not available on this network')
+      const state = await detectRecovery({ config: deployment.config, client: c, keys, links: await managerLinks() }, owner)
+      if (state.kind !== 'healthy') throw new Error('This browser has no working key: recover it first')
+      const key = await loadManagerKey(DELEGATION_CHAIN_ID, owner, keys)
+      if (!key) throw new Error('This browser has no working key: recover it first')
+      const result = await removeLostKeys({ config: deployment.config, client: c, wallet: walletClient, state, remove, submitter: keySubmitter(key) })
+      if (!result.ok) throw new Error(`Removing the key failed: ${result.message}`)
+      await refresh()
+    },
+    [ready, deployment, keys, managerLinks, keySubmitter, refresh],
+  )
+
+  /**
+   * "Remove this browser's key" (ADR 0083): the wallet signs the manager's
+   * operation removing it, the key submits it, sends its gas back to the
+   * wallet and is forgotten; this browser then shows the recovery.
+   */
+  const removeOwnKey = useCallback(async (): Promise<OwnKeyOutcome> => {
+    const { wallet: owner, client: c, walletClient } = await ready()
+    if (deployment.kind !== 'deployed') throw new Error('Delegation is not available on this network')
+    const state = await detectRecovery({ config: deployment.config, client: c, keys, links: await managerLinks() }, owner)
+    const key = await loadManagerKey(DELEGATION_CHAIN_ID, owner, keys)
+    if (state.kind !== 'healthy' || !key) throw new Error('This browser has no working key to remove')
+    const result = await removeOwnKeyFromManager({ config: deployment.config, client: c, wallet: walletClient, state, key, keys, submitter: keySubmitter(key) })
+    await refresh()
+    // the gas that did not go back follows a removal that landed: not a failure of the removal
+    if (!result.ok && result.reason === 'gas-not-returned') return { kind: 'gas-kept', message: result.message }
+    if (!result.ok) throw new Error(`Removing this browser’s key failed: ${result.message}`)
+    return { kind: 'removed', returned: result.returned }
+  }, [ready, deployment, keys, managerLinks, keySubmitter, refresh])
+
+  return { data: query.data, isLoading: query.isLoading, error: query.error, revokeEverything, resignCandidates, recover, declareLost, resign, removeOwnKey }
 }

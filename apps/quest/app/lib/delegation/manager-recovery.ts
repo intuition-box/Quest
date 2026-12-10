@@ -27,6 +27,7 @@ import { expiryOf } from './delegations'
 import { FRAMEWORK } from './framework'
 import { createManagerKey, signDelegationWithKey, type ManagerKey } from './manager-key'
 import {
+  deleteManagerKey,
   loadManagerKey,
   loadPendingManagerKey,
   promotePendingManagerKey,
@@ -93,6 +94,9 @@ export type RecoveryState =
 
 /** A state the key replacement applies to. */
 export type RecoverableState = Extract<RecoveryState, { kind: 'no-key' | 'key-not-signer' }>
+
+/** A browser that holds a key the DM counts a signer: it may declare other keys lost (ADR 0081). */
+export type HealthyState = Extract<RecoveryState, { kind: 'healthy' }>
 
 /** Where the wallet's recovery stands; which other keys to remove is the user's pick (`listManagerKeys`, ADR 0055). */
 export async function detectRecovery(ctx: RecoveryContext, wallet: Address): Promise<RecoveryState> {
@@ -168,8 +172,12 @@ async function addedBlocks(client: Pick<PublicClient, 'getLogs'>, dm: Address, f
 }
 
 export type KeyReplacement = {
-  /** `add-signer`: the new key alone; `replace-and-remove`: one batch replacing the first picked key and removing the others. */
-  kind: 'add-signer' | 'replace-and-remove'
+  /**
+   * `add-signer`: the new key alone; `replace-and-remove`: one batch replacing
+   * the first picked key and removing the others; `remove`: keys declared lost
+   * from a browser that keeps its own (ADR 0081).
+   */
+  kind: 'add-signer' | 'replace-and-remove' | 'remove'
   /** The DM's user operation callData. */
   callData: Hex
   /** The keys the operation removes, in order. */
@@ -221,6 +229,32 @@ export function planKeyReplacement(state: RecoverableState, newKey: Address, rem
     args: [ExecutionMode.BatchDefault, encodeBatchExecution(calls.map((data) => ({ target: dm.address, value: 0n, callData: data })))],
   })
   return { kind: 'replace-and-remove', callData, removed: [...remove] }
+}
+
+/**
+ * The DM's call that removes keys declared lost (ADR 0081), from a browser
+ * whose own key stays: `removeSigner(key)` for one, else one batch execution of
+ * `removeSigner` calls to the DM itself. The wallet and this browser's key are
+ * never removed, so the DM keeps both.
+ */
+export function planKeyRemoval(state: HealthyState, remove: readonly Address[]): KeyReplacement {
+  const dm = state.manager
+  if (remove.length === 0) throw new Error('No key is picked to remove')
+  const seen = new Set<string>()
+  for (const key of remove) {
+    if (isAddressEqual(key, dm.wallet)) throw new Error('The wallet is never removed from its delegation manager')
+    if (isAddressEqual(key, state.key)) throw new Error('This browser’s own key is not declared lost from this browser')
+    if (seen.has(key.toLowerCase())) throw new Error(`${key} is picked twice`)
+    seen.add(key.toLowerCase())
+  }
+  if (remove.length > MAX_SIGNERS) throw new Error(`A delegation manager holds at most ${MAX_SIGNERS} signers`)
+  if (remove.length === 1) return { kind: 'remove', callData: removeSignerCallData(remove[0]), removed: [...remove] }
+  const callData = encodeFunctionData({
+    abi: executeAbi,
+    functionName: 'execute',
+    args: [ExecutionMode.BatchDefault, encodeBatchExecution(remove.map((key) => ({ target: dm.address, value: 0n, callData: removeSignerCallData(key) })))],
+  })
+  return { kind: 'remove', callData, removed: [...remove] }
 }
 
 /** `MultiSigDeleGator.MAX_NUMBER_OF_SIGNERS` (v1.3.0): bounds the picked list. */
@@ -329,6 +363,143 @@ export async function recoverKey({
     return { ok: false, reason: 'key-not-saved', message: `The new key is a signer but was not kept: ${cause}`, hash: result.hash, key: newKey }
   }
   return { ok: true, hash: result.hash }
+}
+
+export type RemovalResult = { ok: true; hash: Hex } | { ok: false; reason: string; message: string; hash?: Hex }
+
+/**
+ * Declares other devices' keys lost (ADR 0081): the wallet signs the DM's
+ * operation removing them, this browser's key submits it from its float. What
+ * the removed keys signed is void from then on; `planResign` lists it for this
+ * browser's key to re-sign. Nothing is stored or promoted: this browser's key
+ * stays the key in use.
+ */
+export async function removeLostKeys({
+  config,
+  client,
+  wallet,
+  state,
+  remove,
+  submitter,
+}: {
+  config: QuestVoteEnforcerConfig
+  client: Pick<PublicClient, 'readContract' | 'estimateFeesPerGas' | 'getBalance'>
+  wallet: WalletClient<Transport, Chain | undefined, Account>
+  state: HealthyState
+  remove: readonly Address[]
+  /** This browser's key, which pays the gas. */
+  submitter: Submitter
+}): Promise<RemovalResult> {
+  const removal = planKeyRemoval(state, remove)
+  const held = await Promise.all(
+    remove.map((key) => client.readContract({ address: state.manager.address, abi: multiSigDeleGatorAbi, functionName: 'isSigner', args: [key] })),
+  )
+  const notSigner = remove.find((_, i) => !held[i])
+  // removeSigner would revert NotASigner: said before the wallet signs
+  if (notSigner) return { ok: false, reason: 'not-a-signer', message: `${notSigner} is not a key of this delegation manager` }
+  const float = await floatCovers(client, { key: submitter.address, gas: keyReplacementGas(removal) })
+  if (!float.ok) {
+    return { ok: false, reason: 'float-too-low', message: `This browser’s key holds ${float.have} wei; it needs ${float.need}. Top up its gas first.` }
+  }
+  const op = await buildKeyReplacementUserOp(client, { chainId: config.chainId, manager: state.manager, replacement: removal })
+  return runUserOp({
+    chainId: config.chainId,
+    op,
+    sign: (unsigned) => signUserOpWithWallet(wallet, unsigned, { chainId: config.chainId, accountName: 'MultiSigDeleGator' }),
+    submitter,
+  })
+}
+
+export type OwnKeyRemovalResult =
+  /** Removed and forgotten; `returned` is the gas sent back to the wallet, null when too little was left to send. */
+  | { ok: true; hash: Hex; returned: { amount: bigint; hash: Hex } | null }
+  /** Refused or failed: the key stays stored, and stays a signer unless `hash` names the removal. */
+  | { ok: false; reason: string; message: string; hash?: Hex }
+
+/** A plain transfer's gas. */
+const TRANSFER_GAS = 21_000n
+
+/**
+ * Sends what a key holds back to the wallet (ADRs 0083, 0085): the key signs
+ * a plain transfer itself, no wallet popup. The submitter prices the transfer
+ * itself: two transfers' worth stays behind, so a fee that moved does not make
+ * it fail. Null when too little is left to send; throws when the transfer fails.
+ */
+export async function returnKeyGas({
+  client,
+  to,
+  submitter,
+}: {
+  client: Pick<PublicClient, 'estimateFeesPerGas' | 'getBalance'>
+  /** The wallet. */
+  to: Address
+  /** The key whose gas goes back. */
+  submitter: Submitter
+}): Promise<{ amount: bigint; hash: Hex } | null> {
+  const [{ maxFeePerGas }, left] = await Promise.all([client.estimateFeesPerGas(), client.getBalance({ address: submitter.address })])
+  const amount = left - 2n * TRANSFER_GAS * maxFeePerGas
+  if (amount <= 0n) return null
+  const { hash, receipt } = await submitter.send({ to, data: '0x', value: amount, gas: TRANSFER_GAS })
+  if (receipt.status !== 'success') throw new Error(`the transfer ${hash} reverted`)
+  return { amount, hash }
+}
+
+/**
+ * Removes this browser's own key (ADR 0083): the wallet signs the DM's
+ * operation calling `removeSigner(key)`, the key submits it and pays its gas,
+ * then sends what it has left back to the wallet, and is forgotten. The removal
+ * runs first because the key pays for it. If the gas cannot go back, the key
+ * stays stored so its gas is not stranded.
+ */
+export async function removeOwnKey({
+  config,
+  client,
+  wallet,
+  state,
+  key,
+  keys,
+  submitter,
+}: {
+  config: QuestVoteEnforcerConfig
+  client: Pick<PublicClient, 'readContract' | 'estimateFeesPerGas' | 'getBalance'>
+  wallet: WalletClient<Transport, Chain | undefined, Account>
+  state: HealthyState
+  /** This browser's key, the one `state.key` names. */
+  key: ManagerKey
+  keys: KeyStorage
+  /** This browser's key, which pays the gas and sends the rest back. */
+  submitter: Submitter
+}): Promise<OwnKeyRemovalResult> {
+  if (!isAddressEqual(key.address, state.key)) throw new Error('The key to remove is not this browser’s key')
+  const removal: KeyReplacement = { kind: 'remove', callData: removeSignerCallData(key.address), removed: [key.address] }
+  const float = await floatCovers(client, { key: key.address, gas: keyReplacementGas(removal) })
+  if (!float.ok) {
+    return { ok: false, reason: 'float-too-low', message: `This browser’s key holds ${float.have} wei; it needs ${float.need}. Top up its gas first.` }
+  }
+  const op = await buildKeyReplacementUserOp(client, { chainId: config.chainId, manager: state.manager, replacement: removal })
+  const removed = await runUserOp({
+    chainId: config.chainId,
+    op,
+    sign: (unsigned) => signUserOpWithWallet(wallet, unsigned, { chainId: config.chainId, accountName: 'MultiSigDeleGator' }),
+    submitter,
+  })
+  if (!removed.ok) return removed
+
+  const owner = state.manager.wallet
+  let returned: { amount: bigint; hash: Hex } | null
+  try {
+    returned = await returnKeyGas({ client, to: owner, submitter })
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error)
+    return {
+      ok: false,
+      reason: 'gas-not-returned',
+      message: `The key was removed, but its gas did not go back to your wallet (${cause}); it is kept in this browser`,
+      hash: removed.hash,
+    }
+  }
+  await deleteManagerKey(config.chainId, owner, keys)
+  return { ok: true, hash: removed.hash, returned }
 }
 
 export type ResignContext = {

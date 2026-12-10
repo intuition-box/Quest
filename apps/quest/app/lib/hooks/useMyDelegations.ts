@@ -188,7 +188,7 @@ export function useMyDelegations() {
     }
     if (active.kind === 'default') throw new Error('Set up and fund your voting account before you sign a delegation.')
     const key = await loadManagerKey(DELEGATION_CHAIN_ID, owner, keys)
-    if (!key) throw new Error('This browser holds no key for your delegation manager: recover it on your voting account card.')
+    if (!key) throw new Error('This browser can’t sign for you yet: add it on your Browser account card.')
     return { owner, client: c, link: active.link, manager: active.manager.address, key }
   }, [ready, deployment, managerLinks, keys])
 

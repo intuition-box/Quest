@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 
 
 import { ShareSlider } from '@components/profile/ShareSlider'
 import { AccountPicker, addressGradient, shortAddress } from '@components/quest/AccountPicker'
+import { DelegateReputation, ReputationChips } from '@components/profile/DelegateReputation'
 import { DelegateSignal, type SignalView } from '@components/profile/DelegateSignal'
 import { Field, inputCls, SubmitButton, TxError, useTxAction } from '@components/quest/forms'
 import { useReorder } from '@components/vote/useReorder'
@@ -13,8 +14,11 @@ import { planSave } from '@lib/delegation/relay-plan'
 import { saveSteps, type SaveProgressEvent, type SaveStep, type SaveStepId } from '@lib/delegation/save-steps'
 import { useProtocolConfig } from '@lib/intuition'
 import { useAccountNames } from '@lib/hooks/useAccountNames'
+import { useDelegateReputation } from '@lib/hooks/useDelegateReputation'
+import { browserStore, clearChoice, readChoice, rowsFromChoice } from '@lib/delegation/onboarding-choice'
 import { useDelegateSignals } from '@lib/hooks/useDelegateSignals'
 import type { GivenDelegation, SaveLeft, useMyDelegations } from '@lib/hooks/useMyDelegations'
+import { Link } from '@remix-run/react'
 import { formatEther, getAddress, isAddress, isAddressEqual, parseEther, type Address, type Hex } from 'viem'
 
 type MyDelegationsHook = ReturnType<typeof useMyDelegations>
@@ -390,6 +394,7 @@ export function MyDelegates({
   funded,
   quests,
   isMember,
+  memberCount,
   signalSource,
 }: {
   hook: MyDelegationsHook
@@ -397,6 +402,8 @@ export function MyDelegates({
   funded: boolean
   quests: DomainQuest[]
   isMember: (address: string) => boolean
+  /** How many members there are: what a delegate's load is compared to. */
+  memberCount: number
   /** What the signal on a delegate is read from (ADR 0021): every quest with its status and end date, the curve. */
   signalSource: { quests: ReadonlyArray<{ id: string; title: string; status: string; endDate: string }>; curveId: string }
 }) {
@@ -414,6 +421,8 @@ export function MyDelegates({
   // a save that stopped midway (PR #21 review, finding 5): what landed, what is left, and the edit to resume
   const [stopped, setStopped] = useState<{ done: number; left: SaveLeft } | null>(null)
   const resume = useRef<{ total: string; rows: EditRow[] } | null>(null)
+  // the rows come from the onboarding's choice, not from the chain: said above the editor until saved
+  const [fromOnboarding, setFromOnboarding] = useState(false)
   const pickedAddress = isAddress(picked.trim()) ? getAddress(picked.trim()) : null
   const signals = useDelegateSignals({
     ...signalSource,
@@ -421,6 +430,13 @@ export function MyDelegates({
   })
   const signalView = (address: Address): SignalView =>
     signals.error ? { kind: 'error', message: signals.error.message.split('\n')[0] } : signals.isLoading ? { kind: 'loading' } : { kind: 'ready', signal: signals.signals[getAddress(address)] }
+  // what the picker's suggestions show too: voices carried and the graph's attestations
+  const [suggested, setSuggested] = useState<Address[]>([])
+  const reputationOf = useMemo(
+    () => [...rows.map((r) => r.delegate), ...(pickedAddress ? [pickedAddress] : []), ...suggested],
+    [rows, pickedAddress, suggested],
+  )
+  const reputation = useDelegateReputation({ delegates: reputationOf, isMember })
   // names instead of addresses, everywhere: the delegates, their relays, the owners of carried voices
   const found = data?.kind === 'found' ? data : null
   const { nameOf } = useAccountNames([
@@ -450,7 +466,12 @@ export function MyDelegates({
       reset()
     }
     // after a stopped save the edit stays as typed, its rows linked to what already landed
-    const start = resume.current ?? fromLive(live)
+    // a wallet with no delegate yet starts from the set chosen in the onboarding, in equal parts
+    const chosen = live.length === 0 && collectionId ? rowsFromChoice(readChoice(browserStore()), collectionId, wallet) : []
+    const start =
+      resume.current ??
+      (chosen.length > 0 ? { total: '', rows: chosen.map((r) => ({ ...r, key: `new:${(added.current += 1)}` })) } : fromLive(live))
+    setFromOnboarding(!resume.current && chosen.length > 0)
     setTotal(start.total)
     setRows(start.rows)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -576,6 +597,9 @@ export function MyDelegates({
           throw new Error(`Stopped: ${outcome.message}`)
         }
         resume.current = null
+        // saved: the onboarding's choice is on chain now
+        clearChoice(browserStore())
+        setFromOnboarding(false)
         setOpRun((prev) => prev && { ...prev, status: 'done' })
       } catch (error) {
         const raw = error instanceof Error ? error.message : String(error)
@@ -603,6 +627,15 @@ export function MyDelegates({
 
   return (
     <form onSubmit={onSubmit} className="rounded-2xl border border-white/10 bg-ib-card p-4 text-white sm:p-6">
+      {fromOnboarding && (
+        <p role="status" className="mb-5 rounded-xl border border-ib-brand/30 bg-ib-brand/[0.06] px-4 py-3 text-sm leading-relaxed text-white/85">
+          These are the {rows.length === 1 ? 'delegate' : `${rows.length} delegates`} you chose while getting started, in equal parts. Set your
+          total per quest, adjust the shares if you want, then save.{' '}
+          <Link to="/app/onboarding?step=delegates" className="text-ib-brand underline-offset-4 hover:underline">
+            Change the list
+          </Link>
+        </p>
+      )}
       <div className="w-48">
         <Field id="delegates-total" label={`Total per quest (${CURRENCY_SYMBOL})`} hint="The most your delegates spend for you on one quest, all together.">
           <input
@@ -722,7 +755,8 @@ export function MyDelegates({
                     {cap !== null ? `${fmt(cap)} per quest` : '—'}
                   </span>
                 </div>
-                <div className="mt-3 pl-11">
+                <div className="mt-3 space-y-2 pl-11">
+                  <DelegateReputation reputation={reputation.of(r.delegate)} memberCount={memberCount} name={nameOf(r.delegate)} />
                   <DelegateSignal view={signalView(r.delegate)} />
                 </div>
                 {given && given.relays.length > 0 && (
@@ -753,6 +787,9 @@ export function MyDelegates({
           statusOf={(a) => (isMember(a) ? 'member' : undefined)}
           membersFirst
           invalid={picked.trim() !== '' && !pickedAddress}
+          // the signals on each suggestion: picking adds at once, so they are read in the list
+          metaOf={(a) => <ReputationChips reputation={reputation.of(a)} />}
+          onShown={(shown) => setSuggested(shown.filter((a) => isAddress(a)).map((a) => getAddress(a)))}
         />
         {pickedSelf ? (
           <p role="alert" className="mt-2 text-xs text-ib-red">

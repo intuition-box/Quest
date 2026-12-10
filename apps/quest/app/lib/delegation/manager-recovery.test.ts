@@ -45,11 +45,16 @@ import {
   detectRecovery,
   keyReplacementGas,
   listManagerKeys,
+  planKeyRemoval,
   planKeyReplacement,
   planResign,
   prepareNewKey,
   recoverKey,
+  removeLostKeys,
+  removeOwnKey,
+  returnKeyGas,
   runResign,
+  type HealthyState,
   type RecoverableState,
 } from './manager-recovery'
 import type { QuestVoteEnforcerConfig } from './quest-vote-enforcer'
@@ -473,6 +478,185 @@ describe('recoverKey', () => {
       functionName: 'addSigner',
       args: [NEW_KEY.address],
     })
+  })
+})
+
+const healthyState = async (): Promise<HealthyState> => ({ kind: 'healthy', manager: await dmOf(), key: NEW_KEY.address })
+
+describe('planKeyRemoval (ADR 0081)', () => {
+  it('removes one lost key with a direct removeSigner, several in one batch to the DM itself', async () => {
+    const dm = await dmOf()
+    expect(planKeyRemoval(await healthyState(), [OLD_KEY.address])).toEqual({
+      kind: 'remove',
+      callData: removeSignerCallData(OLD_KEY.address),
+      removed: [OLD_KEY.address],
+    })
+    const two = planKeyRemoval(await healthyState(), [OLD_KEY.address, OTHER_KEY.address])
+    expect(batchOf(two.callData)).toEqual([
+      { target: dm.address, value: 0n, callData: removeSignerCallData(OLD_KEY.address) },
+      { target: dm.address, value: 0n, callData: removeSignerCallData(OTHER_KEY.address) },
+    ])
+  })
+
+  it('refuses nothing picked, the wallet, this browser’s key, or a key picked twice', async () => {
+    const state = await healthyState()
+    expect(() => planKeyRemoval(state, [])).toThrow(/no key/i)
+    expect(() => planKeyRemoval(state, [OWNER])).toThrow(/wallet/)
+    expect(() => planKeyRemoval(state, [NEW_KEY.address])).toThrow(/this browser/)
+    expect(() => planKeyRemoval(state, [OLD_KEY.address, OLD_KEY.address])).toThrow(/twice/)
+  })
+})
+
+describe('removeLostKeys (ADR 0081)', () => {
+  async function removeLost({ remove = [OLD_KEY.address] as Address[], float = parseEther('1'), success = true } = {}) {
+    const dm = await dmOf()
+    const { client } = clientOf({ code: [dm.address], signers: [OWNER, OLD_KEY.address, NEW_KEY.address], balances: [[NEW_KEY.address, float]] })
+    const { submitter, sent } = submitterOf(NEW_KEY.address, success)
+    const result = await removeLostKeys({ config: CONFIG, client, wallet: walletClient, state: await healthyState(), remove, submitter })
+    return { result, sent, dm }
+  }
+
+  it('sends the wallet-signed removal, submitted by this browser’s key', async () => {
+    const { result, sent, dm } = await removeLost()
+    expect(result).toEqual({ ok: true, hash: '0xfeed' })
+    expect(sent).toHaveLength(1)
+    const [[op]] = decodeFunctionData({ abi: entryPoint07Abi, data: sent[0].data }).args as readonly [readonly PackedUserOp[], Address] // handleOps(ops, beneficiary)
+    expect(op.sender).toBe(dm.address)
+    expect(decodeFunctionData({ abi: multiSigDeleGatorAbi, data: op.callData })).toEqual({ functionName: 'removeSigner', args: [OLD_KEY.address] })
+    const expected = await signUserOpWithWallet(walletClient, { ...op, signature: '0x' }, { chainId: CHAIN, accountName: 'MultiSigDeleGator' })
+    expect(op.signature).toBe(expected.signature)
+  })
+
+  it('refuses a key the DM does not hold, or a key short of gas, before the wallet signs', async () => {
+    expect((await removeLost({ remove: [OTHER_KEY.address] })).result).toMatchObject({ ok: false, reason: 'not-a-signer' })
+    const short = await removeLost({ float: 1n })
+    expect(short.result).toMatchObject({ ok: false, reason: 'float-too-low' })
+    expect(short.sent).toHaveLength(0)
+  })
+
+  it('reports a failed operation', async () => {
+    expect((await removeLost({ success: false })).result).toMatchObject({ ok: false })
+  })
+})
+
+describe('removeOwnKey (ADR 0083)', () => {
+  const FEE = 1_000_000_000n // clientOf's maxFeePerGas
+
+  /** This browser's key as submitter: `handleOps` answers by the op's outcome, a plain transfer by `transferOk`. */
+  function ownSubmitterOf(success: boolean, transferOk = true) {
+    const sent: { to: Address; data: Hex; value: bigint; gas: bigint }[] = []
+    const submitter: Submitter = {
+      address: NEW_KEY.address,
+      send: vi.fn(async (call) => {
+        sent.push({ ...call, value: call.value ?? 0n })
+        if (call.data === '0x') {
+          if (!transferOk) throw new Error('nonce too low')
+          return { hash: '0xbac0' as Hex, receipt: { status: 'success', logs: [] } as unknown as TransactionReceipt } // a transfer: only its status is read
+        }
+        const { args } = decodeFunctionData({ abi: entryPoint07Abi, data: call.data })
+        const [ops] = args as readonly [readonly PackedUserOp[], Address] // handleOps(ops, beneficiary)
+        return { hash: '0xfeed' as Hex, receipt: receiptFor(ops[0], success) }
+      }),
+    }
+    return { submitter, sent }
+  }
+
+  async function removeOwn({ float = parseEther('1'), success = true, transferOk = true } = {}) {
+    const dm = await dmOf()
+    const keys = memoryStorage()
+    await saveManagerKey(CHAIN, OWNER, NEW_KEY, keys)
+    const { client } = clientOf({ code: [dm.address], signers: [OWNER, NEW_KEY.address], balances: [[NEW_KEY.address, float]] })
+    const { submitter, sent } = ownSubmitterOf(success, transferOk)
+    const result = await removeOwnKey({ config: CONFIG, client, wallet: walletClient, state: await healthyState(), key: NEW_KEY, keys, submitter })
+    return { result, sent, dm, keys }
+  }
+
+  it('removes this browser’s key by the wallet-signed operation it submits, sends its gas back to the wallet, then forgets it', async () => {
+    const { result, sent, dm, keys } = await removeOwn()
+    expect(sent).toHaveLength(2)
+    const [[op]] = decodeFunctionData({ abi: entryPoint07Abi, data: sent[0].data }).args as readonly [readonly PackedUserOp[], Address] // handleOps(ops, beneficiary)
+    expect(op.sender).toBe(dm.address)
+    expect(decodeFunctionData({ abi: multiSigDeleGatorAbi, data: op.callData })).toEqual({ functionName: 'removeSigner', args: [NEW_KEY.address] })
+    const expected = await signUserOpWithWallet(walletClient, { ...op, signature: '0x' }, { chainId: CHAIN, accountName: 'MultiSigDeleGator' })
+    expect(op.signature).toBe(expected.signature)
+    // the gas back, keeping two transfers' worth at the current fee
+    const back = parseEther('1') - 2n * 21_000n * FEE
+    expect(sent[1]).toMatchObject({ to: OWNER, data: '0x', value: back, gas: 21_000n })
+    expect(result).toEqual({ ok: true, hash: '0xfeed', returned: { amount: back, hash: '0xbac0' } })
+    expect(await loadManagerKey(CHAIN, OWNER, keys)).toBeNull()
+  })
+
+  it('refuses a key short of gas before the wallet signs, and keeps it', async () => {
+    const { result, sent, keys } = await removeOwn({ float: 1n })
+    expect(result).toMatchObject({ ok: false, reason: 'float-too-low' })
+    expect(sent).toHaveLength(0)
+    expect(await loadManagerKey(CHAIN, OWNER, keys)).not.toBeNull()
+  })
+
+  it('keeps the key when the operation fails', async () => {
+    const { result, sent, keys } = await removeOwn({ success: false })
+    expect(result).toMatchObject({ ok: false })
+    expect(sent).toHaveLength(1)
+    expect(await loadManagerKey(CHAIN, OWNER, keys)).not.toBeNull()
+  })
+
+  it('keeps the key, and says so, when its gas could not go back', async () => {
+    const { result, keys } = await removeOwn({ transferOk: false })
+    expect(result).toMatchObject({ ok: false, reason: 'gas-not-returned', hash: '0xfeed' })
+    expect(await loadManagerKey(CHAIN, OWNER, keys)).not.toBeNull()
+  })
+
+  it('forgets the key with nothing to send back when its gas is spent', async () => {
+    // just enough for the removal: what is left does not cover the transfer
+    const dm = await dmOf()
+    const keys = memoryStorage()
+    await saveManagerKey(CHAIN, OWNER, NEW_KEY, keys)
+    const removal = keyReplacementGas({ kind: 'remove', callData: '0x', removed: [NEW_KEY.address] }) * FEE
+    const { client } = clientOf({ code: [dm.address], signers: [OWNER, NEW_KEY.address], balances: [[NEW_KEY.address, removal]] })
+    const { submitter, sent } = ownSubmitterOf(true)
+    // the balance the gas check reads, then the one left once the removal is paid: under the transfer's margin
+    vi.mocked(client.getBalance).mockResolvedValueOnce(removal).mockResolvedValueOnce(21_000n * FEE)
+    const result = await removeOwnKey({ config: CONFIG, client, wallet: walletClient, state: await healthyState(), key: NEW_KEY, keys, submitter })
+    expect(result).toEqual({ ok: true, hash: '0xfeed', returned: null })
+    expect(sent).toHaveLength(1)
+    expect(await loadManagerKey(CHAIN, OWNER, keys)).toBeNull()
+  })
+})
+
+describe('returnKeyGas (ADR 0085)', () => {
+  const FEE = 1_000_000_000n // clientOf's maxFeePerGas
+
+  function transferSubmitter(ok = true) {
+    const sent: { to: Address; value?: bigint; gas: bigint; data: Hex }[] = []
+    const submitter: Submitter = {
+      address: OLD_KEY.address,
+      send: vi.fn(async (call) => {
+        sent.push(call)
+        if (!ok) throw new Error('nonce too low')
+        return { hash: '0xbac0' as Hex, receipt: { status: 'success', logs: [] } as unknown as TransactionReceipt } // a transfer: only its status is read
+      }),
+    }
+    return { submitter, sent }
+  }
+
+  it('sends what the key holds to the wallet, keeping two transfers’ worth of gas', async () => {
+    const { client } = clientOf({ balances: [[OLD_KEY.address, parseEther('1')]] })
+    const { submitter, sent } = transferSubmitter()
+    const back = parseEther('1') - 2n * 21_000n * FEE
+    expect(await returnKeyGas({ client, to: OWNER, submitter })).toEqual({ amount: back, hash: '0xbac0' })
+    expect(sent).toEqual([{ to: OWNER, data: '0x', value: back, gas: 21_000n }])
+  })
+
+  it('sends nothing when what is left does not cover the transfer', async () => {
+    const { client } = clientOf({ balances: [[OLD_KEY.address, 21_000n * FEE]] })
+    const { submitter, sent } = transferSubmitter()
+    expect(await returnKeyGas({ client, to: OWNER, submitter })).toBeNull()
+    expect(sent).toHaveLength(0)
+  })
+
+  it('throws when the transfer fails', async () => {
+    const { client } = clientOf({ balances: [[OLD_KEY.address, parseEther('1')]] })
+    await expect(returnKeyGas({ client, to: OWNER, submitter: transferSubmitter(false).submitter })).rejects.toThrow('nonce too low')
   })
 })
 

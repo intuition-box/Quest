@@ -122,7 +122,7 @@ describe('useMyDelegations: the delegations a wallet gives (spec/plan/profile.md
     const { result } = await loaded()
     await expect(
       result.current.save({ total: parseEther('1'), rows: [{ delegate: DELEGATE.address, percent: 100, domainId: config.collectionId }] }),
-    ).rejects.toThrow('This browser holds no key for your delegation manager: recover it on your voting account card.')
+    ).rejects.toThrow('This browser can’t sign for you yet: add it on your Browser account card.')
     expect(net.sent).toEqual([])
   })
 

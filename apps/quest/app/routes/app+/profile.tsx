@@ -1,22 +1,29 @@
+import { useCallback } from 'react'
+
 import { ActivityFeed } from '@components/activity/ActivityFeed'
+import { ControlDashboard } from '@components/profile/ControlDashboard'
 import { MyDelegates } from '@components/profile/MyDelegates'
 import { VoicesICarry } from '@components/profile/VoicesICarry'
-import { VotingAccountSetup } from '@components/profile/VotingAccountSetup'
+import { AccountSetup } from '@components/profile/AccountSetup'
 import { shortAddress } from '@components/quest/AccountPicker'
+import { useAccountNames } from '@lib/hooks/useAccountNames'
 import { useAccountSetup } from '@lib/hooks/useAccountSetup'
 import { useAuth } from '@lib/hooks/useAuth'
 import { useCarriedVoices } from '@lib/hooks/useCarriedVoices'
 import { useDelegationBudget } from '@lib/hooks/useDelegationBudget'
+import { useManagerSecurity } from '@lib/hooks/useManagerSecurity'
 import { useMyDelegations } from '@lib/hooks/useMyDelegations'
 import { useQuests } from '@lib/hooks/useQuests'
 import { useCurveId } from '@lib/intuition'
 import { useQuestMembers } from '@lib/quest/standings'
+import { Link } from '@remix-run/react'
 import type { Hex } from 'viem'
 
 /**
  * The profile page (spec/plan/profile.md, ADR 0015): everything a wallet
- * manages, apart from its personal vote: its voting account, its delegates,
- * the voices it carries and its history.
+ * manages, apart from its personal vote. On top, the setup while it is not
+ * done, then its accounts as cards with who controls what (ADR 0080); below,
+ * its delegates, the voices it carries and its history.
  */
 export default function Profile() {
   const { address, authenticated, login } = useAuth()
@@ -24,11 +31,14 @@ export default function Profile() {
   const delegations = useMyDelegations()
   const carried = useCarriedVoices()
   const budget = useDelegationBudget()
+  const security = useManagerSecurity()
+  const { nameOf } = useAccountNames([address])
   const { quests } = useQuests()
   const { members } = useQuestMembers()
   const curveId = useCurveId()
 
-  const isMember = (a: string) => members.some((m) => m.toLowerCase() === a.toLowerCase())
+  // stable while the member list is: the delegates form derives counts from it
+  const isMember = useCallback((a: string) => members.some((m) => m.toLowerCase() === a.toLowerCase()), [members])
   const openQuests = quests.filter((q) => q.status === 'upcoming' || q.status === 'ongoing').map((q) => ({ id: q.id, title: q.title }))
   const domainLabel = (id: Hex) =>
     delegations.collectionId && id.toLowerCase() === delegations.collectionId.toLowerCase()
@@ -40,8 +50,8 @@ export default function Profile() {
     <div className="w-full py-6">
       <h1 className="text-3xl font-semibold tracking-tight text-white">Profile</h1>
       <p className="mt-2 max-w-[64ch] text-[15px] leading-relaxed text-ib-text">
-        Your delegation budget, the people who vote for you when you don’t, the voices others gave you, and your
-        history. Your own vote stays on each quest’s Vote page.
+        Your accounts and who controls them, the people who vote for you when you don’t, the voices others gave you,
+        and your history. Your own vote stays on each quest’s Vote page.
       </p>
 
       {!authenticated || !address ? (
@@ -61,8 +71,20 @@ export default function Profile() {
         </p>
       ) : (
         <>
-          <div className="mt-8">
-            <VotingAccountSetup hook={setup} budget={budget} />
+          <div className="mt-8 space-y-6">
+            <AccountSetup hook={setup} security={security} />
+            <ControlDashboard
+              wallet={address}
+              walletName={nameOf(address)}
+              setup={setup}
+              budget={budget}
+              security={security}
+              given={
+                delegations.data?.kind === 'found'
+                  ? { delegations: delegations.data.delegations.length, voices: delegations.data.voices, relays: delegations.data.relays }
+                  : null
+              }
+            />
           </div>
 
           <section className="mt-10" aria-labelledby="my-delegates-title">
@@ -72,7 +94,10 @@ export default function Profile() {
             <p className="mb-4 mt-1 max-w-[70ch] text-[15px] leading-relaxed text-ib-text">
               From three days into a quest until its last day, each delegate votes for you with their own split, up to
               their cap, from your voting account. Your own vote always has the last word: you can change or withdraw
-              what they cast.
+              what they cast.{' '}
+              <Link to="/app/onboarding" className="text-ib-brand underline-offset-4 hover:underline">
+                How delegation works
+              </Link>
             </p>
             {delegations.error ? (
               <p role="alert" className="text-sm text-ib-red">
@@ -85,6 +110,7 @@ export default function Profile() {
                 funded={funded}
                 quests={openQuests}
                 isMember={isMember}
+                memberCount={members.length}
                 signalSource={{ quests, curveId }}
               />
             )}

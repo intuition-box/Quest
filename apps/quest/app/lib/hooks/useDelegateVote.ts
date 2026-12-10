@@ -151,7 +151,7 @@ export function useDelegateVote({
     const { call } = state.plan
     const { wallet: owner, client: c } = await ready()
     const key = await loadManagerKey(DELEGATION_CHAIN_ID, owner, keys)
-    if (!key) throw new Error('This browser holds no key for your delegation manager: recover it on your profile, then cast.')
+    if (!key) throw new Error('This browser can’t sign for you yet: add it on your Browser account card, then cast.')
     const float = await floatCovers(c, { key: key.address, gas: VERIFICATION_GAS + PRE_VERIFICATION_GAS + call.callGasLimit })
     if (!float.ok) {
       throw new Error(`Browser key low on gas: it holds ${formatEther(float.have)}, the cast needs ${formatEther(float.need)}. Top it up on your profile, then cast.`)

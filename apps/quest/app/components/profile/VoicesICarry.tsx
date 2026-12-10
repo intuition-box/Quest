@@ -1,3 +1,4 @@
+import { DelegateCard } from '@components/onboarding/DelegateCard'
 import { addressGradient, shortAddress } from '@components/quest/AccountPicker'
 import { TxError, useTxAction } from '@components/quest/forms'
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from '@consts/general'
@@ -5,6 +6,7 @@ import type { CarriedVoice } from '@lib/delegation/carried-voices'
 import { relayCost, skippedLine, type RelayChanges } from '@lib/delegation/relay-plan'
 import { nestVoices, type VoiceNode } from '@lib/delegation/voice-tree'
 import type { useCarriedVoices } from '@lib/hooks/useCarriedVoices'
+import { usePeople } from '@lib/hooks/usePeople'
 import { formatEther, type Address, type Hex } from 'viem'
 
 const fmt = (wei: bigint) => `${Number(formatEther(wei)).toFixed(4).replace(/\.?0+$/, '')} ${CURRENCY_SYMBOL}`
@@ -57,46 +59,31 @@ function PassOn({ owner, plan, publisher, run }: { owner: Address; plan: RelayCh
   )
 }
 
-/**
- * One wallet the voices come through: the voices it gave the wallet, then the
- * voices it relays, nested one level per relay (PR #35 review, ADR 0079).
- */
-function VoiceNodeItem({
-  node,
-  top,
-  domainLabel,
-  passOnPlan,
-  passOn,
-  publisher,
-}: {
-  node: VoiceNode<CarriedVoice>
-  top?: boolean
+type RowProps = {
   domainLabel: (id: Hex) => string
   passOnPlan: (hash: Hex) => RelayChanges | null
   passOn: (hash: Hex) => Promise<void>
   publisher: boolean
-}) {
-  const row = { domainLabel, passOnPlan, passOn, publisher }
+  nameOf: (address: Address) => string
+  /** The wallet has a name; otherwise `nameOf` gives its short address, written in mono. */
+  named: (address: Address) => boolean
+}
+
+/** Every wallet in the tree, once: whose names and cards are read together. */
+const walletsOf = (nodes: VoiceNode<CarriedVoice>[]): Address[] => nodes.flatMap((n) => [n.address, ...walletsOf(n.through)])
+
+/**
+ * What comes through one wallet: the voices it gave the wallet, then the
+ * voices it relays, nested one level per relay (PR #35 review, ADR 0079).
+ */
+function VoiceNodeBody({ node, ...row }: RowProps & { node: VoiceNode<CarriedVoice> }) {
+  const { domainLabel, passOnPlan, passOn, publisher, nameOf } = row
   return (
-    <li className={`rounded-xl border border-white/10 px-4 py-3 ${top ? 'bg-ib-card' : 'bg-white/[0.02]'}`}>
-      <div className="flex items-center gap-3">
-        <span aria-hidden className="h-8 w-8 shrink-0 rounded-full" style={{ background: addressGradient(node.address) }} />
-        <a
-          href={`${BLOCK_EXPLORER_URL}/address/${node.address}`}
-          target="_blank"
-          rel="noreferrer"
-          className="font-mono text-sm text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40"
-          title={node.address}
-        >
-          {shortAddress(node.address)}
-        </a>
-      </div>
-      {node.voices.length === 0 && (
-        <p className="mt-2 text-xs text-white/45">Relays these voices; no voice of its own to you.</p>
-      )}
+    <>
+      {node.voices.length === 0 && <p className="text-xs text-white/45">Relays these voices; no voice of its own to you.</p>}
       {node.voices.map((v, i) => (
         <div key={v.hash} className={i > 0 ? 'mt-3 border-t border-white/5 pt-3' : undefined}>
-          <dl className="mt-2 grid grid-cols-3 gap-2 text-xs">
+          <dl className="grid grid-cols-3 gap-2 text-xs">
             <div>
               <dt className="text-white/45">Quests</dt>
               <dd className="mt-0.5 text-white/85">{domainLabel(v.domainId)}</dd>
@@ -116,12 +103,33 @@ function VoiceNodeItem({
         </div>
       ))}
       {node.through.length > 0 && (
-        <ul aria-label={`Voices relayed by ${shortAddress(node.address)}`} className="mt-3 space-y-3 border-l border-white/10 pl-3">
+        <ul aria-label={`Voices relayed by ${nameOf(node.address)}`} className="mt-3 space-y-3 border-l border-white/10 pl-3">
           {node.through.map((child) => (
-            <VoiceNodeItem key={child.address} node={child} {...row} />
+            <RelayedItem key={child.address} node={child} {...row} />
           ))}
         </ul>
       )}
+    </>
+  )
+}
+
+/** A wallet whose voices reach the wallet through another: a compact row inside its carrier's card. */
+function RelayedItem({ node, ...row }: RowProps & { node: VoiceNode<CarriedVoice> }) {
+  return (
+    <li className="rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3">
+      <div className="mb-2 flex items-center gap-3">
+        <span aria-hidden className="h-8 w-8 shrink-0 rounded-full" style={{ background: addressGradient(node.address) }} />
+        <a
+          href={`${BLOCK_EXPLORER_URL}/address/${node.address}`}
+          target="_blank"
+          rel="noreferrer"
+          className={`truncate text-sm text-white hover:underline ${row.named(node.address) ? '' : 'font-mono'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ib-brand/40`}
+          title={node.address}
+        >
+          {row.nameOf(node.address)}
+        </a>
+      </div>
+      <VoiceNodeBody node={node} {...row} />
     </li>
   )
 }
@@ -131,7 +139,9 @@ function VoiceNodeItem({
  * and relays the wallet received, with owner, domain, cap per quest and the
  * budget left. It is how a delegate knows it has voices to cast in the
  * delegation window. Receiving needs no signature; a voice not yet passed on
- * to the wallet's delegates offers to pass it on (ADR 0017).
+ * to the wallet's delegates offers to pass it on (ADR 0017). Each wallet the
+ * voices come through is the onboarding's delegate card, the voices and
+ * relays under it (ADR 0084).
  */
 export function VoicesICarry({
   hook,
@@ -149,6 +159,8 @@ export function VoicesICarry({
   publisher: boolean
 }) {
   const { data, error } = hook
+  const tree = data?.kind === 'found' ? nestVoices(data.voices) : []
+  const people = usePeople(walletsOf(tree))
   if (error) {
     return (
       <p role="alert" className="text-sm text-ib-red">
@@ -165,12 +177,21 @@ export function VoicesICarry({
       </p>
     )
   }
-  const row = { domainLabel, passOnPlan, passOn, publisher }
+  const row = { domainLabel, passOnPlan, passOn, publisher, nameOf: (a: Address) => people.of(a).name, named: people.named }
   return (
-    <ul aria-label="Voices you carry" className="grid gap-3 sm:grid-cols-2">
-      {nestVoices(data.voices).map((node) => (
-        <VoiceNodeItem key={node.address} node={node} top {...row} />
-      ))}
+    <ul aria-label="Voices you carry" className="grid grid-flow-dense items-start gap-3 xl:grid-cols-2">
+      {tree.map((node) => {
+        return (
+          <DelegateCard
+            key={node.address}
+            {...people.of(node.address)}
+            memberCount={people.memberCount}
+            href={`${BLOCK_EXPLORER_URL}/address/${node.address}`}
+          >
+            <VoiceNodeBody node={node} {...row} />
+          </DelegateCard>
+        )
+      })}
     </ul>
   )
 }
