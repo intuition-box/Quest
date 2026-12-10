@@ -1,0 +1,101 @@
+---
+title: What Quest is
+description: One quest a week, a reward shared between three winners, and the Intuition.box members' votes deciding who wins.
+---
+
+<Facts>
+  <Fact value="1" label="quest every week" />
+  <Fact value="7 days" label="a quest normally runs" />
+  <Fact value="$250" label="reward per quest" />
+  <Fact value="3" label="top entries share it, in proportion to their scores" />
+</Facts>
+
+A quest is a weekly assignment with a brief and a cash reward. People link their work as entries, everyone votes, and the members' votes decide which three entries share the reward.
+
+The app is at [quest.dao.intuition.box](https://quest.dao.intuition.box).
+
+## The rule
+
+| Question                 | Answer                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Who decides?             | The Intuition.box members. Each member counts once, whatever amount they stake.                               |
+| Who can take part?       | Anyone with a wallet can submit an entry, vote, or propose a quest.                                           |
+| What is the reward?      | $250 per quest. The schedule form pre-fills 250 USDC; the admin who schedules a quest can set another amount. |
+| Who proposes the quests? | The team for the first two. The community from the third quest on.                                            |
+
+## Who is who
+
+| Role        | Who                                                           | What they do                                                              |
+| ----------- | ------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Member      | An account an admin has approved as a member of Intuition.box | Votes like anyone else. Only members' votes pick the winners.             |
+| Participant | Anyone who votes or submits an entry without being a member   | Their votes do not pick the winners. They show what the community thinks. |
+| Admin       | A wallet on the app's admin list                              | Schedules quests, sets rewards and approves members.                      |
+
+See [Members, participants and admins](/docs/guide/members).
+
+## Everything is a claim on Intuition
+
+Quest keeps its data on the Intuition graph, a public knowledge graph on a blockchain where people stake the TRUST token on claims. A claim is a short statement in three parts.
+
+| Thing    | On the graph                                                         |
+| -------- | -------------------------------------------------------------------- |
+| A quest  | A claim: the quest, "best of", the list "Intuition.box Quest"        |
+| An entry | A claim: a piece of work, "best of", a quest                         |
+| A vote   | A stake of TRUST on a claim: FOR to support it, AGAINST to oppose it |
+
+On the test network the token is shown as tTRUST.
+
+## Lending your vote
+
+You can name delegates: wallets that vote for you on a quest, within limits you set.
+
+<VoiceFlow />
+
+This guide only mentions delegation where it changes what you see. The rest is in [Delegation](/docs/delegation).
+
+## The pages of the app
+
+You can read every page without a wallet. Voting, submitting and proposing ask you to connect one.
+
+<Tabs items={['Menu', 'Tabs of a quest']}>
+<Tab value="Menu">
+
+| Page             | What you do there                                                                            |
+| ---------------- | -------------------------------------------------------------------------------------------- |
+| Quests           | The home page. Lists the quests, with filters: All, Live, Upcoming, Ended, Proposals.        |
+| Proposals        | Stake FOR or AGAINST the quests that are proposed and not scheduled yet.                     |
+| Activity         | A feed across all quests: entries, votes and withdrawals.                                    |
+| Members          | The approved members, the open vote on who should be a member, the form to nominate someone. |
+| Delegations      | A graph of who lends their vote to whom.                                                     |
+| Get started      | An introduction to Quest and to delegation, where you choose your delegates.                 |
+| Docs             | A diagram of how a delegated vote travels, and the setup steps.                              |
+| Profile          | Your voting account, your delegates, the voices you carry for others and your History.       |
+| All claims       | The claims of Quest in one list, up to 100, with a search by subject, predicate and object.  |
+| Propose a quest  | The form to publish a quest proposal.                                                        |
+| Schedule a quest | Admins only. Gives a proposal its week and its reward.                                       |
+
+</Tab>
+<Tab value="Tabs of a quest">
+
+| Tab      | What it shows                                                                                                                             |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview | The quest, its status, the form to submit an entry while the quest runs, the top entries, the participation and, once ended, the results. |
+| Vote     | Every entry, with the sliders to vote.                                                                                                    |
+| Details  | The schedule, the reward and how it is currently split, the number of entries.                                                            |
+| Activity | The activity log of this quest.                                                                                                           |
+
+</Tab>
+</Tabs>
+
+## Where to go next
+
+<Cards>
+  <Card title="How a week runs" href="/docs/guide/a-week" />
+  <Card title="Voting on entries" href="/docs/guide/voting" />
+  <Card title="Submitting an entry" href="/docs/guide/entries" />
+  <Card title="Proposing a quest" href="/docs/guide/proposals" />
+  <Card title="How winners are decided" href="/docs/guide/results" />
+  <Card title="Questions and answers" href="/docs/guide/faq" />
+</Cards>
+
+Sources: README.md, spec/CONTEXT.md, spec/plan/quest-ontology.md, the app's home page, menu and quest tabs.

@@ -1,0 +1,117 @@
+---
+title: Shares and budget
+description: How your voice is split between delegates, what the voting account holds, and what a delegate can do with it.
+---
+
+<Facts>
+  <Fact value="100 %" label="what the shares add up to" />
+  <Fact value="total × share" label="a delegate's cap per quest" />
+  <Fact value="3 casts" label="below this, a low budget warning" />
+</Facts>
+
+Delegates stake real TRUST for you. Three amounts decide how much, set on your profile.
+
+| Amount              | What it is                                                       |
+| ------------------- | ---------------------------------------------------------------- |
+| **Total per quest** | The most your delegates spend for you on one quest, all together |
+| **Share**           | Each delegate's part of the total                                |
+| **Budget**          | The TRUST in your voting account                                 |
+
+## Shares and caps
+
+With a total per quest of 10 TRUST:
+
+| Delegate | Share | Cap per quest |
+| -------- | ----- | ------------- |
+| A        | 60 %  | 6 TRUST       |
+| B        | 40 %  | 4 TRUST       |
+
+| In "My delegates" | What it does                                                          |
+| ----------------- | --------------------------------------------------------------------- |
+| Slider            | Sets a share. The others take what is left, in proportion.            |
+| Lock              | From three delegates. A locked share stays while you move the others. |
+| Drag handle       | Trades places between two delegates. Each position keeps its share.   |
+| Add a delegate    | The newcomer takes an equal part. The others shrink.                  |
+| Quests            | Every quest or one quest: the [domain](/docs/delegation/domains).     |
+
+- Shares have two decimals. A cap is cut down, never up.
+- A share of 0 %, or a cap that comes to zero, is refused when you save.
+
+<Callout type="info">
+  A cap is a ceiling, not a target: a delegate's stake can be lower. The share
+  of a delegate who does not vote stays unused on that quest. It is not given to
+  the others. See [how delegates vote](/docs/delegation/how-delegates-vote).
+</Callout>
+
+## The voting account
+
+A smart account that your wallet owns. You fund it with the budget.
+
+- It deposits in your wallet's name: every position belongs to your wallet.
+- It is approved for deposits only. It cannot withdraw.
+- You choose the amount freely.
+- A delegation can be signed only once it holds a budget.
+
+One balance, two uses:
+
+| Use                                                                              | When the balance is short                                                            |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Your delegates' votes                                                            | First to vote, first served. A later one is scaled down to what is left, or skipped. |
+| Your own votes cast by your [browser key](/docs/delegation/setup-and-signatures) | Your wallet signs that vote instead and pays for it directly.                        |
+
+### How long it lasts
+
+"Casts covered" on the "Voting account" card: the budget divided by your total per quest.
+
+| Budget   | Total per quest | Casts covered |
+| -------- | --------------- | ------------- |
+| 30 TRUST | 10 TRUST        | 3             |
+
+Under 3 casts: a warning on the card, and a "Low delegation budget" badge in the header.
+
+| Action                    | Wallet popups                                       |
+| ------------------------- | --------------------------------------------------- |
+| "Top up"                  | One                                                 |
+| "Withdraw" to your wallet | Two: a signature, then the transaction that runs it |
+
+<Callout type="info">
+  An automatic refill is designed but not built. Today you top up by hand.
+</Callout>
+
+## What a delegate can do with the TRUST
+
+<Compare>
+<Side title="A delegate can" tone="plain">
+
+- Stake for you once per quest, with its own split
+- Spend up to its cap per quest
+- Stake for or against entries of the quests its delegation covers
+- Pass your voice on to its own delegates, within the same limits
+
+</Side>
+<Side title="A delegate cannot" tone="good">
+
+- Withdraw anything
+- Go past its cap
+- Stake on anything else on Intuition
+- Widen the limits when passing your voice on
+- Vote on the last day, or before the third day has passed
+- Stake on the side opposite to a position you hold
+- Stop you from changing or withdrawing what it staked
+
+</Side>
+</Compare>
+
+The positions are yours: only your wallet withdraws or moves them, at any time. What a delegate votes for is its own decision.
+
+<Callout type="warn">
+  Nothing in the contracts keeps the delegates' part of your voice small beside
+  yours: it depends on the total per quest you set. See [limits and
+  risks](/docs/delegation/limits-and-risks).
+</Callout>
+
+## Changing amounts later
+
+A signed delegation cannot be modified. Saving a change revokes the old delegation and signs a new one. See [revoke and recover](/docs/delegation/revoke-and-recover).
+
+Sources: spec/plan/profile.md; spec/plan/voting-account.md; spec/plan/quest-delegation.md; ADRs 0001, 0004, 0012, 0013, 0033, 0073; the app (MyDelegates.tsx, VotingAccountSetup.tsx, LowBalanceBadge.tsx, lib/delegation/delegate-split.ts, hooks/useOwnVote.ts).

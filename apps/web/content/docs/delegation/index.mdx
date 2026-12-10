@@ -1,0 +1,97 @@
+---
+title: Liquid voting in one page
+description: Why Quest lets you lend your voice to delegates, and the four promises that come with it.
+---
+
+<VoiceFlow />
+
+<Facts>
+  <Fact value="1" label="weight of a voice, whatever the amounts" />
+  <Fact value="3 days in" label="delegates join a quest" />
+  <Fact value="1 day" label="before the end, delegates stop" />
+  <Fact value="4" label="promises to you" />
+</Facts>
+
+Every week, the Intuition.box members share a quest's reward between the three best entries by voting: TRUST staked for or against an entry. Quest adds delegation on top. For voting itself, see the [guide](/docs/guide).
+
+## Two words first
+
+| Word         | Meaning                                                                                                                       |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Voice**    | One wallet's vote on one quest. It weighs 1 whatever the amounts: only how the stakes are spread between the entries matters. |
+| **Delegate** | A wallet you name to stake for you. It only deposits, once per quest, within the limits you set.                              |
+
+## Two classic ways, and what they cost
+
+<Compare>
+<Side title="Direct: everyone votes on everything" tone="plain">
+
+Nobody has time to read every entry of every quest, so fewer and fewer people vote.
+
+</Side>
+<Side title="Representative: one person votes for you" tone="plain">
+
+One person holds your voice on every subject, and a few people end up deciding everything.
+
+</Side>
+</Compare>
+
+## The third way: liquid voting
+
+Your voice stays yours. Cast it yourself, or lend it to people you trust. They can pass it on. Take it back whenever you disagree.
+
+|                       | Most DAOs today                    | Quest                                        |
+| --------------------- | ---------------------------------- | -------------------------------------------- |
+| Who holds your vote   | One delegate, with all your weight | Several delegates, each with a share you set |
+| Can they pass it on   | No                                 | Yes: trust forms chains                      |
+| On what               | Everything, until you switch       | Every quest, or one quest only               |
+| When you disagree     | Move your whole weight elsewhere   | Vote yourself: your vote has the last word   |
+| What the record shows | The delegate and a total           | The delegate and each person behind the vote |
+
+Delegating is not a way to skip voting: everyone is invited to name delegates.
+
+<Compare>
+<Side title="You vote" tone="good">
+
+Your delegates add stakes beside yours.
+
+</Side>
+<Side title="You do not vote" tone="plain">
+
+Their stakes together are your whole vote on that quest.
+
+</Side>
+</Compare>
+
+## The four promises
+
+<Compare>
+<Side title="Promised" tone="good">
+
+- **Your voice stays yours.** Every delegate stake lands on your wallet, in your name, "cast by" the delegate. A delegate deposits and cannot withdraw.
+- **Your own vote leads.** The last day is yours alone, and you can change or withdraw anything a delegate staked.
+- **Never the side opposite to yours.** The vault refuses a delegate's stake against an entry you hold a position for, and the reverse.
+- **You can take it back.** Revoke one delegate, or all at once, at any time.
+
+</Side>
+<Side title="Not promised by the contracts" tone="warn">
+
+That your delegates' stakes stay small beside your own. It depends on the cap you set.
+
+Read [limits and risks](/docs/delegation/limits-and-risks) before you choose your amounts.
+
+</Side>
+</Compare>
+
+## Where to go next
+
+<Cards>
+  <Card title="Choose delegates" href="/docs/delegation/choose-delegates" />
+  <Card title="Shares and budget" href="/docs/delegation/shares-and-budget" />
+  <Card title="How delegates vote" href="/docs/delegation/how-delegates-vote" />
+  <Card title="Chains" href="/docs/delegation/chains" />
+  <Card title="Revoke and recover" href="/docs/delegation/revoke-and-recover" />
+  <Card title="Limits and risks" href="/docs/delegation/limits-and-risks" />
+</Cards>
+
+Sources: spec/CONTEXT.md; spec/brainstorm/onboarding.md; ADRs 0001, 0004, 0012, 0013, 0020; the onboarding explanation in the app (HowItWorks.tsx, VoteFlowScene.tsx).

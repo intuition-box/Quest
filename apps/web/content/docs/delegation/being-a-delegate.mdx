@@ -1,0 +1,148 @@
+---
+title: Being a delegate
+description: What you see and do when other people lend you their voice.
+---
+
+<Facts>
+  <Fact value="0" label="signatures to receive a voice" />
+  <Fact value="1 action" label="casts your vote and the voices you carry" />
+  <Fact value="Once" label="per quest, for each voice" />
+</Facts>
+
+Anyone can name you as a delegate. With no signature and no acceptance from you, the voice appears in your profile. A wallet that carries voices is a **carrier**.
+
+<Callout type="info">
+  You are never obliged to cast a voice you carry. If you do not vote on a
+  quest, the shares people gave you stay unused on that quest.
+</Callout>
+
+## The voices you carry
+
+"Voices I carry", on your profile: one card per wallet that delegates or relays to you.
+
+| On a card     | Meaning                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------- |
+| Quests        | The domain: every quest, or one quest                                                    |
+| Cap per quest | The most you may stake for that owner on one quest. Through a chain, its lowest cap.     |
+| Budget left   | What the owner's voting account holds. At zero, you cannot cast until the owner tops up. |
+
+- A voice that came through someone is nested under that wallet, one level per relay.
+- A wallet that only relays still gets a card: "Relays these voices; no voice of its own to you."
+
+**Passing them on:** saving "My delegates" sends them to your delegates at your shares. A voice that arrives later shows "Pass on to my delegates". Until you use it, you cast it yourself. See [chains](/docs/delegation/chains).
+
+## Casting on a quest
+
+| When                                             | The quest page shows                                                                |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| Before the delegation window                     | "You carry voices others gave you. Delegates vote on this quest from" a date        |
+| Inside it (start plus 3 days to end minus 1 day) | "You carry N voices": each owner, its cap, its budget, and what your split gives it |
+| On the last day                                  | Nothing to cast: it belongs to the owners                                           |
+
+You decide once, for everyone: your own split is repeated for each voice, scaled down to that owner's cap and budget.
+
+<Steps>
+<Step>
+
+### Set your own vote as usual
+
+</Step>
+<Step>
+
+### Vote
+
+Inside the window, the same action casts your vote and the carried voices. Your browser key sends it: no popup.
+
+</Step>
+<Step>
+
+### Check the result
+
+Each owner's stake lands on that owner's wallet, not on yours.
+
+</Step>
+</Steps>
+
+You cannot put the carried voices on other entries than your own stakes, nor leave one owner out.
+
+<Accordions>
+<Accordion title="You voted before the window opened">
+
+Come back once it is open. "Cast for my delegators" repeats your current split for every voice you can cast, and shows the total and the amounts per owner before you confirm.
+
+</Accordion>
+<Accordion title="You have not voted yet">
+
+Nothing to repeat. The page asks you to vote for yourself first.
+
+</Accordion>
+<Accordion title="Your own part cannot go through your browser key">
+
+For example, your voting account holds less than your vote. The carried voices are cast alone, and your wallet signs your own stakes.
+
+</Accordion>
+<Accordion title="One of your own lines is refused">
+
+You hold the side opposite to it, or it is under the minimum deposit. Your own part is not sent and the carried voices wait: cast them alone with "Cast for my delegators", or fix your line first.
+
+</Accordion>
+</Accordions>
+
+<Compare>
+<Side title="The owners pay" tone="plain">
+
+The TRUST staked, from their own voting accounts, never from yours.
+
+</Side>
+<Side title="You pay" tone="plain">
+
+The network fee, from your browser key's gas. Too low: nothing is sent, and you top up the key first, with one popup.
+
+</Side>
+</Compare>
+
+<Callout type="warn">
+  Each voice is cast once per quest. Afterwards only the owners can change or
+  withdraw the positions. Choose your split before you cast.
+</Callout>
+
+If one of your delegates cast a voice you passed on, it shows as already cast for you on that quest.
+
+## Voices that are not cast
+
+Each is listed with its reason. The others are still cast.
+
+| Reason shown                                             | Meaning                                                                                                                 |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Budget empty                                             | The owner's voting account has nothing left                                                                             |
+| They already hold the other side of every entry you back | The vault refuses a stake opposite to the owner's position                                                              |
+| Already cast on this quest                               | By you, or by someone the voice was relayed to                                                                          |
+| Shares a delegation with another voice cast here         | Two paths from one owner reach you through one delegation: only one can be used                                         |
+| Nothing to repeat yet                                    | You have not voted for yourself                                                                                         |
+| Line under the minimum deposit                           | One line of your split, scaled to the owner's cap and budget, is under the vault's minimum. The whole voice is skipped. |
+| Owner withdrew approval                                  | The owner's wallet no longer lets its voting account deposit                                                            |
+
+- When the owner holds the other side of some entries only, the voice is cast without those lines, listed as "Left out".
+- A voice that was revoked, or that does not cover this quest, is not shown. You get no notice when someone stops delegating to you.
+
+## In the History
+
+A cast for others is one block: the delegate's name, "cast 2 voices in" the quest, the owners, the total and the time. It opens to one line per owner and entry.
+
+| Filter          | Shows                                                 |
+| --------------- | ----------------------------------------------------- |
+| All             | Everything                                            |
+| My votes        | Your own votes, withdrawals and entries you submitted |
+| Cast for others | The casts you made as a delegate                      |
+| Cast for me     | The casts your delegates made in your name            |
+
+- In the Activity feeds, a vote you cast reads as the owner's vote, "cast by" you. You answer for how you used a voice, the owner for lending it.
+- "Voted on N quests" counts only the positions on your own wallet, never the voices you cast for others.
+
+<Callout type="warn">
+  "Revoke everything" in your profile's Security section also stops every voice
+  that others gave you, until you set up again. See [revoke and
+  recover](/docs/delegation/revoke-and-recover).
+</Callout>
+
+Sources: spec/plan/profile.md; spec/plan/delegate-phase.md; ADRs 0013, 0017, 0018, 0020, 0021, 0023, 0024, 0025, 0026, 0039, 0052, 0059, 0061, 0069, 0070, 0079; the app (VoicesICarry.tsx, CarriedVoices.tsx, StakeDistribution.tsx, ActivityFeed.tsx, hooks/useOwnVote.ts).

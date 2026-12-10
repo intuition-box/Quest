@@ -1,0 +1,123 @@
+---
+title: How a week runs
+description: The session of a quest, from its start to its end, with the days when delegates may vote, all in UTC.
+---
+
+<Facts>
+  <Fact value="7 days" label="a quest normally lasts" />
+  <Fact value="Days 4-6" label="delegation window: delegates may vote" />
+  <Fact value="Day 7" label="owners only" />
+  <Fact value="UTC" label="whole days, the same instants for everyone" />
+</Facts>
+
+<WeekTimeline />
+
+The session is the period between a scheduled quest's start and its end. Votes count during it, and entries are submitted during it.
+
+## The timeline
+
+Day 1 is the start day, day 7 the end day.
+
+| Moment            | Instant (UTC)                                                      | What happens                                                                              |
+| ----------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| Start             | Day 1, 00:00:00                                                    | The session opens. Entries can be submitted. Everyone can vote from their own wallet.     |
+| Days 1 to 3       | Start to start + 3 days                                            | Owners vote. Delegates cannot yet: entries are still coming in.                           |
+| Delegation window | Day 4, 00:00:00 to day 6, 23:59:59 (start + 3 days to end − 1 day) | Owners still vote. Delegates may also vote for the people who named them.                 |
+| Last day          | Day 7                                                              | Owners only. You can change or withdraw anything, including what a delegate cast for you. |
+| End               | Day 7, 23:59:59                                                    | The session closes. The votes are read as they stood at this instant.                     |
+
+<Compare>
+<Side title="Owner">
+
+- The wallet a vote belongs to.
+- Votes during the whole session.
+
+</Side>
+<Side title="Delegate">
+
+- A wallet an owner has allowed to vote for them.
+- Votes in the delegation window only. See [Delegation](/docs/delegation).
+
+</Side>
+</Compare>
+
+The two offsets, three days after the start and one day before the end, are fixed when the voting contract is deployed. They are the same on the test network and on the main network.
+
+<Callout type="info">
+  The end day is included. A quest that "ends on" a Sunday closes at 23:59:59
+  UTC that Sunday. East of UTC that is already Monday on your clock: 00:59:59 in
+  Paris. The app shows UTC days so that everyone sees the days the admin picked.
+</Callout>
+
+## How a quest gets its dates
+
+- An admin chooses a start day and an end day.
+- The form proposes an end six days after the start, seven days in total. The admin can pick another end day.
+- Only dates set by an admin count. A quest with no dates is a proposal.
+
+See [Proposing a quest](/docs/guide/proposals).
+
+## The status of a quest
+
+<StatusTrack />
+
+| Status   | Meaning                         | What the Overview tab says                                                        |
+| -------- | ------------------------------- | --------------------------------------------------------------------------------- |
+| Proposal | No admin has scheduled it yet.  | "Proposal: not scheduled yet. Support it below."                                  |
+| Upcoming | Scheduled, start in the future. | "Scheduled: entries open when the quest starts." A countdown shows the time left. |
+| Live     | The session is running.         | "Live: entries are open."                                                         |
+| Ended    | The end has passed.             | "Ended: entries and voting are closed."                                           |
+
+<Accordions>
+<Accordion title="Where the app shows the week">
+
+While a quest is Live, the Overview tab adds a note on where the week stands.
+
+| Part of the week             | Note                                                          |
+| ---------------------------- | ------------------------------------------------------------- |
+| Before the delegation window | "Your vote. Delegates vote from" and the date and time in UTC |
+| During the delegation window | "Delegates vote until" and the date and time in UTC           |
+| Last day                     | "Last day: owners only."                                      |
+
+The Details tab shows the schedule as a progress bar: start day, duration, end day.
+
+</Accordion>
+</Accordions>
+
+## After the end
+
+<Steps>
+<Step>
+
+### The votes are read at the snapshot
+
+The last block of the chain at or before the end second. Later changes do not count.
+
+</Step>
+<Step>
+
+### The Overview tab shows the results
+
+The winners, their share of the reward, and how many members voted.
+
+</Step>
+<Step>
+
+### The reward is sent outside the app
+
+The app does not pay it. The members meet after the end.
+
+</Step>
+</Steps>
+
+Your stakes stay where they are after the end. You can still withdraw them. See [How winners are decided](/docs/guide/results).
+
+<Accordions>
+<Accordion title="Quests with older dates">
+
+Some quests were scheduled with an older date format, before dates were stored as UTC timestamps. The app reads their dates as whole days in your local time zone, and delegates have no window on them.
+
+</Accordion>
+</Accordions>
+
+Sources: spec/CONTEXT.md, ADR 0002, ADR 0005, ADR 0008, ADR 0010, ADR 0076, spec/plan/quest-delegation.md ("Quest window"), spec/plan/delegate-phase.md, spec/plan/resolution.md.
