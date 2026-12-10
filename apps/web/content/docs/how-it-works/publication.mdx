@@ -1,0 +1,245 @@
+---
+title: Publication
+description: How signed delegations are shared on the Intuition graph, who publishes them, what readers check and how a revocation shows.
+---
+
+<Facts>
+  <Fact
+    value="3"
+    label="kinds of signed links published: delegations, relays, manager links"
+  />
+  <Fact
+    value="7"
+    label="checks a reader runs before a published row can carry a vote"
+  />
+  <Fact
+    value="40"
+    label="publications per hour and per wallet through the Quest publisher"
+  />
+  <Fact
+    value="0"
+    label="atoms or triples ever deleted: a claim stops counting when nobody stands behind it"
+  />
+</Facts>
+
+A delegation is a signed message; its delegate must be able to find it. The signed message is pinned to IPFS, and a claim on the Intuition graph points the delegate's wallet at it.
+
+<Callout type="info">
+  The claim is an index, not a proof. Everything that matters (the domain, the
+  cap, the delegate, the signature) is inside the signed delegation, and every
+  reader verifies it on chain before using it.
+</Callout>
+
+## What is published
+
+Each link is pinned as a document whose description is this JSON, the version 2 payload:
+
+```json
+{
+  "type": "quest-delegation",
+  "version": 2,
+  "chainId": 13579,
+  "kind": "delegation",
+  "from": "0x... the wallet that signs",
+  "to": "0x... the wallet the claim names",
+  "delegation": {
+    "delegate": "0x...",
+    "delegator": "0x...",
+    "authority": "0x...",
+    "caveats": [{ "enforcer": "0x...", "terms": "0x..." }],
+    "salt": "0x...",
+    "signature": "0x..."
+  }
+}
+```
+
+| Field        | Meaning                                                                                                                     |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `kind`       | `delegation`, `relay` or `manager-link`. A kind that contradicts the delegation's `authority` makes the payload unreadable. |
+| `from`       | The wallet that signs: the owner for a delegation or a manager link, the carrier for a relay.                               |
+| `to`         | The wallet the claim names: the delegate's wallet for a delegation or relay, the owner's own wallet for a manager link.     |
+| `delegation` | The signed delegation, without its `args` (they belong to whoever redeems) and without its hash (readers recompute it).     |
+
+- The pinned document is named `Quest delegation <hash>`, `Quest relay <hash>` or `Quest manager link <hash>`.
+- `from` and `to` are wallets, although the signed delegation names delegation managers: the app's readers work by wallet (the delegate picker, the loop warning and the list of voices carried are all keyed by wallet). Readers check both fields against the signed delegation; see [What readers check](/docs/how-it-works/publication#what-readers-check).
+
+## The claims and their predicates
+
+| Published link      | Claim                                          | Predicate                                                        | Term id on Intuition testnet                                         |
+| ------------------- | ---------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Delegation or relay | `(payload, delegates to, delegate's wallet)`   | `delegates to`, found by its label at run time                   | `0x8a53de18114cfd3e03e7550b92afb221ad4dc8a78b98291bfc7653b3ee3e2f08` |
+| Manager link        | `(wallet, has delegation manager, payload)`    | `has delegation manager`, its term id in the deployment manifest | `0xbc43dff9e1f9a03ac5a2d97fe35794c6178ccc68e240f11645b24a71ba507a87` |
+| Voting account      | `(wallet, has voting account, voting account)` | `has voting account`, its term id in the deployment manifest     | `0x91f97f294ff358ba6a5111ead8b145313e35721b58b1fa71c90a6d738085595e` |
+
+- The object of a delegation's claim is the delegate's **wallet**, not its delegation manager. A delegate who has not set anything up yet is named by its wallet all the same.
+- The manager link's claim reads "this wallet has this delegation manager" and the atom carries the proof. There is no separate claim naming the delegation manager's address.
+- The voting account claim is written together with the manager link.
+
+<Callout type="info">
+  Two points of this ontology are recorded as still to be confirmed: the label
+  `delegates to` is described in the code as a placeholder, and the shape of the
+  `has delegation manager` claim is to be confirmed before it is created on
+  mainnet. Neither predicate exists on mainnet yet. Where the manifest names no
+  `has delegation manager` predicate, manager links are not published.
+</Callout>
+
+## Who publishes
+
+<Tabs items={['The Quest publisher', 'The signing wallet, as fallback']}>
+<Tab value="The Quest publisher">
+
+- The app server's wallet. The owner only signs; the publisher pins the payload, creates the missing atoms and the claim, and pays for them.
+- Its address is the `publisher` field of the network's deployment manifest.
+- Its key stays in an Open Wallet Standard vault. The server holds an access token limited to that wallet and to the Intuition chain, and checks that the wallet is the manifest's publisher before signing anything.
+- It stands behind each claim with a position: it deposits the MultiVault's minimum deposit on the claim. A claim it published counts only while it holds that position.
+
+</Tab>
+<Tab value="The signing wallet, as fallback">
+
+- Any signer can publish its own delegation from its wallet: pin the payload, create the atoms, create the claim.
+- This costs up to two transactions after the signature.
+- It bounds the publisher's power: the publisher can refuse or be slow, but it cannot stop a signer from publishing, and readers accept those claims too.
+- The app falls back to it when the publisher is unavailable (not configured, short of funds, down).
+
+</Tab>
+</Tabs>
+
+<Callout type="warn">
+  On testnet the manifest names a publisher address, but no publisher wallet is
+  configured on the server yet. In the testnet checks every publication went
+  through the fallback: the route answered that the publisher was not configured
+  and the signing wallet published. The publisher's own publishing path has not
+  been run on testnet.
+</Callout>
+
+### What the publisher checks before publishing
+
+<Steps>
+<Step>
+
+### Payload
+
+It decodes as a version 2 Quest payload for this chain.
+
+</Step>
+<Step>
+
+### Asker
+
+The account asking signs for the delegator: it is a signer of the delegation manager that gave the delegation or relay, or the wallet itself for its manager link.
+
+</Step>
+<Step>
+
+### Consistency
+
+The payload says what the signed delegation is: the delegator is a delegation manager of `from` and accepts the signature, the delegate is a delegation manager of `to`, the terms are this deployment's.
+
+</Step>
+<Step>
+
+### Chain
+
+It verifies on chain, rebuilt from its published parents: a delegation needs its owner's manager link to be published, a relay needs its parent.
+
+</Step>
+<Step>
+
+### Rate
+
+The asking wallet is within its limit of 40 publications per hour.
+
+</Step>
+<Step>
+
+### Funds
+
+The publisher holds at least 0.05 TRUST.
+
+</Step>
+</Steps>
+
+A refusal on points 1 to 5 is final and shown to the owner as is.
+
+### Server routes
+
+| Route                              | Purpose                                                                      |
+| ---------------------------------- | ---------------------------------------------------------------------------- |
+| `/resources/publish-delegation`    | Publish a signed delegation, relay or manager link                           |
+| `/resources/unpublish-delegations` | After a revocation, withdraw the publisher's position from the listed claims |
+
+## What readers scan
+
+| Question                                   | What is read                                                                |
+| ------------------------------------------ | --------------------------------------------------------------------------- |
+| Which voices does this wallet carry?       | Every `delegates to` claim whose object is the wallet's account atom        |
+| What did this wallet sign?                 | Its own claims, and the publisher's claims whose payload names it as `from` |
+| Which is this wallet's delegation manager? | The objects of its `has delegation manager` claims                          |
+| Who points at whom (for the loop warning)? | Every live delegation and relay, wallet to wallet                           |
+
+Readers page through every matching row, 250 at a time, until a page comes back short. Publishing is open to anyone, so a fixed limit would let a flood of junk claims push a real publication out of view.
+
+### What readers check
+
+A row is used only if all of this holds:
+
+| #   | Check                        | Rule                                                                                                                                                                                          |
+| --- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Readable                     | The description is a version 2 payload. Version 1 payloads, from the format before delegation managers, are unreadable.                                                                       |
+| 2   | For this chain               |                                                                                                                                                                                               |
+| 3   | Addressed correctly          | `to` is the wallet the claim names.                                                                                                                                                           |
+| 4   | Published by the right party | The claim was created by `from`, or by the Quest publisher while it still holds its position. A claim created by anyone else is reported `not-published-by-signer` and never used.            |
+| 5   | Consistent                   | The delegator is one of `from`'s delegation managers (versions 1 to 5) and accepts the signature; the delegate is one of `to`'s delegation managers.                                          |
+| 6   | Chain rebuilt                | A relay's parents are found among the publications to its carrier, up to 8 links; a delegation stands on the manager link its owner published. A missing parent is reported `parent-missing`. |
+| 7   | Verified on chain            | The whole chain is checked as the contracts will check it: signatures, authorities, the root at the owner's voting account, no disabled link, no disabled delegate link.                      |
+
+- Rows that fail come back with their fault, so the app can explain them, but they never carry a vote.
+- For a manager link, the reader also requires the wallet's own signature and that the link is not disabled. That result decides which delegation manager is the wallet's active one; see [The delegation manager](/docs/how-it-works/delegation-manager).
+
+## Revocation
+
+A delegation is revoked on chain, by `disableDelegation` on the DelegationManager contract. The graph is not what makes it stop: from that moment the chain fails verification (`disabled`), whatever is still published.
+
+<Steps>
+<Step>
+
+### The app revokes, then asks the publisher to withdraw
+
+Anyone may ask; only a revocation on chain makes it act.
+
+</Step>
+<Step>
+
+### The publisher reads each claim's payload
+
+It withdraws its position only if the delegation is disabled on chain, or, for a delegation or relay, if the delegate link it names is disabled.
+
+</Step>
+<Step>
+
+### The claim reads as `withdrawn`
+
+It is never used. Atoms and triples are never deleted from the graph: a claim simply stops counting when nobody stands behind it.
+
+</Step>
+</Steps>
+
+<Accordions>
+<Accordion title="A revocation made outside the app">
+
+It leaves the publisher's position until someone asks. The claim is still never used, since verification fails.
+
+</Accordion>
+<Accordion title="A re-signed delegation (after a lost browser key)">
+
+It keeps its hash and is published again under the same hash. Readers keep the publication whose signature the delegation manager accepts. The publisher does not treat a void signature as a revocation: only a disabled hash is.
+
+</Accordion>
+<Accordion title="Changing the ontology">
+
+Because the claims are an index that can be rebuilt from the payloads, the publisher can withdraw from claims of an old shape and publish a new shape from the same payloads.
+
+</Accordion>
+</Accordions>
+
+Sources: ADRs 0014, 0027, 0041, 0047, 0050, 0053, 0054, 0067, 0071; `spec/plan/delegation-manager.md` ("Ontology", "Reading and attribution"); `spec/plan/quest-delegation.md` (open point 1); `contracts/SECURITY_REVIEW.md` ("The publisher fallback", "Not proven on 13579"); `apps/quest/app/lib/delegation/publication.ts`, `published-delegations.ts`, `publisher-client.ts`; `apps/quest/app/.server/publisher.ts`; `apps/quest/deployments/13579.json`.

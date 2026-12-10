@@ -1,0 +1,138 @@
+---
+title: The voting account
+description: The smart account that holds a wallet's voting budget, deposits in the wallet's name and cannot withdraw.
+---
+
+<Facts>
+  <Fact
+    value="1"
+    label="voting account per wallet, at an address derived from the wallet alone"
+  />
+  <Fact value="1" label="owner: the wallet, and nobody else" />
+  <Fact
+    value="DEPOSIT"
+    label="its only approval on the MultiVault: it cannot withdraw"
+  />
+</Facts>
+
+A delegate has to spend the owner's TRUST, in the owner's name, without ever being able to take it. The voting account makes this possible: it holds a budget, it may only deposit, and every deposit is credited to the owner's wallet.
+
+## What it is
+
+| Property            | Value                                                                                                                 |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Type                | `HybridDeleGator` (MetaMask Delegation Framework v1.3.0)                                                              |
+| Owner               | The wallet, and nobody else: no passkey, no second signer                                                             |
+| Address             | Derived from the wallet alone: deployed by the framework's `SimpleFactory` with an empty salt and the wallet as owner |
+| Holds               | The TRUST the wallet budgets for votes                                                                                |
+| MultiVault approval | `DEPOSIT` only                                                                                                        |
+
+- The address is known before the account is deployed, and anyone can recompute it.
+- The enforcer does exactly that: `votingAccountOf(wallet)` returns the address the app derives, and a manager link is accepted only if it comes from that address.
+- Who sends the deployment transaction does not matter: the factory deploys the same code at the same address with the wallet as owner.
+
+## What it can and cannot do
+
+<Compare>
+<Side title="It can" tone="good">
+
+- Deposit on a quest entry, with the owner's wallet as `receiver`.
+- Pay the owner's own votes and the delegates' votes from one budget.
+- Do anything else only with the wallet's own signature.
+
+</Side>
+<Side title="It cannot" tone="warn">
+
+- Redeem the wallet's shares: the MultiVault reverts with `MultiVault_RedeemerNotApproved`.
+- Accept any signature but the wallet's. The browser key is a signer of the delegation manager, not of the voting account: it cannot change the owner, upgrade the account or move the budget out.
+
+</Side>
+</Compare>
+
+<Accordions>
+<Accordion title="An earlier design: the browser key as second signer">
+
+An earlier design registered the browser key as a second signer of the voting account. A review found that this made the key a full signer of the account holding the budget, and the design was replaced by the separate delegation manager.
+
+</Accordion>
+</Accordions>
+
+## Deposits land on the wallet
+
+Every deposit names the owner's wallet as `receiver`, so:
+
+- **Positions and identity stay on the wallet.** A vote cast by a delegate reads as the owner's position, and a member's vote counts as that member's.
+- **The owner keeps the last word.** The wallet can withdraw or move any position, including one a delegate placed.
+
+The MultiVault only accepts a deposit for someone else if the receiver approved the sender. During setup the wallet approves its voting account:
+
+```solidity
+// MultiVault approval types: NONE 0, DEPOSIT 1, REDEMPTION 2, BOTH 3
+approve(votingAccount, 1)
+```
+
+Without this approval the MultiVault reverts with `MultiVault_SenderNotApproved`, which is also what stops a stranger's account from depositing in someone's name.
+
+## Two barriers against a withdrawal
+
+| Barrier                                                   | What it refuses                                                                                                                                       |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The MultiVault approval is `DEPOSIT`, not `BOTH`          | A redeem of the wallet's shares by the voting account (`MultiVault_RedeemerNotApproved`). Nothing in Quest needs more: a delegate only ever deposits. |
+| The enforcer, for anything that goes through a delegation | A redeem from a delegate (`DelegateCannotRedeem`), any target other than the MultiVault, any receiver other than the owner's wallet                   |
+
+Through a delegation the budget can leave the voting account in one way only: as a deposit on a quest entry, credited to the wallet.
+
+## How it is funded
+
+The budget is an amount the owner types. There are no fixed packs and no suggested amount based on a rhythm of quests.
+
+<Tabs items={['First funding', 'Top up', 'Take the budget back']}>
+<Tab value="First funding">
+
+- Part of the one-time setup: the wallet sends the budget and the browser key's gas float to the browser key in one transfer; the key deploys the voting account and forwards the budget to it.
+- **Who signs:** the wallet, one transaction.
+
+</Tab>
+<Tab value="Top up">
+
+- A plain TRUST transfer from the wallet to the voting account.
+- **Who signs:** the wallet.
+
+</Tab>
+<Tab value="Take the budget back">
+
+- The voting account's own operation: one `execute` of a plain transfer to the wallet, signed by the wallet and sent by the wallet to the EntryPoint.
+- **Who signs:** the wallet: one signature, then one transaction.
+
+</Tab>
+</Tabs>
+
+The setup counts the budget as done once the balance is above zero; whether it is enough is checked when it is spent.
+
+<Callout type="warn">
+  During the first funding the budget sits on the browser key for a few seconds,
+  between the transfer and the forward. A key copied in that window could take
+  it. This trade-off was accepted to save two wallet popups; see [The delegation
+  manager](/docs/how-it-works/delegation-manager).
+</Callout>
+
+## One budget for every vote
+
+| Vote                      | Paid how                                                               | When the balance cannot cover it                                                       |
+| ------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| The owner's **own votes** | Sent by the browser key through the manager link, with no wallet popup | The vote falls back to the wallet, which votes directly and says why (`budget-low`)    |
+| The **delegates' votes**  | Each within its delegation's cap per quest                             | The delegate's planner skips that owner's voice (`empty-balance`) and casts the others |
+
+Nothing is lost in either case. Two delegations of the same owner draw on the same balance: the second is sized on what the first leaves.
+
+<Callout type="info">
+  An automatic refill for MetaMask wallets (an EIP-7702 upgrade and an ERC-7715
+  streaming permission) is designed and not built. Until then the owner tops the
+  budget up by hand.
+</Callout>
+
+## What is published about it
+
+When the setup publishes the manager link, the claim `(wallet, has voting account, voting account)` is written next to it, on networks whose deployment manifest names that predicate. See [Publication](/docs/how-it-works/publication).
+
+Sources: `spec/plan/voting-account.md`; `spec/plan/delegation-manager.md` ("Accounts", "Setup"); ADRs 0012, 0032, 0033, 0065; `contracts/src/QuestVoteEnforcer.sol` (`votingAccountOf`, `_decodeVote`); `apps/quest/app/lib/delegation/voting-account.ts`, `account-setup.ts`, `own-vote.ts`, `delegate-vote.ts`.

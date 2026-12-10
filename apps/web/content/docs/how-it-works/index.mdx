@@ -1,0 +1,146 @@
+---
+title: Architecture
+description: The accounts, keys, contracts and services behind a Quest vote, and what each one does.
+---
+
+<DelegationFlow />
+
+<Facts>
+  <Fact
+    value="0"
+    label="database of votes: a vote is TRUST staked FOR or AGAINST an entry, through the MultiVault"
+  />
+  <Fact
+    value="3"
+    label="accounts per owner: the wallet, a voting account that holds the budget, a delegation manager that signs"
+  />
+  <Fact
+    value="1"
+    label="custom contract, QuestVoteEnforcer, which checks every vote made through them"
+  />
+</Facts>
+
+The diagram shows the steps of the one-time setup, with who signs each, and the path of a delegated vote from the wallet to the MultiVault. Each piece below has its own page in this section.
+
+## The pieces at a glance
+
+| Piece                      | What it is                                                                                            | Holds                                               |
+| -------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Wallet                     | The owner's own account (any externally owned account)                                                | The owner's TRUST and every position                |
+| Voting account             | A `HybridDeleGator` smart account owned by the wallet                                                 | The TRUST budgeted for votes                        |
+| Delegation manager         | A `MultiSigDeleGator` smart account, threshold 1, signers: the wallet and one browser key per browser | Nothing                                             |
+| Browser key                | A random secp256k1 key kept in the browser                                                            | A small TRUST float for gas                         |
+| `QuestVoteEnforcer`        | The one custom contract of Quest, an ERC-7710 caveat enforcer                                         | Nothing; it keeps one flag per delegation and quest |
+| DelegationManager contract | The MetaMask Delegation Framework v1.3.0 contract that redeems delegations                            | Nothing                                             |
+| MultiVault                 | The Intuition contract that holds atoms, triples, vaults and positions                                | Every stake                                         |
+| Indexer                    | The Intuition GraphQL service that serves the graph                                                   | A copy of the chain's data                          |
+| Quest publisher            | The app server's wallet, which writes signed delegations on the graph                                 | A small position on each claim it publishes         |
+
+<Callout type="info">
+  Two things share a name. The **delegation manager** (two words) is the smart
+  account each wallet has. The **DelegationManager** (one word) is the framework
+  contract, one per chain, that every delegation is redeemed through.
+</Callout>
+
+## Each piece in short
+
+<Accordions>
+<Accordion title="Wallet: identity and positions">
+
+- Every deposit made for an owner, by the owner or by a delegate, names the wallet as `receiver`: the shares land on the wallet and only the wallet can withdraw them.
+- After the one-time setup the wallet signs only a few things: withdrawing or moving a vote, topping up the budget or the browser key, taking the budget back, "revoke everything", and adding, replacing or removing a browser key.
+
+</Accordion>
+<Accordion title="Voting account: the budget, deposit only">
+
+- A smart account the wallet owns, holding the TRUST the owner budgets for votes.
+- The wallet approves it on the MultiVault for deposits only: it deposits in the wallet's name and cannot withdraw the wallet's positions.
+- Its address follows from the wallet alone, so anyone, including the enforcer contract, can recompute it.
+
+See [The voting account](/docs/how-it-works/voting-account).
+
+</Accordion>
+<Accordion title="Delegation manager: it signs, it holds nothing">
+
+- A second smart account per wallet, with no funds and no power over the voting account.
+- It signs delegations to other people, relays of the voices it carries, revocations, and votes.
+- Its address also follows from the wallet, so a wallet can receive a delegation before its owner has set anything up.
+- The **manager link** is the one signed delegation that ties the voting account to the delegation manager. The wallet signs it once; every chain of delegations starts with it.
+
+See [The delegation manager](/docs/how-it-works/delegation-manager).
+
+</Accordion>
+<Accordion title="Browser key: no wallet popup, pays its own gas">
+
+- A random key generated and stored in the browser, added by the wallet as a signer of the delegation manager.
+- It signs for the delegation manager alone, with no wallet popup.
+- It is also an ordinary account holding a little TRUST: it sends the delegation manager's operations to the chain itself and pays their gas. No server sends anything for it.
+- A copied browser key can vote the budget on quest entries, always for the owner's wallet. It cannot move TRUST anywhere else.
+
+See [Security model](/docs/how-it-works/security).
+
+</Accordion>
+<Accordion title="QuestVoteEnforcer: the only contract Quest deploys">
+
+- Every link of every chain carries it as a caveat: the manager link, each delegation and each relay.
+- On each vote: the call is a MultiVault deposit on entries of one quest, credited to the owner's wallet, inside the link's domain.
+- On a delegated vote, also: the cap per quest, the delegation window, and that the delegation was not already used on that quest.
+- It is not upgradeable.
+
+See [Delegations and the enforcer](/docs/how-it-works/delegations).
+
+</Accordion>
+<Accordion title="DelegationManager contract: verifies chains, records revocations">
+
+For each chain it:
+
+1. verifies the signature of every link;
+2. checks that each link's `authority` is the hash of the link above it;
+3. checks that no link was disabled;
+4. runs every caveat of every link;
+5. has the root account (the voting account) execute the call.
+
+A delegator revokes by calling `disableDelegation`: the delegation is refused from then on. Quest uses the framework at its canonical addresses and does not modify it. See [Deployments](/docs/how-it-works/deployments).
+
+</Accordion>
+<Accordion title="MultiVault: where the graph and the stakes live">
+
+Quests, entries, dates and members are atoms and triples in it. A vote is a deposit into a triple's vault (FOR) or its counter-triple's vault (AGAINST). Quest relies on three of its rules:
+
+- a deposit for someone else needs that person's approval of the sender;
+- an account approved for deposits only cannot redeem;
+- a deposit is refused when the receiver already holds the opposite side of the same triple.
+
+See [Quests on the Intuition graph](/docs/how-it-works/ontology).
+
+</Accordion>
+<Accordion title="Indexer: read, never trusted for a vote">
+
+- It serves the graph over GraphQL: the app lists quests, entries, members, positions and published delegations from it.
+- A schedule, a membership or a delegation found there is checked on chain before the app uses it.
+
+</Accordion>
+<Accordion title="Quest publisher: makes a signed delegation findable">
+
+- The app server's wallet. It pins each signed delegation to IPFS and writes a claim on the graph that points the delegate at it, at its own cost, so the owner only signs.
+- When the publisher is not available, the signing wallet publishes the same claim itself.
+
+See [Publication](/docs/how-it-works/publication).
+
+</Accordion>
+</Accordions>
+
+## Where to go next
+
+<Cards>
+  <Card
+    title="A delegated vote, step by step"
+    href="/docs/how-it-works/a-delegated-vote"
+  />
+  <Card title="Security model" href="/docs/how-it-works/security" />
+  <Card title="Voting guide" href="/docs/guide" />
+  <Card title="Delegation guide" href="/docs/delegation" />
+  <Card title="Developers" href="/docs/developers" />
+</Cards>
+
+Sources: `spec/CONTEXT.md`; `spec/plan/delegation-manager.md`; `spec/plan/quest-delegation.md`; ADRs 0012, 0027, 0032, 0033; `contracts/src/QuestVoteEnforcer.sol`; `apps/quest/app/components/docs/DelegationFlowDoc.tsx`; `apps/quest/app/lib/delegation/`.

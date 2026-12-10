@@ -1,0 +1,125 @@
+---
+title: How delegates vote
+description: When delegates may vote for you, how much they stake, and what changes when you vote yourself.
+---
+
+<WeekTimeline />
+
+<Facts>
+  <Fact value="Start + 3 days" label="the delegation window opens" />
+  <Fact value="End − 1 day" label="the delegation window closes" />
+  <Fact value="Once" label="per quest, for each delegation" />
+</Facts>
+
+## The delegation window
+
+You vote from the first day to the last. Your delegates vote only inside the **delegation window**.
+
+- The two offsets are fixed in the contract, the same on every network.
+- The quest's dates are read from Intuition, where an admin sets them.
+- The quest page shows "Your vote. Delegates vote from" a date, then "Delegates vote until" a date, then "Last day: owners only." Dates are in UTC.
+
+## Once per quest
+
+Once a delegate has staked for you on a quest, that delegation is used up for that quest.
+
+- A delegate cannot correct its vote. Only you can, by changing or withdrawing the positions.
+- One delegate's vote never blocks another's.
+
+## Their own split, at your shares
+
+A delegate votes for itself first, then repeats its own split for every voice it carries, scaled down to its cap.
+
+Your total per quest is 10 TRUST and A's share is 60 %: A's cap is 6 TRUST.
+
+| Entry | A's own split | A stakes for you |
+| ----- | ------------- | ---------------- |
+| X     | 70 %          | 4.2 TRUST        |
+| Y     | 30 %          | 1.8 TRUST        |
+
+| What can lower it                           | Effect                                                   |
+| ------------------------------------------- | -------------------------------------------------------- |
+| Your voting account holds less than the cap | Scaled down to what is left                              |
+| Rounding                                    | Each amount is cut down, never up                        |
+| The delegate has not voted for itself       | Nothing to repeat: nothing is cast for you until it does |
+
+- The delegate casts every voice it carries in one action, after seeing the amounts per person. The app gives it no way to leave one out or to change the split for you.
+- The delegate pays the network fee, not you.
+- Every stake lands on your wallet and reads as your vote, "cast by" the delegate.
+
+<Callout type="warn">
+  Quest does not notify you when a delegate casts. Look at the "Cast for me"
+  filter of your History ([guide](/docs/guide)).
+</Callout>
+
+## When you vote yourself
+
+Nothing on the chain checks whether you voted. Your delegates stake for you in both cases.
+
+<Compare>
+<Side title="You voted" tone="good">
+
+Their stakes are an addition beside yours.
+
+</Side>
+<Side title="You did not vote" tone="plain">
+
+Their stakes are 100 % of your vote on that quest.
+
+</Side>
+</Compare>
+
+### Never the side opposite to yours
+
+| Case                                                                          | What happens                                                                                     |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| A delegate's line is against an entry you hold a position for, or the reverse | The line is left out: the vault refuses it. Its share stays unspent, not moved to other entries. |
+| Every line is on the side opposite to yours                                   | The delegate casts nothing for you on that quest.                                                |
+| You want to stake against an entry a delegate staked for in your name         | Your vote is not sent. Withdraw that position first, then vote again.                            |
+
+<Callout type="info">
+  The rule is per entry. A delegate can still stake for an entry you did not
+  vote on. If you disagree, withdraw or change that position: it is yours.
+</Callout>
+
+## The last day is yours alone
+
+- Nobody can add a stake in your name but you: no delegate acts after your final check.
+- You can change or withdraw a delegate's stakes at any time, from your wallet, with a popup.
+
+## A line under the minimum deposit
+
+The Intuition vault refuses a deposit under its minimum. The protocol sets it and can change it. Quest reads it live.
+
+| On 6 December 2026 | Minimum deposit |
+| ------------------ | --------------- |
+| Testnet            | 0.001 tTRUST    |
+| Mainnet            | 0.01 TRUST      |
+
+When one line of a delegate's split, scaled to your cap and budget, is under the minimum, your voice is skipped whole on that quest. With a cap of 0.002 tTRUST:
+
+| Delegate's split | Line for you |                                    |
+| ---------------- | ------------ | ---------------------------------- |
+| 60 %             | 0.0012       | Passes                             |
+| 40 %             | 0.0008       | Under 0.001: your voice is skipped |
+
+- Nothing is staked by that delegate, and your budget is not spent.
+- The delegate's other voices are still cast.
+- Your split is never altered to fit: no line is dropped, raised or moved.
+
+**The fix:** a higher total per quest, a higher share for that delegate, or fewer delegates. This is why the onboarding warns above 10.
+
+## Why a delegate may not cast your voice
+
+| Reason                         | What it means                                                             |
+| ------------------------------ | ------------------------------------------------------------------------- |
+| The window is closed           | Before day 4, or the last day                                             |
+| The delegate did not vote      | No split to repeat. Its share stays unused.                               |
+| Budget empty                   | Your voting account has nothing left                                      |
+| Other side                     | You hold the side opposite to every entry the delegate backs              |
+| Already cast                   | Used on this quest, by the delegate or by someone it passed your voice to |
+| Line under the minimum deposit | See above                                                                 |
+| Approval withdrawn             | Your wallet withdrew the voting account's approval to deposit             |
+| Revoked                        | You revoked the delegation, or everything                                 |
+
+Sources: spec/CONTEXT.md; spec/plan/quest-delegation.md; spec/plan/delegate-phase.md; ADRs 0001, 0002, 0004, 0005, 0008, 0010, 0012, 0013, 0020, 0024, 0026, 0052, 0061, 0069; the app (HowItWorks.tsx, QuestPhaseNote.tsx, CarriedVoices.tsx, StakeDistribution.tsx, lib/delegation/quest-vote-enforcer.ts, delegation-window.ts).

@@ -1,10 +1,12 @@
 import { reactRouter } from "@react-router/dev/vite";
 
 import tailwindcss from "@tailwindcss/vite";
+import { fumadocsMdx } from "fumadocs-mdx/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [tailwindcss(), reactRouter()],
+  // fumadocsMdx compiles the documentation's MDX (content/docs)
+  plugins: [fumadocsMdx(), tailwindcss(), reactRouter()],
   // the app's `@/` alias, from tsconfig.json
   resolve: { tsconfigPaths: true },
   server: {
