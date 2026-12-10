@@ -232,9 +232,8 @@ Also in this step:
 
 - [ ] `dev` merged one last time
 - [x] The whole repo formatted with oxfmt in one commit, listed in `.git-blame-ignore-revs`. Done
-  ahead of the other steps (2026-12-10), so that CI passes from the first merge into `dev`: a
-  branch started before it merges `dev`, keeps its own side of each conflict and runs
-  `bun run format`.
+  ahead of the other steps (2026-12-10), so that CI passes from the first merge into `dev`. A
+  branch started before it merges `dev` around it, as ADR 0091 says.
 - [ ] Every check in `CLAUDE.md` passes, and connect, vote, delegate, propose and schedule run on
   testnet 13579
 - [ ] `uxui` pushed and opened as one pull request into `dev`
