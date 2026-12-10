@@ -45,7 +45,7 @@ Owners voted from the wallet; only delegates used the voting account. Delegation
 </Step>
 <Step>
 
-### The delegation manager (0032 onwards)
+### The delegation account (0032 onwards)
 
 A separate account per wallet signs delegations and votes, driven by a browser key, and holds nothing. Own votes go through it too. This is the current design.
 
@@ -83,7 +83,7 @@ A separate account per wallet signs delegations and votes, driven by a browser k
 | 0005 | `QuestVoteEnforcer`: terms, checks, admins                                     | One custom enforcer on every delegation; what it signs, what it checks, who keeps the admin list             | Accepted, amended by 0033                              |
 | 0008 | `QuestVoteEnforcer`: atom ids, args, timestamps, admins, offsets               | The fixed values and encodings the contract uses, and why its events must be filtered                        | Accepted                                               |
 | 0031 | A delegation's domain is the collection (depth 0) or one quest (depth 1)       | Domains are compared by id; closes a hole that let a one-quest delegation vote anywhere                      | Accepted                                               |
-| 0033 | The manager link, and own votes through the delegation manager                 | The link from voting account to delegation manager, with no use flag; own votes go through it with no popup  | Accepted, amended by 0039 and 0073                     |
+| 0033 | The manager link, and own votes through the delegation account                 | The link from voting account to delegation account, with no use flag; own votes go through it with no popup  | Accepted, amended by 0039 and 0073                     |
 | 0039 | A delegation names its delegate's manager link and dies with it                | Terms carry the hash of the delegate's manager link; disabling that link stops the voice                     | Accepted                                               |
 | 0073 | The manager link carries no cap per quest                                      | The link is signed with the largest possible cap; the budget is the bound                                    | Accepted                                               |
 
@@ -97,8 +97,8 @@ A separate account per wallet signs delegations and votes, driven by a browser k
 | 0017 | Passing on carried voices                                             | Saving one's delegates passes on every carried voice at the same split                                                              | Accepted           |
 | 0018 | Passing on carried voices: implementation choices                     | A voice that would loop or whose cap rounds to zero is skipped, not refused                                                         | Accepted           |
 | 0026 | A carried line under the vault's minimum deposit skips the voice      | Such a voice is skipped with its reason and the others are cast                                                                     | Accepted           |
-| 0046 | A vote through the delegation manager is simulated from it first      | The redemption is simulated from the delegation manager before signing; fixed call gas                                              | Accepted           |
-| 0047 | The app reads only chains through the delegation manager              | No path is kept for the earlier format, which never reached production                                                              | Accepted           |
+| 0046 | A vote through the delegation account is simulated from it first      | The redemption is simulated from the delegation account before signing; fixed call gas                                              | Accepted           |
+| 0047 | The app reads only chains through the delegation account              | No path is kept for the earlier format, which never reached production                                                              | Accepted           |
 | 0052 | An own vote with a refused line is blocked whole                      | The app names the refused line and asks the owner to withdraw first                                                                 | Accepted           |
 | 0059 | A carrier votes its own voice and the voices it carries in one action | One operation, one button                                                                                                           | Accepted           |
 | 0061 | The carrier vote repeats the carrier's split                          | Carried voices repeat the carrier's own split; a short own budget does not hold them back                                           | Accepted           |
@@ -130,7 +130,7 @@ A separate account per wallet signs delegations and votes, driven by a browser k
 | 0023 | A delegate's History shows the votes it cast for others                                   | Found from the redemption events                                                                                            | Accepted                                      |
 | 0024 | The History groups a delegated cast into one block and filters by role                    | One expandable block per cast; filters by role                                                                              | Accepted                                      |
 | 0025 | The Activity feeds group a delegated cast into one block                                  | The same grouping in the global and per-quest feeds                                                                         | Accepted                                      |
-| 0034 | Onboarding and the delegate picker with the delegation manager                            | Quest pages readable during onboarding; member search and attestations in the picker                                        | Accepted                                      |
+| 0034 | Onboarding and the delegate picker with the delegation account                            | Quest pages readable during onboarding; member search and attestations in the picker                                        | Accepted                                      |
 | 0042 | The setup runs in one sequence at the first action                                        | No part of the setup is deferred                                                                                            | Accepted                                      |
 | 0072 | A vote tops up the key in an editable field; the setup stays blocking                     | Top-up pre-filled with 1 TRUST; cancelling the setup sends nothing                                                          | Accepted; its open point settled by 0073      |
 | 0074 | A lost key shows the recovery; a blocked schedule stays open                              | Recovery replaces the setup when the key is lost; the schedule screen stays open while another admin holds a later schedule | Accepted                                      |
@@ -138,27 +138,27 @@ A separate account per wallet signs delegations and votes, driven by a browser k
 | 0079 | The picker refuses the own wallet, and relayed voices nest under their carrier            | One cannot pick oneself as delegate; relayed voices show nested                                                             | Accepted                                      |
 
 </Accordion>
-<Accordion title="Delegation manager and keys (17)">
+<Accordion title="Delegation account and keys (17)">
 
-| ADR  | Title                                                                                          | Decision in one line                                                                         | Status                                                |
-| ---- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| 0028 | The browser key signs for the voting account                                                   | A non-extractable P-256 key as second signer of the voting account                           | Superseded by 0032                                    |
-| 0032 | Each wallet has a delegation manager, driven by a browser key                                  | A separate account that signs and holds nothing; a secp256k1 key that pays its own gas       | Accepted, amended by 0036                             |
-| 0035 | The manager-link enforcer is deployed on 13579 before the app uses it                          | The contract with the manager link went to testnet and was stress-tested before the services | Accepted                                              |
-| 0036 | Delegation managers are versioned; the live manager link names the active one                  | A versioned salt; the active one is named by the wallet-signed link                          | Accepted; one consequence corrected by 0037           |
-| 0037 | Delegations to a taken-over delegation manager stay live until revoked                         | Corrects 0036: such voices stay usable until revoked                                         | Accepted, superseded in part by 0038, amended by 0039 |
-| 0038 | Delegations follow their delegate to its new delegation manager                                | On app open, the browser key revokes and signs again to the delegate's active manager        | Accepted; corrected by 0049, amended by 0039          |
-| 0044 | Readers recognise delegation manager versions 1 to 5                                           | A bound on the versions derived when mapping an account to its wallet                        | Accepted                                              |
-| 0045 | The setup saves two popups when the fork confirms them                                         | Float before the key is added; the manager deployed by its first operation                   | Accepted                                              |
-| 0048 | The setup stops on a taken-over or ambiguous delegation manager                                | Two stop reasons rather than a guess                                                         | Accepted                                              |
-| 0049 | A follow costs one revocation and runs only when the float covers all                          | One operation per follow, all or nothing                                                     | Accepted                                              |
-| 0051 | A lost browser key is replaced in the same delegation manager                                  | Same account, same manager link; delegators do nothing                                       | Accepted; corrected by 0054, amended by 0055 and 0057 |
-| 0054 | A re-signed delegation keeps its salt and hash                                                 | So relays below it stay valid                                                                | Accepted                                              |
-| 0055 | The user picks which browser keys to remove on recovery                                        | Listed per device, removed in the same operation that adds the new key                       | Accepted                                              |
-| 0056 | The fork confirms both setup popup savers                                                      | Six popups for a fresh wallet instead of eight                                               | Accepted                                              |
-| 0057 | The user picks which delegations the new key re-signs                                          | Nothing is signed again without a tick; recent ones start unticked                           | Accepted                                              |
-| 0060 | A suspected copied key is handled by "revoke everything"                                       | No dedicated entry for a copied key                                                          | Accepted                                              |
-| 0065 | Two more setup savers: the key deploys the voting account, one transfer funds budget and float | Four popups for a fresh wallet                                                               | Accepted; confirmed on testnet                        |
+| ADR  | Title                                                                                          | Decision in one line                                                                             | Status                                                |
+| ---- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| 0028 | The browser key signs for the voting account                                                   | A non-extractable P-256 key as second signer of the voting account                               | Superseded by 0032                                    |
+| 0032 | Each wallet has a delegation account, driven by a browser key                                  | A separate account that signs and holds nothing; a secp256k1 key that pays its own gas           | Accepted, amended by 0036                             |
+| 0035 | The manager-link enforcer is deployed on 13579 before the app uses it                          | The contract with the manager link went to testnet and was stress-tested before the services     | Accepted                                              |
+| 0036 | Delegation accounts are versioned; the live manager link names the active one                  | A versioned salt; the active one is named by the wallet-signed link                              | Accepted; one consequence corrected by 0037           |
+| 0037 | Delegations to a taken-over delegation account stay live until revoked                         | Corrects 0036: such voices stay usable until revoked                                             | Accepted, superseded in part by 0038, amended by 0039 |
+| 0038 | Delegations follow their delegate to its new delegation account                                | On app open, the browser key revokes and signs again to the delegate's active delegation account | Accepted; corrected by 0049, amended by 0039          |
+| 0044 | Readers recognise delegation account versions 1 to 5                                           | A bound on the versions derived when mapping an account to its wallet                            | Accepted                                              |
+| 0045 | The setup saves two popups when the fork confirms them                                         | Float before the key is added; the delegation account deployed by its first operation            | Accepted                                              |
+| 0048 | The setup stops on a taken-over or ambiguous delegation account                                | Two stop reasons rather than a guess                                                             | Accepted                                              |
+| 0049 | A follow costs one revocation and runs only when the float covers all                          | One operation per follow, all or nothing                                                         | Accepted                                              |
+| 0051 | A lost browser key is replaced in the same delegation account                                  | Same account, same manager link; delegators do nothing                                           | Accepted; corrected by 0054, amended by 0055 and 0057 |
+| 0054 | A re-signed delegation keeps its salt and hash                                                 | So relays below it stay valid                                                                    | Accepted                                              |
+| 0055 | The user picks which browser keys to remove on recovery                                        | Listed per device, removed in the same operation that adds the new key                           | Accepted                                              |
+| 0056 | The fork confirms both setup popup savers                                                      | Six popups for a fresh wallet instead of eight                                                   | Accepted                                              |
+| 0057 | The user picks which delegations the new key re-signs                                          | Nothing is signed again without a tick; recent ones start unticked                               | Accepted                                              |
+| 0060 | A suspected copied key is handled by "revoke everything"                                       | No dedicated entry for a copied key                                                              | Accepted                                              |
+| 0065 | Two more setup savers: the key deploys the voting account, one transfer funds budget and float | Four popups for a fresh wallet                                                                   | Accepted; confirmed on testnet                        |
 
 </Accordion>
 <Accordion title="Resolution (4)">
@@ -175,17 +175,17 @@ A separate account per wallet signs delegations and votes, driven by a browser k
 
 These records are about how the work was sequenced and reviewed, not about the design itself. They are listed for completeness.
 
-| ADR  | Title                                                           | Decision in one line                                              | Status                               |
-| ---- | --------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------ |
-| 0040 | Step 4 delivers the services; the hooks come with step 5        | Services first, screens after                                     | Accepted                             |
-| 0043 | The delegation rules file follows the delegation manager        | The contributors' rules file was rewritten for the current design | Accepted                             |
-| 0058 | Step 4 is proven on test quests and replayed on Jérémy's quests | Where the testnet runs take place                                 | Accepted                             |
-| 0062 | PR #32's UI is ported onto the delegation manager services      | How a parallel piece of work was to be merged                     | Superseded by 0064                   |
-| 0063 | How PRs #32-#34 are reconciled with the manager model           | The same, in more detail                                          | Accepted, superseded in part by 0064 |
-| 0064 | The two manager designs are shown side by side to Jérémy        | Both designs compared before porting                              | Accepted, superseded in part by 0070 |
-| 0066 | The PR #21 review fixes stack on PR #35                         | Where the review fixes are made                                   | Accepted                             |
-| 0070 | Step 5 is built on the #27 screens now                          | The screens were built without waiting                            | Accepted                             |
-| 0077 | Hex literal casts need no comment                               | A code style rule                                                 | Accepted                             |
+| ADR  | Title                                                            | Decision in one line                                              | Status                               |
+| ---- | ---------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------ |
+| 0040 | Step 4 delivers the services; the hooks come with step 5         | Services first, screens after                                     | Accepted                             |
+| 0043 | The delegation rules file follows the delegation account         | The contributors' rules file was rewritten for the current design | Accepted                             |
+| 0058 | Step 4 is proven on test quests and replayed on Jérémy's quests  | Where the testnet runs take place                                 | Accepted                             |
+| 0062 | PR #32's UI is ported onto the delegation account services       | How a parallel piece of work was to be merged                     | Superseded by 0064                   |
+| 0063 | How PRs #32-#34 are reconciled with the delegation account model | The same, in more detail                                          | Accepted, superseded in part by 0064 |
+| 0064 | The two manager designs are shown side by side to Jérémy         | Both designs compared before porting                              | Accepted, superseded in part by 0070 |
+| 0066 | The PR #21 review fixes stack on PR #35                          | Where the review fixes are made                                   | Accepted                             |
+| 0070 | Step 5 is built on the #27 screens now                           | The screens were built without waiting                            | Accepted                             |
+| 0077 | Hex literal casts need no comment                                | A code style rule                                                 | Accepted                             |
 
 </Accordion>
 </Accordions>
@@ -199,8 +199,8 @@ These records are about how the work was sequenced and reviewed, not about the d
   />
   <Card title="The voting account" href="/docs/how-it-works/voting-account" />
   <Card
-    title="The delegation manager"
-    href="/docs/how-it-works/delegation-manager"
+    title="The delegation account"
+    href="/docs/how-it-works/delegation-account"
   />
   <Card
     title="Delegations and the enforcer"

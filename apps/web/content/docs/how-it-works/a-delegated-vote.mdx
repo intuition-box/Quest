@@ -23,9 +23,9 @@ The example: Max has delegated his voice to Saulo for every quest, with a cap of
 | --------- | ----------------------------- | --------------------------------------- |
 | Max       | Wallet                        | Receives the shares                     |
 | Max       | Voting account                | Pays the deposit from Max's budget      |
-| Max       | Delegation manager            | Signed the delegation to Saulo, earlier |
+| Max       | Delegation account            | Signed the delegation to Saulo, earlier |
 | Saulo     | Browser key                   | Signs the operation and sends it        |
-| Saulo     | Delegation manager            | Redeems the chain                       |
+| Saulo     | Delegation account            | Redeems the chain                       |
 | Framework | EntryPoint, DelegationManager | Carry and verify the call               |
 | Quest     | `QuestVoteEnforcer`           | Checks every link                       |
 | Intuition | MultiVault                    | Takes the deposit                       |
@@ -103,7 +103,7 @@ If Saulo also votes his own voice in the same action, his own chain (his manager
 
 ### Simulate
 
-The app runs the call as a read (`eth_call`) with Saulo's delegation manager as the caller. Every signature check and every enforcer runs; nothing is spent. A revert comes back with its exact reason, and nothing is signed or sent.
+The app runs the call as a read (`eth_call`) with Saulo's delegation account as the caller. Every signature check and every enforcer runs; nothing is spent. A revert comes back with its exact reason, and nothing is signed or sent.
 
 <Callout type="info">
   The simulation is done on `redeemDelegations` itself, not on the outer
@@ -126,12 +126,12 @@ The app runs the call as a read (`eth_call`) with Saulo's delegation manager as 
 
 ### Wrap the call in a user operation
 
-Saulo's delegation manager only executes calls that come from the ERC-4337 EntryPoint.
+Saulo's delegation account only executes calls that come from the ERC-4337 EntryPoint.
 
 | Field                  | Value                                     |
 | ---------------------- | ----------------------------------------- |
-| `sender`               | Saulo's delegation manager                |
-| `nonce`                | Read from the delegation manager          |
+| `sender`               | Saulo's delegation account                |
+| `nonce`                | Read from the delegation account          |
 | `callData`             | The `redeemDelegations` call above, as is |
 | Call gas limit         | 500,000 plus 1,000,000 per voice          |
 | Verification gas limit | 300,000                                   |
@@ -146,7 +146,7 @@ The gas limits are fixed, because there is no bundler to estimate them. They com
 
 ### Sign and send with the browser key
 
-- The browser key signs the operation's digest, which the app reads from the delegation manager itself.
+- The browser key signs the operation's digest, which the app reads from the delegation account itself.
 - It sends `EntryPoint.handleOps` as an ordinary transaction, naming itself as beneficiary, and pays the gas from its float.
 - If the float cannot cover it, nothing is sent and the app asks for a top-up of the key.
 
@@ -160,9 +160,9 @@ No bundler, no paymaster and no server take part.
 <Steps>
 <Step>
 
-### EntryPoint to delegation manager
+### EntryPoint to delegation account
 
-The EntryPoint validates the operation against Saulo's delegation manager, which accepts it because the browser key is one of its signers. It then calls the delegation manager with the operation's `callData`, and the delegation manager forwards `redeemDelegations` to the DelegationManager contract. Saulo's delegation manager is the redeemer.
+The EntryPoint validates the operation against Saulo's delegation account, which accepts it because the browser key is one of its signers. It then calls the delegation account with the operation's `callData`, and the delegation account forwards `redeemDelegations` to the DelegationManager contract. Saulo's delegation account is the redeemer.
 
 </Step>
 <Step>
@@ -172,7 +172,7 @@ The EntryPoint validates the operation against Saulo's delegation manager, which
 For each voice, it:
 
 1. checks that the redeemer is the delegate of the leaf link;
-2. verifies each link's signature. Max's delegation was signed by his browser key, so Max's delegation manager confirms it against its current signers (ERC-1271). Max's manager link was signed by his wallet, so his voting account confirms it;
+2. verifies each link's signature. Max's delegation was signed by his browser key, so Max's delegation account confirms it against its current signers (ERC-1271). Max's manager link was signed by his wallet, so his voting account confirms it;
 3. checks that each link's `authority` is the hash of the link above, up to the root;
 4. checks that no link has been disabled;
 5. calls the `beforeHook` of every caveat of every link.
@@ -198,7 +198,7 @@ The enforcer runs twice for Max's voice.
 <Tab value="Max's manager link">
 
 - The link comes from Max's voting account.
-- The redeemer is Saulo's delegation manager and not Max's, so this is a delegated vote: the same deposit, domain and window checks apply.
+- The redeemer is Saulo's delegation account and not Max's, so this is a delegated vote: the same deposit, domain and window checks apply.
 - No use flag is set.
 
 </Tab>
@@ -220,7 +220,7 @@ Three events mark the vote, all in the same transaction:
 
 | Event                                                                          | Emitted by                 | Says                                                                   |
 | ------------------------------------------------------------------------------ | -------------------------- | ---------------------------------------------------------------------- |
-| `RedeemedDelegation(rootDelegator, redeemer, delegation)`                      | DelegationManager contract | Max's voting account was the root; Saulo's delegation manager redeemed |
+| `RedeemedDelegation(rootDelegator, redeemer, delegation)`                      | DelegationManager contract | Max's voting account was the root; Saulo's delegation account redeemed |
 | `DelegationUsed(delegationManager, delegationHash, questId, wallet, redeemer)` | `QuestVoteEnforcer`        | This delegation is used on this quest                                  |
 | `Deposited`                                                                    | MultiVault                 | Max's voting account paid, Max's wallet received                       |
 
@@ -243,7 +243,7 @@ The outer transaction succeeds even if the inner call reverted. The app reads th
 
 - The position is Max's. In the activity feed and in each profile's history the deposit appears as Max's vote, "cast by" Saulo.
 - Saulo's history lists it among the votes he cast for others.
-- The app finds the delegate from the `RedeemedDelegation` event: the redeemer is a delegation manager, mapped back to its wallet by recomputing the delegation managers of known wallets.
+- The app finds the delegate from the `RedeemedDelegation` event: the redeemer is a delegation account, mapped back to its wallet by recomputing the delegation accounts of known wallets.
 - Max can withdraw or move this position from his wallet at any time. Saulo cannot: the delegation is used for this quest, and a delegate only deposits.
 
 </Step>
@@ -305,21 +305,21 @@ Between the plan and the transaction something can still change: another delegat
 <Tab value="Delegated vote">
 
 - Chain: the delegation (and any relay), then the owner's manager link.
-- Redeemed by the delegate's delegation manager.
+- Redeemed by the delegate's delegation account.
 - Window, cap and use flag apply.
 - A refused line is dropped, or its voice skipped; the other voices are cast.
 
 </Tab>
 <Tab value="Own vote">
 
-- Chain of one link: the owner's browser key has the owner's delegation manager redeem the manager link alone.
+- Chain of one link: the owner's browser key has the owner's delegation account redeem the manager link alone.
 - The enforcer applies no window, no cap and no use flag.
 - If one line would be refused (the opposite side is held, or it is under the minimum), the own vote is not sent at all and the app names the line.
-- When the delegation manager cannot cast the vote, the app votes from the wallet directly and says why: `no-manager-link`, `link-disabled`, `ambiguous-manager-link`, `no-key`, `key-not-signer`, `float-low` or `budget-low`.
+- When the delegation account cannot cast the vote, the app votes from the wallet directly and says why: `no-manager-link`, `link-disabled`, `ambiguous-manager-link`, `no-key`, `key-not-signer`, `float-low` or `budget-low`.
 
 </Tab>
 </Tabs>
 
 For the guide to voting as a delegate, see [Delegation](/docs/delegation).
 
-Sources: `spec/plan/delegation-manager.md` ("Chains", "Vote", "Reading and attribution"); `spec/plan/delegation-manager-scenarios.md`; ADRs 0013, 0020, 0023, 0026, 0033, 0046, 0052, 0059, 0061, 0069; `contracts/src/QuestVoteEnforcer.sol`; `contracts/SECURITY_REVIEW.md` ("Shared use across relays", stress tests); `apps/quest/app/lib/delegation/vote.ts`, `redemption.ts`, `user-operation.ts`, `delegate-vote.ts`, `carrier-vote.ts`, `own-vote.ts`, `delegation-window.ts`, `counter-stake.ts`, `manager-attribution.ts`; `apps/quest/app/components/docs/DelegationFlowDoc.tsx`.
+Sources: `spec/plan/delegation-account.md` ("Chains", "Vote", "Reading and attribution"); `spec/plan/delegation-account-scenarios.md`; ADRs 0013, 0020, 0023, 0026, 0033, 0046, 0052, 0059, 0061, 0069; `contracts/src/QuestVoteEnforcer.sol`; `contracts/SECURITY_REVIEW.md` ("Shared use across relays", stress tests); `apps/quest/app/lib/delegation/vote.ts`, `redemption.ts`, `user-operation.ts`, `delegate-vote.ts`, `carrier-vote.ts`, `own-vote.ts`, `delegation-window.ts`, `counter-stake.ts`, `manager-attribution.ts`; `apps/quest/app/components/docs/DelegationFlowDoc.tsx`.

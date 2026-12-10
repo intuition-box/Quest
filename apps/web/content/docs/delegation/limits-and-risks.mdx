@@ -21,7 +21,7 @@ Holds whatever software a delegate uses. A stake that breaks a rule is refused.
 - A relay cannot widen the domain or raise the cap.
 - Nobody stakes on the side opposite to a position you hold.
 - A revoked delegation is refused, with every relay below it.
-- After "Revoke everything", nothing passes through your delegation manager.
+- After "Revoke everything", nothing passes through your delegation account.
 
 </Side>
 <Side title="Only a convention of the app" tone="warn">
@@ -133,7 +133,7 @@ It is stored in your browser, where a malicious script running in the page could
 - Stake your whole budget on quest entries at any time: your own votes have no cap and no window
 - Cast the voices others gave you
 - Spend the key's gas balance
-- Remove your wallet from the delegation manager
+- Remove your wallet from the delegation account
 
 </Side>
 <Side title="They cannot" tone="good">
@@ -167,4 +167,4 @@ The damage is misplaced stakes, not stolen TRUST: you withdraw them from your wa
 </Tab>
 </Tabs>
 
-Sources: spec/CONTEXT.md; spec/plan/quest-delegation.md; spec/plan/delegation-manager.md; spec/plan/delegation-manager-scenarios.md; spec/brainstorm/onboarding.md; spec/brainstorm/delegate-picker-signals.md; ADRs 0001, 0004, 0005, 0008, 0012, 0013, 0018, 0021, 0024, 0026, 0031, 0032, 0033, 0038, 0039, 0060, 0065, 0073; the app (HowItWorks.tsx, MyDelegates.tsx, routes/app+/delegations.tsx, deployments/13579.json).
+Sources: spec/CONTEXT.md; spec/plan/quest-delegation.md; spec/plan/delegation-account.md; spec/plan/delegation-account-scenarios.md; spec/brainstorm/onboarding.md; spec/brainstorm/delegate-picker-signals.md; ADRs 0001, 0004, 0005, 0008, 0012, 0013, 0018, 0021, 0024, 0026, 0031, 0032, 0033, 0038, 0039, 0060, 0065, 0073; the app (HowItWorks.tsx, MyDelegates.tsx, routes/app+/delegations.tsx, deployments/13579.json).

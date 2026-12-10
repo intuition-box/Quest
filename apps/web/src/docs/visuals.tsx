@@ -331,11 +331,11 @@ const SETUP: ReadonlyArray<{ label: string; signer: "wallet" | "key" }> = [
   { label: "The key forwards the budget to it", signer: "key" },
   { label: "You approve deposits on the MultiVault", signer: "wallet" },
   {
-    label: "You sign adding the key to your delegation manager",
+    label: "You sign adding the key to your delegation account",
     signer: "wallet",
   },
   {
-    label: "The key submits it, which also deploys the delegation manager",
+    label: "The key submits it, which also deploys the delegation account",
     signer: "key",
   },
   { label: "You sign the manager link", signer: "wallet" },
@@ -397,8 +397,8 @@ const PATH: ReadonlyArray<{ name: string; text: string }> = [
     text: "The delegate clicks once. Its browser key signs the vote: no wallet popup.",
   },
   {
-    name: "Delegation manager",
-    text: "The delegate's delegation manager redeems the chain of delegations that leads back to the owner.",
+    name: "Delegation account",
+    text: "The delegate's delegation account redeems the chain of delegations that leads back to the owner.",
   },
   {
     name: "DelegationManager",
@@ -1103,17 +1103,17 @@ const ACCOUNTS: ReadonlyArray<{
     holds: "your voting budget",
   },
   {
-    name: "Your delegation manager",
+    name: "Your delegation account",
     contract: "MultiSigDeleGator",
     holds: "nothing",
   },
   {
-    name: "Your delegate's delegation manager",
+    name: "Your delegate's delegation account",
     contract: "MultiSigDeleGator",
     holds: "nothing",
   },
   {
-    name: "The next delegation manager",
+    name: "The next delegation account",
     contract: "MultiSigDeleGator",
     holds: "nothing",
   },
@@ -1131,26 +1131,26 @@ const CHAIN: ReadonlyArray<{
   {
     accounts: [0, 1],
     link: 0,
-    text: "Your voting account delegates to your own delegation manager. Your wallet signs this once, at setup. It only allows deposits on quest entries, credited to your wallet.",
+    text: "Your voting account delegates to your own delegation account. Your wallet signs this once, at setup. It only allows deposits on quest entries, credited to your wallet.",
   },
   {
     accounts: [1, 2],
     link: 1,
-    text: "Your delegation manager delegates to your delegate's delegation manager. Your browser key signs: no wallet popup.",
+    text: "Your delegation account delegates to your delegate's delegation account. Your browser key signs: no wallet popup.",
   },
   {
     accounts: [2, 3],
     link: 2,
-    text: "A delegate can pass your voice on, from its delegation manager to another one. Its own browser key signs.",
+    text: "A delegate can pass your voice on, from its delegation account to another one. Its own browser key signs.",
   },
   {
     accounts: [0, 3],
     link: null,
-    text: "The vote: the last delegation manager presents the whole chain. Every link is checked, then your voting account makes the deposit, credited to your wallet.",
+    text: "The vote: the last delegation account presents the whole chain. Every link is checked, then your voting account makes the deposit, credited to your wallet.",
   },
 ];
 
-/** How a voice travels between accounts: voting account, then delegation manager to delegation manager, with each account's contract. */
+/** How a voice travels between accounts: voting account, then delegation account to delegation account, with each account's contract. */
 export function AccountChain() {
   const { at, pick, hold } = useAutoStep(CHAIN.length, 4200);
   const step = CHAIN[at];

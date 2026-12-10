@@ -1,5 +1,5 @@
 ---
-title: The delegation manager
+title: The delegation account
 description: The account each wallet has for signing delegations and votes, the browser key that drives it, and what happens when that key is lost or stolen.
 ---
 
@@ -15,13 +15,13 @@ description: The account each wallet has for signing delegations and votes, the 
   />
 </Facts>
 
-Delegating, passing a voice on, revoking and voting would each cost a wallet popup if the wallet had to sign them. The delegation manager is a separate account that signs, driven by a key the browser keeps.
+Delegating, passing a voice on, revoking and voting would each cost a wallet popup if the wallet had to sign them. The delegation account is a separate account that signs, driven by a key the browser keeps.
 
 ## Where it sits
 
 <AccountChain />
 
-No account stores a delegation: each one is a signed message, published so others can find it. Nothing is written on chain until someone uses or revokes it. The delegation manager is the stable name in those messages. Its address stays the same when the browser key changes.
+No account stores a delegation: each one is a signed message, published so others can find it. Nothing is written on chain until someone uses or revokes it. The delegation account is the stable name in those messages. Its address stays the same when the browser key changes.
 
 Both accounts run MetaMask's code, unmodified. See [the contracts, their documentation and their audits](/docs/how-it-works/deployments#sources-documentation-and-audits).
 
@@ -36,7 +36,7 @@ Both accounts run MetaMask's code, unmodified. See [the contracts, their documen
 | Power over the voting account | None                                                                                                                                    |
 
 - **Threshold 1** means any one signer acts alone. That lets the browser key sign without the wallet, and it is also why a stolen key matters; see below.
-- **The address is known before the account exists.** Anyone can delegate to a wallet whose owner has not set anything up yet: the delegation names the delegation manager that wallet will have.
+- **The address is known before the account exists.** Anyone can delegate to a wallet whose owner has not set anything up yet: the delegation names the delegation account that wallet will have.
 
 ### Versions
 
@@ -46,20 +46,20 @@ salt = keccak256("quest.delegation-manager.v<n>")     n = 1, 2, 3, ...
 
 | Version                      | When                                                                                                                                                                                                            |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1                            | The delegation manager every wallet starts with                                                                                                                                                                 |
-| `n + 1`, a different address | Only when a browser key took the wallet's delegation manager over (see [A key that takes the account over](/docs/how-it-works/delegation-manager#a-key-that-takes-the-account-over))                            |
-| 1 to 5                       | What readers derive, for each known wallet, to map a delegation manager back to its wallet. A vote cast by a delegation manager outside that range is not dropped: it is shown under the account's own address. |
+| 1                            | The delegation account every wallet starts with                                                                                                                                                                 |
+| `n + 1`, a different address | Only when a browser key took the wallet's delegation account over (see [A key that takes the account over](/docs/how-it-works/delegation-account#a-key-that-takes-the-account-over))                            |
+| 1 to 5                       | What readers derive, for each known wallet, to map a delegation account back to its wallet. A vote cast by a delegation account outside that range is not dropped: it is shown under the account's own address. |
 
 ## The manager link
 
-The **manager link** is the delegation from a wallet's voting account to its delegation manager. It is the root of every chain: the owner's own votes use it alone, and every delegation the owner gives hangs below it.
+The **manager link** is the delegation from a wallet's voting account to its delegation account. It is the root of every chain: the owner's own votes use it alone, and every delegation the owner gives hangs below it.
 
 | Field     | Value                                                                                                                   |
 | --------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Delegator | The wallet's voting account                                                                                             |
-| Delegate  | The wallet's delegation manager                                                                                         |
+| Delegate  | The wallet's delegation account                                                                                         |
 | Authority | Root (it has no parent)                                                                                                 |
-| Caveat    | `QuestVoteEnforcer`, with terms naming the wallet, the collection as domain, a cap per quest and the delegation manager |
+| Caveat    | `QuestVoteEnforcer`, with terms naming the wallet, the collection as domain, a cap per quest and the delegation account |
 | Signed by | The wallet, once, through the voting account (ERC-1271)                                                                 |
 
 Three properties make it safe to build on:
@@ -70,14 +70,14 @@ Three properties make it safe to build on:
 | It carries no cap            | The setup signs it with `capPerQuest` set to the largest possible number. The budget in the voting account is the real bound, and each delegation keeps its own cap.                                                                                                                                    |
 | It is never marked as used   | The once-per-quest rule applies to the delegations and relays below it, not to the link itself.                                                                                                                                                                                                         |
 
-### The active delegation manager
+### The active delegation account
 
-A wallet's **active** delegation manager is the one its live manager link names. Live means published, signed by the wallet and not disabled on the DelegationManager contract.
+A wallet's **active** delegation account is the one its live manager link names. Live means published, signed by the wallet and not disabled on the DelegationManager contract.
 
 | Live manager links    | Result                                                                                                                                                                   |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | None                  | The wallet is taken to use version 1                                                                                                                                     |
-| One                   | The delegation manager it names is the active one                                                                                                                        |
+| One                   | The delegation account it names is the active one                                                                                                                        |
 | Two or more, distinct | The app picks none: the setup stops, votes go from the wallet, and nothing follows that wallet until the tie is settled. The rule for breaking such a tie is still open. |
 
 - Nothing is inferred from an account's list of signers, because a thief holding a key can change that list. The manager link is the one signal a stolen key cannot forge.
@@ -87,19 +87,19 @@ A wallet's **active** delegation manager is the one its live manager link names.
 
 A random secp256k1 private key generated in the browser, with two roles:
 
-1. **A signer of the delegation manager.** It signs delegations and relays (the delegation manager validates them through ERC-1271) and the delegation manager's operations: revocations and votes.
+1. **A signer of the delegation account.** It signs delegations and relays (the delegation account validates them through ERC-1271) and the delegation account's operations: revocations and votes.
 2. **An ordinary account with a small TRUST float.** It sends those operations to the chain itself and pays their gas.
 
 | Property | Value                                                  |
 | -------- | ------------------------------------------------------ |
 | Key type | secp256k1, random, one per browser, chain and wallet   |
 | Storage  | The browser's IndexedDB, as a plain private key        |
-| Added by | The wallet, with `addSigner` on the delegation manager |
+| Added by | The wallet, with `addSigner` on the delegation account |
 | Pays for | The gas of the operations it sends, from its float     |
 
 <Callout type="warn">
   The key is extractable: a script running in the page could read it. This was
-  accepted because the delegation manager holds no funds and has no power over
+  accepted because the delegation account holds no funds and has no power over
   the voting account, the float is small, and the wallet can remove a copied
   key. What a copied key can and cannot do is listed in [Security
   model](/docs/how-it-works/security).
@@ -122,7 +122,7 @@ A `MultiSigDeleGator` only executes calls that come from the ERC-4337 EntryPoint
 
 ### Build
 
-The app builds a user operation for the delegation manager, with zero fees and fixed gas limits.
+The app builds a user operation for the delegation account, with zero fees and fixed gas limits.
 
 </Step>
 <Step>
@@ -141,8 +141,8 @@ The browser key sends `EntryPoint.handleOps` as an ordinary transaction and pays
 </Step>
 </Steps>
 
-- The delegation manager prefunds nothing, which is why it can hold nothing.
-- When the float is too low for an operation, nothing is sent through the delegation manager and the app asks for a top-up of the key (an editable amount, pre-filled with 1 TRUST).
+- The delegation account prefunds nothing, which is why it can hold nothing.
+- When the float is too low for an operation, nothing is sent through the delegation account and the app asks for a top-up of the key (an editable amount, pre-filled with 1 TRUST).
 - The outer transaction succeeds even when the inner call reverts, so the app reads the result from the EntryPoint's `UserOperationEvent` and `UserOperationRevertReason` events.
 
 ## The one-time setup
@@ -162,8 +162,8 @@ The key is created in the browser first; the table starts at the first transacti
 | 2   | The key deploys the voting account                                         | Browser key  |
 | 3   | The key forwards the budget to the voting account                          | Browser key  |
 | 4   | The wallet approves the voting account for deposits on the MultiVault      | Wallet popup |
-| 5   | The wallet signs the operation that adds the key to the delegation manager | Wallet popup |
-| 6   | The key sends that operation, which also deploys the delegation manager    | Browser key  |
+| 5   | The wallet signs the operation that adds the key to the delegation account | Wallet popup |
+| 6   | The key sends that operation, which also deploys the delegation account    | Browser key  |
 | 7   | The wallet signs the manager link                                          | Wallet popup |
 
 </Accordion>
@@ -177,7 +177,7 @@ Without the four popup savers used here, the same setup takes eight popups.
 | Saver                                                     | Kept once                                                    |
 | --------------------------------------------------------- | ------------------------------------------------------------ |
 | The float is sent before the key is added                 | A fork test confirmed it                                     |
-| The delegation manager is deployed by its first operation | A fork test confirmed it                                     |
+| The delegation account is deployed by its first operation | A fork test confirmed it                                     |
 | The key deploys the voting account                        | A fresh wallet completed the setup on testnet in four popups |
 | One transfer for budget and float                         | A fresh wallet completed the setup on testnet in four popups |
 
@@ -186,7 +186,7 @@ Without the four popup savers used here, the same setup takes eight popups.
 
 | Reason                   | Case                                                                         |
 | ------------------------ | ---------------------------------------------------------------------------- |
-| `manager-taken-over`     | The delegation manager exists and the wallet is no longer one of its signers |
+| `manager-taken-over`     | The delegation account exists and the wallet is no longer one of its signers |
 | `ambiguous-manager-link` | Two manager links are live                                                   |
 
 </Accordion>
@@ -194,14 +194,14 @@ Without the four popup savers used here, the same setup takes eight popups.
 
 ## When the key is lost
 
-A key is lost when the browser's storage is cleared or the owner changes device. The wallet is still a signer of the delegation manager, so nothing is lost for good. When a browser has no usable key for a delegation manager that is already set up, the app shows the recovery, not the setup.
+A key is lost when the browser's storage is cleared or the owner changes device. The wallet is still a signer of the delegation account, so nothing is lost for good. When a browser has no usable key for a delegation account that is already set up, the app shows the recovery, not the setup.
 
 <Steps>
 <Step>
 
 ### Pick the keys to remove
 
-The app lists the delegation manager's browser keys. The owner picks which ones to remove.
+The app lists the delegation account's browser keys. The owner picks which ones to remove.
 
 </Step>
 <Step>
@@ -229,9 +229,9 @@ With no popup.
 
 | Detail                                                                                        | Consequence                                                                                                                                                                            |
 | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The manager link is kept                                                                      | The delegation manager and its link do not change, so the voices other people delegated to this owner stay usable and those people do nothing.                                         |
+| The manager link is kept                                                                      | The delegation account and its link do not change, so the voices other people delegated to this owner stay usable and those people do nothing.                                         |
 | A re-signed delegation keeps its salt, so its hash does not change                            | Relays that other delegates built below it name that hash as their authority and stay valid.                                                                                           |
-| The delegation manager checks signatures against its current signers at the time of each vote | The old signature is void simply because its key is no longer a signer. Removing a key voids every delegation that key signed, at once. Delegations the owner does not tick stay void. |
+| The delegation account checks signatures against its current signers at the time of each vote | The old signature is void simply because its key is no longer a signer. Removing a key voids every delegation that key signed, at once. Delegations the owner does not tick stay void. |
 
 ## When the key may have been copied
 
@@ -239,11 +239,11 @@ A key copied while still present in the owner's browser looks healthy, so the re
 
 - the wallet has the voting account disable the manager link;
 - every chain through that link stops, including the owner's own votes through the key and every voice delegated to this owner;
-- the owner sets up again, and the people who delegated to this owner follow to the new link (see [Following a delegate](/docs/how-it-works/delegation-manager#following-a-delegate)).
+- the owner sets up again, and the people who delegated to this owner follow to the new link (see [Following a delegate](/docs/how-it-works/delegation-account#following-a-delegate)).
 
 ## A key that takes the account over
 
-Because the threshold is 1, a stolen key can remove the wallet from the delegation manager's signers. The wallet then cannot recover that account. It can still stop it:
+Because the threshold is 1, a stolen key can remove the wallet from the delegation account's signers. The wallet then cannot recover that account. It can still stop it:
 
 <Steps>
 <Step>
@@ -257,7 +257,7 @@ The wallet does it through the voting account, which the key cannot touch. Every
 
 ### Move to the next version
 
-The wallet deploys the next version of its delegation manager, adds a new browser key and signs a new manager link. That link now names the active delegation manager.
+The wallet deploys the next version of its delegation account, adds a new browser key and signs a new manager link. That link now names the active delegation account.
 
 </Step>
 </Steps>
@@ -273,14 +273,14 @@ A disabled link is never enabled again by the app.
 
 ## Following a delegate
 
-When a delegate moves to a new delegation manager or signs a new manager link, the delegations pointing at the old one are dead. By default the delegator's app repairs this on its own, with no wallet popup. When the app opens, for each delegation or relay the owner's delegation manager signed:
+When a delegate moves to a new delegation account or signs a new manager link, the delegations pointing at the old one are dead. By default the delegator's app repairs this on its own, with no wallet popup. When the app opens, for each delegation or relay the owner's delegation account signed:
 
 <Steps>
 <Step>
 
 ### Compare
 
-The delegation's delegate with the active delegation manager of the delegate's wallet, and the link it names with the delegate's live link.
+The delegation's delegate with the active delegation account of the delegate's wallet, and the link it names with the delegate's live link.
 
 </Step>
 <Step>
@@ -294,7 +294,7 @@ On a mismatch, the browser key disables it (one operation, paid from the float).
 
 ### Sign it again
 
-Only after that succeeds: the same delegation (same domain, cap, authority and expiry, a fresh salt) to the active delegation manager. The new delegation is published.
+Only after that succeeds: the same delegation (same domain, cap, authority and expiry, a fresh salt) to the active delegation account. The new delegation is published.
 
 </Step>
 </Steps>
@@ -302,7 +302,7 @@ Only after that succeeds: the same delegation (same domain, cap, authority and e
 | Rule                      | Detail                                                                                                                           |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | All or nothing            | If the float cannot pay every revocation due, none runs and the app shows a warning with the amount needed                       |
-| It does not act on        | An expired or already disabled delegation, a delegate with no live link, a delegate whose active delegation manager is ambiguous |
+| It does not act on        | An expired or already disabled delegation, a delegate with no live link, a delegate whose active delegation account is ambiguous |
 | The owner can turn it off | The app then shows a warning with the actions to revoke and delegate again                                                       |
 
-Sources: `spec/plan/delegation-manager.md`; ADRs 0032, 0033, 0036, 0037, 0038, 0039, 0042, 0044, 0045, 0048, 0049, 0051, 0054, 0055, 0056, 0057, 0060, 0065, 0071, 0072, 0073, 0074 (0028 for the design it replaced); `contracts/SECURITY_REVIEW.md` ("Manager link and own votes", "Setup savers on 13579"); `apps/quest/app/lib/delegation/delegation-manager.ts`, `manager-key.ts`, `manager-key-store.ts`, `manager-link.ts`, `active-manager.ts`, `account-setup.ts`, `user-operation.ts`, `manager-recovery.ts`, `follow.ts`; `apps/quest/app/components/docs/DelegationFlowDoc.tsx`.
+Sources: `spec/plan/delegation-account.md`; ADRs 0032, 0033, 0036, 0037, 0038, 0039, 0042, 0044, 0045, 0048, 0049, 0051, 0054, 0055, 0056, 0057, 0060, 0065, 0071, 0072, 0073, 0074 (0028 for the design it replaced); `contracts/SECURITY_REVIEW.md` ("Manager link and own votes", "Setup savers on 13579"); `apps/quest/app/lib/delegation/delegation-account.ts`, `manager-key.ts`, `manager-key-store.ts`, `manager-link.ts`, `active-manager.ts`, `account-setup.ts`, `user-operation.ts`, `manager-recovery.ts`, `follow.ts`; `apps/quest/app/components/docs/DelegationFlowDoc.tsx`.

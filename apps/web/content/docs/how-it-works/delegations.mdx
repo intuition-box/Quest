@@ -25,8 +25,8 @@ A **delegation** is a signed permission: an owner lets a delegate deposit the ow
 
 ```ts
 type Delegation = {
-  delegate: Address; // who may use it: a delegation manager
-  delegator: Address; // who gives it: a voting account or a delegation manager
+  delegate: Address; // who may use it: a delegation account
+  delegator: Address; // who gives it: a voting account or a delegation account
   authority: Hex; // the hash of the link above it, or the root marker
   caveats: Caveat[]; // the rules: an enforcer contract and its signed terms
   salt: Hex; // makes the hash unique
@@ -50,9 +50,9 @@ Delegations link into chains through `authority`.
 
 | Link         | From                           | To                                | Authority                            | Signed by                 |
 | ------------ | ------------------------------ | --------------------------------- | ------------------------------------ | ------------------------- |
-| Manager link | The owner's voting account     | The owner's delegation manager    | Root                                 | The owner's wallet, once  |
-| Delegation   | The owner's delegation manager | The delegate's delegation manager | The hash of the owner's manager link | The owner's browser key   |
-| Relay        | A carrier's delegation manager | The next delegation manager       | The hash of the link it passes on    | The carrier's browser key |
+| Manager link | The owner's voting account     | The owner's delegation account    | Root                                 | The owner's wallet, once  |
+| Delegation   | The owner's delegation account | The delegate's delegation account | The hash of the owner's manager link | The owner's browser key   |
+| Relay        | A carrier's delegation account | The next delegation account       | The hash of the link it passes on    | The carrier's browser key |
 
 A **relay** is how a delegate passes on a voice it carries. The voice still belongs to its original owner.
 
@@ -74,7 +74,7 @@ Leaf to root, the way the contract receives them:
 <Accordions>
 <Accordion title="Shapes the app refuses, and loops">
 
-- A delegate is never the framework's "anyone" value, never the zero address, and never the delegator's own wallet, voting account or delegation manager.
+- A delegate is never the framework's "anyone" value, never the zero address, and never the delegator's own wallet, voting account or delegation account.
 - Loops are not blocked on chain and are harmless, since a vote happens only when someone redeems. The app warns before an owner signs one, and when passing voices on it skips a voice that would loop back to a wallet already in its chain.
 
 </Accordion>
@@ -104,7 +104,7 @@ struct Terms {
     address wallet;        // the owner's wallet: the only receiver allowed
     bytes32 domainId;      // the collection, or one quest
     uint256 capPerQuest;   // the most TRUST, in wei, one delegated vote may deposit on a quest
-    address manager;       // on a manager link: the owner's delegation manager; zero otherwise
+    address manager;       // on a manager link: the owner's delegation account; zero otherwise
     bytes32 delegateLink;  // the hash of the delegate's manager link; zero checks nothing
 }
 ```
@@ -113,7 +113,7 @@ Three encodings, told apart by length. Any other length reverts with `InvalidTer
 
 | Length    | Fields                              | Used for                                                                                                             |
 | --------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| 96 bytes  | `wallet`, `domainId`, `capPerQuest` | The earlier format, before delegation managers. The contract still decodes it; the app no longer builds or reads it. |
+| 96 bytes  | `wallet`, `domainId`, `capPerQuest` | The earlier format, before delegation accounts. The contract still decodes it; the app no longer builds or reads it. |
 | 128 bytes | plus `manager` (non-zero)           | The manager link                                                                                                     |
 | 160 bytes | plus `delegateLink`                 | Delegations and relays (with `manager` zero)                                                                         |
 
@@ -205,7 +205,7 @@ Each term id is `(entry, best of, quest)` or its counter-triple (`NotAQuestEntry
 <Tabs items={['Own vote', 'Delegated vote', 'Owner path']}>
 <Tab value="Own vote">
 
-- **When:** the link is a manager link and the redeemer is the delegation manager it names.
+- **When:** the link is a manager link and the redeemer is the delegation account it names.
 - **Further checks:** deposits only. No window, no cap, no use flag.
 
 </Tab>
@@ -321,7 +321,7 @@ A delegation is used by the first vote through it on a quest. The contract keeps
 
 | Link                                                 | Flag                                                                        | Consequence                                                                                                       |
 | ---------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| The delegation the owner's delegation manager signed | One, shared by the delegate and everyone the delegate relayed that voice to | The first of them to vote on a quest uses the voice there; the others are refused                                 |
+| The delegation the owner's delegation account signed | One, shared by the delegate and everyone the delegate relayed that voice to | The first of them to vote on a quest uses the voice there; the others are refused                                 |
 | The manager link                                     | None                                                                        | An owner's several delegations do not block one another, and an owner may vote its own voice as often as it wants |
 
 - A relayed voice can thus be cast before the carrier in the middle votes. This is accepted: the window opens three days into the quest, which leaves the carrier time.
@@ -374,14 +374,14 @@ This rule is the MultiVault's, not the enforcer's. A refused line would revert t
 
 ### The delegate link
 
-Each delegation and relay names, in `delegateLink`, the hash of its delegate's manager link. When that link is disabled, every delegation and relay naming it stops at once. This protects a delegator when a delegate's delegation manager is taken over or the delegate revokes everything; see [The delegation manager](/docs/how-it-works/delegation-manager).
+Each delegation and relay names, in `delegateLink`, the hash of its delegate's manager link. When that link is disabled, every delegation and relay naming it stops at once. This protects a delegator when a delegate's delegation account is taken over or the delegate revokes everything; see [The delegation account](/docs/how-it-works/delegation-account).
 
 <Callout type="warn">
   The contract cannot verify that the hash really is the delegate's manager
   link, so a wrong hash would silently remove the protection. The app computes
   it in one place, from the delegate's full manager link, after checking that
   the link comes from the delegate's voting account and names the delegation
-  manager the delegation is addressed to.
+  account the delegation is addressed to.
 </Callout>
 
 ## Revocation
@@ -391,7 +391,7 @@ Revocation is the framework's own: the delegator calls `disableDelegation`, and 
 <Tabs items={['One delegation or relay', 'Revoke everything']}>
 <Tab value="One delegation or relay">
 
-- **Who signs:** the browser key of the delegation manager that gave it.
+- **Who signs:** the browser key of the delegation account that gave it.
 - **Effect:** that voice stops, with every relay below it. Other voices are untouched.
 
 </Tab>
@@ -405,4 +405,4 @@ Revocation is the framework's own: the delegator calls `disableDelegation`, and 
 
 Changing a delegation means revoking it and signing a new one; a signed delegation cannot be edited. A disabled hash stays disabled, which is why each new delegation gets a fresh salt.
 
-Sources: `contracts/src/QuestVoteEnforcer.sol`; `contracts/SECURITY_REVIEW.md`; `spec/plan/quest-delegation.md`; `spec/plan/delegation-manager.md` ("Chains", "QuestVoteEnforcer checks"); ADRs 0001, 0004, 0005, 0008, 0012, 0013, 0031, 0033, 0039, 0047, 0052, 0073; `apps/quest/app/lib/delegation/delegations.ts`, `manager-link.ts`, `signing.ts`, `chain-verification.ts`, `counter-stake.ts`, `revocation.ts`, `quest-vote-enforcer.ts`.
+Sources: `contracts/src/QuestVoteEnforcer.sol`; `contracts/SECURITY_REVIEW.md`; `spec/plan/quest-delegation.md`; `spec/plan/delegation-account.md` ("Chains", "QuestVoteEnforcer checks"); ADRs 0001, 0004, 0005, 0008, 0012, 0013, 0031, 0033, 0039, 0047, 0052, 0073; `apps/quest/app/lib/delegation/delegations.ts`, `manager-link.ts`, `signing.ts`, `chain-verification.ts`, `counter-stake.ts`, `revocation.ts`, `quest-vote-enforcer.ts`.

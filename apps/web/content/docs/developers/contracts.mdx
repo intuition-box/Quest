@@ -203,6 +203,6 @@ The app validates these fields and refuses a manifest that fails:
 | `deployBlock`                                        | The block of the deployment. Log scans start there.   |
 | `publisher`                                          | Optional. The Quest publisher's wallet on that chain. |
 
-The file also records the owner, the admins listed at deployment, the deployment transaction, the window offsets in seconds, and the predicate atoms the delegation manager uses (`hasVotingAccountId`, `hasDelegationManagerId`).
+The file also records the owner, the admins listed at deployment, the deployment transaction, the window offsets in seconds, and the predicate atoms the delegation account uses (`hasVotingAccountId`, `hasDelegationManagerId`).
 
 Sources: `contracts/foundry.toml`, `contracts/remappings.txt`, `contracts/.env.example`, `contracts/src/QuestVoteEnforcer.sol`, `contracts/script/DeployQuestVoteEnforcer.s.sol`, `contracts/SECURITY_REVIEW.md`, `apps/quest/deployments/13579.json`, `apps/quest/app/lib/delegation/deployments.ts`, `quest-vote-enforcer.ts`, `spec/adr/0014`, `spec/adr/0019`.

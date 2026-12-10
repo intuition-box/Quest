@@ -121,15 +121,15 @@ The script also marks which part of each position a delegate cast. A deposit cou
 <Side title="Counted as cast by a delegate" tone="good">
 
 - A deposit with all three events in one transaction.
-- The delegate shown is a wallet: the redeemer, a delegation manager, is mapped to its wallet by recomputing versions 1 to 5 of each member's delegation manager.
+- The delegate shown is a wallet: the redeemer, a delegation account, is mapped to its wallet by recomputing versions 1 to 5 of each member's delegation account.
 - For a relayed voice: the one who redeemed, the last in the chain.
-- A redeemer that cannot be mapped, such as the delegation manager of a delegate who is not a member, is credited under its own address.
+- A redeemer that cannot be mapped, such as the delegation account of a delegate who is not a member, is credited under its own address.
 
 </Side>
 <Side title="Left out" tone="warn">
 
 - A `DelegationUsed` event not emitted under the framework's DelegationManager. The enforcer's hook is public, so anyone can call it directly and emit one with values of their choice: it proves nothing.
-- An own vote: a deposit redeemed by the member's own delegation manager, through the manager link.
+- An own vote: a deposit redeemed by the member's own delegation account, through the manager link.
 - More than the shares still held: if the owner withdrew part of what a delegate placed, the file does not claim more than remains.
 
 </Side>

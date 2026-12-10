@@ -123,9 +123,9 @@ The MetaMask Delegation Framework v1.3.0 is deployed at the same addresses on ev
 | Contract                         | Role in Quest                                                                        | Address                                      |
 | -------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------- |
 | DelegationManager                | Redeems chains, records revocations                                                  | `0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3` |
-| SimpleFactory                    | Deploys voting accounts and delegation managers at addresses derived from the wallet | `0x69Aa2f9fe1572F1B640E1bbc512f5c3a734fc77c` |
+| SimpleFactory                    | Deploys voting accounts and delegation accounts at addresses derived from the wallet | `0x69Aa2f9fe1572F1B640E1bbc512f5c3a734fc77c` |
 | HybridDeleGator implementation   | The code behind every voting account                                                 | `0x48dBe696A4D990079e039489bA2053B36E8FFEC4` |
-| MultiSigDeleGator implementation | The code behind every delegation manager                                             | `0x56a9EdB16a0105eb5a4C54f4C062e2868844f3A7` |
+| MultiSigDeleGator implementation | The code behind every delegation account                                             | `0x56a9EdB16a0105eb5a4C54f4C062e2868844f3A7` |
 | EntryPoint v0.7                  | Carries the accounts' operations                                                     | `0x0000000071727De22E5E9d8BAf0edAc6f37da032` |
 | TimestampEnforcer                | The optional expiry of a delegation                                                  | `0x1046bb45C8d673d4ea75321280DB34899413c069` |
 
@@ -138,7 +138,7 @@ Quest wrote one contract, `QuestVoteEnforcer`. Everything else is the MetaMask D
 | Contract            | Our name for it            | Written by | Source (v1.3.0)                                                                                                 | Documentation                                                                                                     |
 | ------------------- | -------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `HybridDeleGator`   | Voting account             | MetaMask   | [HybridDeleGator.sol](https://github.com/MetaMask/delegation-framework/blob/v1.3.0/src/HybridDeleGator.sol)     | [HybridDeleGator.md](https://github.com/MetaMask/delegation-framework/blob/main/documents/HybridDeleGator.md)     |
-| `MultiSigDeleGator` | Delegation manager         | MetaMask   | [MultiSigDeleGator.sol](https://github.com/MetaMask/delegation-framework/blob/v1.3.0/src/MultiSigDeleGator.sol) | [MultisigDeleGator.md](https://github.com/MetaMask/delegation-framework/blob/main/documents/MultisigDeleGator.md) |
+| `MultiSigDeleGator` | Delegation account         | MetaMask   | [MultiSigDeleGator.sol](https://github.com/MetaMask/delegation-framework/blob/v1.3.0/src/MultiSigDeleGator.sol) | [MultisigDeleGator.md](https://github.com/MetaMask/delegation-framework/blob/main/documents/MultisigDeleGator.md) |
 | `DelegationManager` | DelegationManager contract | MetaMask   | [DelegationManager.sol](https://github.com/MetaMask/delegation-framework/blob/v1.3.0/src/DelegationManager.sol) | [DelegationManager.md](https://github.com/MetaMask/delegation-framework/blob/main/documents/DelegationManager.md) |
 | `QuestVoteEnforcer` | The enforcer               | Quest      | `contracts/src/QuestVoteEnforcer.sol`                                                                           | [Delegations and the enforcer](/docs/how-it-works/delegations)                                                    |
 
@@ -172,13 +172,13 @@ The reports shipped with the release are in its [audits folder](https://github.c
 
 ## Per-wallet accounts
 
-A wallet's voting account and delegation manager have no fixed address to list: each is derived from the wallet.
+A wallet's voting account and delegation account have no fixed address to list: each is derived from the wallet.
 
 | Account                         | Derivation                                                                                                                                           |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Voting account                  | `SimpleFactory`, empty salt, a `HybridDeleGator` initialised with the wallet as owner. The contract's `votingAccountOf(wallet)` returns it.          |
-| Delegation manager, version `n` | `SimpleFactory`, salt `keccak256("quest.delegation-manager.v<n>")`, a `MultiSigDeleGator` initialised with the wallet as only signer and threshold 1 |
+| Delegation account, version `n` | `SimpleFactory`, salt `keccak256("quest.delegation-manager.v<n>")`, a `MultiSigDeleGator` initialised with the wallet as only signer and threshold 1 |
 
 For how to deploy the contract and write a manifest, see [Developers](/docs/developers).
 
-Sources: `apps/quest/deployments/13579.json`; `apps/quest/app/lib/intuition/network.ts`; `apps/quest/app/lib/delegation/framework.ts`, `deployments.ts`, `delegation-manager.ts`, `voting-account.ts`; `contracts/src/QuestVoteEnforcer.sol`; `contracts/SECURITY_REVIEW.md` (deployment sections); `spec/plan/quest-delegation.md` ("Facts this rests on", open point 1); `spec/plan/delegation-manager.md`; ADRs 0008, 0014, 0031, 0035, 0039.
+Sources: `apps/quest/deployments/13579.json`; `apps/quest/app/lib/intuition/network.ts`; `apps/quest/app/lib/delegation/framework.ts`, `deployments.ts`, `delegation-account.ts`, `voting-account.ts`; `contracts/src/QuestVoteEnforcer.sol`; `contracts/SECURITY_REVIEW.md` (deployment sections); `spec/plan/quest-delegation.md` ("Facts this rests on", open point 1); `spec/plan/delegation-account.md`; ADRs 0008, 0014, 0031, 0035, 0039.

@@ -12,7 +12,7 @@ description: The accounts, keys, contracts and services behind a Quest vote, and
   />
   <Fact
     value="3"
-    label="accounts per owner: the wallet, a voting account that holds the budget, a delegation manager that signs"
+    label="accounts per owner: the wallet, a voting account that holds the budget, a delegation account that signs"
   />
   <Fact
     value="1"
@@ -28,7 +28,7 @@ The diagram shows the steps of the one-time setup, with who signs each, and the 
 | -------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | Wallet                     | The owner's own account (any externally owned account)                                                | The owner's TRUST and every position                |
 | Voting account             | A `HybridDeleGator` smart account owned by the wallet                                                 | The TRUST budgeted for votes                        |
-| Delegation manager         | A `MultiSigDeleGator` smart account, threshold 1, signers: the wallet and one browser key per browser | Nothing                                             |
+| Delegation account         | A `MultiSigDeleGator` smart account, threshold 1, signers: the wallet and one browser key per browser | Nothing                                             |
 | Browser key                | A random secp256k1 key kept in the browser                                                            | A small TRUST float for gas                         |
 | `QuestVoteEnforcer`        | The one custom contract of Quest, an ERC-7710 caveat enforcer                                         | Nothing; it keeps one flag per delegation and quest |
 | DelegationManager contract | The MetaMask Delegation Framework v1.3.0 contract that redeems delegations                            | Nothing                                             |
@@ -37,7 +37,7 @@ The diagram shows the steps of the one-time setup, with who signs each, and the 
 | Quest publisher            | The app server's wallet, which writes signed delegations on the graph                                 | A small position on each claim it publishes         |
 
 <Callout type="info">
-  Two things share a name. The **delegation manager** (two words) is the smart
+  Two things share a name. The **delegation account** (two words) is the smart
   account each wallet has. The **DelegationManager** (one word) is the framework
   contract, one per chain, that every delegation is redeemed through.
 </Callout>
@@ -60,21 +60,21 @@ The diagram shows the steps of the one-time setup, with who signs each, and the 
 See [The voting account](/docs/how-it-works/voting-account).
 
 </Accordion>
-<Accordion title="Delegation manager: it signs, it holds nothing">
+<Accordion title="Delegation account: it signs, it holds nothing">
 
 - A second smart account per wallet, with no funds and no power over the voting account.
 - It signs delegations to other people, relays of the voices it carries, revocations, and votes.
 - Its address also follows from the wallet, so a wallet can receive a delegation before its owner has set anything up.
-- The **manager link** is the one signed delegation that ties the voting account to the delegation manager. The wallet signs it once; every chain of delegations starts with it.
+- The **manager link** is the one signed delegation that ties the voting account to the delegation account. The wallet signs it once; every chain of delegations starts with it.
 
-See [The delegation manager](/docs/how-it-works/delegation-manager).
+See [The delegation account](/docs/how-it-works/delegation-account).
 
 </Accordion>
 <Accordion title="Browser key: no wallet popup, pays its own gas">
 
-- A random key generated and stored in the browser, added by the wallet as a signer of the delegation manager.
-- It signs for the delegation manager alone, with no wallet popup.
-- It is also an ordinary account holding a little TRUST: it sends the delegation manager's operations to the chain itself and pays their gas. No server sends anything for it.
+- A random key generated and stored in the browser, added by the wallet as a signer of the delegation account.
+- It signs for the delegation account alone, with no wallet popup.
+- It is also an ordinary account holding a little TRUST: it sends the delegation account's operations to the chain itself and pays their gas. No server sends anything for it.
 - A copied browser key can vote the budget on quest entries, always for the owner's wallet. It cannot move TRUST anywhere else.
 
 See [Security model](/docs/how-it-works/security).
@@ -143,4 +143,4 @@ See [Publication](/docs/how-it-works/publication).
   <Card title="Developers" href="/docs/developers" />
 </Cards>
 
-Sources: `spec/CONTEXT.md`; `spec/plan/delegation-manager.md`; `spec/plan/quest-delegation.md`; ADRs 0012, 0027, 0032, 0033; `contracts/src/QuestVoteEnforcer.sol`; `apps/quest/app/components/docs/DelegationFlowDoc.tsx`; `apps/quest/app/lib/delegation/`.
+Sources: `spec/CONTEXT.md`; `spec/plan/delegation-account.md`; `spec/plan/quest-delegation.md`; ADRs 0012, 0027, 0032, 0033; `contracts/src/QuestVoteEnforcer.sol`; `apps/quest/app/components/docs/DelegationFlowDoc.tsx`; `apps/quest/app/lib/delegation/`.

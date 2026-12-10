@@ -138,7 +138,7 @@ The code is in `app/.server/publisher.ts`, and the browser side is `askPublisher
 
 | Route                                   | Body                                                                  | What the server does                                                                                                                         |
 | --------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /resources/publish-delegation`    | `payload`, and `version: 2` for a link through the delegation manager | Verifies the payload, pins it, creates the atoms and the triple, and keeps a position on the triple.                                         |
+| `POST /resources/publish-delegation`    | `payload`, and `version: 2` for a link through the delegation account | Verifies the payload, pins it, creates the atoms and the triple, and keeps a position on the triple.                                         |
 | `POST /resources/unpublish-delegations` | `tripleIds`, between 1 and 20                                         | Withdraws the publisher's position from each triple whose delegation is revoked on chain. Triples still active are left alone, whoever asks. |
 | `POST /resources/pin-thing`             | a Thing                                                               | Pins it (see above).                                                                                                                         |
 
