@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 
+import { Button } from "@waveso/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -15,10 +16,10 @@ import { addressGradient, shortAddress } from "@/components/account-picker";
 export type CardState = "live" | "not-set-up" | "attention" | "coming-soon";
 
 const FRAME: Record<CardState, string> = {
-  live: "border-white/10 bg-ib-card",
-  "not-set-up": "border-dashed border-white/15 bg-transparent",
-  attention: "border-amber-400/40 bg-ib-card",
-  "coming-soon": "border-dashed border-white/10 bg-transparent",
+  live: "border-edge bg-surface",
+  "not-set-up": "border-dashed border-line bg-transparent",
+  attention: "border-warning/40 bg-surface",
+  "coming-soon": "border-dashed border-edge bg-transparent",
 };
 
 /** One figure of a card closed: the value in mono, its label under it. */
@@ -32,14 +33,14 @@ export function Figure({
   tone?: "warn";
 }) {
   return (
-    <div className="min-w-0 rounded-xl border border-white/[0.07] bg-black/20 px-3 py-2">
+    <div className="min-w-0 rounded-lg border border-edge bg-foundation px-3 py-2">
       <dt className="sr-only">{label}</dt>
       <dd
-        className={`truncate font-mono text-lg leading-none tabular-nums ${tone === "warn" ? "text-amber-400" : "text-white"}`}
+        className={`truncate font-mono text-lg leading-none tabular-nums ${tone === "warn" ? "text-warning" : "text-contrast"}`}
       >
         {value}
       </dd>
-      <dd aria-hidden className="mt-1 truncate text-xs text-white/55">
+      <dd aria-hidden className="mt-1 truncate text-xs text-muted">
         {label}
       </dd>
     </div>
@@ -97,7 +98,7 @@ export function AccountCard({
       id={id}
       tabIndex={id ? -1 : undefined}
       aria-labelledby={titleId}
-      className={`flex min-w-0 flex-col rounded-2xl border transition-colors focus-visible:outline-hidden ${FRAME[state]}`}
+      className={`flex min-w-0 flex-col rounded-lg border motion-color focus-visible:outline-hidden ${FRAME[state]}`}
     >
       <div className="flex items-center gap-3 px-4 pt-4">
         {account ? (
@@ -109,16 +110,16 @@ export function AccountCard({
         ) : (
           <span
             aria-hidden
-            className="h-10 w-10 shrink-0 rounded-full border border-dashed border-white/20"
+            className="h-10 w-10 shrink-0 rounded-full border border-dashed border-line"
           />
         )}
         <div className="min-w-0 flex-1">
-          <h3 id={titleId} className="truncate font-medium text-white">
+          <h3 id={titleId} className="truncate font-medium text-contrast">
             {title}
           </h3>
           <p
             id={subtitleId}
-            className={`truncate text-xs text-white/55 ${subtitle ? "" : "font-mono"}`}
+            className={`truncate text-xs text-muted ${subtitle ? "" : "font-mono"}`}
             title={account}
           >
             {subtitle ?? (account ? shortAddress(account) : "Not set up")}
@@ -127,25 +128,26 @@ export function AccountCard({
       </div>
       <div className="space-y-3 px-4 pt-3 pb-3">
         <p
-          className={`text-xs leading-relaxed ${state === "attention" ? "text-amber-400" : "text-white/55"}`}
+          className={`text-xs leading-relaxed ${state === "attention" ? "text-warning" : "text-muted"}`}
         >
           {note}
         </p>
         {figures && <dl className="grid grid-cols-2 gap-2">{figures}</dl>}
-        {summary && <p className="text-xs text-white/70">{summary}</p>}
+        {summary && <p className="text-xs text-muted">{summary}</p>}
       </div>
-      <div className="mt-auto flex h-11 items-center justify-end gap-3 px-4 text-xs text-white/45">
+      <div className="mt-auto flex h-11 items-center justify-end gap-3 px-4 text-xs text-subtle">
         {action ??
           (children && (
-            <button
-              type="button"
+            <Button
               aria-haspopup="dialog"
               aria-label={`Manage ${title}`}
               onClick={onToggle}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 font-medium text-white/80 transition-colors hover:border-white/30 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
+              variant="outline"
+              size="xs"
+              className="shrink-0"
             >
               Manage
-            </button>
+            </Button>
           ))}
       </div>
       {children && (
@@ -156,7 +158,7 @@ export function AccountCard({
               <DialogTitle>{title}</DialogTitle>
               {noteInModal && (
                 <DialogDescription
-                  className={`text-sm leading-relaxed ${state === "attention" ? "text-amber-400" : "text-white/60"}`}
+                  className={`text-sm leading-relaxed ${state === "attention" ? "text-warning" : "text-muted"}`}
                 >
                   {note}
                 </DialogDescription>

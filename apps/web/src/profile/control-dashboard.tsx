@@ -2,6 +2,13 @@ import { useState } from "react";
 
 import { LOW_BALANCE_CASTS } from "@intuition-box/core/delegation/delegate-split";
 import { countPassedOn } from "@intuition-box/core/delegation/voices-passed-on";
+import {
+  Detail,
+  DetailList,
+  ModalSection,
+} from "@intuition-box/ui/modal-layout";
+import { Button, buttonVariants } from "@waveso/ui/button";
+import { ArrowRight } from "lucide-react";
 import { formatEther, type Address, type Hex } from "viem";
 
 import { shortAddress } from "@/components/account-picker";
@@ -14,7 +21,6 @@ import type { useManagerSecurity } from "@/delegation/use-manager-security";
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from "@/lib/constants";
 
 import { AccountCard, Figure, type CardState } from "./account-card";
-import { Detail, DetailList, ModalSection, pillCls } from "./modal-layout";
 
 /** The voting account card's element id: the header's low-balance badge links here. */
 export const VOTING_ACCOUNT_ID = "voting-account";
@@ -27,7 +33,7 @@ const Explorer = ({ address }: { address: Address }) => (
     href={`${BLOCK_EXPLORER_URL}/address/${address}`}
     target="_blank"
     rel="noreferrer"
-    className="underline decoration-white/30 underline-offset-2 hover:text-white focus-visible:ring-2 focus-visible:ring-ib-brand/40 focus-visible:outline-hidden"
+    className="underline decoration-line underline-offset-2 hover:text-contrast focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-hidden"
   >
     {address} <span aria-hidden>↗</span>
   </a>
@@ -35,7 +41,7 @@ const Explorer = ({ address }: { address: Address }) => (
 
 /** A vertical connector between the cards and the control band. */
 const Down = () => (
-  <span aria-hidden className="mx-auto block h-5 w-px bg-white/25" />
+  <span aria-hidden className="mx-auto block h-5 w-px bg-line" />
 );
 
 /**
@@ -195,15 +201,16 @@ export function ControlDashboard({
           state="coming-soon"
           note="An agent that votes and delegates for you, under the rules you set."
           action={
-            <button
-              type="button"
-              aria-disabled="true"
+            <Button
               title="Coming soon"
               aria-describedby="agent-coming-soon"
-              className="inline-flex cursor-not-allowed items-center rounded-full border border-white/15 px-3 py-1 font-medium text-white/60 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
+              variant="outline"
+              size="xs"
+              disabled
+              focusableWhenDisabled
             >
               Add
-            </button>
+            </Button>
           }
         />
       </div>
@@ -213,8 +220,8 @@ export function ControlDashboard({
         <Down />
         <span />
       </div>
-      <p className="my-4 rounded-xl border border-dashed border-white/15 px-4 py-2.5 text-center text-xs leading-relaxed text-white/55 md:my-0">
-        <span className="font-medium text-white/80">Control</span> · Your wallet
+      <p className="my-4 rounded-lg border border-dashed border-line px-4 py-2.5 text-center text-xs leading-relaxed text-muted md:my-0">
+        <span className="font-medium text-contrast">Control</span> · Your wallet
         owns the voting account and signs for the delegation manager. Each
         browser key signs for the delegation manager too. An agent account will,
         later.
@@ -283,7 +290,7 @@ export function ControlDashboard({
                 </DetailList>
               </ModalSection>
               <ModalSection title="Top up">
-                <p className="text-sm text-white/60">One wallet popup.</p>
+                <p className="text-sm text-muted">One wallet popup.</p>
                 <AmountForm
                   id="va-topup"
                   label={`Add ${CURRENCY_SYMBOL}`}
@@ -295,7 +302,7 @@ export function ControlDashboard({
               </ModalSection>
               {state.budget > 0n && (
                 <ModalSection title="Withdraw">
-                  <p className="text-sm text-white/60">
+                  <p className="text-sm text-muted">
                     Two wallet popups: a signature for the voting account, then
                     the transaction that runs it.
                   </p>
@@ -313,7 +320,7 @@ export function ControlDashboard({
           )}
         </AccountCard>
 
-        <div className="flex items-center justify-center text-xs text-white/55">
+        <div className="flex items-center justify-center text-xs text-muted">
           <span aria-hidden className="hidden md:inline">
             ── delegate ──▶
           </span>
@@ -390,17 +397,23 @@ export function ControlDashboard({
                 <div className="flex flex-wrap gap-2">
                   <a
                     href="#my-delegates-title"
-                    className={pillCls}
+                    className={buttonVariants({
+                      variant: "outline",
+                      size: "xs",
+                    })}
                     onClick={() => setOpen(null)}
                   >
-                    My delegates <span aria-hidden>→</span>
+                    My delegates <ArrowRight aria-hidden />
                   </a>
                   <a
                     href="#voices-title"
-                    className={pillCls}
+                    className={buttonVariants({
+                      variant: "outline",
+                      size: "xs",
+                    })}
                     onClick={() => setOpen(null)}
                   >
-                    Voices I carry <span aria-hidden>→</span>
+                    Voices I carry <ArrowRight aria-hidden />
                   </a>
                 </div>
               </ModalSection>

@@ -41,9 +41,9 @@ const setupHook = (ready: boolean) =>
         },
       },
     },
-    fundBudget: vi.fn(async () => {}),
-    withdraw: vi.fn(),
-    topUpKey: vi.fn(),
+    fundBudget: vi.fn<() => Promise<void>>(async () => {}),
+    withdraw: vi.fn<() => void>(),
+    topUpKey: vi.fn<() => void>(),
   }) as unknown as Props["setup"]; // the fields the cards read
 
 const securityHook = (kind: string) =>
@@ -64,11 +64,11 @@ const securityHook = (kind: string) =>
     },
     isLoading: false,
     error: null,
-    revokeEverything: vi.fn(),
+    revokeEverything: vi.fn<() => void>(),
     resignCandidates: async () => [],
-    recover: vi.fn(),
-    declareLost: vi.fn(),
-    resign: vi.fn(),
+    recover: vi.fn<() => void>(),
+    declareLost: vi.fn<() => void>(),
+    resign: vi.fn<() => void>(),
   }) as unknown as Props["security"]; // the fields the cards read
 
 const render_ = ({ ready = true, recovery = "healthy" } = {}) =>

@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { DangerZone, ModalSection } from "@intuition-box/ui/modal-layout";
 import { Button } from "@waveso/ui/button";
 import { Checkbox } from "@waveso/ui/checkbox";
 import { Input } from "@waveso/ui/input";
@@ -15,7 +16,6 @@ import { shortAddress } from "@/components/account-picker";
 import { DEFAULT_FLOAT, fmtTrust, parseAmount } from "@/components/amount-form";
 import { Field, SubmitButton, TxError, useTxAction } from "@/components/forms";
 import { CURRENCY_SYMBOL } from "@/lib/constants";
-import { DangerZone, ModalSection } from "@/profile/modal-layout";
 
 import { needsRecovery } from "./use-manager-security";
 import type {
