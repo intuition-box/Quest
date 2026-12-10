@@ -17,7 +17,14 @@ import type { DelegationBudget } from "@/delegation/use-delegation-budget";
 import type { useManagerSecurity } from "@/delegation/use-manager-security";
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from "@/lib/constants";
 
-import { AccountCard, Figure, type CardState } from "./account-card";
+import {
+  AccountCard,
+  Figure,
+  type CardEmphasis,
+  type CardState,
+} from "./account-card";
+import { ControlBand, Wire } from "./control-band";
+import { controlView, policyOf, type AccountId } from "./control-view";
 import { Detail, DetailList, ModalSection, pillCls } from "./modal-layout";
 
 /** The voting account card's element id: the header's low-balance badge links here. */
@@ -35,11 +42,6 @@ const Explorer = ({ address }: { address: Address }) => (
   >
     {address} <span aria-hidden>↗</span>
   </a>
-);
-
-/** A vertical connector between the cards and the control band. */
-const Down = () => (
-  <span aria-hidden className="mx-auto block h-5 w-px bg-white/25" />
 );
 
 /**
@@ -71,6 +73,10 @@ export function ControlDashboard({
 }) {
   const [open, setOpen] = useState<CardId | null>(null);
   const toggle = (id: CardId) => () => setOpen((o) => (o === id ? null : id));
+  // the account under the pointer or the focus: the band explains it, its controllers light up
+  const [pointed, setPointed] = useState<AccountId | null>(null);
+  const point = (id: AccountId) => (on: boolean) =>
+    setPointed((current) => (on ? id : current === id ? null : current));
 
   // until both are read a card cannot say "not set up": it holds its place instead
   const loading = setup.status.kind === "loading" || security.isLoading;
@@ -97,11 +103,30 @@ export function ControlDashboard({
         ? "live"
         : "not-set-up";
 
+  const facts = {
+    manager: !!manager,
+    takenOver: recovery?.kind === "taken-over",
+    keys: keyCount,
+  };
+  const view = controlView(pointed, facts);
+  const emphasis = (id: AccountId): CardEmphasis | undefined =>
+    pointed === null
+      ? undefined
+      : pointed === id
+        ? "focus"
+        : view.related.includes(id)
+          ? "related"
+          : "dim";
+  const lit = (id: AccountId) =>
+    pointed !== null && (pointed === id || view.related.includes(id));
+
   return (
     <div aria-label="Your accounts" role="group" className="space-y-0">
       <div className="grid gap-4 md:grid-cols-3">
         <AccountCard
           title={walletName}
+          emphasis={emphasis("wallet")}
+          onPoint={point("wallet")}
           account={wallet}
           subtitle={
             walletName === shortAddress(wallet)
@@ -129,6 +154,8 @@ export function ControlDashboard({
 
         <AccountCard
           title="Browser account"
+          emphasis={emphasis("browser")}
+          onPoint={point("browser")}
           account={state?.key ?? undefined}
           subtitle={
             browserState === "attention" ? "No key in this browser" : undefined
@@ -197,6 +224,8 @@ export function ControlDashboard({
 
         <AccountCard
           title="Agent account"
+          emphasis={emphasis("agent")}
+          onPoint={point("agent")}
           subtitle="Coming soon"
           subtitleId="agent-coming-soon"
           state="coming-soon"
@@ -216,25 +245,22 @@ export function ControlDashboard({
       </div>
 
       <div className="hidden grid-cols-3 md:grid" aria-hidden>
-        <Down />
-        <Down />
-        <span />
+        <Wire lit={lit("wallet")} />
+        <Wire lit={lit("browser")} />
+        <Wire lit={lit("agent")} dashed />
       </div>
-      <p className="my-4 rounded-xl border border-dashed border-white/15 px-4 py-2.5 text-center text-xs leading-relaxed text-white/55 md:my-0">
-        <span className="font-medium text-white/80">Control</span> · Your wallet
-        owns the voting account and signs for the delegation manager. Each
-        browser key signs for the delegation manager too. An agent account will,
-        later.
-      </p>
+      <ControlBand view={view} />
       <div className="hidden grid-cols-2 md:grid" aria-hidden>
-        <Down />
-        <Down />
+        <Wire lit={lit("voting")} />
+        <Wire lit={lit("manager")} />
       </div>
 
       <div className="grid items-stretch gap-4 md:grid-cols-[1fr_auto_1fr]">
         <AccountCard
           id={VOTING_ACCOUNT_ID}
           title="Voting account"
+          emphasis={emphasis("voting")}
+          onPoint={point("voting")}
           account={state?.votingAccount}
           state={ready ? (budget?.low ? "attention" : "live") : "not-set-up"}
           loading={loading}
@@ -321,7 +347,9 @@ export function ControlDashboard({
           )}
         </AccountCard>
 
-        <div className="flex items-center justify-center text-xs text-white/55">
+        <div
+          className={`flex items-center justify-center text-xs transition-colors ${view.link ? "text-ib-brand" : "text-white/55"}`}
+        >
           <span aria-hidden className="hidden md:inline">
             ── delegate ──▶
           </span>
@@ -333,6 +361,9 @@ export function ControlDashboard({
 
         <AccountCard
           title="Delegation manager"
+          emphasis={emphasis("manager")}
+          onPoint={point("manager")}
+          badge={manager ? `Multisig ${policyOf(facts)}` : undefined}
           account={manager ?? undefined}
           state={managerState}
           loading={loading}
@@ -385,12 +416,15 @@ export function ControlDashboard({
                     <Explorer address={manager} />
                   </Detail>
                   <Detail label="Signers">
-                    your wallet · <span className="font-mono">{keyCount}</span>{" "}
-                    browser {keyCount === 1 ? "key" : "keys"}
+                    {facts.takenOver ? "" : "your wallet · "}
+                    <span className="font-mono">{keyCount}</span> browser{" "}
+                    {keyCount === 1 ? "key" : "keys"}
                   </Detail>
                   {/* the manager is a MultiSigDeleGator of threshold 1: any one signer suffices (ADR 0032) */}
-                  <Detail label="Threshold" mono>
-                    1 of {keyCount + 1}
+                  <Detail label="Policy">
+                    Multisig,{" "}
+                    <span className="font-mono">{policyOf(facts)}</span>: one
+                    signature is enough, from any signer.
                   </Detail>
                 </DetailList>
               </ModalSection>

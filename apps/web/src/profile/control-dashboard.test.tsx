@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { parseEther, type Address, type Hex } from "viem";
 import { describe, expect, it, vi } from "vitest";
 
@@ -297,7 +297,9 @@ describe("ControlDashboard: every modal reads the same way (ADR 0087)", () => {
         .getAttribute("href"),
     ).toMatch(new RegExp(`/address/${DM}$`));
     expect(detail(dialog, "Signers")).toBe("your wallet · 2 browser keys");
-    expect(detail(dialog, "Threshold")).toBe("1 of 3");
+    expect(detail(dialog, "Policy")).toBe(
+      "Multisig, 1 of 3: one signature is enough, from any signer.",
+    );
   });
 
   it("puts “Revoke everything” in the delegation manager’s danger zone", () => {
@@ -420,5 +422,61 @@ describe("ControlDashboard: while the accounts are read", () => {
         name: "Manage Voting account",
       }),
     ).toBeTruthy();
+  });
+});
+
+describe("ControlDashboard: the control band follows the pointer (ADR 0097)", () => {
+  const emphasis = (title: string) => card(title).getAttribute("data-emphasis");
+  /** The pointer enters or leaves a card. */
+  const point = (el: HTMLElement, on: boolean) =>
+    act(() => {
+      el.dispatchEvent(new Event(on ? "pointerenter" : "pointerleave"));
+    });
+
+  it("lights only the wallet for the voting account", () => {
+    render_();
+    point(card("Voting account"), true);
+    expect(emphasis("Voting account")).toBe("focus");
+    expect(emphasis("zet.box")).toBe("related");
+    expect(emphasis("Browser account")).toBe("dim");
+    expect(emphasis("Delegation manager")).toBe("dim");
+    expect(screen.getByText(/Only your wallet controls it/)).toBeTruthy();
+  });
+
+  it("lights every account that signs for the delegation manager, and says what they can do", () => {
+    render_();
+    point(card("Delegation manager"), true);
+    expect(emphasis("zet.box")).toBe("related");
+    expect(emphasis("Browser account")).toBe("related");
+    expect(emphasis("Agent account")).toBe("dim");
+    expect(emphasis("Voting account")).toBe("dim");
+    expect(screen.getByText("2 browser keys")).toBeTruthy();
+    // a multisig of the wallet and the two keys, where one signature is enough
+    expect(screen.getByText("Multisig 1 of 3")).toBeTruthy();
+    expect(
+      screen.getByText(/needs 1 signature out of its 3 signers/),
+    ).toBeTruthy();
+    expect(screen.getByText(/it cannot withdraw/)).toBeTruthy();
+  });
+
+  it("goes back to the general line when the pointer leaves, and follows the keyboard too", () => {
+    render_();
+    point(card("Voting account"), true);
+    point(card("Voting account"), false);
+    expect(emphasis("zet.box")).toBeNull();
+    expect(screen.getByText(/Point at an account/)).toBeTruthy();
+    fireEvent.focusIn(
+      within(card("Browser account")).getByRole("button", {
+        name: "Manage Browser account",
+      }),
+    );
+    expect(emphasis("Delegation manager")).toBe("related");
+  });
+
+  it("does not light the wallet for a manager it was removed from", () => {
+    render_({ recovery: "taken-over" });
+    point(card("Delegation manager"), true);
+    expect(emphasis("zet.box")).toBe("dim");
+    expect(emphasis("Browser account")).toBe("related");
   });
 });

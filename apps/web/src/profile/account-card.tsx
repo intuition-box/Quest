@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 
 import {
   Dialog,
@@ -56,6 +56,15 @@ export function Bone({ className }: { className: string }) {
   );
 }
 
+/** How a card stands while one account is pointed at: itself, one that controls it, or neither. */
+export type CardEmphasis = "focus" | "related" | "dim";
+
+const EMPHASIS: Record<CardEmphasis, string> = {
+  focus: "ring-1 ring-white/30",
+  related: "ring-2 ring-ib-brand/70 shadow-[0_0_24px_-6px] shadow-ib-brand/40",
+  dim: "opacity-45",
+};
+
 /**
  * One account of the profile's dashboard (ADRs 0080, 0082), in the
  * onboarding's card style: its name and address and its figures; "Manage"
@@ -77,6 +86,9 @@ export function AccountCard({
   children,
   action,
   loading = false,
+  emphasis,
+  onPoint,
+  badge,
 }: {
   id?: string;
   title: string;
@@ -107,15 +119,45 @@ export function AccountCard({
    * size they take once read, so the card does not change height.
    */
   loading?: boolean;
+  /** Its place in what the control band shows; none when no account is pointed at. */
+  emphasis?: CardEmphasis;
+  /** The pointer or the focus entered (true) or left (false) the card. */
+  onPoint?: (on: boolean) => void;
+  /** A short tag after the title: the manager's signing policy. */
+  badge?: ReactNode;
 }) {
   const titleId = useId();
+  // the pointer and the focus are only watched, to light the control band: the card itself is not a control
+  const frame = useRef<HTMLElement>(null);
+  const pointRef = useRef(onPoint);
+  useEffect(() => {
+    pointRef.current = onPoint;
+  });
+  useEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const on = () => pointRef.current?.(true);
+    const off = () => pointRef.current?.(false);
+    el.addEventListener("pointerenter", on);
+    el.addEventListener("pointerleave", off);
+    el.addEventListener("focusin", on);
+    el.addEventListener("focusout", off);
+    return () => {
+      el.removeEventListener("pointerenter", on);
+      el.removeEventListener("pointerleave", off);
+      el.removeEventListener("focusin", on);
+      el.removeEventListener("focusout", off);
+    };
+  }, []);
   return (
     <section
       id={id}
       tabIndex={id ? -1 : undefined}
       aria-labelledby={titleId}
       aria-busy={loading || undefined}
-      className={`flex min-w-0 flex-col rounded-2xl border transition-colors focus-visible:outline-hidden ${FRAME[loading ? "live" : state]}`}
+      data-emphasis={emphasis}
+      ref={frame}
+      className={`flex min-w-0 flex-col rounded-2xl border transition-[color,background-color,border-color,box-shadow,opacity] focus-visible:outline-hidden ${FRAME[loading ? "live" : state]} ${emphasis ? EMPHASIS[emphasis] : ""}`}
     >
       <div className="flex items-center gap-3 px-4 pt-4">
         {loading ? (
@@ -133,9 +175,16 @@ export function AccountCard({
           />
         )}
         <div className="min-w-0 flex-1">
-          <h3 id={titleId} className="truncate font-medium text-white">
-            {title}
-          </h3>
+          <div className="flex min-w-0 items-center gap-2">
+            <h3 id={titleId} className="truncate font-medium text-white">
+              {title}
+            </h3>
+            {badge && !loading && (
+              <span className="shrink-0 rounded-full border border-white/15 px-2 py-px font-mono text-[10px] tracking-wide text-white/70">
+                {badge}
+              </span>
+            )}
+          </div>
           {loading ? (
             <p id={subtitleId} className="py-0.5">
               <span className="sr-only">Loading…</span>
