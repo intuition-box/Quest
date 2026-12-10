@@ -33,7 +33,7 @@ Every card modal follows one layout, top to bottom:
 6. A browser with no working key shows the recovery, unchanged, as the modal's first section.
 
 The building blocks (`ModalSection`, `DetailList`, `Detail`, `DangerZone`) live in one file and
-reuse the app's `ib-*` colours, radii and pill classes. The confirmation steps, focus handling,
+reuse the app's `ib-*` colors, radii and pill classes. The confirmation steps, focus handling,
 status and alert roles and the facts each flow states are unchanged. The cards themselves do
 not change. Refines ADR 0082.
 

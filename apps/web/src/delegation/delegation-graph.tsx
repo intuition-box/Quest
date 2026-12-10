@@ -17,9 +17,9 @@ import { CURRENCY_SYMBOL } from "@/lib/constants";
  * columns, the ballot on the right. A wallet grows with the voices it can
  * cast. Hover, focus or click a wallet to follow its links and read them.
  *
- * Two kinds of link, told apart by colour and by dash: a delegation (the
+ * Two kinds of link, told apart by color and by dash: a delegation (the
  * owner hands on its own voice) and a relay (a delegate hands on a voice it
- * carries). Both colours are validated on the card surface.
+ * carries). Both colors are validated on the card surface.
  */
 const DELEGATION = "var(--mint-500)";
 const RELAY = "var(--wave-indigo-500)";

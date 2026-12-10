@@ -1,4 +1,4 @@
-# 0044 — Readers recognise delegation manager versions 1 to 5
+# 0044 — Readers recognize delegation manager versions 1 to 5
 
 **Status:** Accepted (Claude, 2026-12-08; reported to the user)
 **Date:** 2026-12-08

@@ -90,7 +90,7 @@ const VotePage = ({ loaderData }: Route.ComponentProps) => {
       </div>
       {triplesData?.triples.length ? (
         <StakeDistribution
-          // remount when the result set changes so sliders re-initialise
+          // remount when the result set changes so sliders re-initialize
           key={JSON.stringify(searchConditions)}
           triplesData={triplesData}
           userAddress={userAddress}

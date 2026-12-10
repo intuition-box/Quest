@@ -12,10 +12,10 @@ import { useTimeBrush } from "./use-time-brush";
 const eyebrow =
   "font-sans text-xs font-medium uppercase tracking-widest text-subtle";
 /**
- * One colour per entry, in a fixed order (the order the entries were
- * submitted), so an entry keeps its colour whatever its rank. Eight hues
- * validated on the dark card surface for lightness, colour-blind separation
- * and contrast; a ninth entry gets no line.
+ * One color per entry, in a fixed order (the order the entries were
+ * submitted), so an entry keeps its color whatever its rank. Eight of Wave
+ * UI's palettes at the same step, so every line has the same lightness, in
+ * both themes; a ninth entry gets no line.
  */
 const COLORS = [
   "var(--wave-blue-500)",
@@ -86,15 +86,15 @@ export function ShareTimelineChart({
 
   const { points } = timeline;
   const final = points[points.length - 1];
-  // at most eight lines: the entries with the highest final share, each keeping the colour of its submission order
+  // at most eight lines: the entries with the highest final share, each keeping the color of its submission order
   const drawable = useMemo(() => {
-    const coloured = timeline.entries.map((e, i) => ({
+    const colored = timeline.entries.map((e, i) => ({
       ...e,
       color: COLORS[i % COLORS.length],
       order: i,
     }));
-    if (coloured.length <= COLORS.length) return coloured;
-    return [...coloured]
+    if (colored.length <= COLORS.length) return colored;
+    return [...colored]
       .sort((a, b) => (final.shares[b.id] ?? 0) - (final.shares[a.id] ?? 0))
       .slice(0, COLORS.length)
       .sort((a, b) => a.order - b.order)

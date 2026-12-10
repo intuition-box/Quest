@@ -14,7 +14,7 @@ export type Step = {
   voted?: number[];
   /** Where each delegate sends what it carries. Missing means it stakes on the quest. */
   route?: Partial<Record<"A" | "B" | "C", Target>>;
-  /** Members whose second half goes to a delegate named for this quest only: drawn in another colour. */
+  /** Members whose second half goes to a delegate named for this quest only: drawn in another color. */
   scoped?: number[];
   /** The quest the voices go to: its number, and what to say of it. */
   quest: { n: number; note: string };

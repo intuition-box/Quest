@@ -23,7 +23,7 @@ card, "My delegates", "Voices I carry", the vote's operations panel and the carr
    keys of other devices (`listManagerKeys`); a "Revoke everything" button says what it does
    (every delegation you gave and the voices entrusted to you stop; one wallet popup); a banner
    shows when `detectRecovery` finds a lost key or a taken-over manager and opens the list of
-   ADR 0057, each delegation with its delegate and date, where the user ticks what it recognises
+   ADR 0057, each delegation with its delegate and date, where the user ticks what it recognizes
    and only the ticked ones are re-signed.
 4. **Own vote**: when the key can vote (`planOwnVote` returns `manager`), the existing Vote
    button sends it with no popup and `PendingOperationsPanel` tracks the operation to

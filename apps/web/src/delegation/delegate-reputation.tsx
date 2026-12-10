@@ -83,7 +83,7 @@ export function ReputationChips({ reputation }: { reputation: Reputation }) {
   );
 }
 
-/** An account as its colour: the same gradient as its avatar elsewhere, ringed in green for a member. */
+/** An account as its color: the same gradient as its avatar elsewhere, ringed in green for a member. */
 function Face({
   address,
   member,

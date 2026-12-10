@@ -84,7 +84,7 @@ about a delegated vote.
   still have to be recomputed.
 - **Only the domain check, no collection check**: a one-quest domain would not tie the quest to
   Intuition.box Quest.
-- **Minutes on testnet**: dropped; one set of offsets means one behaviour to test.
+- **Minutes on testnet**: dropped; one set of offsets means one behavior to test.
 - **An on-chain guard against duplicate schedules**: needs a registry or a search the contract
   cannot do.
 
