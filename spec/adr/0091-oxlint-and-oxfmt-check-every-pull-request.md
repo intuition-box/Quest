@@ -48,3 +48,16 @@ type check was already red on `dev`. On Node 25 and later, 13 tests failed becau
   `uxui`.
 - TypeScript 7 rejects `baseUrl` and non-relative `paths`, so the app's and the packages'
   tsconfigs use neither. The old kit keeps its own until step 6 deletes it.
+
+## Update, 2026-12-10
+
+CI passes before the plan's steps 6 to 8, so that it can gate every merge into `dev` from the
+first one (Jérémie). What changed from the consequences above:
+
+- The repo was formatted now, in one commit listed in `.git-blame-ignore-revs`. A branch started
+  before it merges `dev`, keeps its own side of each conflict and runs `bun run format`.
+- The 66 lint findings that needed no refactor are fixed. The 242 left stay warnings under a
+  ceiling, `maxWarnings` in `.oxlintrc.json`: CI fails on any error and on any warning above it.
+  Step 7 lowers the ceiling with each module, and `denyWarnings` comes back when it reaches zero.
+- The type check is green without deleting the old kit: its 142 imports by bare folder name are
+  relative paths, and its own type check leaves out its spec files, which nothing runs.

@@ -48,8 +48,9 @@ error, passes the tests and builds.
 ### 3. Tools
 
 - [x] oxlint (type-aware) and oxfmt in place of Prettier and its two plugins, configured as
-  `CLAUDE.md` says, with oxfmt sorting imports and Tailwind classes. Lint findings are fixed
-  module by module in step 7, and the format runs once in step 8.
+  `CLAUDE.md` says, with oxfmt sorting imports and Tailwind classes. The lint findings that
+  need no refactor are fixed; the 242 left are fixed module by module in step 7, under a ceiling
+  (`maxWarnings` in `.oxlintrc.json`) that only goes down. The format ran once, ahead of step 8.
 - [x] Root scripts `dev`, `build`, `start`, `lint`, `format`, `format:check`, `typecheck` and
   `test`, each run across the workspaces
 - [x] A CI workflow running `lint`, `format:check`, `typecheck`, `test` and `build` on every pull
@@ -58,8 +59,9 @@ error, passes the tests and builds.
   localStorage, which hid jsdom's and failed 13 tests.
 - [x] Markdown stays out of the formatter, so the specs keep their hand-written tables
 
-Typecheck was already red on `dev` (139 errors, 136 of them in the old kit). It stays red until
-step 6 deletes the kits.
+Typecheck was already red on `dev` (139 errors, 136 of them in the old kit). It is green since the
+old kit imports its own folders by relative path, and its own type check leaves out its spec
+files, which nothing runs.
 
 ### 4. Structure
 
@@ -229,7 +231,10 @@ Also in this step:
 ### 8. Finish
 
 - [ ] `dev` merged one last time
-- [ ] The whole repo formatted with oxfmt in one commit, listed in `.git-blame-ignore-revs`
+- [x] The whole repo formatted with oxfmt in one commit, listed in `.git-blame-ignore-revs`. Done
+  ahead of the other steps (2026-12-10), so that CI passes from the first merge into `dev`: a
+  branch started before it merges `dev`, keeps its own side of each conflict and runs
+  `bun run format`.
 - [ ] Every check in `CLAUDE.md` passes, and connect, vote, delegate, propose and schedule run on
   testnet 13579
 - [ ] `uxui` pushed and opened as one pull request into `dev`
