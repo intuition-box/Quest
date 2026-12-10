@@ -517,7 +517,7 @@ describe("ControlDashboard: the MultiVault permission (ADR 0100)", () => {
     expect(vault()).toBeNull();
     point(card("Voting account"));
     expect(screen.getByText("Deposit only")).toBeTruthy();
-    point(card("Delegation manager"));
+    point(card("Delegation account"));
     expect(vault()).toBeNull();
   });
 
