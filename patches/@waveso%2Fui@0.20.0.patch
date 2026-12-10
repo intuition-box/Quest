@@ -1,0 +1,18 @@
+diff --git a/dist/hooks/use-mobile.js b/dist/hooks/use-mobile.js
+index a31c55eea5a65e41c9ad4734120ef6e9193834ce..c0e5f570c9ad46de8b35b99f896c9b8c4c4c7a60 100644
+--- a/dist/hooks/use-mobile.js
++++ b/dist/hooks/use-mobile.js
+@@ -8,10 +8,9 @@ const DEFAULT_MOBILE_BREAKPOINT = 768;
+ * @param breakpoint - Width in pixels. Defaults to 768.
+ */
+ function useIsMobile(breakpoint = DEFAULT_MOBILE_BREAKPOINT) {
+-	const [isMobile, setIsMobile] = React.useState(() => {
+-		if (typeof window === "undefined") return false;
+-		return window.innerWidth < breakpoint;
+-	});
++	// Starts as the server renders it (not mobile), so hydration matches; the
++	// effect below then reads the real width.
++	const [isMobile, setIsMobile] = React.useState(false);
+ 	React.useEffect(() => {
+ 		const mql = window.matchMedia(`(max-width: ${breakpoint - 1}px)`);
+ 		const onChange = () => {
