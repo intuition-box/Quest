@@ -3,12 +3,12 @@
   "plugins": ["react", "typescript", "oxc", "unicorn", "jsx-a11y", "vitest"],
   "options": {
     "typeAware": true,
-    // A ceiling, not zero: the 138 warnings left need refactors (effects that set
+    // A ceiling, not zero: the 137 warnings left need refactors (effects that set
     // state, clickable elements without keyboard support, files that export
     // helpers beside components, untyped test mocks), done module by module in
     // step 7 of spec/plan/uxui-foundation.md. Lower this number with each fix,
     // never raise it, and set "denyWarnings": true once it reaches zero.
-    "maxWarnings": 138,
+    "maxWarnings": 137,
     "reportUnusedDisableDirectives": "error"
   },
   "rules": {
