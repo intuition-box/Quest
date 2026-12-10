@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 import {
   Dialog,
@@ -10,6 +10,8 @@ import {
 import type { Address } from "viem";
 
 import { addressGradient, shortAddress } from "@/components/account-picker";
+
+import { usePoint } from "./use-point";
 
 /** How a card reads: live, not created yet (dashed), needing the user (amber) or not built (greyed). */
 export type CardState = "live" | "not-set-up" | "attention" | "coming-soon";
@@ -127,28 +129,7 @@ export function AccountCard({
   badge?: ReactNode;
 }) {
   const titleId = useId();
-  // the pointer and the focus are only watched, to light the control band: the card itself is not a control
-  const frame = useRef<HTMLElement>(null);
-  const pointRef = useRef(onPoint);
-  useEffect(() => {
-    pointRef.current = onPoint;
-  });
-  useEffect(() => {
-    const el = frame.current;
-    if (!el) return;
-    const on = () => pointRef.current?.(true);
-    const off = () => pointRef.current?.(false);
-    el.addEventListener("pointerenter", on);
-    el.addEventListener("pointerleave", off);
-    el.addEventListener("focusin", on);
-    el.addEventListener("focusout", off);
-    return () => {
-      el.removeEventListener("pointerenter", on);
-      el.removeEventListener("pointerleave", off);
-      el.removeEventListener("focusin", on);
-      el.removeEventListener("focusout", off);
-    };
-  }, []);
+  const frame = usePoint<HTMLElement>(onPoint);
   return (
     <section
       id={id}
