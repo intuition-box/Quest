@@ -142,14 +142,13 @@ describe("ManagerSecurity: the recovery’s tick list (ADR 0057)", () => {
     const recover = vi.fn(async (_input: unknown) => {});
     render(<BrowserKeys security={securityHook(recover)} />);
     await screen.findByText("Created recently: check it");
-    // the two delegations; the key to remove waits behind “Also remove a key”
+    // the key to remove, unticked, then the two delegations
     expect(
       screen
         .getAllByRole("checkbox")
         .map((b) => (b as HTMLInputElement).checked),
-    ).toEqual([true, false]); // checkbox inputs
+    ).toEqual([false, true, false]); // checkbox inputs
 
-    fireEvent.click(screen.getByRole("button", { name: "Also remove a key" }));
     const key = screen.getByRole("checkbox", {
       name: /^0xa0a0/,
     }) as HTMLInputElement; // a checkbox input
@@ -177,7 +176,7 @@ describe("ManagerSecurity: the recovery’s tick list (ADR 0057)", () => {
     it("lists nothing to re-sign and re-signs nothing", async () => {
       const recover = vi.fn<(input: unknown) => Promise<void>>(async () => {});
       render(<BrowserKeys security={securityHook(recover, stillValid())} />);
-      await screen.findByRole("button", { name: "Also remove a key" });
+      await screen.findByRole("group", { name: "Also remove a key" });
       expect(screen.queryByText("Delegations to re-sign")).toBeNull();
       add();
       await waitFor(() => expect(recover).toHaveBeenCalled());
@@ -191,11 +190,9 @@ describe("ManagerSecurity: the recovery’s tick list (ADR 0057)", () => {
     it("lists what a key signed once that key is ticked for removal", async () => {
       const recover = vi.fn<(input: unknown) => Promise<void>>(async () => {});
       render(<BrowserKeys security={securityHook(recover, stillValid())} />);
-      fireEvent.click(
-        await screen.findByRole("button", { name: "Also remove a key" }),
-      );
+      const key = await screen.findByRole("checkbox", { name: /^0xa0a0/ });
       expect(screen.queryByText("Delegations to re-sign")).toBeNull();
-      fireEvent.click(screen.getByRole("checkbox", { name: /^0xa0a0/ }));
+      fireEvent.click(key);
       expect(screen.getByText("Delegations to re-sign")).toBeTruthy();
       expect(screen.getByText("Created recently: check it")).toBeTruthy();
       add();
@@ -207,15 +204,13 @@ describe("ManagerSecurity: the recovery’s tick list (ADR 0057)", () => {
       });
     });
 
-    it("re-signs nothing when the ticked key is folded away", async () => {
+    it("re-signs nothing when the ticked key is unticked again", async () => {
       const recover = vi.fn<(input: unknown) => Promise<void>>(async () => {});
       render(<BrowserKeys security={securityHook(recover, stillValid())} />);
-      const disclosure = await screen.findByRole("button", {
-        name: "Also remove a key",
-      });
-      fireEvent.click(disclosure);
-      fireEvent.click(screen.getByRole("checkbox", { name: /^0xa0a0/ }));
-      fireEvent.click(disclosure);
+      const key = await screen.findByRole("checkbox", { name: /^0xa0a0/ });
+      fireEvent.click(key);
+      expect(screen.getByText("Delegations to re-sign")).toBeTruthy();
+      fireEvent.click(key);
       expect(screen.queryByText("Delegations to re-sign")).toBeNull();
       add();
       await waitFor(() => expect(recover).toHaveBeenCalled());
@@ -232,8 +227,10 @@ describe("ManagerSecurity: the recovery’s tick list (ADR 0057)", () => {
         candidate(NEW, C, false, valid),
       ];
       render(<BrowserKeys security={securityHook(undefined, mixed)} />);
-      await screen.findByText("Delegations to re-sign");
-      expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+      const list = within(
+        await screen.findByRole("group", { name: "Delegations to re-sign" }),
+      );
+      expect(list.getAllByRole("checkbox")).toHaveLength(1);
     });
   });
 
@@ -577,36 +574,75 @@ describe("ManagerSecurity: adding this browser reads short (ADR 0088)", () => {
     ).toBeTruthy();
     expect(screen.queryByText("Your wallet confirms twice.")).toBeNull();
     expect(
+      screen.queryByRole("group", { name: "Also remove a key" }),
+    ).toBeNull();
+  });
+
+  it("lists the other keys under “Also remove a key”, none ticked (ADR 0095)", async () => {
+    render(<BrowserKeys security={inState("no-key")} />);
+    const keys = within(
+      await screen.findByRole("group", { name: "Also remove a key" }),
+    );
+    expect(keys.getByText(/what it signed stops counting/)).toBeTruthy();
+    expect(
+      (keys.getByRole("checkbox", { name: /^0xa0a0/ }) as HTMLInputElement)
+        .checked,
+    ).toBe(false); // a checkbox input
+    expect(
       screen.queryByRole("button", { name: "Also remove a key" }),
     ).toBeNull();
   });
 
-  it("keeps the other keys behind “Also remove a key”, collapsed until opened", async () => {
-    render(<BrowserKeys security={inState("no-key")} />);
-    await screen.findByText("Created recently: check it");
-    const toggle = screen.getByRole("button", { name: "Also remove a key" });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByText(/what it signed stops counting/)).toBeNull();
-    expect(screen.queryByRole("checkbox", { name: /^0xa0a0/ })).toBeNull();
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByText(/what it signed stops counting/)).toBeTruthy();
-    expect(
-      (screen.getByRole("checkbox", { name: /^0xa0a0/ }) as HTMLInputElement)
-        .checked,
-    ).toBe(false); // a checkbox input
-  });
-
-  it("removes no key ticked then folded away", async () => {
-    const recover = vi.fn(async (_input: unknown) => {});
+  it("removes no key ticked then unticked", async () => {
+    const recover = vi.fn<(input: unknown) => Promise<void>>(async () => {});
     render(<BrowserKeys security={securityHook(recover)} />);
-    await screen.findByText("Created recently: check it");
-    fireEvent.click(screen.getByRole("button", { name: "Also remove a key" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: /^0xa0a0/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Also remove a key" }));
+    const key = await screen.findByRole("checkbox", { name: /^0xa0a0/ });
+    fireEvent.click(key);
+    fireEvent.click(key);
     fireEvent.click(screen.getByRole("button", { name: "Add this browser" }));
     await waitFor(() => expect(recover).toHaveBeenCalled());
     expect(recover.mock.calls[0][0]).toMatchObject({ remove: [] });
+  });
+
+  describe("the steps name only what was picked (ADR 0095)", () => {
+    // a recovery that never ends: the steps stay on screen
+    const running = () =>
+      vi.fn<(input: unknown) => Promise<void>>(() => new Promise(() => {}));
+    const valid = { void: false, signer: LOST };
+    const steps = () =>
+      screen.getAllByRole("listitem").map((li) => li.textContent ?? "");
+
+    it("adds the key and nothing else when no key is ticked and nothing is to re-sign", async () => {
+      render(
+        <BrowserKeys
+          security={securityHook(running(), [candidate(OLD, B, false, valid)])}
+        />,
+      );
+      await screen.findByRole("group", { name: "Also remove a key" });
+      fireEvent.click(screen.getByRole("button", { name: "Add this browser" }));
+      await waitFor(() =>
+        expect(steps().some((t) => t.endsWith("Add the new key"))).toBe(true),
+      );
+      expect(steps().join("|")).not.toMatch(/remove|Re-sign/);
+    });
+
+    it("names the removal and the re-signing once a key is ticked", async () => {
+      render(
+        <BrowserKeys
+          security={securityHook(running(), [candidate(OLD, B, false, valid)])}
+        />,
+      );
+      fireEvent.click(await screen.findByRole("checkbox", { name: /^0xa0a0/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Add this browser" }));
+      await waitFor(() =>
+        expect(
+          steps().some((t) =>
+            t.endsWith("Add the new key, remove the one you picked"),
+          ),
+        ).toBe(true),
+      );
+      expect(steps().join("|")).toMatch(/Re-sign the delegations you ticked/);
+    });
   });
 
   it("shows no re-sign block when nothing is to re-sign, nor while the list is read", async () => {

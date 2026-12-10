@@ -223,15 +223,21 @@ function ResignList({
   );
 }
 
-const STEP_TITLE: Record<RecoveryStep, string> = {
-  float: "Send the new key its gas",
-  replace: "Add the new key, remove the ones you picked",
-  resign: "Re-sign the delegations you ticked",
-};
+/** What each step does this time: a step names only what was picked (ADR 0095). */
+const stepTitle = (step: RecoveryStep, removed: number): string =>
+  step === "float"
+    ? "Send the new key its gas"
+    : step === "resign"
+      ? "Re-sign the delegations you ticked"
+      : removed === 0
+        ? "Add the new key"
+        : removed === 1
+          ? "Add the new key, remove the one you picked"
+          : "Add the new key, remove the ones you picked";
 
 /**
  * The recovery, shown as "Add this browser" (ADRs 0051, 0055, 0057, 0088): the
- * keys to remove behind a disclosure, the new key's gas, and what the lost key
+ * keys to remove, none ticked (ADR 0095), the new key's gas, and what a removed key
  * signed, each with its delegate and date; only the ticked ones are re-signed.
  * Recent ones start unticked: a stolen key may have signed them.
  */
@@ -248,9 +254,8 @@ function Recovery({
   const [candidates, setCandidates] = useState<ResignCandidate[] | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
   const [ticked, setTicked] = useState<Set<Hex>>(new Set());
+  // the other keys are valid more often than not: listed, none ticked (ADR 0095)
   const [remove, setRemove] = useState<Set<Address>>(new Set());
-  // the other keys are valid more often than not: kept out of sight until asked for (ADR 0088)
-  const [removing, setRemoving] = useState(false);
   const [float, setFloat] = useState(DEFAULT_FLOAT);
   const [progress, setProgress] = useState<
     Partial<Record<RecoveryStep, "start" | "done">>
@@ -282,10 +287,9 @@ function Recovery({
     if (floatParsed.problem || candidates === null) return;
     setProgress({});
     void run(async () => {
-      // a key ticked then folded away is not removed: only what is shown is sent
       await security.recover(
         {
-          remove: removing ? [...remove] : [],
+          remove: [...remove],
           float: floatParsed.wei,
           // a delegation no longer listed is not re-signed, ticked or not
           resign: (toResign ?? [])
@@ -302,16 +306,17 @@ function Recovery({
   const otherKeys = security.data?.keys.filter((k) => !k.thisDevice) ?? [];
   // Adding a key voids nothing: a delegation needs a new signature only when
   // the manager already refuses its own, or when its key is removed here (ADR 0094).
-  const removed = new Set(
-    (removing ? [...remove] : []).map((key) => key.toLowerCase()),
-  );
+  const removed = new Set([...remove].map((key) => key.toLowerCase()));
   const toResign =
     candidates?.filter(
       (c) => c.void || (c.signer && removed.has(c.signer.toLowerCase())),
     ) ?? null;
-  const steps: RecoveryStep[] = pending
-    ? ["resign"]
-    : ["float", "replace", "resign"];
+  // only the steps that will run: nothing ticked, no re-sign step
+  const resigning = (toResign ?? []).some((c) => ticked.has(c.hash));
+  const steps: RecoveryStep[] = [
+    ...(pending ? [] : (["float", "replace"] as const)),
+    ...(resigning ? (["resign"] as const) : []),
+  ];
 
   return (
     <form
@@ -327,71 +332,40 @@ function Recovery({
       </p>
 
       {!pending && otherKeys.length > 0 && (
-        <div className="space-y-2">
-          <button
-            type="button"
-            aria-expanded={removing}
-            aria-controls="recovery-remove"
-            onClick={() => setRemoving((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-full text-sm text-white/80 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
-          >
-            <svg
-              aria-hidden
-              viewBox="0 0 12 12"
-              className={`h-3 w-3 transition-transform ${removing ? "rotate-180" : ""}`}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M2.5 4.5 6 8l3.5-3.5" />
-            </svg>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium text-white">
             Also remove a key
-          </button>
-          {removing && (
+          </legend>
+          <p className="text-xs text-white/50">
+            Tick a key only if you lost it or no longer trust it: what it signed
+            stops counting. Leave it unticked to keep that browser.
+          </p>
+          {otherKeys.map((k) => (
             <div
-              id="recovery-remove"
-              role="group"
-              aria-label="Keys to remove"
-              className="space-y-2"
+              key={k.address}
+              className="flex items-start gap-2 text-sm text-white/80"
             >
-              <p className="text-xs text-white/50">
-                Remove a key you lost or no longer trust: what it signed stops
-                counting.
-              </p>
-              {otherKeys.map((k) => (
-                <div
-                  key={k.address}
-                  className="flex items-start gap-2 text-sm text-white/80"
-                >
-                  <Checkbox
-                    id={`remove-${k.address}`}
-                    className="mt-0.5"
-                    checked={remove.has(k.address)}
-                    onCheckedChange={() =>
-                      setRemove((s) => toggleIn(s, k.address))
-                    }
-                  />
-                  <label htmlFor={`remove-${k.address}`}>
-                    <span className="font-mono" title={k.address}>
-                      {shortAddress(k.address)}
-                    </span>
-                    {k.addedAt !== null && (
-                      <span className="text-xs text-white/50">
-                        {" "}
-                        · added at block{" "}
-                        <span className="font-mono">
-                          {k.addedAt.toString()}
-                        </span>
-                      </span>
-                    )}
-                  </label>
-                </div>
-              ))}
+              <Checkbox
+                id={`remove-${k.address}`}
+                className="mt-0.5"
+                checked={remove.has(k.address)}
+                onCheckedChange={() => setRemove((s) => toggleIn(s, k.address))}
+              />
+              <label htmlFor={`remove-${k.address}`}>
+                <span className="font-mono" title={k.address}>
+                  {shortAddress(k.address)}
+                </span>
+                {k.addedAt !== null && (
+                  <span className="text-xs text-white/50">
+                    {" "}
+                    · added at block{" "}
+                    <span className="font-mono">{k.addedAt.toString()}</span>
+                  </span>
+                )}
+              </label>
             </div>
-          )}
-        </div>
+          ))}
+        </fieldset>
       )}
 
       {!pending && (
@@ -430,7 +404,7 @@ function Recovery({
         />
       )}
 
-      {state.kind !== "idle" && (
+      {state.kind !== "idle" && steps.length > 0 && (
         <ol className="space-y-1 text-sm" aria-live="polite">
           {steps.map((s) => (
             <li
@@ -453,7 +427,7 @@ function Recovery({
               <span className="sr-only">
                 {STEP_STATUS[progress[s] ?? "waiting"]}:{" "}
               </span>
-              {STEP_TITLE[s]}
+              {stepTitle(s, remove.size)}
             </li>
           ))}
         </ol>

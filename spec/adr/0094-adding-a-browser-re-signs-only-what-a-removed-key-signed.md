@@ -25,8 +25,8 @@ re-sign step skips what the manager still accepts, but the screen said otherwise
   signature, or the key that signed it is ticked under "Also remove a key".
 - `resignCandidates` gives each candidate `void` (refused now) and `signer` (the key recovered from
   its signature). From a browser with a working key it returns only the void ones, as before.
-- Ticking a key lists what it signed; unticking it, or folding the keys away, takes them off the
-  list, and a delegation off the list is not sent to re-sign.
+- Ticking a key lists what it signed; unticking it takes them off the list, and a delegation off
+  the list is not sent to re-sign.
 - Expired and disabled delegations are never listed: they could not be re-signed anyway.
 
 ## Alternatives considered
