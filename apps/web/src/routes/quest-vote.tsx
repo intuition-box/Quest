@@ -1,84 +1,96 @@
-import { useMemo } from 'react'
+import { useMemo } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
 
-import { sharesOf } from '@intuition-box/core/intuition/queries'
-import { useAuth } from '@/lib/use-auth'
+import { sharesOf } from "@intuition-box/core/intuition/queries";
+import { wholePercents } from "@intuition-box/core/quests/score-standings";
 
-import { CarriedVoices } from '@/delegation/carried-voices'
-import { StakeDistribution, type RowStats } from '@/voting/stake-distribution'
-import { MemberBreakdown, useMemberNames } from '@/quests/member-breakdown'
-import { useQuestOutcome } from '@/quests/use-quest-outcome'
-import { questSchedule, useQuestAtom } from '@/quests/use-quests'
-import { useQuestTriples } from '@/quests/use-quest-triples'
-import { questReward } from '@/quests/reward'
-import { wholePercents } from '@intuition-box/core/quests/score-standings'
-import { Link, useParams, useSearchParams } from 'react-router'
-import { getUser } from '@/lib/auth.server'
+import { CarriedVoices } from "@/delegation/carried-voices";
+import { getUser } from "@/lib/auth.server";
+import { useAuth } from "@/lib/use-auth";
+import { MemberBreakdown, useMemberNames } from "@/quests/member-breakdown";
+import { questReward } from "@/quests/reward";
+import { useQuestOutcome } from "@/quests/use-quest-outcome";
+import { useQuestTriples } from "@/quests/use-quest-triples";
+import { questSchedule, useQuestAtom } from "@/quests/use-quests";
+import { StakeDistribution, type RowStats } from "@/voting/stake-distribution";
 
-import type { Route } from './+types/quest-vote'
+import type { Route } from "./+types/quest-vote";
 
 export async function loader({ request }: Route.LoaderArgs) {
   // Anyone can browse submissions and votes; voting itself asks to connect.
-  const user = await getUser(request)
-  return { userAddress: user?.wallet?.address ?? undefined }
+  const user = await getUser(request);
+  return { userAddress: user?.wallet?.address ?? undefined };
 }
 
-type Perspective = 'global' | 'members' | 'mine'
+type Perspective = "global" | "members" | "mine";
 
-const PLACES = ['1st', '2nd', '3rd']
-const fmtAmount = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 })
+const PLACES = ["1st", "2nd", "3rd"];
+const fmtAmount = (n: number) =>
+  n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 /** Percentages with 2 decimals, rounded toward 0 so the total never exceeds 100. */
-const pct = (x: number) => Math.trunc(x * 10000) / 100
+const pct = (x: number) => Math.trunc(x * 10000) / 100;
 
 export default function VotePage({ loaderData }: Route.ComponentProps) {
-  const { userAddress } = loaderData
+  const { userAddress } = loaderData;
   // `id` is the quest atom term_id (bytes32 hex) — never Number() it
-  const { id } = useParams()
+  const { id } = useParams();
   const { triplesData, loading, error } = useQuestTriples({
     questId: id,
     userAddress,
-  })
+  });
   // an ended quest: same page, read-only, the members' votes as they stood at the close
-  const { atom } = useQuestAtom(id)
-  const { status, end, timeZone } = questSchedule(atom?.as_subject_triples)
-  const closed = status === 'past'
-  const members = useQuestOutcome({ questId: id, end })
-  const nameOf = useMemberNames()
+  const { atom } = useQuestAtom(id);
+  const { status, end, timeZone } = questSchedule(atom?.as_subject_triples);
+  const closed = status === "past";
+  const members = useQuestOutcome({ questId: id, end });
+  const nameOf = useMemberNames();
   // what each winning entry gets: its place, its share of the reward and the amount
-  const reward = questReward(atom?.as_subject_triples)
-  const winners = members.standings.filter((s) => s.split > 0)
-  const winnerPercents = wholePercents(winners.map((w) => w.split))
-  const prizes = new Map(winners.map((w, i) => [w.tripleId, { place: PLACES[i], percent: winnerPercents[i], amount: reward ? reward.amount * w.split : null }]))
-  const { authenticated } = useAuth()
+  const reward = questReward(atom?.as_subject_triples);
+  const winners = members.standings.filter((s) => s.split > 0);
+  const winnerPercents = wholePercents(winners.map((w) => w.split));
+  const prizes = new Map(
+    winners.map((w, i) => [
+      w.tripleId,
+      {
+        place: PLACES[i],
+        percent: winnerPercents[i],
+        amount: reward ? reward.amount * w.split : null,
+      },
+    ]),
+  );
+  const { authenticated } = useAuth();
   const hasVoted = (triplesData?.triples ?? []).some(
     (t) => sharesOf(t.positions) > 0n || sharesOf(t.counter_positions) > 0n,
-  )
+  );
 
   // Perspective lives in the URL (?view=members) so it can be linked to.
-  const [params, setParams] = useSearchParams()
+  const [params, setParams] = useSearchParams();
   // Default: everyone's votes; someone who already voted starts from their own.
-  const view = params.get('view')
+  const view = params.get("view");
   const perspective: Perspective =
-    view === 'members' || view === 'global' || (view === 'mine' && authenticated)
+    view === "members" ||
+    view === "global" ||
+    (view === "mine" && authenticated)
       ? (view as Perspective)
       : closed
-        ? 'members' // the ranking that decided the reward
+        ? "members" // the ranking that decided the reward
         : authenticated && hasVoted
-          ? 'mine'
-          : 'global'
+          ? "mine"
+          : "global";
   const setPerspective = (p: Perspective) =>
     setParams(
       (prev) => {
-        const next = new URLSearchParams(prev)
-        next.set('view', p)
-        return next
+        const next = new URLSearchParams(prev);
+        next.set("view", p);
+        return next;
       },
       { replace: true, preventScrollReset: true },
-    )
+    );
 
   const ranking = useMemo(() => {
-    const triples = triplesData?.triples ?? []
-    if (perspective === 'members') {
+    const triples = triplesData?.triples ?? [];
+    if (perspective === "members") {
       const stats = new Map<string, RowStats>(
         members.standings.map((s) => [
           s.tripleId,
@@ -89,8 +101,8 @@ export default function VotePage({ loaderData }: Route.ComponentProps) {
             numAgainst: s.membersAgainst,
           },
         ]),
-      )
-      const voters = members.memberVoters
+      );
+      const voters = members.memberVoters;
       const preset =
         members.isLoading || !voters
           ? undefined
@@ -98,38 +110,52 @@ export default function VotePage({ loaderData }: Route.ComponentProps) {
               members.standings
                 .filter((s) => s.net !== 0)
                 .map((s) => [s.tripleId, pct(s.net / voters)]),
-            )
-      return { key: 'members', order: members.standings.map((s) => s.tripleId), stats, preset }
+            );
+      return {
+        key: "members",
+        order: members.standings.map((s) => s.tripleId),
+        stats,
+        preset,
+      };
     }
-    if (perspective === 'mine') return { key: 'mine', order: [] }
+    if (perspective === "mine") return { key: "mine", order: [] };
     // Global: everyone's net stake, FOR minus AGAINST
     const net = (t: (typeof triples)[number]) =>
-      BigInt(t.term?.vaults[0]?.total_assets ?? '0') -
-      BigInt(t.counter_term?.vaults[0]?.total_assets ?? '0')
+      BigInt(t.term?.vaults[0]?.total_assets ?? "0") -
+      BigInt(t.counter_term?.vaults[0]?.total_assets ?? "0");
     const order = [...triples]
       .sort((a, b) => (net(b) > net(a) ? 1 : net(b) < net(a) ? -1 : 0))
-      .map((t) => t.term_id)
+      .map((t) => t.term_id);
     // everyone's stakes as a share of all the stake on this quest
     const all = triples.reduce(
       (sum, t) =>
         sum +
-        BigInt(t.term?.vaults[0]?.total_assets ?? '0') +
-        BigInt(t.counter_term?.vaults[0]?.total_assets ?? '0'),
+        BigInt(t.term?.vaults[0]?.total_assets ?? "0") +
+        BigInt(t.counter_term?.vaults[0]?.total_assets ?? "0"),
       0n,
-    )
+    );
     const preset =
       all > 0n
         ? Object.fromEntries(
             triples
               .filter((t) => net(t) !== 0n)
-              .map((t) => [t.term_id, pct(Number((net(t) * 1_000_000n) / all) / 1_000_000)]),
+              .map((t) => [
+                t.term_id,
+                pct(Number((net(t) * 1_000_000n) / all) / 1_000_000),
+              ]),
           )
-        : {}
-    return { key: 'global', order, preset }
-  }, [perspective, triplesData, members.standings, members.memberVoters, members.isLoading])
+        : {};
+    return { key: "global", order, preset };
+  }, [
+    perspective,
+    triplesData,
+    members.standings,
+    members.memberVoters,
+    members.isLoading,
+  ]);
 
   if (loading) {
-    return <div className="p-4">Loading entries…</div>
+    return <div className="p-4">Loading entries…</div>;
   }
 
   if (error) {
@@ -137,7 +163,7 @@ export default function VotePage({ loaderData }: Route.ComponentProps) {
       <div className="p-4 text-ib-red">
         Entries couldn’t be loaded: {String(error)}
       </div>
-    )
+    );
   }
 
   if (!triplesData?.triples.length) {
@@ -145,25 +171,37 @@ export default function VotePage({ loaderData }: Route.ComponentProps) {
       <div className="p-4 text-white/50">
         No entries to vote on for this quest yet.
       </div>
-    )
+    );
   }
 
   return (
     <div className="mt-2 flex flex-col gap-4">
       {closed && (
-        <div role="status" className="mx-auto w-full max-w-4xl rounded-2xl border border-white/15 bg-ib-card px-4 py-3 text-sm text-white/75">
+        <div
+          role="status"
+          className="mx-auto w-full max-w-4xl rounded-2xl border border-white/15 bg-ib-card px-4 py-3 text-sm text-white/75"
+        >
           <span className="font-medium text-white">Voting is closed</span>
           {end && (
             <>
-              {' '}
-              since{' '}
+              {" "}
+              since{" "}
               <span className="font-mono tabular-nums">
-                {end.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone })}
+                {end.toLocaleDateString(undefined, {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                  timeZone,
+                })}
               </span>
             </>
           )}
-          . New stakes no longer count; you can still redeem yours.{' '}
-          <Link to="../overview" relative="path" className="text-ib-brand hover:underline">
+          . New stakes no longer count; you can still redeem yours.{" "}
+          <Link
+            to="../overview"
+            relative="path"
+            className="text-ib-brand hover:underline"
+          >
             See the results
           </Link>
         </div>
@@ -171,30 +209,42 @@ export default function VotePage({ loaderData }: Route.ComponentProps) {
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-white/55">
           {closed ? (
-            perspective === 'mine' ? (
-              'Your stake on this quest, as it stands now.'
-            ) : perspective === 'global' ? (
-              'Everyone’s stakes on this quest, as they stand now.'
+            perspective === "mine" ? (
+              "Your stake on this quest, as it stands now."
+            ) : perspective === "global" ? (
+              "Everyone’s stakes on this quest, as they stand now."
             ) : (
               <>
-                How {members.memberVoters} of {members.memberCount} members voted, one vote each
-                {members.source === 'snapshot' ? ', counted at the close' : ', from current positions'}. Each card shows the
-                members’ total and how much of their vote each member gave it. This ranking decided the{' '}
-                <Link to="../overview" relative="path" className="text-ib-brand hover:underline">
+                How {members.memberVoters} of {members.memberCount} members
+                voted, one vote each
+                {members.source === "snapshot"
+                  ? ", counted at the close"
+                  : ", from current positions"}
+                . Each card shows the members’ total and how much of their vote
+                each member gave it. This ranking decided the{" "}
+                <Link
+                  to="../overview"
+                  relative="path"
+                  className="text-ib-brand hover:underline"
+                >
                   reward split
                 </Link>
                 .
               </>
             )
-          ) : perspective === 'mine' ? (
-            'Your current vote. Adjust the sliders and update it.'
-          ) : perspective === 'global' ? (
-            'Everyone’s votes, as a starting point: adjust the sliders to make them yours, then vote.'
+          ) : perspective === "mine" ? (
+            "Your current vote. Adjust the sliders and update it."
+          ) : perspective === "global" ? (
+            "Everyone’s votes, as a starting point: adjust the sliders to make them yours, then vote."
           ) : (
             <>
-              How {members.memberVoters} of {members.memberCount} members voted, one
-              vote each, as a starting point. This ranking decides the{' '}
-              <Link to="../details" relative="path" className="text-ib-brand hover:underline">
+              How {members.memberVoters} of {members.memberCount} members voted,
+              one vote each, as a starting point. This ranking decides the{" "}
+              <Link
+                to="../details"
+                relative="path"
+                className="text-ib-brand hover:underline"
+              >
                 reward split
               </Link>
               .
@@ -206,7 +256,7 @@ export default function VotePage({ loaderData }: Route.ComponentProps) {
           <select
             value={perspective}
             onChange={(e) => setPerspective(e.target.value as Perspective)}
-            className="rounded-full border border-white/10 bg-ib-card px-3 py-1.5 text-sm text-white focus:border-ib-brand/50 focus:outline-hidden focus:ring-2 focus:ring-ib-brand/30"
+            className="rounded-full border border-white/10 bg-ib-card px-3 py-1.5 text-sm text-white focus:border-ib-brand/50 focus:ring-2 focus:ring-ib-brand/30 focus:outline-hidden"
           >
             <option value="global">Global</option>
             <option value="members">Intuition.box members</option>
@@ -223,33 +273,47 @@ export default function VotePage({ loaderData }: Route.ComponentProps) {
         renderBeside={
           closed && !members.isLoading
             ? (tripleId) => {
-                const prize = prizes.get(tripleId)
+                const prize = prizes.get(tripleId);
                 return prize ? (
                   <span className="inline-flex flex-wrap items-baseline gap-x-2 text-sm">
                     <span className="rounded-full border border-ib-brand/40 bg-ib-brand/10 px-2.5 py-0.5 text-xs font-medium text-ib-brand">
                       {prize.place} place
                     </span>
                     {prize.amount !== null && reward && (
-                      <span className="font-mono text-base font-semibold tabular-nums text-white">
-                        {fmtAmount(prize.amount)} <span className="text-sm font-normal text-white/55">{reward.unit}</span>
+                      <span className="font-mono text-base font-semibold text-white tabular-nums">
+                        {fmtAmount(prize.amount)}{" "}
+                        <span className="text-sm font-normal text-white/55">
+                          {reward.unit}
+                        </span>
                       </span>
                     )}
-                    <span className="text-white/50">{prize.percent}% of the reward</span>
+                    <span className="text-white/50">
+                      {prize.percent}% of the reward
+                    </span>
                   </span>
                 ) : (
-                  <span className="text-sm text-white/40">Not in the top 3: no reward</span>
-                )
+                  <span className="text-sm text-white/40">
+                    Not in the top 3: no reward
+                  </span>
+                );
               }
             : undefined
         }
         renderExtra={
-          closed && perspective === 'members' && !members.isLoading
-            ? (tripleId) => <MemberBreakdown votes={members.votes.byEntry.get(tripleId)} nameOf={nameOf} />
+          closed && perspective === "members" && !members.isLoading
+            ? (tripleId) => (
+                <MemberBreakdown
+                  votes={members.votes.byEntry.get(tripleId)}
+                  nameOf={nameOf}
+                />
+              )
             : undefined
         }
       />
       {/* the delegate's voices, after its own vote (spec/plan/delegate-phase.md) */}
-      {id && authenticated && !closed && <CarriedVoices questId={id} triples={triplesData.triples} />}
+      {id && authenticated && !closed && (
+        <CarriedVoices questId={id} triples={triplesData.triples} />
+      )}
     </div>
-  )
+  );
 }

@@ -1,9 +1,14 @@
-import { getUser } from '@/lib/auth.server'
-import { PublisherError, publishDelegation, publishThroughManager } from '@/delegation/publisher.server'
-import { getAddress } from 'viem'
-import { z } from 'zod'
+import { getAddress } from "viem";
+import { z } from "zod";
 
-import type { Route } from './+types/publish-delegation'
+import {
+  PublisherError,
+  publishDelegation,
+  publishThroughManager,
+} from "@/delegation/publisher.server";
+import { getUser } from "@/lib/auth.server";
+
+import type { Route } from "./+types/publish-delegation";
 
 const bodySchema = z.object({
   /** The publication's JSON, as `encodeManagerPublication` (or, deprecated, `encodePublication`) writes it in the pinned Thing's description. */
@@ -14,7 +19,7 @@ const bodySchema = z.object({
    * TODO(2026-12-08, Wieedze): the version-1 path goes when the hooks switch in step 5 (ADR 0047).
    */
   version: z.literal(2).optional(),
-})
+});
 
 /**
  * POST { payload, version? } → { publisher, tripleId, atoms, triple, transactions[, accountLinks] }
@@ -25,22 +30,41 @@ const bodySchema = z.object({
  * app then publishes from the signer's wallet, as before.
  */
 export async function action({ request }: Route.ActionArgs) {
-  if (request.method !== 'POST') return Response.json({ error: 'Method not allowed' }, { status: 405 })
-  const user = await getUser(request)
-  if (!user) return Response.json({ error: 'Connect your wallet first.' }, { status: 401 })
-  const parsed = bodySchema.safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return Response.json({ error: 'Invalid request.' }, { status: 400 })
-  const requester = getAddress(user.wallet.address)
+  if (request.method !== "POST")
+    return Response.json({ error: "Method not allowed" }, { status: 405 });
+  const user = await getUser(request);
+  if (!user)
+    return Response.json(
+      { error: "Connect your wallet first." },
+      { status: 401 },
+    );
+  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success)
+    return Response.json({ error: "Invalid request." }, { status: 400 });
+  const requester = getAddress(user.wallet.address);
   try {
     if (parsed.data.version === 2) {
-      const outcome = await publishThroughManager(parsed.data.payload, requester)
-      if (!outcome.ok) return Response.json({ error: outcome.message, refusal: outcome.refusal }, { status: outcome.status })
-      return Response.json(outcome.result)
+      const outcome = await publishThroughManager(
+        parsed.data.payload,
+        requester,
+      );
+      if (!outcome.ok)
+        return Response.json(
+          { error: outcome.message, refusal: outcome.refusal },
+          { status: outcome.status },
+        );
+      return Response.json(outcome.result);
     }
-    return Response.json(await publishDelegation(parsed.data.payload, requester))
+    return Response.json(
+      await publishDelegation(parsed.data.payload, requester),
+    );
   } catch (e) {
-    if (e instanceof PublisherError) return Response.json({ error: e.message }, { status: e.status })
-    console.error('[publisher] publish failed', e)
-    return Response.json({ error: 'The Quest publisher could not publish it.' }, { status: 500 })
+    if (e instanceof PublisherError)
+      return Response.json({ error: e.message }, { status: e.status });
+    console.error("[publisher] publish failed", e);
+    return Response.json(
+      { error: "The Quest publisher could not publish it." },
+      { status: 500 },
+    );
   }
 }

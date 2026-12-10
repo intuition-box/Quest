@@ -1,10 +1,4 @@
-import { multivaultV2Abi } from '@intuition-box/core/intuition/abi'
-import { getMultivaultContract, multiVaultContract, publicClient } from './viem.server'
-import {
-  IdentityVaultDetailsType,
-  MultivaultConfig,
-  VaultDetailsType,
-} from './vault'
+import { multivaultV2Abi } from "@intuition-box/core/intuition/abi";
 import {
   formatUnits,
   isAddress,
@@ -13,7 +7,18 @@ import {
   size,
   type Address,
   type Hex,
-} from 'viem'
+} from "viem";
+
+import {
+  IdentityVaultDetailsType,
+  MultivaultConfig,
+  VaultDetailsType,
+} from "./vault";
+import {
+  getMultivaultContract,
+  multiVaultContract,
+  publicClient,
+} from "./viem.server";
 
 /**
  * Server-side Intuition V2 MultiVault reads.
@@ -29,20 +34,20 @@ import {
 
 // Extra V2 view fragments not in the shared ABI (verified live on testnet).
 const configAbi = parseAbi([
-  'function getAtomConfig() view returns ((uint256 atomCreationProtocolFee, uint256 atomWalletDepositFee))',
-  'function getTripleConfig() view returns ((uint256 tripleCreationProtocolFee, uint256 atomDepositFractionForTriple))',
-])
+  "function getAtomConfig() view returns ((uint256 atomCreationProtocolFee, uint256 atomWalletDepositFee))",
+  "function getTripleConfig() view returns ((uint256 tripleCreationProtocolFee, uint256 atomDepositFractionForTriple))",
+]);
 
 /** True when `id` is a bytes32 hex term id. */
 export function isTermId(id: unknown): id is Hex {
-  return typeof id === 'string' && isHex(id) && size(id) === 32
+  return typeof id === "string" && isHex(id) && size(id) === 32;
 }
 
-function assertTermId(id: string, label = 'term id'): Hex {
+function assertTermId(id: string, label = "term id"): Hex {
   if (!isTermId(id)) {
-    throw new Error(`Invalid ${label}: expected a bytes32 hex string`)
+    throw new Error(`Invalid ${label}: expected a bytes32 hex string`);
   }
-  return id
+  return id;
 }
 
 /** MultiVault to read from: the given address if valid, else the configured one. */
@@ -53,32 +58,35 @@ function mvFor(contract?: string) {
         ? (contract as Address)
         : multiVaultContract.address,
     abi: multivaultV2Abi,
-  } as const
+  } as const;
 }
 
 const ratio = (fee: bigint, denominator: bigint) =>
-  denominator === 0n ? 0 : Number(fee) / Number(denominator)
+  denominator === 0n ? 0 : Number(fee) / Number(denominator);
 
 async function readGlobalConfig(contract?: string) {
-  const mv = mvFor(contract)
+  const mv = mvFor(contract);
   const [general, fees, curve, atomCost, tripleCost, atomConfig, tripleConfig] =
     await Promise.all([
-      publicClient.readContract({ ...mv, functionName: 'getGeneralConfig' }),
-      publicClient.readContract({ ...mv, functionName: 'getVaultFees' }),
-      publicClient.readContract({ ...mv, functionName: 'getBondingCurveConfig' }),
-      publicClient.readContract({ ...mv, functionName: 'getAtomCost' }),
-      publicClient.readContract({ ...mv, functionName: 'getTripleCost' }),
+      publicClient.readContract({ ...mv, functionName: "getGeneralConfig" }),
+      publicClient.readContract({ ...mv, functionName: "getVaultFees" }),
+      publicClient.readContract({
+        ...mv,
+        functionName: "getBondingCurveConfig",
+      }),
+      publicClient.readContract({ ...mv, functionName: "getAtomCost" }),
+      publicClient.readContract({ ...mv, functionName: "getTripleCost" }),
       publicClient.readContract({
         address: mv.address,
         abi: configAbi,
-        functionName: 'getAtomConfig',
+        functionName: "getAtomConfig",
       }),
       publicClient.readContract({
         address: mv.address,
         abi: configAbi,
-        functionName: 'getTripleConfig',
+        functionName: "getTripleConfig",
       }),
-    ])
+    ]);
   return {
     mv,
     general,
@@ -88,7 +96,7 @@ async function readGlobalConfig(contract?: string) {
     tripleCost,
     atomConfig,
     tripleConfig,
-  }
+  };
 }
 
 async function readVault(
@@ -101,22 +109,22 @@ async function readVault(
     await Promise.all([
       publicClient.readContract({
         ...mv,
-        functionName: 'getVault',
+        functionName: "getVault",
         args: [termId, curveId],
       }),
       publicClient.readContract({
         ...mv,
-        functionName: 'currentSharePrice',
+        functionName: "currentSharePrice",
         args: [termId, curveId],
       }),
       wallet
         ? publicClient.readContract({
             ...mv,
-            functionName: 'getShares',
+            functionName: "getShares",
             args: [wallet, termId, curveId],
           })
         : Promise.resolve(undefined),
-    ])
+    ]);
   const userAssets =
     userShares === undefined
       ? undefined
@@ -124,10 +132,10 @@ async function readVault(
         ? 0n
         : await publicClient.readContract({
             ...mv,
-            functionName: 'convertToAssets',
+            functionName: "convertToAssets",
             args: [termId, curveId, userShares],
-          })
-  return { totalAssets, totalShares, sharePrice, userShares, userAssets }
+          });
+  return { totalAssets, totalShares, sharePrice, userShares, userAssets };
 }
 
 export async function getVaultDetails(
@@ -136,22 +144,22 @@ export async function getVaultDetails(
   wallet?: Address,
   counterVault?: string,
 ) {
-  const termId = assertTermId(vid, 'vaultId')
+  const termId = assertTermId(vid, "vaultId");
   const counterId = counterVault
-    ? assertTermId(counterVault, 'counterVault')
-    : undefined
+    ? assertTermId(counterVault, "counterVault")
+    : undefined;
 
-  const cfg = await readGlobalConfig(contract)
-  const { general, fees, curveId } = cfg
+  const cfg = await readGlobalConfig(contract);
+  const { general, fees, curveId } = cfg;
   const [vault, counter] = await Promise.all([
     readVault(cfg.mv, termId, curveId, wallet),
     counterId
       ? readVault(cfg.mv, counterId, curveId, wallet)
       : Promise.resolve(undefined),
-  ])
+  ]);
 
-  const feeDenominator = general.feeDenominator
-  const fmt = (v: bigint) => formatUnits(v, 18)
+  const feeDenominator = general.feeDenominator;
+  const fmt = (v: bigint) => formatUnits(v, 18);
 
   return {
     assets_sum: vault.totalAssets.toString(),
@@ -221,7 +229,7 @@ export async function getVaultDetails(
             : {}),
         }
       : {}),
-  } as VaultDetailsType
+  } as VaultDetailsType;
 }
 
 export async function getIdentityListDetails(
@@ -229,16 +237,16 @@ export async function getIdentityListDetails(
   vids: string[],
   wallet: Address,
 ): Promise<IdentityVaultDetailsType[]> {
-  const cfg = await readGlobalConfig(contract)
-  const { general, fees, curveId } = cfg
-  const fmt = (v: bigint) => formatUnits(v, 18)
+  const cfg = await readGlobalConfig(contract);
+  const { general, fees, curveId } = cfg;
+  const fmt = (v: bigint) => formatUnits(v, 18);
 
   return Promise.all(
     vids.map(async (vid) => {
-      const termId = assertTermId(vid, 'vault id')
-      const vault = await readVault(cfg.mv, termId, curveId, wallet)
-      const userShares = vault.userShares ?? 0n
-      const userAssets = vault.userAssets ?? 0n
+      const termId = assertTermId(vid, "vault id");
+      const vault = await readVault(cfg.mv, termId, curveId, wallet);
+      const userShares = vault.userShares ?? 0n;
+      const userAssets = vault.userAssets ?? 0n;
       return {
         vault_id: vid,
         assets_sum: vault.totalAssets.toString(),
@@ -271,15 +279,15 @@ export async function getIdentityListDetails(
         formatted_atom_creation_fee: fmt(
           cfg.atomConfig.atomCreationProtocolFee,
         ),
-      } as IdentityVaultDetailsType
+      } as IdentityVaultDetailsType;
     }),
-  )
+  );
 }
 
 export async function getMultiVaultConfig(contract: string) {
   const { general, fees, atomCost, atomConfig } =
-    await readGlobalConfig(contract)
-  const fmt = (v: bigint) => formatUnits(v, 18)
+    await readGlobalConfig(contract);
+  const fmt = (v: bigint) => formatUnits(v, 18);
   return {
     admin: general.admin,
     protocol_vault: general.protocolMultisig,
@@ -299,28 +307,34 @@ export async function getMultiVaultConfig(contract: string) {
     formatted_atom_cost: fmt(atomCost),
     atom_creation_fee: atomConfig.atomCreationProtocolFee.toString(),
     formatted_atom_creation_fee: fmt(atomConfig.atomCreationProtocolFee),
-  } as MultivaultConfig
+  } as MultivaultConfig;
 }
 
 /** [entryFee, exitFee, protocolFee] — global in V2. */
 export async function getFees() {
   const { entryFee, exitFee, protocolFee } =
-    await getMultivaultContract.read.getVaultFees()
-  return [entryFee, exitFee, protocolFee]
+    await getMultivaultContract.read.getVaultFees();
+  return [entryFee, exitFee, protocolFee];
 }
 
 /** [admin, protocolMultisig, feeDenominator, minDeposit, minShare] */
 export async function getGeneralConfig() {
-  const g = await getMultivaultContract.read.getGeneralConfig()
-  return [g.admin, g.protocolMultisig, g.feeDenominator, g.minDeposit, g.minShare]
+  const g = await getMultivaultContract.read.getGeneralConfig();
+  return [
+    g.admin,
+    g.protocolMultisig,
+    g.feeDenominator,
+    g.minDeposit,
+    g.minShare,
+  ];
 }
 
 export async function getAtomCost() {
-  return getMultivaultContract.read.getAtomCost()
+  return getMultivaultContract.read.getAtomCost();
 }
 
 export async function getTripleCost() {
-  return getMultivaultContract.read.getTripleCost()
+  return getMultivaultContract.read.getTripleCost();
 }
 
 /** [atomCreationProtocolFee, atomWalletDepositFee] */
@@ -328,9 +342,9 @@ export async function getAtomConfig() {
   const c = await publicClient.readContract({
     address: multiVaultContract.address,
     abi: configAbi,
-    functionName: 'getAtomConfig',
-  })
-  return [c.atomCreationProtocolFee, c.atomWalletDepositFee]
+    functionName: "getAtomConfig",
+  });
+  return [c.atomCreationProtocolFee, c.atomWalletDepositFee];
 }
 
 /** [tripleCreationProtocolFee, atomDepositFractionForTriple] */
@@ -338,9 +352,9 @@ export async function getTripleConfig() {
   const c = await publicClient.readContract({
     address: multiVaultContract.address,
     abi: configAbi,
-    functionName: 'getTripleConfig',
-  })
-  return [c.tripleCreationProtocolFee, c.atomDepositFractionForTriple]
+    functionName: "getTripleConfig",
+  });
+  return [c.tripleCreationProtocolFee, c.atomDepositFractionForTriple];
 }
 
 /**
@@ -354,12 +368,12 @@ export async function getTripleId(
   objectId: Hex,
 ): Promise<Hex> {
   return getMultivaultContract.read.calculateTripleId([
-    assertTermId(subjectId, 'subjectId'),
-    assertTermId(predicateId, 'predicateId'),
-    assertTermId(objectId, 'objectId'),
-  ])
+    assertTermId(subjectId, "subjectId"),
+    assertTermId(predicateId, "predicateId"),
+    assertTermId(objectId, "objectId"),
+  ]);
 }
 
 export async function termExists(termId: Hex): Promise<boolean> {
-  return getMultivaultContract.read.isTermCreated([assertTermId(termId)])
+  return getMultivaultContract.read.isTermCreated([assertTermId(termId)]);
 }

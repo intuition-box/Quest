@@ -1,11 +1,13 @@
-import { combineHeaders } from './misc'
-import { getRedirectToUrl } from './redirect'
-import { WALLET_COOKIE } from './wallet-cookie'
-import { redirect } from 'react-router'
-import { RedirectOptions } from './navigation'
-import { SessionUser } from './session-user'
-import { parse } from 'cookie'
-import { isAddress } from 'viem'
+import { redirect } from "react-router";
+
+import { parse } from "cookie";
+import { isAddress } from "viem";
+
+import { combineHeaders } from "./misc";
+import { RedirectOptions } from "./navigation";
+import { getRedirectToUrl } from "./redirect";
+import { SessionUser } from "./session-user";
+import { WALLET_COOKIE } from "./wallet-cookie";
 
 /**
  * Server-side view of the connected wallet.
@@ -18,95 +20,94 @@ import { isAddress } from 'viem'
  */
 
 export function getWalletFromCookie(request: Request): string | null {
-  const cookies = parse(request.headers.get('Cookie') ?? '')
-  const value = cookies[WALLET_COOKIE]
-  return value && isAddress(value) ? value.toLowerCase() : null
+  const cookies = parse(request.headers.get("Cookie") ?? "");
+  const value = cookies[WALLET_COOKIE];
+  return value && isAddress(value) ? value.toLowerCase() : null;
 }
 
 export async function getUserId(request: Request): Promise<string | null> {
-  return getWalletFromCookie(request)
+  return getWalletFromCookie(request);
 }
 
 export async function getUser(request: Request): Promise<SessionUser | null> {
-  const address = getWalletFromCookie(request)
-  return address ? { id: address, wallet: { address } } : null
+  const address = getWalletFromCookie(request);
+  return address ? { id: address, wallet: { address } } : null;
 }
 
 export async function getUserWallet(request: Request): Promise<string | null> {
-  return getWalletFromCookie(request)
+  return getWalletFromCookie(request);
 }
 
 export async function requireUserId(
   request: Request,
   options: RedirectOptions = {},
 ): Promise<string> {
-  const userId = await getUserId(request)
+  const userId = await getUserId(request);
   if (!userId) {
-    throw await redirectToLogin({ request, options })
+    throw await redirectToLogin({ request, options });
   }
-  return userId
+  return userId;
 }
 
 export async function requireUser(
   request: Request,
   options: RedirectOptions = {},
 ): Promise<SessionUser> {
-  const user = await getUser(request)
+  const user = await getUser(request);
   if (!user) {
-    throw await redirectToLogin({ request, options })
+    throw await redirectToLogin({ request, options });
   }
-  return user
+  return user;
 }
 
 export async function requireUserWallet(
   request: Request,
   options: RedirectOptions = {},
 ): Promise<string> {
-  const wallet = await getUserWallet(request)
+  const wallet = await getUserWallet(request);
   if (!wallet) {
-    throw await redirectToLogin({ request, options })
+    throw await redirectToLogin({ request, options });
   }
-  return wallet
+  return wallet;
 }
 
 export async function requireAnonymous(
   request: Request,
   options: RedirectOptions = {},
 ): Promise<void> {
-  const userId = await getUserId(request)
+  const userId = await getUserId(request);
   if (userId) {
-    throw await redirectToLogin({ request, options })
+    throw await redirectToLogin({ request, options });
   }
 }
 
 export async function logout(
   {
-    redirectTo = '/',
+    redirectTo = "/",
   }: {
-    redirectTo?: string
+    redirectTo?: string;
   },
   responseInit?: ResponseInit,
 ) {
   throw redirect(redirectTo, {
     ...responseInit,
     headers: combineHeaders(
-      { 'Set-Cookie': `${WALLET_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax` },
+      { "Set-Cookie": `${WALLET_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax` },
       responseInit?.headers,
     ),
-  })
+  });
 }
 
 export async function redirectToLogin({
   request,
   // Must be the login page: '/' would bounce straight back to `redirectTo`.
-  path = '/login',
+  path = "/login",
   options = {},
 }: {
-  request: Request
-  path?: string
-  options?: RedirectOptions
+  request: Request;
+  path?: string;
+  options?: RedirectOptions;
 }) {
-  const redirectUrl = await getRedirectToUrl(request, path, options)
-  return redirect(redirectUrl)
+  const redirectUrl = await getRedirectToUrl(request, path, options);
+  return redirect(redirectUrl);
 }
-

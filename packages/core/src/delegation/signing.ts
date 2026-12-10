@@ -1,12 +1,19 @@
-import type { Delegation } from '@metamask/smart-accounts-kit'
+import type { Delegation } from "@metamask/smart-accounts-kit";
 import {
   getDelegationHashOffchain,
   SIGNABLE_DELEGATION_TYPED_DATA,
   toDelegationStruct,
-} from '@metamask/smart-accounts-kit/utils'
-import { bytesToHex, type Account, type Chain, type Hex, type Transport, type WalletClient } from 'viem'
+} from "@metamask/smart-accounts-kit/utils";
+import {
+  bytesToHex,
+  type Account,
+  type Chain,
+  type Hex,
+  type Transport,
+  type WalletClient,
+} from "viem";
 
-import { FRAMEWORK } from './framework'
+import { FRAMEWORK } from "./framework";
 
 /**
  * Signing a delegation or a relay (spec/plan/quest-delegation.md
@@ -14,26 +21,26 @@ import { FRAMEWORK } from './framework'
  * DelegationManager's domain of this chain, with a salt of its own.
  */
 
-export type SignedDelegation = Delegation & { hash: Hex }
+export type SignedDelegation = Delegation & { hash: Hex };
 
 /** A fresh 256-bit salt: `disableDelegation` blacklists a hash forever. */
 export function freshSalt(): Hex {
-  return bytesToHex(globalThis.crypto.getRandomValues(new Uint8Array(32)))
+  return bytesToHex(globalThis.crypto.getRandomValues(new Uint8Array(32)));
 }
 
 /** The EIP-712 payload the wallet signs for a delegation on `chainId`. */
 export function delegationTypedData(delegation: Delegation, chainId: number) {
   return {
     domain: {
-      name: 'DelegationManager',
-      version: '1',
+      name: "DelegationManager",
+      version: "1",
       chainId,
       verifyingContract: FRAMEWORK.delegationManager,
     },
     types: SIGNABLE_DELEGATION_TYPED_DATA,
-    primaryType: 'Delegation',
-    message: toDelegationStruct({ ...delegation, signature: '0x' }),
-  } as const
+    primaryType: "Delegation",
+    message: toDelegationStruct({ ...delegation, signature: "0x" }),
+  } as const;
 }
 
 /**
@@ -50,6 +57,10 @@ export async function signDelegation(
   const signature = await wallet.signTypedData({
     account: wallet.account,
     ...delegationTypedData(delegation, chainId),
-  })
-  return { ...delegation, signature, hash: getDelegationHashOffchain(delegation) }
+  });
+  return {
+    ...delegation,
+    signature,
+    hash: getDelegationHashOffchain(delegation),
+  };
 }

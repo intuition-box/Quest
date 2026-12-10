@@ -1,8 +1,16 @@
-import { readCarriedVoicesThroughManager, type CarriedVoice } from '@intuition-box/core/delegation/carried-voices'
-import { useQuery } from '@tanstack/react-query'
-import type { Address, PublicClient } from 'viem'
+import {
+  readCarriedVoicesThroughManager,
+  type CarriedVoice,
+} from "@intuition-box/core/delegation/carried-voices";
+import { useQuery } from "@tanstack/react-query";
+import type { Address, PublicClient } from "viem";
 
-import { DELEGATION_KEY, DELEGATION_QUERY, useDelegationEnv, type Published } from './use-delegation-env'
+import {
+  DELEGATION_KEY,
+  DELEGATION_QUERY,
+  useDelegationEnv,
+  type Published,
+} from "./use-delegation-env";
 
 /**
  * The voices the connected wallet carries (spec/plan/profile.md "Decided" 6):
@@ -13,7 +21,9 @@ import { DELEGATION_KEY, DELEGATION_QUERY, useDelegationEnv, type Published } fr
  * shown (spec/plan/delegate-phase.md "Flow" 4).
  */
 
-export type CarriedVoices = { kind: 'predicate-missing'; label: string } | { kind: 'found'; voices: CarriedVoice[] }
+export type CarriedVoices =
+  | { kind: "predicate-missing"; label: string }
+  | { kind: "found"; voices: CarriedVoice[] };
 
 /**
  * The carried voices' query, shared by "Voices I carry" and "My delegates"
@@ -24,28 +34,36 @@ export function carriedVoicesQuery({
   client,
   published,
 }: {
-  wallet: Address | undefined
-  client: PublicClient | undefined
-  published: () => Promise<Published>
+  wallet: Address | undefined;
+  client: PublicClient | undefined;
+  published: () => Promise<Published>;
 }) {
   return {
-    queryKey: [...DELEGATION_KEY, 'carried', wallet ?? null],
+    queryKey: [...DELEGATION_KEY, "carried", wallet ?? null],
     queryFn: async (): Promise<CarriedVoices> => {
-      if (!wallet || !client) throw new Error('Connect a wallet first')
-      const reads = await published()
-      if (reads.kind === 'predicate-missing') return reads
-      const now = BigInt(Math.floor(Date.now() / 1000))
-      return { kind: 'found', voices: await readCarriedVoicesThroughManager(reads.ctx, client, wallet, now) }
+      if (!wallet || !client) throw new Error("Connect a wallet first");
+      const reads = await published();
+      if (reads.kind === "predicate-missing") return reads;
+      const now = BigInt(Math.floor(Date.now() / 1000));
+      return {
+        kind: "found",
+        voices: await readCarriedVoicesThroughManager(
+          reads.ctx,
+          client,
+          wallet,
+          now,
+        ),
+      };
     },
     ...DELEGATION_QUERY,
-  }
+  };
 }
 
 export function useCarriedVoices() {
-  const { wallet, client, deployment, published } = useDelegationEnv()
+  const { wallet, client, deployment, published } = useDelegationEnv();
   const query = useQuery({
     ...carriedVoicesQuery({ wallet, client, published }),
-    enabled: !!wallet && !!client && deployment.kind === 'deployed',
-  })
-  return { data: query.data, isLoading: query.isLoading, error: query.error }
+    enabled: !!wallet && !!client && deployment.kind === "deployed",
+  });
+  return { data: query.data, isLoading: query.isLoading, error: query.error };
 }

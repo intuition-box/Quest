@@ -1,7 +1,10 @@
-import { castsCovered, isLowBalance } from '@intuition-box/core/delegation/delegate-split'
+import {
+  castsCovered,
+  isLowBalance,
+} from "@intuition-box/core/delegation/delegate-split";
 
-import { useAccountSetup } from './use-account-setup'
-import { useMyDelegations } from './use-my-delegations'
+import { useAccountSetup } from "./use-account-setup";
+import { useMyDelegations } from "./use-my-delegations";
 
 /**
  * The voting account's budget against the delegates it pays for
@@ -11,13 +14,23 @@ import { useMyDelegations } from './use-my-delegations'
  * the setup reads (spec/plan/delegation-manager.md "Setup"). Null until both
  * are read.
  */
-export type DelegationBudget = { balance: bigint; totalPerQuest: bigint; casts: bigint | null; low: boolean }
+export type DelegationBudget = {
+  balance: bigint;
+  totalPerQuest: bigint;
+  casts: bigint | null;
+  low: boolean;
+};
 
 export function useDelegationBudget(): DelegationBudget | null {
-  const { status } = useAccountSetup()
-  const { data } = useMyDelegations()
-  if (status.kind !== 'read' || data?.kind !== 'found') return null
-  const balance = status.setup.state.budget
-  const totalPerQuest = data.totalPerQuest
-  return { balance, totalPerQuest, casts: castsCovered(balance, totalPerQuest), low: isLowBalance(balance, totalPerQuest) }
+  const { status } = useAccountSetup();
+  const { data } = useMyDelegations();
+  if (status.kind !== "read" || data?.kind !== "found") return null;
+  const balance = status.setup.state.budget;
+  const totalPerQuest = data.totalPerQuest;
+  return {
+    balance,
+    totalPerQuest,
+    casts: castsCovered(balance, totalPerQuest),
+    low: isLowBalance(balance, totalPerQuest),
+  };
 }

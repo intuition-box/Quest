@@ -1,6 +1,10 @@
-import { isAddressEqual, type Hex } from 'viem'
+import { isAddressEqual, type Hex } from "viem";
 
-import { capOf, type CurrentDelegation, type DelegateRow } from './delegate-split'
+import {
+  capOf,
+  type CurrentDelegation,
+  type DelegateRow,
+} from "./delegate-split";
 
 /**
  * The edited rows of a save that stopped midway (PR #21 review, finding 5),
@@ -15,19 +19,22 @@ export function adoptSigned({
   before,
   current,
 }: {
-  total: bigint
-  rows: readonly DelegateRow[]
+  total: bigint;
+  rows: readonly DelegateRow[];
   /** The hashes live when the save started. */
-  before: readonly Hex[]
+  before: readonly Hex[];
   /** The delegations live now, re-read after the stop. */
-  current: readonly CurrentDelegation[]
+  current: readonly CurrentDelegation[];
 }): DelegateRow[] {
-  const has = (list: readonly Hex[], hash: Hex) => list.some((x) => x.toLowerCase() === hash.toLowerCase())
-  const live = current.map((c) => c.hash)
-  const claimed: Hex[] = rows.flatMap((r) => (r.current && has(live, r.current) ? [r.current] : []))
+  const has = (list: readonly Hex[], hash: Hex) =>
+    list.some((x) => x.toLowerCase() === hash.toLowerCase());
+  const live = current.map((c) => c.hash);
+  const claimed: Hex[] = rows.flatMap((r) =>
+    r.current && has(live, r.current) ? [r.current] : [],
+  );
   return rows.map(({ current: link, ...row }) => {
-    if (link && has(live, link)) return { ...row, current: link }
-    const cap = capOf(total, row.percent)
+    if (link && has(live, link)) return { ...row, current: link };
+    const cap = capOf(total, row.percent);
     const signed = current.find(
       (c) =>
         !has(before, c.hash) &&
@@ -35,9 +42,9 @@ export function adoptSigned({
         isAddressEqual(c.delegate, row.delegate) &&
         c.domainId.toLowerCase() === row.domainId.toLowerCase() &&
         c.cap === cap,
-    )
-    if (!signed) return row
-    claimed.push(signed.hash)
-    return { ...row, current: signed.hash }
-  })
+    );
+    if (!signed) return row;
+    claimed.push(signed.hash);
+    return { ...row, current: signed.hash };
+  });
 }

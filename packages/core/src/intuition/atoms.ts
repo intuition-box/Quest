@@ -1,12 +1,12 @@
-import type { Hex } from 'viem'
+import type { Hex } from "viem";
 
-import { gqlRequest } from './graphql'
+import { gqlRequest } from "./graphql";
 import {
   GET_ATOMS_BY_LABEL,
   type AtomLite,
   type GetAtomsByLabelData,
   type GetAtomsByLabelVars,
-} from './queries'
+} from "./queries";
 
 /**
  * Canonical atom for a label (predicates like "has tag", tags like "Intuition.box Quest").
@@ -22,8 +22,8 @@ export async function findCanonicalAtomByLabel(
   const { atoms } = await gqlRequest<GetAtomsByLabelData, GetAtomsByLabelVars>(
     GET_ATOMS_BY_LABEL,
     { label, limit: 10 },
-  )
-  return atoms.find((a) => a.type !== 'TextObject') ?? null
+  );
+  return atoms.find((a) => a.type !== "TextObject") ?? null;
 }
 
-export const asHex = (id: string) => id as Hex
+export const asHex = (id: string) => id as Hex;

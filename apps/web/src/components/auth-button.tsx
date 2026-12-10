@@ -1,3 +1,5 @@
+import { useNavigate } from "react-router";
+
 import {
   Button,
   DropdownMenu,
@@ -6,39 +8,32 @@ import {
   DropdownMenuTrigger,
   Icon,
   IconName,
-} from '@0xintuition/buildproof_ui'
+} from "@0xintuition/buildproof_ui";
+import { ConnectButton } from "@rainbow-me/rainbowkit";
 
-import { useAuth } from '@/lib/use-auth'
-import { ConnectButton } from '@rainbow-me/rainbowkit'
-import { useNavigate } from 'react-router'
+import { useAuth } from "@/lib/use-auth";
 
 /** `compact`: smaller variant for the mobile top bar. */
 export function AuthButton({ compact = false }: { compact?: boolean }) {
-  const { logout } = useAuth()
-  const navigate = useNavigate()
+  const { logout } = useAuth();
+  const navigate = useNavigate();
 
   return (
     <ConnectButton.Custom>
-      {({
-        account,
-        chain,
-        openConnectModal,
-        openChainModal,
-        mounted,
-      }) => {
-        if (!mounted) return null
+      {({ account, chain, openConnectModal, openChainModal, mounted }) => {
+        if (!mounted) return null;
 
         if (!account || !chain) {
           return (
             <Button
               onClick={openConnectModal}
               variant="primary"
-              size={compact ? 'sm' : 'md'}
+              size={compact ? "sm" : "md"}
               className="rounded-full whitespace-nowrap"
             >
-              {compact ? 'Connect' : 'Connect Wallet'}
+              {compact ? "Connect" : "Connect Wallet"}
             </Button>
-          )
+          );
         }
 
         if (chain.unsupported) {
@@ -46,12 +41,12 @@ export function AuthButton({ compact = false }: { compact?: boolean }) {
             <Button
               onClick={openChainModal}
               variant="destructive"
-              size={compact ? 'sm' : 'md'}
+              size={compact ? "sm" : "md"}
               className="rounded-full whitespace-nowrap"
             >
               Wrong network
             </Button>
-          )
+          );
         }
 
         return (
@@ -59,16 +54,16 @@ export function AuthButton({ compact = false }: { compact?: boolean }) {
             <DropdownMenuTrigger asChild>
               <Button
                 variant="primary"
-                size={compact ? 'sm' : 'md'}
-                className="rounded-full gap-2 whitespace-nowrap"
+                size={compact ? "sm" : "md"}
+                className="gap-2 rounded-full whitespace-nowrap"
               >
                 <Icon name={IconName.wallet} className="h-4 w-4" />
                 {account.ensName ?? account.displayName}
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48 mt-2 rounded-lg">
+            <DropdownMenuContent align="end" className="mt-2 w-48 rounded-lg">
               <DropdownMenuItem
-                onClick={() => navigate('/app/profile')}
+                onClick={() => navigate("/app/profile")}
                 className="gap-2"
               >
                 <Icon name={IconName.personCircle} className="h-4 w-4" />
@@ -76,7 +71,7 @@ export function AuthButton({ compact = false }: { compact?: boolean }) {
               </DropdownMenuItem>
               <DropdownMenuItem onClick={openChainModal} className="gap-2">
                 <Icon name={IconName.chainLink} className="h-4 w-4" />
-                {chain.name ?? 'Switch network'}
+                {chain.name ?? "Switch network"}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={logout} className="gap-2">
                 <Icon name={IconName.arrowBoxLeft} className="h-4 w-4" />
@@ -84,8 +79,8 @@ export function AuthButton({ compact = false }: { compact?: boolean }) {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        )
+        );
       }}
     </ConnectButton.Custom>
-  )
+  );
 }

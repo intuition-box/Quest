@@ -1,7 +1,10 @@
-import { SHARE_MARKS, snapShare } from '@intuition-box/core/delegation/delegate-split'
+import {
+  SHARE_MARKS,
+  snapShare,
+} from "@intuition-box/core/delegation/delegate-split";
 
 /** The thumb's width in px: the marks are placed where its centre travels. */
-const THUMB = 16
+const THUMB = 16;
 
 /**
  * One delegate's share of the total per quest, from 0 to 100 %: a number
@@ -16,19 +19,19 @@ export function ShareSlider({
   disabled = false,
 }: {
   /** Whose share it is, for assistive technology. */
-  label: string
-  value: number
-  onChange: (value: number) => void
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
   /** What a share gives per quest, as text; null when the total is not a number. */
-  amountAt: (percent: number) => string | null
+  amountAt: (percent: number) => string | null;
   /** A lone delegate holds the whole total: nothing to move. */
-  disabled?: boolean
+  disabled?: boolean;
 }) {
-  const shown = Math.round(value * 100) / 100
+  const shown = Math.round(value * 100) / 100;
   return (
     <div className="flex items-start gap-4">
       <div
-        className={`flex min-w-[84px] items-center justify-center rounded px-2 py-1 ${shown > 0 ? 'bg-for text-black/85' : 'bg-gray-700 text-white'}`}
+        className={`flex min-w-[84px] items-center justify-center rounded px-2 py-1 ${shown > 0 ? "bg-for text-black/85" : "bg-gray-700 text-white"}`}
       >
         <input
           type="number"
@@ -39,7 +42,7 @@ export function ShareSlider({
           disabled={disabled}
           onChange={(e) => onChange(Number(e.target.value))}
           aria-label={`${label} (%)`}
-          className="w-[52px] bg-transparent text-right text-sm font-semibold tabular-nums text-inherit [appearance:textfield] focus:outline-hidden [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          className="w-[52px] [appearance:textfield] bg-transparent text-right text-sm font-semibold text-inherit tabular-nums focus:outline-hidden [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
         <span className="ml-0.5 text-sm font-medium">%</span>
       </div>
@@ -73,23 +76,23 @@ export function ShareSlider({
           style={{ marginInline: THUMB / 2 }}
         >
           {SHARE_MARKS.map((mark) => {
-            const amount = amountAt(mark)
-            const on = Math.abs(value - mark) < 0.005
+            const amount = amountAt(mark);
+            const on = Math.abs(value - mark) < 0.005;
             return (
               <button
                 key={mark}
                 type="button"
                 disabled={disabled}
                 onClick={() => onChange(mark)}
-                aria-label={`Set ${label} to ${mark} %${amount ? `, ${amount} per quest` : ''}`}
+                aria-label={`Set ${label} to ${mark} %${amount ? `, ${amount} per quest` : ""}`}
                 style={{ left: `${mark}%` }}
-                className={`absolute top-0 flex -translate-x-1/2 flex-col items-center whitespace-nowrap rounded px-1 text-[11px] leading-tight tabular-nums transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed ${
-                  on ? 'text-white' : 'text-white/45 hover:text-white/80'
+                className={`absolute top-0 flex -translate-x-1/2 flex-col items-center rounded px-1 text-[11px] leading-tight whitespace-nowrap tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden disabled:cursor-not-allowed ${
+                  on ? "text-white" : "text-white/45 hover:text-white/80"
                 }`}
               >
                 <span
                   aria-hidden
-                  className={`mb-0.5 h-1.5 w-px ${on ? 'bg-white' : 'bg-white/30'}`}
+                  className={`mb-0.5 h-1.5 w-px ${on ? "bg-white" : "bg-white/30"}`}
                 />
                 <span>{mark} %</span>
                 {amount && (
@@ -98,10 +101,10 @@ export function ShareSlider({
                   </span>
                 )}
               </button>
-            )
+            );
           })}
         </div>
       </div>
     </div>
-  )
+  );
 }

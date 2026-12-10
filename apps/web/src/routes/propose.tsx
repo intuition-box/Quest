@@ -1,6 +1,11 @@
-import { refreshAfterTx } from '@/intuition/indexer'
-import { useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router";
+
+import {
+  BEST_OF,
+  QUEST_COLLECTION,
+} from "@intuition-box/core/quests/constants";
+import { useQueryClient } from "@tanstack/react-query";
 
 import {
   Field,
@@ -10,10 +15,9 @@ import {
   TX_NOTE,
   TxError,
   useTxAction,
-} from '@/components/forms'
-import { BEST_OF, QUEST_COLLECTION } from '@intuition-box/core/quests/constants'
-import { useQuestWrites } from '@/quests/ontology'
-import { Link, useNavigate } from 'react-router'
+} from "@/components/forms";
+import { refreshAfterTx } from "@/intuition/indexer";
+import { useQuestWrites } from "@/quests/ontology";
 
 /**
  * Anyone proposes a quest: a URL atom pointing to the brief, claimed as
@@ -21,37 +25,43 @@ import { Link, useNavigate } from 'react-router'
  * and admins schedule the next one.
  */
 export default function ProposeQuest() {
-  const navigate = useNavigate()
-  const { proposeQuest, lastHash } = useQuestWrites()
-  const queryClient = useQueryClient()
-  const { state, run, authenticated } = useTxAction()
+  const navigate = useNavigate();
+  const { proposeQuest, lastHash } = useQuestWrites();
+  const queryClient = useQueryClient();
+  const { state, run, authenticated } = useTxAction();
 
-  const [name, setName] = useState('')
-  const [description, setDescription] = useState('')
-  const [url, setUrl] = useState('')
-  const [image, setImage] = useState('')
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [url, setUrl] = useState("");
+  const [image, setImage] = useState("");
 
-  const urlError = url && !isHttpUrl(url) ? 'Enter a full link, starting with https://' : ''
+  const urlError =
+    url && !isHttpUrl(url) ? "Enter a full link, starting with https://" : "";
   const imageError =
-    image && !isHttpUrl(image) ? 'Enter a full link, starting with https://' : ''
+    image && !isHttpUrl(image)
+      ? "Enter a full link, starting with https://"
+      : "";
   const valid =
-    name.trim().length > 2 && description.trim().length > 10 && isHttpUrl(url) && !imageError
+    name.trim().length > 2 &&
+    description.trim().length > 10 &&
+    isHttpUrl(url) &&
+    !imageError;
 
   const onSubmit = (e: FormEvent) => {
-    e.preventDefault()
-    if (!valid) return
+    e.preventDefault();
+    if (!valid) return;
     void run(async () => {
       const id = await proposeQuest({
         name: name.trim(),
         description: description.trim(),
         url: url.trim(),
         image: image.trim() || undefined,
-      })
+      });
       // open the quest once the graph has it (the button stays busy meanwhile)
-      await refreshAfterTx(queryClient, [lastHash()])
-      void navigate(`/app/quest/${id}/details`)
-    })
-  }
+      await refreshAfterTx(queryClient, [lastHash()]);
+      void navigate(`/app/quest/${id}/details`);
+    });
+  };
 
   return (
     <div className="mx-auto w-full max-w-2xl py-6">
@@ -69,7 +79,11 @@ export default function ProposeQuest() {
         onSubmit={onSubmit}
         className="mt-8 space-y-5 rounded-2xl border border-white/10 bg-ib-card p-5 md:p-6"
       >
-        <Field id="q-name" label="Quest title" hint="Short and specific, e.g. “Give actionable feedback”.">
+        <Field
+          id="q-name"
+          label="Quest title"
+          hint="Short and specific, e.g. “Give actionable feedback”."
+        >
           <input
             id="q-name"
             className={inputCls}
@@ -98,7 +112,10 @@ export default function ProposeQuest() {
         <Field
           id="q-url"
           label="Brief"
-          hint={urlError || 'Link to the full brief: rules, deliverable, how entries are judged.'}
+          hint={
+            urlError ||
+            "Link to the full brief: rules, deliverable, how entries are judged."
+          }
         >
           <input
             id="q-url"
@@ -113,7 +130,11 @@ export default function ProposeQuest() {
           />
         </Field>
 
-        <Field id="q-image" label="Cover image (optional)" hint={imageError || 'A public image link.'}>
+        <Field
+          id="q-image"
+          label="Cover image (optional)"
+          hint={imageError || "A public image link."}
+        >
           <input
             id="q-image"
             type="url"
@@ -129,26 +150,31 @@ export default function ProposeQuest() {
         <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/70">
           <p className="font-medium text-white">What gets published</p>
           <p className="mt-1 font-mono text-xs leading-relaxed text-white/60">
-            ({name.trim() || 'your quest'}, {BEST_OF}, {QUEST_COLLECTION})
+            ({name.trim() || "your quest"}, {BEST_OF}, {QUEST_COLLECTION})
           </p>
-          <p className="mt-2 text-xs leading-relaxed text-white/50">{TX_NOTE}</p>
+          <p className="mt-2 text-xs leading-relaxed text-white/50">
+            {TX_NOTE}
+          </p>
         </div>
 
-        {state.kind === 'error' && <TxError message={state.message} />}
+        {state.kind === "error" && <TxError message={state.message} />}
 
         <div className="flex flex-wrap items-center gap-4">
           <SubmitButton
-            busy={state.kind === 'busy'}
+            busy={state.kind === "busy"}
             authenticated={authenticated}
             disabled={authenticated && !valid}
           >
             Publish the proposal
           </SubmitButton>
-          <Link to="/app/proposals" className="text-sm text-white/60 hover:text-white">
+          <Link
+            to="/app/proposals"
+            className="text-sm text-white/60 hover:text-white"
+          >
             See the proposals
           </Link>
         </div>
       </form>
     </div>
-  )
+  );
 }

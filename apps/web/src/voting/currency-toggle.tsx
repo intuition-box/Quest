@@ -1,14 +1,14 @@
-import { Input } from '@0xintuition/buildproof_ui'
+import { Input } from "@0xintuition/buildproof_ui";
 
-import { SupportedCurrency } from './types'
+import { SupportedCurrency } from "./types";
 
 interface CurrencyToggleProps {
   /** TRUST / tTRUST (no USD conversion: TRUST has no on-chain price feed here) */
-  currency: SupportedCurrency
-  ethAmount: string
-  setEthAmount: (value: string) => void
-  totalAbsoluteValue: number
-  resetAllSliders: () => void
+  currency: SupportedCurrency;
+  ethAmount: string;
+  setEthAmount: (value: string) => void;
+  totalAbsoluteValue: number;
+  resetAllSliders: () => void;
 }
 
 export const CurrencyToggle = ({
@@ -19,8 +19,8 @@ export const CurrencyToggle = ({
   resetAllSliders,
 }: CurrencyToggleProps) => {
   const handleInputChange = (value: string) => {
-    setEthAmount(value)
-  }
+    setEthAmount(value);
+  };
 
   return (
     <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2 md:gap-8">
@@ -34,27 +34,27 @@ export const CurrencyToggle = ({
             type="number"
             value={ethAmount}
             onChange={(e) => handleInputChange(e.target.value)}
-            className="h-8 bg-transparent text-white border-white/20"
+            className="h-8 border-white/20 bg-transparent text-white"
             step="0.001"
             min="0"
           />
         </div>
-        <div className="shrink-0 flex items-center gap-2 bg-white/10 px-3 py-1 rounded-lg border border-white/10">
-          <span className="text-sm text-primary font-bold">{currency}</span>
+        <div className="flex shrink-0 items-center gap-2 rounded-lg border border-white/10 bg-white/10 px-3 py-1">
+          <span className="text-sm font-bold text-primary">{currency}</span>
         </div>
       </div>
 
       <div className="flex min-h-[70px] min-w-0 items-center gap-2 rounded-lg border border-white/20 p-4">
         <div className="flex flex-1 flex-col gap-2">
-          <div className="flex justify-between items-center">
-            <div className="text-sm text-white whitespace-nowrap shrink-0">
+          <div className="flex items-center justify-between">
+            <div className="shrink-0 text-sm whitespace-nowrap text-white">
               Total Stakes placed
             </div>
-            <div className="text-sm text-white whitespace-nowrap shrink-0">
+            <div className="shrink-0 text-sm whitespace-nowrap text-white">
               {totalAbsoluteValue}/100%
             </div>
           </div>
-          <div className="w-full bg-white/10 h-2 rounded-xs overflow-hidden shrink-0">
+          <div className="h-2 w-full shrink-0 overflow-hidden rounded-xs bg-white/10">
             <div
               className="h-full bg-ib-brand transition-all duration-300"
               style={{ width: `${totalAbsoluteValue}%` }}
@@ -65,7 +65,7 @@ export const CurrencyToggle = ({
           <button
             onClick={resetAllSliders}
             aria-label="Reset all votes"
-            className="ml-2 p-1 rounded-full hover:bg-white/10 shrink-0"
+            className="ml-2 shrink-0 rounded-full p-1 hover:bg-white/10"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -83,5 +83,5 @@ export const CurrencyToggle = ({
         )}
       </div>
     </div>
-  )
-}
+  );
+};

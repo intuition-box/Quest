@@ -1,11 +1,20 @@
-import { ExecutionMode, Implementation } from '@metamask/smart-accounts-kit'
-import { encodeSingleExecution, getCounterfactualAccountData } from '@metamask/smart-accounts-kit/utils'
-import { encodeFunctionData, parseAbiItem, type Address, type Hex, type PublicClient } from 'viem'
-import type { UserOperation } from 'viem/account-abstraction'
+import { ExecutionMode, Implementation } from "@metamask/smart-accounts-kit";
+import {
+  encodeSingleExecution,
+  getCounterfactualAccountData,
+} from "@metamask/smart-accounts-kit/utils";
+import {
+  encodeFunctionData,
+  parseAbiItem,
+  type Address,
+  type Hex,
+  type PublicClient,
+} from "viem";
+import type { UserOperation } from "viem/account-abstraction";
 
-import { multivaultV2Abi } from '../intuition/abi'
-import { accountAbi, buildAccountUserOp } from './account-operation'
-import { FRAMEWORK, votingEnvironment } from './framework'
+import { multivaultV2Abi } from "../intuition/abi";
+import { accountAbi, buildAccountUserOp } from "./account-operation";
+import { FRAMEWORK, votingEnvironment } from "./framework";
 
 /**
  * The voting account: a HybridDeleGator owned by the wallet, for delegations
@@ -19,34 +28,37 @@ import { FRAMEWORK, votingEnvironment } from './framework'
  */
 
 /** A call the connected wallet sends as an ordinary transaction. */
-export type WalletCall = { to: Address; data?: Hex; value: bigint }
+export type WalletCall = { to: Address; data?: Hex; value: bigint };
 
 /**
  * MultiVault v1.1.0 approval type DEPOSIT (NONE 0, DEPOSIT 1, REDEMPTION 2,
  * BOTH 3): the account deposits for the wallet and cannot redeem its shares
  * (`MultiVault_RedeemerNotApproved`), ADR 0012.
  */
-export const APPROVAL_DEPOSIT = 1
+export const APPROVAL_DEPOSIT = 1;
 
-const APPROVAL_NAMES = ['none', 'deposit', 'redemption', 'both'] as const
-export type Approval = (typeof APPROVAL_NAMES)[number]
+const APPROVAL_NAMES = ["none", "deposit", "redemption", "both"] as const;
+export type Approval = (typeof APPROVAL_NAMES)[number];
 
 /**
  * One voting account per wallet: the deploy salt is fixed, so the address
  * follows from the owner alone and can be recomputed anywhere (ADR 0012).
  */
-const DEPLOY_SALT: Hex = '0x'
+const DEPLOY_SALT: Hex = "0x";
 
 export type VotingAccount = {
-  owner: Address
-  address: Address
+  owner: Address;
+  address: Address;
   /** SimpleFactory calldata that deploys this account at `address`. */
-  factoryData: Hex
-}
+  factoryData: Hex;
+};
 
 /** Counterfactual HybridDeleGator of `owner`: its address before any code exists. */
-export async function deriveVotingAccount(chainId: number, owner: Address): Promise<VotingAccount> {
-  const env = votingEnvironment(chainId)
+export async function deriveVotingAccount(
+  chainId: number,
+  owner: Address,
+): Promise<VotingAccount> {
+  const env = votingEnvironment(chainId);
   const { address, factoryData } = await getCounterfactualAccountData({
     factory: env.SimpleFactory,
     implementations: env.implementations,
@@ -54,36 +66,44 @@ export async function deriveVotingAccount(chainId: number, owner: Address): Prom
     // owner EOA, no passkeys
     deployParams: [owner, [], [], []],
     deploySalt: DEPLOY_SALT,
-  })
-  return { owner, address, factoryData }
+  });
+  return { owner, address, factoryData };
 }
 
 /** Deploys the voting account through the framework's SimpleFactory. */
-export function buildDeployCall(account: VotingAccount): WalletCall & { data: Hex } {
-  return { to: FRAMEWORK.simpleFactory, data: account.factoryData, value: 0n }
+export function buildDeployCall(
+  account: VotingAccount,
+): WalletCall & { data: Hex } {
+  return { to: FRAMEWORK.simpleFactory, data: account.factoryData, value: 0n };
 }
 
 /** Funds or tops up the delegation budget: TRUST from the wallet to its voting account. */
-export function buildFundCall(votingAccount: Address, amount: bigint): WalletCall {
-  if (amount <= 0n) throw new Error('The funding amount must be positive')
-  return { to: votingAccount, value: amount }
+export function buildFundCall(
+  votingAccount: Address,
+  amount: bigint,
+): WalletCall {
+  if (amount <= 0n) throw new Error("The funding amount must be positive");
+  return { to: votingAccount, value: amount };
 }
 
 /** `approve(votingAccount, DEPOSIT)`, sent by the wallet: the receiver approves its sender. */
-export function buildApproveCall(multivault: Address, votingAccount: Address): WalletCall & { data: Hex } {
+export function buildApproveCall(
+  multivault: Address,
+  votingAccount: Address,
+): WalletCall & { data: Hex } {
   return {
     to: multivault,
     data: encodeFunctionData({
       abi: multivaultV2Abi,
-      functionName: 'approve',
+      functionName: "approve",
       args: [votingAccount, APPROVAL_DEPOSIT],
     }),
     value: 0n,
-  }
+  };
 }
 
 /** Call gas for one native transfer from the account to its owner's wallet. */
-const WITHDRAW_CALL_GAS = 100_000n
+const WITHDRAW_CALL_GAS = 100_000n;
 
 /**
  * The unsigned user operation by which the voting account sends `amount` of
@@ -91,31 +111,49 @@ const WITHDRAW_CALL_GAS = 100_000n
  * wallet signs it (`signAccountUserOp`) and sends it (`buildHandleOpsCall`).
  */
 export async function buildWithdrawBudgetUserOp(
-  client: Pick<PublicClient, 'readContract'>,
-  { chainId, votingAccount, wallet, amount }: { chainId: number; votingAccount: Address; wallet: Address; amount: bigint },
-): Promise<UserOperation<'0.7'>> {
-  if (amount <= 0n) throw new Error('The amount to withdraw must be positive')
+  client: Pick<PublicClient, "readContract">,
+  {
+    chainId,
+    votingAccount,
+    wallet,
+    amount,
+  }: {
+    chainId: number;
+    votingAccount: Address;
+    wallet: Address;
+    amount: bigint;
+  },
+): Promise<UserOperation<"0.7">> {
+  if (amount <= 0n) throw new Error("The amount to withdraw must be positive");
   const callData = encodeFunctionData({
     abi: accountAbi,
-    functionName: 'execute',
-    args: [ExecutionMode.SingleDefault, encodeSingleExecution({ target: wallet, value: amount, callData: '0x' })],
-  })
-  return buildAccountUserOp(client, { chainId, votingAccount, callData, callGasLimit: WITHDRAW_CALL_GAS })
+    functionName: "execute",
+    args: [
+      ExecutionMode.SingleDefault,
+      encodeSingleExecution({ target: wallet, value: amount, callData: "0x" }),
+    ],
+  });
+  return buildAccountUserOp(client, {
+    chainId,
+    votingAccount,
+    callData,
+    callGasLimit: WITHDRAW_CALL_GAS,
+  });
 }
 
 const APPROVAL_EVENT = parseAbiItem(
-  'event ApprovalTypeUpdated(address indexed sender, address indexed receiver, uint8 approvalType)',
-)
+  "event ApprovalTypeUpdated(address indexed sender, address indexed receiver, uint8 approvalType)",
+);
 
 export type VotingAccountState = {
-  deployed: boolean
+  deployed: boolean;
   /** The delegation budget. */
-  balance: bigint
+  balance: bigint;
   /** The wallet's latest approval of the voting account. */
-  approval: Approval
-}
+  approval: Approval;
+};
 
-export type SetupStep = 'deploy' | 'approve' | 'fund' | 'ready'
+export type SetupStep = "deploy" | "approve" | "fund" | "ready";
 
 /**
  * The next step before the wallet can delegate (ADR 0012): deploy, approve
@@ -123,10 +161,10 @@ export type SetupStep = 'deploy' | 'approve' | 'fund' | 'ready'
  * fund the budget.
  */
 export function setupStep(state: VotingAccountState): SetupStep {
-  if (!state.deployed) return 'deploy'
-  if (state.approval !== 'deposit') return 'approve'
-  if (state.balance === 0n) return 'fund'
-  return 'ready'
+  if (!state.deployed) return "deploy";
+  if (state.approval !== "deposit") return "approve";
+  if (state.balance === 0n) return "fund";
+  return "ready";
 }
 
 /**
@@ -144,7 +182,12 @@ export async function readVotingAccountState(
     votingAccount,
     multivault,
     fromBlock,
-  }: { wallet: Address; votingAccount: Address; multivault: Address; fromBlock: bigint },
+  }: {
+    wallet: Address;
+    votingAccount: Address;
+    multivault: Address;
+    fromBlock: bigint;
+  },
 ): Promise<VotingAccountState> {
   const [code, balance, logs] = await Promise.all([
     client.getCode({ address: votingAccount }),
@@ -154,17 +197,19 @@ export async function readVotingAccountState(
       event: APPROVAL_EVENT,
       args: { sender: votingAccount, receiver: wallet },
       fromBlock,
-      toBlock: 'latest',
+      toBlock: "latest",
     }),
-  ])
-  const latest = [...logs].sort((a, b) =>
-    a.blockNumber === b.blockNumber
-      ? (a.logIndex ?? 0) - (b.logIndex ?? 0)
-      : Number((a.blockNumber ?? 0n) - (b.blockNumber ?? 0n)),
-  ).at(-1)
+  ]);
+  const latest = [...logs]
+    .sort((a, b) =>
+      a.blockNumber === b.blockNumber
+        ? (a.logIndex ?? 0) - (b.logIndex ?? 0)
+        : Number((a.blockNumber ?? 0n) - (b.blockNumber ?? 0n)),
+    )
+    .at(-1);
   return {
-    deployed: !!code && code !== '0x',
+    deployed: !!code && code !== "0x",
     balance,
-    approval: APPROVAL_NAMES[latest?.args.approvalType ?? 0] ?? 'none',
-  }
+    approval: APPROVAL_NAMES[latest?.args.approvalType ?? 0] ?? "none",
+  };
 }

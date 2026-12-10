@@ -2,8 +2,13 @@
   "name": "@intuition-box/web",
   "version": "0.1.0",
   "description": "Intuition.box Quest: weekly quests, winners picked by the community, on Intuition.",
-  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/intuition-box/Quest",
+    "directory": "apps/web"
+  },
   "type": "module",
+  "sideEffects": false,
   "scripts": {
     "build": "react-router build",
     "dev": "NODE_OPTIONS=--no-experimental-webstorage react-router dev",
@@ -11,11 +16,6 @@
     "typegen": "react-router typegen",
     "typecheck": "react-router typegen && tsc --noEmit",
     "test": "vitest run"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/intuition-box/Quest",
-    "directory": "apps/web"
   },
   "dependencies": {
     "@0xintuition/buildproof_ui": "workspace:^",

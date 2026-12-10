@@ -6,26 +6,27 @@ import {
   type GetAtomVars,
   type GetTriplesWithPositionsData,
   type GetTriplesWithPositionsVars,
-} from '@intuition-box/core/intuition/queries'
-import { useCurveId } from '@/intuition/multivault'
-import { useIntuitionQuery } from '@/intuition/use-intuition-query'
-import { BEST_OF } from '@intuition-box/core/quests/constants'
+} from "@intuition-box/core/intuition/queries";
+import { BEST_OF } from "@intuition-box/core/quests/constants";
+
+import { useCurveId } from "@/intuition/multivault";
+import { useIntuitionQuery } from "@/intuition/use-intuition-query";
 
 interface UseQuestTriplesProps {
   /** quest atom term_id (bytes32 hex) */
-  questId: string | undefined
-  userAddress?: string
+  questId: string | undefined;
+  userAddress?: string;
 }
 
 /** Triples to vote on, most-staked first (V2 `triples_order_by`). */
 export const QUEST_TRIPLES_ORDER_BY = [
-  { positions_aggregate: { count: 'desc_nulls_last' } },
-  { counter_positions_aggregate: { count: 'desc_nulls_last' } },
-  { term: { total_market_cap: 'desc_nulls_last' } },
-]
+  { positions_aggregate: { count: "desc_nulls_last" } },
+  { counter_positions_aggregate: { count: "desc_nulls_last" } },
+  { term: { total_market_cap: "desc_nulls_last" } },
+];
 
 /** Safety cap: the vote list is paginated client-side. */
-const MAX_TRIPLES = 250 // the V2 indexer returns at most 250 rows
+const MAX_TRIPLES = 250; // the V2 indexer returns at most 250 rows
 
 /**
  * The quest's submissions: every `(entry, "best of", quest)`
@@ -39,20 +40,20 @@ export function useQuestTriples({
   questId,
   userAddress,
 }: UseQuestTriplesProps) {
-  const curveId = useCurveId()
+  const curveId = useCurveId();
 
   const atomQuery = useIntuitionQuery<GetAtomData, GetAtomVars>(
-    ['quest-atom'],
+    ["quest-atom"],
     GET_ATOM,
-    { termId: questId ?? '', curveId },
+    { termId: questId ?? "", curveId },
     { enabled: !!questId },
-  )
+  );
 
   const triplesQuery = useIntuitionQuery<
     GetTriplesWithPositionsData,
     GetTriplesWithPositionsVars
   >(
-    ['quest-triples'],
+    ["quest-triples"],
     GET_TRIPLES_WITH_POSITIONS,
     {
       where: {
@@ -65,12 +66,12 @@ export function useQuestTriples({
       orderBy: QUEST_TRIPLES_ORDER_BY,
     },
     { enabled: !!questId, live: true },
-  )
+  );
 
   return {
     triplesData: triplesQuery.data,
     quest: atomQuery.data?.atom ?? null,
     loading: atomQuery.isLoading || triplesQuery.isLoading,
     error: atomQuery.error || triplesQuery.error,
-  }
+  };
 }

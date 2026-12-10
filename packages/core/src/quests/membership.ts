@@ -1,4 +1,4 @@
-import { MEMBER_ORGS, MEMBER_PREDICATES } from './constants'
+import { MEMBER_ORGS, MEMBER_PREDICATES } from "./constants";
 
 /**
  * Every membership claim: (account, is member of, intuition.box), from anyone.
@@ -7,5 +7,5 @@ import { MEMBER_ORGS, MEMBER_PREDICATES } from './constants'
 export const MEMBERSHIP_WHERE = {
   predicate: { label: { _in: MEMBER_PREDICATES } },
   object: { label: { _in: MEMBER_ORGS } },
-  subject: { type: { _eq: 'Account' } },
-}
+  subject: { type: { _eq: "Account" } },
+};

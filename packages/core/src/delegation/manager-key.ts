@@ -1,9 +1,13 @@
-import type { Delegation } from '@metamask/smart-accounts-kit'
-import { getDelegationHashOffchain } from '@metamask/smart-accounts-kit/utils'
-import { hashTypedData, type Address, type Hex } from 'viem'
-import { generatePrivateKey, privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts'
+import type { Delegation } from "@metamask/smart-accounts-kit";
+import { getDelegationHashOffchain } from "@metamask/smart-accounts-kit/utils";
+import { hashTypedData, type Address, type Hex } from "viem";
+import {
+  generatePrivateKey,
+  privateKeyToAccount,
+  type PrivateKeyAccount,
+} from "viem/accounts";
 
-import { delegationTypedData, type SignedDelegation } from './signing'
+import { delegationTypedData, type SignedDelegation } from "./signing";
 
 /**
  * The browser key of the delegation manager (ADR 0032, spec/plan/delegation-manager.md
@@ -19,19 +23,21 @@ import { delegationTypedData, type SignedDelegation } from './signing'
 
 export type ManagerKey = {
   /** The key's EOA: the signer the manager registers, and the account paying its gas. */
-  address: Address
-  privateKey: Hex
-}
+  address: Address;
+  privateKey: Hex;
+};
 
 /** A new random key. */
 export function createManagerKey(): ManagerKey {
-  const privateKey = generatePrivateKey()
-  return { address: privateKeyToAccount(privateKey).address, privateKey }
+  const privateKey = generatePrivateKey();
+  return { address: privateKeyToAccount(privateKey).address, privateKey };
 }
 
 /** The key as a viem account, to sign and to send transactions from its float. */
-export function keyAccount(key: Pick<ManagerKey, 'privateKey'>): PrivateKeyAccount {
-  return privateKeyToAccount(key.privateKey)
+export function keyAccount(
+  key: Pick<ManagerKey, "privateKey">,
+): PrivateKeyAccount {
+  return privateKeyToAccount(key.privateKey);
 }
 
 /**
@@ -41,10 +47,16 @@ export function keyAccount(key: Pick<ManagerKey, 'privateKey'>): PrivateKeyAccou
  * bytes, no EIP-191 prefix), not the typed data through a wallet.
  */
 export async function signDelegationWithKey(
-  key: Pick<ManagerKey, 'privateKey'>,
+  key: Pick<ManagerKey, "privateKey">,
   delegation: Delegation,
   chainId: number,
 ): Promise<SignedDelegation> {
-  const signature = await keyAccount(key).sign({ hash: hashTypedData(delegationTypedData(delegation, chainId)) })
-  return { ...delegation, signature, hash: getDelegationHashOffchain(delegation) }
+  const signature = await keyAccount(key).sign({
+    hash: hashTypedData(delegationTypedData(delegation, chainId)),
+  });
+  return {
+    ...delegation,
+    signature,
+    hash: getDelegationHashOffchain(delegation),
+  };
 }

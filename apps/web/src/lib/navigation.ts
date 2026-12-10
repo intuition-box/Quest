@@ -1,3 +1,3 @@
 export type RedirectOptions = {
-  redirectTo?: string
-}
+  redirectTo?: string;
+};

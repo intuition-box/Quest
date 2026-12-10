@@ -1,8 +1,8 @@
-import { isAddress, isAddressEqual, type Address } from 'viem'
-import { privateKeyToAccount } from 'viem/accounts'
-import { z } from 'zod'
+import { isAddress, isAddressEqual, type Address } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { z } from "zod";
 
-import type { ManagerKey } from './manager-key'
+import type { ManagerKey } from "./manager-key";
 
 /**
  * Where this browser keeps its manager key (ADR 0032): one entry per chain and
@@ -13,58 +13,65 @@ import type { ManagerKey } from './manager-key'
 
 /** A string store: the seam between the key's record and where it lives. */
 export type KeyStorage = {
-  get(id: string): Promise<string | null>
-  set(id: string, value: string): Promise<void>
-  delete(id: string): Promise<void>
-}
+  get(id: string): Promise<string | null>;
+  set(id: string, value: string): Promise<void>;
+  delete(id: string): Promise<void>;
+};
 
-const DB = 'quest-manager-keys'
-const STORE = 'keys'
+const DB = "quest-manager-keys";
+const STORE = "keys";
 
-const entryId = (chainId: number, wallet: Address) => `${chainId}:${wallet.toLowerCase()}`
+const entryId = (chainId: number, wallet: Address) =>
+  `${chainId}:${wallet.toLowerCase()}`;
 /** The slot of a key not yet a signer (ADR 0051 recovery): kept apart so the key in use is never overwritten early. */
-const pendingId = (chainId: number, wallet: Address) => `pending:${entryId(chainId, wallet)}`
+const pendingId = (chainId: number, wallet: Address) =>
+  `pending:${entryId(chainId, wallet)}`;
 
 const storedKey = z.object({
   address: z.string().refine(isAddress),
   privateKey: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
-})
+});
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') return reject(new Error('This browser cannot keep a signing key (no IndexedDB).'))
-    const req = indexedDB.open(DB, 1)
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE)
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error ?? new Error('IndexedDB failed'))
-  })
+    if (typeof indexedDB === "undefined")
+      return reject(
+        new Error("This browser cannot keep a signing key (no IndexedDB)."),
+      );
+    const req = indexedDB.open(DB, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error ?? new Error("IndexedDB failed"));
+  });
 }
 
-function runDb(mode: IDBTransactionMode, op: (store: IDBObjectStore) => IDBRequest): Promise<unknown> {
-  return openDb().then(
-    (db) =>
-      new Promise<unknown>((resolve, reject) => {
-        const req = op(db.transaction(STORE, mode).objectStore(STORE))
-        req.onsuccess = () => resolve(req.result)
-        req.onerror = () => reject(req.error ?? new Error('IndexedDB failed'))
-      }).finally(() => db.close()),
-  )
+function runDb(
+  mode: IDBTransactionMode,
+  op: (store: IDBObjectStore) => IDBRequest,
+): Promise<unknown> {
+  return openDb().then((db) =>
+    new Promise<unknown>((resolve, reject) => {
+      const req = op(db.transaction(STORE, mode).objectStore(STORE));
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error ?? new Error("IndexedDB failed"));
+    }).finally(() => db.close()),
+  );
 }
 
 /** The browser's storage: an IndexedDB object store of strings. */
 export function indexedDbKeyStorage(): KeyStorage {
   return {
     get: async (id) => {
-      const value = await runDb('readonly', (s) => s.get(id))
-      return typeof value === 'string' ? value : null
+      const value = await runDb("readonly", (s) => s.get(id));
+      return typeof value === "string" ? value : null;
     },
     set: async (id, value) => {
-      await runDb('readwrite', (s) => s.put(value, id))
+      await runDb("readwrite", (s) => s.put(value, id));
     },
     delete: async (id) => {
-      await runDb('readwrite', (s) => s.delete(id))
+      await runDb("readwrite", (s) => s.delete(id));
     },
-  }
+  };
 }
 
 /** The key this browser keeps for `wallet` on `chainId`, or null when none is kept or the record is unreadable. */
@@ -73,28 +80,40 @@ export async function loadManagerKey(
   wallet: Address,
   storage: KeyStorage = indexedDbKeyStorage(),
 ): Promise<ManagerKey | null> {
-  return readKey(storage, entryId(chainId, wallet))
+  return readKey(storage, entryId(chainId, wallet));
 }
 
 /** The key stored at `id`, or null when none is kept or the record is unreadable. */
-async function readKey(storage: KeyStorage, id: string): Promise<ManagerKey | null> {
-  const raw = await storage.get(id)
-  if (raw === null) return null
-  let json: unknown
+async function readKey(
+  storage: KeyStorage,
+  id: string,
+): Promise<ManagerKey | null> {
+  const raw = await storage.get(id);
+  if (raw === null) return null;
+  let json: unknown;
   try {
-    json = JSON.parse(raw)
+    json = JSON.parse(raw);
   } catch {
-    return null
+    return null;
   }
-  const parsed = storedKey.safeParse(json)
-  if (!parsed.success) return null
+  const parsed = storedKey.safeParse(json);
+  if (!parsed.success) return null;
   // isAddress and the regex above checked both shapes
-  const key = { address: parsed.data.address as Address, privateKey: parsed.data.privateKey as ManagerKey['privateKey'] }
+  const key = {
+    address: parsed.data.address as Address,
+    privateKey: parsed.data.privateKey as ManagerKey["privateKey"],
+  };
   // a record whose address is not its key's would make the app register one signer and sign as another
-  return isAddressEqual(privateKeyToAccount(key.privateKey).address, key.address) ? key : null
+  return isAddressEqual(
+    privateKeyToAccount(key.privateKey).address,
+    key.address,
+  )
+    ? key
+    : null;
 }
 
-const recordOf = (key: ManagerKey) => JSON.stringify({ address: key.address, privateKey: key.privateKey })
+const recordOf = (key: ManagerKey) =>
+  JSON.stringify({ address: key.address, privateKey: key.privateKey });
 
 /** Keeps `key` as this browser's key for `wallet` on `chainId`, replacing any other. */
 export async function saveManagerKey(
@@ -103,12 +122,16 @@ export async function saveManagerKey(
   key: ManagerKey,
   storage: KeyStorage = indexedDbKeyStorage(),
 ): Promise<void> {
-  await storage.set(entryId(chainId, wallet), recordOf(key))
+  await storage.set(entryId(chainId, wallet), recordOf(key));
 }
 
 /** Forgets this browser's key for `wallet` on `chainId`. */
-export async function deleteManagerKey(chainId: number, wallet: Address, storage: KeyStorage = indexedDbKeyStorage()): Promise<void> {
-  await storage.delete(entryId(chainId, wallet))
+export async function deleteManagerKey(
+  chainId: number,
+  wallet: Address,
+  storage: KeyStorage = indexedDbKeyStorage(),
+): Promise<void> {
+  await storage.delete(entryId(chainId, wallet));
 }
 
 /**
@@ -122,7 +145,7 @@ export async function savePendingManagerKey(
   key: ManagerKey,
   storage: KeyStorage = indexedDbKeyStorage(),
 ): Promise<void> {
-  await storage.set(pendingId(chainId, wallet), recordOf(key))
+  await storage.set(pendingId(chainId, wallet), recordOf(key));
 }
 
 /** The pending key for `wallet` on `chainId`, or null when none is kept or the record is unreadable. */
@@ -131,7 +154,7 @@ export function loadPendingManagerKey(
   wallet: Address,
   storage: KeyStorage = indexedDbKeyStorage(),
 ): Promise<ManagerKey | null> {
-  return readKey(storage, pendingId(chainId, wallet))
+  return readKey(storage, pendingId(chainId, wallet));
 }
 
 /**
@@ -145,13 +168,18 @@ export async function promotePendingManagerKey(
   key: ManagerKey,
   storage: KeyStorage = indexedDbKeyStorage(),
 ): Promise<void> {
-  const pending = await loadPendingManagerKey(chainId, wallet, storage)
-  if (!pending || !isAddressEqual(pending.address, key.address)) throw new Error(`${key.address} is not the pending key`)
-  await saveManagerKey(chainId, wallet, pending, storage)
-  await clearPendingManagerKey(chainId, wallet, storage)
+  const pending = await loadPendingManagerKey(chainId, wallet, storage);
+  if (!pending || !isAddressEqual(pending.address, key.address))
+    throw new Error(`${key.address} is not the pending key`);
+  await saveManagerKey(chainId, wallet, pending, storage);
+  await clearPendingManagerKey(chainId, wallet, storage);
 }
 
 /** Forgets the pending key for `wallet` on `chainId`; the key in use stays. */
-export async function clearPendingManagerKey(chainId: number, wallet: Address, storage: KeyStorage = indexedDbKeyStorage()): Promise<void> {
-  await storage.delete(pendingId(chainId, wallet))
+export async function clearPendingManagerKey(
+  chainId: number,
+  wallet: Address,
+  storage: KeyStorage = indexedDbKeyStorage(),
+): Promise<void> {
+  await storage.delete(pendingId(chainId, wallet));
 }

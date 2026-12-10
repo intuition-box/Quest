@@ -1,12 +1,16 @@
-import { QUEST_ADMINS } from '@/lib/constants'
-import { BEST_OF } from '@intuition-box/core/quests/constants'
-import { MEMBERSHIP_WHERE } from '@/members/members'
-import { useCurveId } from '@/intuition/multivault'
-import { useIntuitionQuery } from '@/intuition/use-intuition-query'
-import { scoreStandings, type StandingsTriple } from '@intuition-box/core/quests/score-standings'
-import { getAddress, isAddress } from 'viem'
+import { BEST_OF } from "@intuition-box/core/quests/constants";
+import {
+  scoreStandings,
+  type StandingsTriple,
+} from "@intuition-box/core/quests/score-standings";
+import { getAddress, isAddress } from "viem";
 
-export type { Standing } from '@intuition-box/core/quests/score-standings'
+import { useCurveId } from "@/intuition/multivault";
+import { useIntuitionQuery } from "@/intuition/use-intuition-query";
+import { QUEST_ADMINS } from "@/lib/constants";
+import { MEMBERSHIP_WHERE } from "@/members/members";
+
+export type { Standing } from "@intuition-box/core/quests/score-standings";
 
 /**
  * Live winner split of a quest, from member votes only.
@@ -31,10 +35,13 @@ const MEMBERS = /* GraphQL */ `
       }
     }
   }
-`
+`;
 type MembersData = {
-  triples: Array<{ subject: { data: string | null } | null; positions: Array<{ account_id: string }> }>
-}
+  triples: Array<{
+    subject: { data: string | null } | null;
+    positions: Array<{ account_id: string }>;
+  }>;
+};
 
 const STANDINGS = /* GraphQL */ `
   query QuestStandings($questId: String!, $members: [String!]!, $curveId: numeric!) {
@@ -67,42 +74,63 @@ const STANDINGS = /* GraphQL */ `
       }
     }
   }
-`
-type StandingsData = { triples: StandingsTriple[] }
+`;
+type StandingsData = { triples: StandingsTriple[] };
 
 export function useQuestMembers() {
-  const admins = QUEST_ADMINS.filter((a) => isAddress(a)).map((a) => getAddress(a))
-  const q = useIntuitionQuery<MembersData, { where: unknown; admins: string[] }>(
-    ['quest-members'],
+  const admins = QUEST_ADMINS.filter((a) => isAddress(a)).map((a) =>
+    getAddress(a),
+  );
+  const q = useIntuitionQuery<
+    MembersData,
+    { where: unknown; admins: string[] }
+  >(
+    ["quest-members"],
     MEMBERS,
     {
       where: MEMBERSHIP_WHERE,
       admins,
     },
     { enabled: admins.length > 0, live: true },
-  )
+  );
   const members = [
     ...new Set(
       (q.data?.triples ?? [])
-        .filter((t) => t.positions.length > 0 && t.subject?.data && isAddress(t.subject.data))
+        .filter(
+          (t) =>
+            t.positions.length > 0 &&
+            t.subject?.data &&
+            isAddress(t.subject.data),
+        )
         .map((t) => getAddress(t.subject!.data!)),
     ),
-  ]
-  return { members, isLoading: admins.length > 0 && q.isLoading, error: q.error }
+  ];
+  return {
+    members,
+    isLoading: admins.length > 0 && q.isLoading,
+    error: q.error,
+  };
 }
 
 export function useQuestStandings(questId: string | undefined) {
-  const curveId = useCurveId()
-  const { members, isLoading: loadingMembers, error: membersError } = useQuestMembers()
+  const curveId = useCurveId();
+  const {
+    members,
+    isLoading: loadingMembers,
+    error: membersError,
+  } = useQuestMembers();
 
-  const q = useIntuitionQuery<StandingsData, { questId: string; members: string[]; curveId: string }>(
-    ['quest-standings'],
+  const q = useIntuitionQuery<
+    StandingsData,
+    { questId: string; members: string[]; curveId: string }
+  >(
+    ["quest-standings"],
     STANDINGS,
-    { questId: questId ?? '', members, curveId },
+    { questId: questId ?? "", members, curveId },
     { enabled: !!questId && !loadingMembers, live: true },
-  )
+  );
 
-  const { standings, totals } = scoreStandings(q.data?.triples ?? [])
+  const { standings, totals } = scoreStandings(q.data?.triples ?? []);
 
   return {
     standings,
@@ -113,5 +141,5 @@ export function useQuestStandings(questId: string | undefined) {
     memberVoters: [...totals.values()].filter((v) => v > 0).length,
     isLoading: loadingMembers || (!!questId && q.isLoading),
     error: membersError || q.error,
-  }
+  };
 }

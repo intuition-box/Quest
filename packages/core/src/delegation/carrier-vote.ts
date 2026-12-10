@@ -1,8 +1,18 @@
-import { getAddress, type Address, type Hex, type LocalAccount, type PublicClient } from 'viem'
+import {
+  getAddress,
+  type Address,
+  type Hex,
+  type LocalAccount,
+  type PublicClient,
+} from "viem";
 
-import { planDelegateVote, type CarriedChain, type DelegateVote } from './delegate-vote'
-import type { DelegationManager } from './delegation-manager'
-import type { DelegationWindow } from './delegation-window'
+import {
+  planDelegateVote,
+  type CarriedChain,
+  type DelegateVote,
+} from "./delegate-vote";
+import type { DelegationManager } from "./delegation-manager";
+import type { DelegationWindow } from "./delegation-window";
 import {
   handleOpsGas,
   readOwnLines,
@@ -13,11 +23,16 @@ import {
   type OwnVoteContext,
   type OwnVoteEntry,
   type WalletReason,
-} from './own-vote'
-import { redeemThroughManager, type RedemptionResult } from './redemption'
-import type { SignedDelegation } from './signing'
-import { floatCovers, type Submitter } from './user-operation'
-import { buildVotesCall, type DepositLine, type RedeemCall, type VoiceVote } from './vote'
+} from "./own-vote";
+import { redeemThroughManager, type RedemptionResult } from "./redemption";
+import type { SignedDelegation } from "./signing";
+import { floatCovers, type Submitter } from "./user-operation";
+import {
+  buildVotesCall,
+  type DepositLine,
+  type RedeemCall,
+  type VoiceVote,
+} from "./vote";
 
 /**
  * A carrier's vote (ADR 0059): its own voice and the voices it carries, in
@@ -39,59 +54,71 @@ import { buildVotesCall, type DepositLine, type RedeemCall, type VoiceVote } fro
 /** The carrier's own part of the vote. */
 export type OwnPart =
   /** Cast first in the plan's call. */
-  | (Lines & { kind: 'in-call' })
+  | (Lines & { kind: "in-call" })
   /** A line the vault would refuse: nothing of the own part is sent (ADR 0052). */
-  | { kind: 'blocked'; blocked: BlockedEntry[] }
+  | { kind: "blocked"; blocked: BlockedEntry[] }
   /** The VA holds less than the own lines: the wallet votes them, the call carries the others. */
-  | (Lines & { kind: 'wallet'; reason: 'budget-low'; need: bigint; have: bigint })
+  | (Lines & {
+      kind: "wallet";
+      reason: "budget-low";
+      need: bigint;
+      have: bigint;
+    });
 
 /** The carried voices as `planDelegateVote` plans them; their call is the plan's. */
-export type CarriedPart = Omit<DelegateVote, 'call'>
+export type CarriedPart = Omit<DelegateVote, "call">;
 
 export type CarrierVotePlan =
   | {
-      kind: 'manager'
+      kind: "manager";
       /**
        * What the DM sends: the own lines when `own` is `in-call`, then every
        * carried cast; null when neither part has anything to send.
        */
-      call: RedeemCall | null
-      own: OwnPart
-      carried: CarriedPart
-      manager: DelegationManager
-      link: SignedDelegation
+      call: RedeemCall | null;
+      own: OwnPart;
+      carried: CarriedPart;
+      manager: DelegationManager;
+      link: SignedDelegation;
       /** The browser key: it signs the DM's user operation and pays its gas. */
-      key: LocalAccount
+      key: LocalAccount;
       /** The carrier's VA balance before this vote. */
-      budget: bigint
+      budget: bigint;
     }
   /**
    * The DM cannot run the vote: the wallet votes the own lines, and the
    * carried voices, planned for the carrier to see, wait for the DM.
    */
   | {
-      kind: 'wallet'
-      reason: Exclude<WalletReason, 'float-low' | 'budget-low'>
-      own: OwnLines
-      carried: CarriedPart
+      kind: "wallet";
+      reason: Exclude<WalletReason, "float-low" | "budget-low">;
+      own: OwnLines;
+      carried: CarriedPart;
     }
-  | { kind: 'wallet'; reason: 'float-low'; need: bigint; have: bigint; own: OwnLines; carried: CarriedPart }
+  | {
+      kind: "wallet";
+      reason: "float-low";
+      need: bigint;
+      have: bigint;
+      own: OwnLines;
+      carried: CarriedPart;
+    };
 
 export type CarrierVoteInput = {
   /** The carrier's wallet: its DM is the leaf's delegate of every carried chain. */
-  wallet: Address
-  questId: Hex
+  wallet: Address;
+  questId: Hex;
   /** The entry behind each term id (`readEntryWitness`). */
-  entryOf: (termId: Hex) => Hex | undefined
-  slippageBps: bigint
+  entryOf: (termId: Hex) => Hex | undefined;
+  slippageBps: bigint;
   /** The carrier's own lines; their amounts are the split each carried voice repeats. */
-  ownEntries: readonly OwnVoteEntry[]
+  ownEntries: readonly OwnVoteEntry[];
   /** The quest's delegation window: carried voices only (an own vote has none, ADR 0033). */
-  window: DelegationWindow
+  window: DelegationWindow;
   /** Unix seconds, ideally the latest block's. */
-  now: bigint
-  carried: readonly CarriedChain[]
-}
+  now: bigint;
+  carried: readonly CarriedChain[];
+};
 
 /**
  * Plans the carrier's vote: the own lines (`readOwnLines`), the DM and its
@@ -99,18 +126,33 @@ export type CarrierVoteInput = {
  * when those are in the call, and the float for the call's gas (ADR 0046:
  * 500,000 plus 1,000,000 per chain, the own chain counted).
  */
-export async function planCarrierVote(ctx: OwnVoteContext, input: CarrierVoteInput): Promise<CarrierVotePlan> {
-  const { config, client } = ctx
-  const wallet = getAddress(input.wallet)
-  const { questId, entryOf, slippageBps, ownEntries, window, now, carried } = input
-  const lines = await readOwnLines(ctx, { wallet, questId, entryOf, slippageBps, entries: ownEntries })
-  const planCarried = async (landedBefore: DepositLine[]): Promise<CarriedPart> =>
+export async function planCarrierVote(
+  ctx: OwnVoteContext,
+  input: CarrierVoteInput,
+): Promise<CarrierVotePlan> {
+  const { config, client } = ctx;
+  const wallet = getAddress(input.wallet);
+  const { questId, entryOf, slippageBps, ownEntries, window, now, carried } =
+    input;
+  const lines = await readOwnLines(ctx, {
+    wallet,
+    questId,
+    entryOf,
+    slippageBps,
+    entries: ownEntries,
+  });
+  const planCarried = async (
+    landedBefore: DepositLine[],
+  ): Promise<CarriedPart> =>
     withoutCall(
       await planDelegateVote(client, {
         config,
         wallet,
         slippageBps,
-        deposits: ownEntries.map((e) => ({ termId: e.termId, assets: e.amount })),
+        deposits: ownEntries.map((e) => ({
+          termId: e.termId,
+          assets: e.amount,
+        })),
         questId,
         entryOf,
         window,
@@ -118,28 +160,45 @@ export async function planCarrierVote(ctx: OwnVoteContext, input: CarrierVoteInp
         carried,
         landedBefore,
       }),
-    )
+    );
 
-  const access = await resolveManagerAccess(ctx, wallet)
-  if (access.kind === 'wallet') {
-    return { kind: 'wallet', reason: access.reason, own: lines, carried: await planCarried([]) }
+  const access = await resolveManagerAccess(ctx, wallet);
+  if (access.kind === "wallet") {
+    return {
+      kind: "wallet",
+      reason: access.reason,
+      own: lines,
+      carried: await planCarried([]),
+    };
   }
-  const { manager, link, key } = access
+  const { manager, link, key } = access;
 
-  const budget = await client.getBalance({ address: link.delegator })
+  const budget = await client.getBalance({ address: link.delegator });
   const own: OwnPart =
-    lines.kind === 'blocked'
+    lines.kind === "blocked"
       ? lines
       : budget < lines.total
-        ? { ...lines, kind: 'wallet', reason: 'budget-low', need: lines.total, have: budget }
-        : { ...lines, kind: 'in-call' }
-  const ownDeposits = own.kind === 'in-call' ? own.deposits : []
-  const rest = await planCarried(ownDeposits)
+        ? {
+            ...lines,
+            kind: "wallet",
+            reason: "budget-low",
+            need: lines.total,
+            have: budget,
+          }
+        : { ...lines, kind: "in-call" };
+  const ownDeposits = own.kind === "in-call" ? own.deposits : [];
+  const rest = await planCarried(ownDeposits);
 
   const voices: VoiceVote[] = [
-    ...(ownDeposits.length > 0 ? [{ chain: [link], wallet, deposits: ownDeposits }] : []),
-    ...rest.casts.map((c) => ({ chain: c.chain, wallet: c.owner, deposits: c.deposits })),
-  ]
+    ...(ownDeposits.length > 0
+      ? [{ chain: [link], wallet, deposits: ownDeposits }]
+      : []),
+    ...rest.casts.map((c) => ({
+      chain: c.chain,
+      wallet: c.owner,
+      deposits: c.deposits,
+    })),
+  ];
   const call =
     voices.length === 0
       ? null
@@ -149,15 +208,41 @@ export async function planCarrierVote(ctx: OwnVoteContext, input: CarrierVoteInp
           voices,
           // carried casts exist only inside a scheduled, open window; an own vote alone needs no witness (ADR 0033)
           quest:
-            rest.casts.length > 0 && window.kind === 'scheduled'
-              ? { config, questId, entryOf, startsOn: window.startsOn, endsOn: window.endsOn }
+            rest.casts.length > 0 && window.kind === "scheduled"
+              ? {
+                  config,
+                  questId,
+                  entryOf,
+                  startsOn: window.startsOn,
+                  endsOn: window.endsOn,
+                }
               : { config, questId, entryOf },
-        })
+        });
   if (call) {
-    const float = await floatCovers(client, { key: key.address, gas: await handleOpsGas(client, config.chainId, call, key.address) })
-    if (!float.ok) return { kind: 'wallet', reason: 'float-low', need: float.need, have: float.have, own: lines, carried: rest }
+    const float = await floatCovers(client, {
+      key: key.address,
+      gas: await handleOpsGas(client, config.chainId, call, key.address),
+    });
+    if (!float.ok)
+      return {
+        kind: "wallet",
+        reason: "float-low",
+        need: float.need,
+        have: float.have,
+        own: lines,
+        carried: rest,
+      };
   }
-  return { kind: 'manager', call, own, carried: rest, manager, link, key, budget }
+  return {
+    kind: "manager",
+    call,
+    own,
+    carried: rest,
+    manager,
+    link,
+    key,
+    budget,
+  };
 }
 
 /**
@@ -166,11 +251,29 @@ export async function planCarrierVote(ctx: OwnVoteContext, input: CarrierVoteInp
  * returns its decoded reason and sends nothing.
  */
 export function castCarrierVote(
-  client: Pick<PublicClient, 'call' | 'readContract' | 'getBalance'>,
-  { chainId, plan, submitter }: { chainId: number; plan: CarrierVotePlan & { kind: 'manager'; call: RedeemCall }; submitter: Submitter },
+  client: Pick<PublicClient, "call" | "readContract" | "getBalance">,
+  {
+    chainId,
+    plan,
+    submitter,
+  }: {
+    chainId: number;
+    plan: CarrierVotePlan & { kind: "manager"; call: RedeemCall };
+    submitter: Submitter;
+  },
 ): Promise<RedemptionResult> {
-  return redeemThroughManager(client, { chainId, call: plan.call, key: plan.key, submitter })
+  return redeemThroughManager(client, {
+    chainId,
+    call: plan.call,
+    key: plan.key,
+    submitter,
+  });
 }
 
 /** The carried plan without its call: the carrier's call holds its casts. */
-const withoutCall = ({ curveId, casts, notCast, dropped }: DelegateVote): CarriedPart => ({ curveId, casts, notCast, dropped })
+const withoutCall = ({
+  curveId,
+  casts,
+  notCast,
+  dropped,
+}: DelegateVote): CarriedPart => ({ curveId, casts, notCast, dropped });

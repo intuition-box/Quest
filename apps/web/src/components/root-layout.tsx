@@ -1,4 +1,5 @@
-import React from 'react'
+import React from "react";
+import { Link } from "react-router";
 
 import {
   IconName,
@@ -10,21 +11,20 @@ import {
   SidebarLayoutNavHeaderButton,
   SidebarLayoutProvider,
   SidebarNavItem,
-} from '@0xintuition/buildproof_ui'
+} from "@0xintuition/buildproof_ui";
+import { Logomark, ProductBadge, Wordmark } from "@intuition-box/ui/brand";
 
-import { useIsAdmin } from '@/quests/use-is-admin'
-import { Link } from 'react-router'
+import { useIsAdmin } from "@/quests/use-is-admin";
 
-import { Logomark, ProductBadge, Wordmark } from '@intuition-box/ui/brand'
-import { AuthButton } from './auth-button'
-import { LowBalanceBadge } from './low-balance-badge'
+import { AuthButton } from "./auth-button";
+import { LowBalanceBadge } from "./low-balance-badge";
 
 interface RootLayoutProps {
-  children: React.ReactNode
+  children: React.ReactNode;
 }
 
 const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
-  const { isAdmin } = useIsAdmin()
+  const { isAdmin } = useIsAdmin();
 
   return (
     <SidebarLayoutProvider>
@@ -38,7 +38,7 @@ const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
               productLogo={<ProductBadge />}
             />
             {/* mobile: wallet button in the top bar, next to the menu toggle */}
-            <div className="ml-auto mr-1 flex shrink-0 items-center gap-2 min-[1100px]:hidden">
+            <div className="mr-1 ml-auto flex shrink-0 items-center gap-2 min-[1100px]:hidden">
               <LowBalanceBadge />
               <AuthButton compact />
             </div>
@@ -51,13 +51,19 @@ const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
               <SidebarNavItem iconName={IconName.megaphone} label="Proposals" />
             </Link>
             <Link to="/app/activity">
-              <SidebarNavItem iconName={IconName.lightningBolt} label="Activity" />
+              <SidebarNavItem
+                iconName={IconName.lightningBolt}
+                label="Activity"
+              />
             </Link>
             <Link to="/app/members">
               <SidebarNavItem iconName={IconName.people} label="Members" />
             </Link>
             <Link to="/app/delegations">
-              <SidebarNavItem iconName={IconName.chainLink} label="Delegations" />
+              <SidebarNavItem
+                iconName={IconName.chainLink}
+                label="Delegations"
+              />
             </Link>
             <Link to="/app/onboarding">
               <SidebarNavItem iconName={IconName.rocket} label="Get started" />
@@ -66,18 +72,30 @@ const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
               <SidebarNavItem iconName={IconName.book} label="Docs" />
             </Link>
             <Link to="/app/profile">
-              <SidebarNavItem iconName={IconName.personCircle} label="Profile" />
+              <SidebarNavItem
+                iconName={IconName.personCircle}
+                label="Profile"
+              />
             </Link>
             <Link to="/app/vote-list">
-              <SidebarNavItem iconName={IconName.squareChecklist} label="All claims" />
+              <SidebarNavItem
+                iconName={IconName.squareChecklist}
+                label="All claims"
+              />
             </Link>
             {/* wallet actions: only once connected */}
             <Link to="/app/propose">
-              <SidebarNavItem iconName={IconName.circlePlus} label="Propose a quest" />
+              <SidebarNavItem
+                iconName={IconName.circlePlus}
+                label="Propose a quest"
+              />
             </Link>
             {isAdmin && (
               <Link to="/app/schedule">
-                <SidebarNavItem iconName={IconName.calendar} label="Schedule a quest" />
+                <SidebarNavItem
+                  iconName={IconName.calendar}
+                  label="Schedule a quest"
+                />
               </Link>
             )}
           </SidebarLayoutNavBody>
@@ -92,14 +110,14 @@ const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
             </div>
             {/* one centered container for every page; min-w-0 lets pages
                 shrink to the screen instead of being clipped */}
-            <div className="mx-auto w-full min-w-0 max-w-[1200px] px-4">
+            <div className="mx-auto w-full max-w-[1200px] min-w-0 px-4">
               {children}
             </div>
           </div>
         </SidebarLayoutContent>
       </SidebarLayout>
     </SidebarLayoutProvider>
-  )
-}
+  );
+};
 
-export default RootLayout
+export default RootLayout;

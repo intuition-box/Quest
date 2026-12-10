@@ -1,13 +1,13 @@
-import { buttonVariants } from '@0xintuition/buildproof_ui'
+import { NavLink, NavLinkProps } from "react-router";
 
-import { cn } from '@/lib/misc'
-import { NavLink, NavLinkProps } from 'react-router'
-import { type VariantProps } from 'class-variance-authority'
+import { buttonVariants } from "@0xintuition/buildproof_ui";
+import { type VariantProps } from "class-variance-authority";
+
+import { cn } from "@/lib/misc";
 
 interface NavigationButtonProps
-  extends NavLinkProps,
-    VariantProps<typeof buttonVariants> {
-  disabled?: boolean
+  extends NavLinkProps, VariantProps<typeof buttonVariants> {
+  disabled?: boolean;
 }
 
 const NavigationButton = ({
@@ -23,7 +23,7 @@ const NavigationButton = ({
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />
-  )
-}
+  );
+};
 
-export default NavigationButton
+export default NavigationButton;

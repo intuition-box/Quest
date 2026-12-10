@@ -1,14 +1,14 @@
-import { z } from 'zod'
+import { z } from "zod";
 
 export const featureFlagsSchema = z.object({
   FF_GENERIC_BANNER_ENABLED: z.string().optional(),
   FF_INCIDENT_BANNER_ENABLED: z.string().optional(),
   FF_FULL_LOCKDOWN_ENABLED: z.string().optional(),
-})
+});
 
 const schema = z.object({
-  NODE_ENV: z.enum(['production', 'development'] as const), // development locally, production once built
-  DEPLOY_ENV: z.enum(['production', 'staging', 'development'] as const), // based on the environment context
+  NODE_ENV: z.enum(["production", "development"] as const), // development locally, production once built
+  DEPLOY_ENV: z.enum(["production", "staging", "development"] as const), // based on the environment context
   /** legacy Intuition V1 REST API: not used, kept optional for old deploy configs */
   API_URL: z.string().optional(),
   /** optional: without it, only browser-extension wallets are offered (no mobile / QR) */
@@ -22,7 +22,7 @@ const schema = z.object({
   QUEST_PUBLISHER_OWS_TOKEN: z.string().optional(),
   OWS_VAULT_PATH: z.string().optional(),
   featureFlagsSchema,
-})
+});
 
 declare global {
   namespace NodeJS {
@@ -31,15 +31,15 @@ declare global {
 }
 
 export function init() {
-  const parsed = schema.safeParse(process.env)
+  const parsed = schema.safeParse(process.env);
 
   if (parsed.success === false) {
     console.error(
-      '❌ Invalid environment variables:',
+      "❌ Invalid environment variables:",
       parsed.error.flatten().fieldErrors,
-    )
+    );
 
-    throw new Error('Invalid environment variables')
+    throw new Error("Invalid environment variables");
   }
 }
 
@@ -59,7 +59,7 @@ export function getEnv() {
     FF_GENERIC_BANNER_ENABLED: process.env.FF_GENERIC_BANNER_ENABLED,
     FF_INCIDENT_BANNER_ENABLED: process.env.FF_INCIDENT_BANNER_ENABLED,
     FF_FULL_LOCKDOWN_ENABLED: process.env.FF_FULL_LOCKDOWN_ENABLED,
-  }
+  };
 }
 
 export function getFeatureFlags(): z.infer<typeof featureFlagsSchema> {
@@ -67,7 +67,7 @@ export function getFeatureFlags(): z.infer<typeof featureFlagsSchema> {
     FF_GENERIC_BANNER_ENABLED: process.env.FF_GENERIC_BANNER_ENABLED,
     FF_INCIDENT_BANNER_ENABLED: process.env.FF_INCIDENT_BANNER_ENABLED,
     FF_FULL_LOCKDOWN_ENABLED: process.env.FF_FULL_LOCKDOWN_ENABLED,
-  }
+  };
 }
 
-export type FeatureFlags = z.infer<typeof featureFlagsSchema>
+export type FeatureFlags = z.infer<typeof featureFlagsSchema>;

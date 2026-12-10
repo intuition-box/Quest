@@ -1,5 +1,7 @@
-import { refreshAfterTx } from '@/intuition/indexer'
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from "react";
+
+import { useQueryClient } from "@tanstack/react-query";
+import type { Hex } from "viem";
 
 import {
   Field,
@@ -9,51 +11,58 @@ import {
   TX_NOTE,
   TxError,
   useTxAction,
-} from '@/components/forms'
-import { useQuestWrites } from './ontology'
-import { useQueryClient } from '@tanstack/react-query'
-import type { Hex } from 'viem'
+} from "@/components/forms";
+import { refreshAfterTx } from "@/intuition/indexer";
+
+import { useQuestWrites } from "./ontology";
 
 /**
  * Submit an entry to a live quest: a URL atom for the deliverable, claimed as
  * (entry, "best of", quest).
  */
-export function SubmitEntry({ questId, questName }: { questId: string; questName: string }) {
-  const queryClient = useQueryClient()
-  const { submitEntry, lastHash } = useQuestWrites()
-  const { state, run, authenticated, reset } = useTxAction()
+export function SubmitEntry({
+  questId,
+  questName,
+}: {
+  questId: string;
+  questName: string;
+}) {
+  const queryClient = useQueryClient();
+  const { submitEntry, lastHash } = useQuestWrites();
+  const { state, run, authenticated, reset } = useTxAction();
 
-  const [name, setName] = useState('')
-  const [url, setUrl] = useState('')
-  const [description, setDescription] = useState('')
+  const [name, setName] = useState("");
+  const [url, setUrl] = useState("");
+  const [description, setDescription] = useState("");
 
-  const urlError = url && !isHttpUrl(url) ? 'Enter a full link, starting with https://' : ''
-  const valid = name.trim().length > 2 && isHttpUrl(url)
+  const urlError =
+    url && !isHttpUrl(url) ? "Enter a full link, starting with https://" : "";
+  const valid = name.trim().length > 2 && isHttpUrl(url);
 
   const onSubmit = (e: FormEvent) => {
-    e.preventDefault()
-    if (!valid) return
+    e.preventDefault();
+    if (!valid) return;
     void run(async () => {
       await submitEntry(questId as Hex, {
         name: name.trim(),
         url: url.trim(),
         description: description.trim() || undefined,
-      })
-      setName('')
-      setUrl('')
-      setDescription('')
+      });
+      setName("");
+      setUrl("");
+      setDescription("");
       // refresh the lists once the indexer has the new entry
-      void refreshAfterTx(queryClient, [lastHash()])
-    })
-  }
+      void refreshAfterTx(queryClient, [lastHash()]);
+    });
+  };
 
-  if (state.kind === 'done') {
+  if (state.kind === "done") {
     return (
       <div className="rounded-xl border border-ib-brand/30 bg-ib-brand/10 p-4 text-sm text-white">
         <p className="font-medium text-ib-brand">Your entry is in.</p>
         <p className="mt-1 text-white/70">
-          It appears in the list below as soon as the graph has indexed it, usually within
-          seconds. Members can now vote on it.
+          It appears in the list below as soon as the graph has indexed it,
+          usually within seconds. Members can now vote on it.
         </p>
         <button
           type="button"
@@ -63,11 +72,15 @@ export function SubmitEntry({ questId, questName }: { questId: string; questName
           Submit another entry
         </button>
       </div>
-    )
+    );
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4" aria-labelledby="submit-entry-title">
+    <form
+      onSubmit={onSubmit}
+      className="space-y-4"
+      aria-labelledby="submit-entry-title"
+    >
       <div>
         <h2 id="submit-entry-title" className="text-xl font-bold text-white">
           Submit your entry
@@ -88,7 +101,11 @@ export function SubmitEntry({ questId, questName }: { questId: string; questName
             required
           />
         </Field>
-        <Field id="e-url" label="Link" hint={urlError || 'Your PR, video, article or doc.'}>
+        <Field
+          id="e-url"
+          label="Link"
+          hint={urlError || "Your PR, video, article or doc."}
+        >
           <input
             id="e-url"
             type="url"
@@ -111,14 +128,14 @@ export function SubmitEntry({ questId, questName }: { questId: string; questName
           maxLength={400}
         />
       </Field>
-      {state.kind === 'error' && <TxError message={state.message} />}
+      {state.kind === "error" && <TxError message={state.message} />}
       <SubmitButton
-        busy={state.kind === 'busy'}
+        busy={state.kind === "busy"}
         authenticated={authenticated}
         disabled={authenticated && !valid}
       >
         Submit entry
       </SubmitButton>
     </form>
-  )
+  );
 }

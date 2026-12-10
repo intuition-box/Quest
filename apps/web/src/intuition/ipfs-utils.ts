@@ -1,9 +1,9 @@
 export interface PinnableThing {
-  name: string
-  description?: string
+  name: string;
+  description?: string;
   /** public https image URL */
-  image?: string
-  url?: string
+  image?: string;
+  url?: string;
 }
 
 /**
@@ -12,26 +12,26 @@ export interface PinnableThing {
  * Extra keys such as `@context` / `@type` are ignored: the pin API adds them.
  */
 export const hashDataToIPFS = async <T extends PinnableThing>(data: T) => {
-  const response = await fetch('/resources/pin-thing', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
+  const response = await fetch("/resources/pin-thing", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
     body: JSON.stringify({
       name: data.name,
-      description: data.description ?? '',
-      image: data.image ?? '',
-      url: data.url ?? '',
+      description: data.description ?? "",
+      image: data.image ?? "",
+      url: data.url ?? "",
     }),
-  })
+  });
   const body = (await response.json().catch(() => null)) as {
-    uri?: string
-    error?: string
-  } | null
+    uri?: string;
+    error?: string;
+  } | null;
 
   if (!response.ok || !body?.uri) {
     throw new Error(
       `Could not save "${data.name}" to IPFS: ${body?.error ?? `HTTP ${response.status}`}`,
-    )
+    );
   }
 
-  return { value: data, ipfsHash: body.uri }
-}
+  return { value: data, ipfsHash: body.uri };
+};

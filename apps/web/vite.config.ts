@@ -1,6 +1,7 @@
-import { reactRouter } from '@react-router/dev/vite'
-import tailwindcss from '@tailwindcss/vite'
-import { defineConfig } from 'vite'
+import { reactRouter } from "@react-router/dev/vite";
+
+import tailwindcss from "@tailwindcss/vite";
+import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [tailwindcss(), reactRouter()],
@@ -11,17 +12,14 @@ export default defineConfig({
   },
   build: {
     sourcemap: true,
-    cssMinify: process.env.NODE_ENV === 'production',
+    cssMinify: process.env.NODE_ENV === "production",
     assetsInlineLimit: (source: string) => {
-      if (source.endsWith('sprite.svg')) {
-        return false
+      if (source.endsWith("sprite.svg")) {
+        return false;
       }
     },
   },
   ssr: {
-    noExternal: [
-      '@rainbow-me/rainbowkit',
-      'mini-svg-data-uri',
-    ],
+    noExternal: ["@rainbow-me/rainbowkit", "mini-svg-data-uri"],
   },
-})
+});

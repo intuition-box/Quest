@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef } from "react";
+import { useRevalidator } from "react-router";
 
-import { readWalletCookie, writeWalletCookie } from '@/lib/wallet-cookie'
-import { useRevalidator } from 'react-router'
-import { useAccount, useAccountEffect, useConfig } from 'wagmi'
+import { useAccount, useAccountEffect, useConfig } from "wagmi";
+
+import { readWalletCookie, writeWalletCookie } from "@/lib/wallet-cookie";
 
 /**
  * Grace period before a non-explicit disconnect clears the cookie.
@@ -11,7 +12,7 @@ import { useAccount, useAccountEffect, useConfig } from 'wagmi'
  * wallet; clearing on that made the loaders redirect to /login and bounced
  * the user back to /app. A reconnect inside this window cancels the clear.
  */
-const DISCONNECT_GRACE_MS = 5000
+const DISCONNECT_GRACE_MS = 5000;
 
 /**
  * Mirrors the connected wallet address into a cookie so server loaders can
@@ -22,52 +23,52 @@ const DISCONNECT_GRACE_MS = 5000
  *    wallet is still not connected after DISCONNECT_GRACE_MS
  */
 export function WalletCookieSync() {
-  const { address, status } = useAccount()
-  const config = useConfig()
-  const { revalidate } = useRevalidator()
-  const pendingClear = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const statusRef = useRef(status)
-  statusRef.current = status
+  const { address, status } = useAccount();
+  const config = useConfig();
+  const { revalidate } = useRevalidator();
+  const pendingClear = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const statusRef = useRef(status);
+  statusRef.current = status;
 
   const cancelPendingClear = () => {
-    if (pendingClear.current) clearTimeout(pendingClear.current)
-    pendingClear.current = null
-  }
+    if (pendingClear.current) clearTimeout(pendingClear.current);
+    pendingClear.current = null;
+  };
 
   const scheduleClear = () => {
-    cancelPendingClear()
+    cancelPendingClear();
     pendingClear.current = setTimeout(() => {
-      pendingClear.current = null
-      if (statusRef.current === 'connected') return
-      if (readWalletCookie() === null) return
-      writeWalletCookie(null)
-      void revalidate()
-    }, DISCONNECT_GRACE_MS)
-  }
+      pendingClear.current = null;
+      if (statusRef.current === "connected") return;
+      if (readWalletCookie() === null) return;
+      writeWalletCookie(null);
+      void revalidate();
+    }, DISCONNECT_GRACE_MS);
+  };
 
   // connect + account switch
   useEffect(() => {
-    if (status !== 'connected' || !address) return
-    cancelPendingClear()
-    const next = address.toLowerCase()
-    if (readWalletCookie() === next) return
-    writeWalletCookie(next)
-    void revalidate()
+    if (status !== "connected" || !address) return;
+    cancelPendingClear();
+    const next = address.toLowerCase();
+    if (readWalletCookie() === next) return;
+    writeWalletCookie(next);
+    void revalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, address])
+  }, [status, address]);
 
-  useAccountEffect({ onDisconnect: scheduleClear })
+  useAccountEffect({ onDisconnect: scheduleClear });
 
   // nothing remembered in this browser → nothing will reconnect
   useEffect(() => {
-    Promise.resolve(config.storage?.getItem('recentConnectorId'))
+    Promise.resolve(config.storage?.getItem("recentConnectorId"))
       .then((recent) => {
-        if (!recent && statusRef.current !== 'connected') scheduleClear()
+        if (!recent && statusRef.current !== "connected") scheduleClear();
       })
-      .catch(() => {})
-    return cancelPendingClear
+      .catch(() => {});
+    return cancelPendingClear;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, []);
 
-  return null
+  return null;
 }

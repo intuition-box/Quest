@@ -1,57 +1,55 @@
-import { ChangeEvent, useState } from 'react'
+import { ChangeEvent, useState } from "react";
+import { Link } from "react-router";
 
-import { Input } from '@0xintuition/buildproof_ui'
+import { Input } from "@0xintuition/buildproof_ui";
+import { Logomark } from "@intuition-box/ui/brand";
 
-import { Logomark } from '@intuition-box/ui/brand'
-import { OnboardingBanner } from '@/onboarding/onboarding-banner'
-import { QuestCard } from '@/quests/quest-card'
-import { useQuests, type Quest } from '@/quests/use-quests'
-import { Link } from 'react-router'
+import { OnboardingBanner } from "@/onboarding/onboarding-banner";
+import { QuestCard } from "@/quests/quest-card";
+import { useQuests, type Quest } from "@/quests/use-quests";
 
-type Filter = 'all' | Quest['status']
+type Filter = "all" | Quest["status"];
 
 const FILTERS: { value: Filter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'ongoing', label: 'Live' },
-  { value: 'upcoming', label: 'Upcoming' },
-  { value: 'past', label: 'Ended' },
-  { value: 'proposed', label: 'Proposals' },
-]
+  { value: "all", label: "All" },
+  { value: "ongoing", label: "Live" },
+  { value: "upcoming", label: "Upcoming" },
+  { value: "past", label: "Ended" },
+  { value: "proposed", label: "Proposals" },
+];
 
 const HOW = [
   {
-    title: 'One quest a week',
-    body: 'A new quest goes live every week, with $250 for three winners. Anyone in the Intuition.box community can take it on.',
+    title: "One quest a week",
+    body: "A new quest goes live every week, with $250 for three winners. Anyone in the Intuition.box community can take it on.",
   },
   {
-    title: 'Submit and vote',
-    body: 'Link your work before the week ends. Every entry is a claim on the Intuition graph, and members vote on the entries to pick the winners.',
+    title: "Submit and vote",
+    body: "Link your work before the week ends. Every entry is a claim on the Intuition graph, and members vote on the entries to pick the winners.",
   },
   {
-    title: 'Propose the next one',
-    body: 'The first two quests come from the team. From the third on, the community proposes the quests and votes on what runs next.',
+    title: "Propose the next one",
+    body: "The first two quests come from the team. From the third on, the community proposes the quests and votes on what runs next.",
   },
-]
+];
 
 export function Home() {
-  const [filter, setFilter] = useState<Filter>('all')
-  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState<Filter>("all");
+  const [search, setSearch] = useState("");
 
-  const {
-    quests,
-    isLoading: isLoadingQuests,
-    error,
-  } = useQuests()
+  const { quests, isLoading: isLoadingQuests, error } = useQuests();
 
-  const q = search.toLowerCase()
+  const q = search.toLowerCase();
   // Proposals live on their own page; the grid shows them only when asked.
   const visible = quests.filter(
     (quest) =>
-      (filter === 'all' ? quest.status !== 'proposed' : quest.status === filter) &&
+      (filter === "all"
+        ? quest.status !== "proposed"
+        : quest.status === filter) &&
       (quest.title.toLowerCase().includes(q) ||
         quest.description.toLowerCase().includes(q)),
-  )
-  const loading = isLoadingQuests
+  );
+  const loading = isLoadingQuests;
 
   return (
     <div className="w-full pb-16">
@@ -81,8 +79,8 @@ export function Home() {
                   onClick={() => setFilter(f.value)}
                   className={`rounded-full px-3.5 py-1.5 text-sm transition-colors ${
                     filter === f.value
-                      ? 'bg-white/10 text-white'
-                      : 'text-white/55 hover:text-white'
+                      ? "bg-white/10 text-white"
+                      : "text-white/55 hover:text-white"
                   }`}
                 >
                   {f.label}
@@ -123,11 +121,11 @@ export function Home() {
               title="The first quest is coming"
               body="The first quest goes live in December. It will appear here as soon as it is scheduled."
             />
-          ) : filter === 'all' && visible.length === 0 && !search ? (
+          ) : filter === "all" && visible.length === 0 && !search ? (
             <Empty
               title="No quest scheduled yet"
               body="Proposals are open: vote for the one you want to see next."
-              action={{ to: '/app/proposals', label: 'See the proposals' }}
+              action={{ to: "/app/proposals", label: "See the proposals" }}
             />
           ) : visible.length === 0 ? (
             <Empty
@@ -140,7 +138,7 @@ export function Home() {
                 <Link
                   key={quest.id}
                   to={`/app/quest/${quest.id}/overview`}
-                  className="block rounded-2xl focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/60"
+                  className="block rounded-2xl focus-visible:ring-2 focus-visible:ring-ib-brand/60 focus-visible:outline-hidden"
                 >
                   <QuestCard quest={quest} />
                 </Link>
@@ -151,7 +149,7 @@ export function Home() {
         </div>
       </section>
     </div>
-  )
+  );
 }
 
 /** Last card of the grid: invites anyone to propose the next quest. */
@@ -159,14 +157,22 @@ function ProposeCard() {
   return (
     <Link
       to="/app/propose"
-      className="group relative isolate flex min-h-80 flex-col justify-between overflow-hidden rounded-2xl border border-dashed border-ib-brand/35 bg-ib-brand/[0.04] p-6 transition-colors hover:border-ib-brand/70 hover:bg-ib-brand/[0.08] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/60 md:p-7"
+      className="group relative isolate flex min-h-80 flex-col justify-between overflow-hidden rounded-2xl border border-dashed border-ib-brand/35 bg-ib-brand/[0.04] p-6 transition-colors hover:border-ib-brand/70 hover:bg-ib-brand/[0.08] focus-visible:ring-2 focus-visible:ring-ib-brand/60 focus-visible:outline-hidden md:p-7"
     >
       <div
         aria-hidden
-        className="pointer-events-none absolute -right-24 -top-24 -z-10 h-72 w-72 rounded-full bg-ib-brand/20 blur-3xl transition-opacity group-hover:opacity-80"
+        className="pointer-events-none absolute -top-24 -right-24 -z-10 h-72 w-72 rounded-full bg-ib-brand/20 blur-3xl transition-opacity group-hover:opacity-80"
       />
       <span className="grid h-14 w-14 place-items-center rounded-2xl bg-ib-brand text-ib-brand-dark shadow-lg shadow-ib-brand/20 transition-transform group-hover:scale-105">
-        <svg aria-hidden viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+        <svg
+          aria-hidden
+          viewBox="0 0 24 24"
+          className="h-7 w-7"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        >
           <path d="M12 5v14M5 12h14" />
         </svg>
       </span>
@@ -175,16 +181,22 @@ function ProposeCard() {
           Propose the next quest
         </h3>
         <p className="mt-3 max-w-[38ch] text-[15px] leading-relaxed text-ib-text">
-          From quest 3 on, the community decides. Link a brief, members vote, and the
-          most supported proposal runs next, with $250 for three winners.
+          From quest 3 on, the community decides. Link a brief, members vote,
+          and the most supported proposal runs next, with $250 for three
+          winners.
         </p>
         <span className="mt-6 inline-flex items-center gap-2 rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors group-hover:bg-ib-brand/85">
           Propose a quest
-          <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
+          <span
+            aria-hidden
+            className="transition-transform group-hover:translate-x-0.5"
+          >
+            →
+          </span>
         </span>
       </div>
     </Link>
-  )
+  );
 }
 
 function Hero() {
@@ -192,11 +204,11 @@ function Hero() {
     <header className="relative isolate">
       <div
         aria-hidden
-        className="bg-hero-glow-mint pointer-events-none absolute inset-x-0 -top-24 -z-10 h-[900px] [mask-image:linear-gradient(to_bottom,black_55%,transparent)]"
+        className="pointer-events-none absolute inset-x-0 -top-24 -z-10 h-[900px] bg-hero-glow-mint [mask-image:linear-gradient(to_bottom,black_55%,transparent)]"
       />
       <div className="mx-auto max-w-3xl pt-10 text-center md:pt-16">
         <Logomark size={44} className="mx-auto text-white" />
-        <h1 className="ib-title mt-6 pb-2 text-5xl font-bold leading-tight tracking-tight md:text-6xl">
+        <h1 className="mt-6 ib-title pb-2 text-5xl leading-tight font-bold tracking-tight md:text-6xl">
           Intuition.box Quest
         </h1>
         <p className="mx-auto mt-3 max-w-xl text-lg leading-relaxed text-ib-text">
@@ -236,7 +248,7 @@ function Hero() {
         ))}
       </ol>
     </header>
-  )
+  );
 }
 
 function Empty({
@@ -244,9 +256,9 @@ function Empty({
   body,
   action,
 }: {
-  title: string
-  body: string
-  action?: { to: string; label: string }
+  title: string;
+  body: string;
+  action?: { to: string; label: string };
 }) {
   return (
     <div className="rounded-2xl border border-dashed border-white/10 px-6 py-14 text-center">
@@ -261,5 +273,5 @@ function Empty({
         </Link>
       )}
     </div>
-  )
+  );
 }

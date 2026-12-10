@@ -1,8 +1,11 @@
 {
   "name": "intuition-box-quest",
-  "description": "Intuition.box Quest: weekly quests whose winners the community picks, on the Intuition graph.",
-  "packageManager": "bun@1.3.13",
   "private": true,
+  "description": "Intuition.box Quest: weekly quests whose winners the community picks, on the Intuition graph.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "bun run --cwd apps/web dev",
     "build": "bun run --cwd apps/web build",
@@ -13,16 +16,13 @@
     "typecheck": "bun run --filter \"*\" typecheck",
     "test": "bun run --filter \"*\" test"
   },
-  "workspaces": [
-    "apps/*",
-    "packages/*"
-  ],
-  "overrides": {
-    "use-sync-external-store": "^1.7.0"
-  },
   "devDependencies": {
     "oxfmt": "0.71.0",
     "oxlint": "^1.86.0",
     "oxlint-tsgolint": "^7.0.2003"
-  }
+  },
+  "overrides": {
+    "use-sync-external-store": "^1.7.0"
+  },
+  "packageManager": "bun@1.3.13"
 }

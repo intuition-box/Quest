@@ -1,6 +1,6 @@
+import { describe, expect, it } from "vitest";
 // @vitest-environment node
 import { serialize } from "wagmi";
-import { describe, expect, it } from "vitest";
 
 import { readWalletState } from "./wallet-state.server";
 
@@ -24,7 +24,12 @@ const CONNECTED = {
       {
         accounts: [ACCOUNT],
         chainId: 13579,
-        connector: { id: "injected", name: "Browser", type: "injected", uid: "uid-1" },
+        connector: {
+          id: "injected",
+          name: "Browser",
+          type: "injected",
+          uid: "uid-1",
+        },
       },
     ],
   ]),
@@ -34,7 +39,9 @@ const CONNECTED = {
 describe("readWalletState", () => {
   it("reads the wallet wagmi saved in its cookie", () => {
     const state = readWalletState(
-      requestWith(`theme=dark; ${storeCookie(CONNECTED)}; bp-wallet=${ACCOUNT}`),
+      requestWith(
+        `theme=dark; ${storeCookie(CONNECTED)}; bp-wallet=${ACCOUNT}`,
+      ),
     );
     expect(state?.current).toBe("uid-1");
     expect(state?.connections.get("uid-1")?.accounts).toEqual([ACCOUNT]);
@@ -54,7 +61,9 @@ describe("readWalletState", () => {
       storeCookie({ ...CONNECTED, chainId: "13579" }),
       storeCookie({
         ...CONNECTED,
-        connections: new Map([["uid-1", { accounts: [], chainId: 13579, connector: {} }]]),
+        connections: new Map([
+          ["uid-1", { accounts: [], chainId: 13579, connector: {} }],
+        ]),
       }),
     ]) {
       expect(readWalletState(requestWith(cookie)), cookie).toBeUndefined();

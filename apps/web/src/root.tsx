@@ -1,5 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
-
+import { useEffect, type ReactNode } from "react";
 import {
   isRouteErrorResponse,
   Links,
@@ -7,69 +6,70 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
-} from 'react-router'
-import { Toaster } from '@0xintuition/buildproof_ui'
-import { useAccount, useSwitchChain } from 'wagmi'
+} from "react-router";
 
-import { ErrorPage } from '@/components/error-page'
-import { Providers } from '@/components/providers'
-import RootLayout from '@/components/root-layout'
-import { ClientHintCheck, getHints } from '@/lib/client-hints'
-import { CURRENT_ENV } from '@/lib/constants'
-import { getEnv } from '@/lib/env.server'
-import { getChainEnvConfig } from '@/lib/environment'
-import { useNonce } from '@/lib/nonce-provider'
-import { getTheme } from '@/lib/theme.server'
-import { readWalletState } from '@/lib/wallet-state.server'
+import { Toaster } from "@0xintuition/buildproof_ui";
+import { useAccount, useSwitchChain } from "wagmi";
 
-import type { Route } from './+types/root'
+import { ErrorPage } from "@/components/error-page";
+import { Providers } from "@/components/providers";
+import RootLayout from "@/components/root-layout";
+import { ClientHintCheck, getHints } from "@/lib/client-hints";
+import { CURRENT_ENV } from "@/lib/constants";
+import { getEnv } from "@/lib/env.server";
+import { getChainEnvConfig } from "@/lib/environment";
+import { useNonce } from "@/lib/nonce-provider";
+import { getTheme } from "@/lib/theme.server";
+import { readWalletState } from "@/lib/wallet-state.server";
 
-import './globals.css'
+import type { Route } from "./+types/root";
+
+import "./globals.css";
 
 // GraphQL: Intuition V2 indexer, see packages/core/src/intuition (endpoint chosen by deploy env).
 
-const SITE_URL = 'https://quest.dao.intuition.box'
-const TITLE = 'Intuition.box Quest'
+const SITE_URL = "https://quest.dao.intuition.box";
+const TITLE = "Intuition.box Quest";
 const DESCRIPTION =
-  'One quest every week. Members take it on, and the community picks the winners and splits the reward, on the Intuition graph.'
-const OG_IMAGE = `${SITE_URL}/og.png`
+  "One quest every week. Members take it on, and the community picks the winners and splits the reward, on the Intuition graph.";
+const OG_IMAGE = `${SITE_URL}/og.png`;
 
 export const meta: Route.MetaFunction = ({ loaderData }) => {
   return [
     { title: loaderData ? TITLE : `Error | ${TITLE}` },
-    { name: 'description', content: DESCRIPTION },
-    { name: 'theme-color', content: '#09090b' },
-    { property: 'og:type', content: 'website' },
-    { property: 'og:url', content: SITE_URL },
-    { property: 'og:site_name', content: 'Intuition.box' },
-    { property: 'og:title', content: TITLE },
-    { property: 'og:description', content: DESCRIPTION },
-    { property: 'og:image', content: OG_IMAGE },
-    { property: 'og:image:width', content: '1200' },
-    { property: 'og:image:height', content: '630' },
-    { property: 'og:locale', content: 'en_US' },
-    { name: 'twitter:card', content: 'summary_large_image' },
-    { name: 'twitter:title', content: TITLE },
-    { name: 'twitter:description', content: DESCRIPTION },
-    { name: 'twitter:image', content: OG_IMAGE },
-  ]
-}
+    { name: "description", content: DESCRIPTION },
+    { name: "theme-color", content: "#09090b" },
+    { property: "og:type", content: "website" },
+    { property: "og:url", content: SITE_URL },
+    { property: "og:site_name", content: "Intuition.box" },
+    { property: "og:title", content: TITLE },
+    { property: "og:description", content: DESCRIPTION },
+    { property: "og:image", content: OG_IMAGE },
+    { property: "og:image:width", content: "1200" },
+    { property: "og:image:height", content: "630" },
+    { property: "og:locale", content: "en_US" },
+    { name: "twitter:card", content: "summary_large_image" },
+    { name: "twitter:title", content: TITLE },
+    { name: "twitter:description", content: DESCRIPTION },
+    { name: "twitter:image", content: OG_IMAGE },
+  ];
+};
 
 export const links: Route.LinksFunction = () => [
-  { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
-  { rel: 'icon', href: '/brand/icon-dark.svg', type: 'image/svg+xml' },
-  { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
-  { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
+  { rel: "icon", href: "/favicon.ico", sizes: "48x48" },
+  { rel: "icon", href: "/brand/icon-dark.svg", type: "image/svg+xml" },
+  { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+  { rel: "preconnect", href: "https://fonts.googleapis.com" },
   {
-    rel: 'preconnect',
-    href: 'https://fonts.gstatic.com',
-    crossOrigin: 'anonymous',
+    rel: "preconnect",
+    href: "https://fonts.gstatic.com",
+    crossOrigin: "anonymous",
   },
   {
-    rel: 'stylesheet',
-    href: 'https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&display=swap',
+    rel: "stylesheet",
+    href: "https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&display=swap",
   },
-]
+];
 
 export async function loader({ request }: Route.LoaderArgs) {
   return {
@@ -83,12 +83,12 @@ export async function loader({ request }: Route.LoaderArgs) {
         theme: getTheme(request),
       },
     },
-  }
+  };
 }
 
 /** The document around every page, the error page included. */
 export function Layout({ children }: { children: ReactNode }) {
-  const nonce = useNonce()
+  const nonce = useNonce();
 
   return (
     <html lang="en" data-theme="dark">
@@ -107,7 +107,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <Scripts />
       </body>
     </html>
-  )
+  );
 }
 
 export default function App({ loaderData }: Route.ComponentProps) {
@@ -121,40 +121,40 @@ export default function App({ loaderData }: Route.ComponentProps) {
         <AppLayout />
       </Providers>
     </>
-  )
+  );
 }
 
 function AppLayout() {
-  const { chain } = useAccount()
-  const { switchChain } = useSwitchChain()
+  const { chain } = useAccount();
+  const { switchChain } = useSwitchChain();
 
   useEffect(() => {
     if (chain?.id !== getChainEnvConfig(CURRENT_ENV).chainId && switchChain) {
       switchChain({
         chainId: getChainEnvConfig(CURRENT_ENV).chainId,
-      })
+      });
     }
-  }, [chain, switchChain])
+  }, [chain, switchChain]);
   return (
     <RootLayout>
       <Outlet />
     </RootLayout>
-  )
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let statusCode
-  let title
-  let description
+  let statusCode;
+  let title;
+  let description;
 
   if (isRouteErrorResponse(error)) {
-    statusCode = error.status
+    statusCode = error.status;
     if (error.status === 404) {
-      title = 'Page not found'
-      description = `Unfortunately, the page you are looking for does not exist.\n If you believe this is a mistake, please let us know and we'll get it sorted out.`
+      title = "Page not found";
+      description = `Unfortunately, the page you are looking for does not exist.\n If you believe this is a mistake, please let us know and we'll get it sorted out.`;
     } else {
-      title = error.statusText
-      description = error.data
+      title = error.statusText;
+      description = error.data;
     }
   }
 
@@ -166,5 +166,5 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
       title={title}
       description={description}
     />
-  )
+  );
 }

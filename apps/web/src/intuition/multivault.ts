@@ -1,21 +1,20 @@
-import { useCallback } from 'react'
+import { useCallback } from "react";
 
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { multivaultV2Abi } from "@intuition-box/core/intuition/abi";
+import { INTUITION } from "@intuition-box/core/intuition/network";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   stringToHex,
   type Hex,
   type PublicClient,
   type TransactionReceipt,
-} from 'viem'
+} from "viem";
 import {
   useAccount,
   usePublicClient,
   useSwitchChain,
   useWriteContract,
-} from 'wagmi'
-
-import { multivaultV2Abi } from '@intuition-box/core/intuition/abi'
-import { INTUITION } from '@intuition-box/core/intuition/network'
+} from "wagmi";
 
 /**
  * Intuition V2 MultiVault access for this app.
@@ -27,65 +26,65 @@ import { INTUITION } from '@intuition-box/core/intuition/network'
  *  - costs, curve and min deposit are read on-chain, never hard-coded
  */
 
-const MV = { address: INTUITION.multivault, abi: multivaultV2Abi } as const
-const CHAIN_ID = INTUITION.chain.id
+const MV = { address: INTUITION.multivault, abi: multivaultV2Abi } as const;
+const CHAIN_ID = INTUITION.chain.id;
 
-export const DEFAULT_SLIPPAGE_BPS = 100n // 1%
+export const DEFAULT_SLIPPAGE_BPS = 100n; // 1%
 
 export type ProtocolConfig = {
-  atomCost: bigint
-  tripleCost: bigint
-  curveId: bigint
-  minDeposit: bigint
-}
+  atomCost: bigint;
+  tripleCost: bigint;
+  curveId: bigint;
+  minDeposit: bigint;
+};
 
-export type TripleInput = { subjectId: Hex; predicateId: Hex; objectId: Hex }
+export type TripleInput = { subjectId: Hex; predicateId: Hex; objectId: Hex };
 
 export async function readProtocolConfig(
   client: PublicClient,
 ): Promise<ProtocolConfig> {
   const [atomCost, tripleCost, curve, general] = await Promise.all([
-    client.readContract({ ...MV, functionName: 'getAtomCost' }),
-    client.readContract({ ...MV, functionName: 'getTripleCost' }),
-    client.readContract({ ...MV, functionName: 'getBondingCurveConfig' }),
-    client.readContract({ ...MV, functionName: 'getGeneralConfig' }),
-  ])
+    client.readContract({ ...MV, functionName: "getAtomCost" }),
+    client.readContract({ ...MV, functionName: "getTripleCost" }),
+    client.readContract({ ...MV, functionName: "getBondingCurveConfig" }),
+    client.readContract({ ...MV, functionName: "getGeneralConfig" }),
+  ]);
   return {
     atomCost,
     tripleCost,
     curveId: curve.defaultCurveId,
     minDeposit: general.minDeposit,
-  }
+  };
 }
 
-const PROTOCOL_CONFIG_KEY = ['intuition', INTUITION.key, 'protocol-config']
+const PROTOCOL_CONFIG_KEY = ["intuition", INTUITION.key, "protocol-config"];
 
 /** Atom/triple cost, default curve and min deposit (cached for 10 min). */
 export function useProtocolConfig() {
-  const client = usePublicClient({ chainId: CHAIN_ID })
+  const client = usePublicClient({ chainId: CHAIN_ID });
   return useQuery({
     queryKey: PROTOCOL_CONFIG_KEY,
     queryFn: () => readProtocolConfig(client as PublicClient),
     enabled: !!client,
     staleTime: 10 * 60 * 1000,
-  })
+  });
 }
 
 /** Default curve id as the string GraphQL `numeric` variables expect. */
 export function useCurveId(): string {
-  const { data } = useProtocolConfig()
-  return (data?.curveId ?? 1n).toString()
+  const { data } = useProtocolConfig();
+  return (data?.curveId ?? 1n).toString();
 }
 
 const applySlippage = (amount: bigint, bps: bigint) =>
-  (amount * (10_000n - bps)) / 10_000n
+  (amount * (10_000n - bps)) / 10_000n;
 
 export function useMultivault() {
-  const client = usePublicClient({ chainId: CHAIN_ID }) as PublicClient
-  const queryClient = useQueryClient()
-  const { address, chainId: walletChainId, connector } = useAccount()
-  const { switchChainAsync } = useSwitchChain()
-  const { writeContractAsync: rawWrite, isPending } = useWriteContract()
+  const client = usePublicClient({ chainId: CHAIN_ID }) as PublicClient;
+  const queryClient = useQueryClient();
+  const { address, chainId: walletChainId, connector } = useAccount();
+  const { switchChainAsync } = useSwitchChain();
+  const { writeContractAsync: rawWrite, isPending } = useWriteContract();
 
   /**
    * Make sure the wallet still authorizes this site for `address`. Wallets
@@ -94,28 +93,33 @@ export function useMultivault() {
    * while the app still shows the old one — re-request access in that case.
    */
   const ensureAuthorized = useCallback(async () => {
-    if (!connector || !address) return
-    const granted = await connector.getAccounts().catch(() => [] as readonly Hex[])
-    if (granted.some((a) => a.toLowerCase() === address.toLowerCase())) return
+    if (!connector || !address) return;
+    const granted = await connector
+      .getAccounts()
+      .catch(() => [] as readonly Hex[]);
+    if (granted.some((a) => a.toLowerCase() === address.toLowerCase())) return;
     const provider = (await connector.getProvider()) as {
-      request: (args: { method: string }) => Promise<unknown>
-    }
+      request: (args: { method: string }) => Promise<unknown>;
+    };
     const accounts = (await provider.request({
-      method: 'eth_requestAccounts',
-    })) as string[]
+      method: "eth_requestAccounts",
+    })) as string[];
     if (!accounts.some((a) => a.toLowerCase() === address.toLowerCase())) {
       throw new Error(
         `Your wallet is on another account (${accounts[0]?.slice(0, 6)}…${accounts[0]?.slice(-4)}). ` +
           `Switch back to ${address.slice(0, 6)}…${address.slice(-4)} or reconnect.`,
-      )
+      );
     }
-  }, [connector, address])
+  }, [connector, address]);
 
-  type Eip1193 = { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> }
+  type Eip1193 = {
+    request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
+  };
   const providerOf = useCallback(
-    async () => (connector ? ((await connector.getProvider()) as Eip1193) : null),
+    async () =>
+      connector ? ((await connector.getProvider()) as Eip1193) : null,
     [connector],
-  )
+  );
 
   /**
    * Ask the wallet itself to use the Intuition chain, adding it if unknown.
@@ -125,66 +129,91 @@ export function useMultivault() {
    * no-op when already permitted, and prompts to allow the network otherwise.
    */
   const ensureChainPermitted = useCallback(async () => {
-    const provider = await providerOf()
-    if (!provider) return
-    const chainIdHex = `0x${CHAIN_ID.toString(16)}`
+    const provider = await providerOf();
+    if (!provider) return;
+    const chainIdHex = `0x${CHAIN_ID.toString(16)}`;
     try {
-      await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: chainIdHex }] })
-    } catch (error) {
-      const code = (error as { code?: number })?.code
-      const unknownChain = code === 4902 || code === -32603
-      if (!unknownChain) throw error
-      const c = INTUITION.chain
       await provider.request({
-        method: 'wallet_addEthereumChain',
-        params: [{
-          chainId: chainIdHex,
-          chainName: c.name,
-          nativeCurrency: c.nativeCurrency,
-          rpcUrls: c.rpcUrls.default.http,
-          blockExplorerUrls: c.blockExplorers?.default ? [c.blockExplorers.default.url] : undefined,
-        }],
-      })
+        method: "wallet_switchEthereumChain",
+        params: [{ chainId: chainIdHex }],
+      });
+    } catch (error) {
+      const code = (error as { code?: number })?.code;
+      const unknownChain = code === 4902 || code === -32603;
+      if (!unknownChain) throw error;
+      const c = INTUITION.chain;
+      await provider.request({
+        method: "wallet_addEthereumChain",
+        params: [
+          {
+            chainId: chainIdHex,
+            chainName: c.name,
+            nativeCurrency: c.nativeCurrency,
+            rpcUrls: c.rpcUrls.default.http,
+            blockExplorerUrls: c.blockExplorers?.default
+              ? [c.blockExplorers.default.url]
+              : undefined,
+          },
+        ],
+      });
     }
-  }, [providerOf])
+  }, [providerOf]);
 
   /** writeContract with one re-authorize + retry on wallet error 4100. */
   const writeContractAsync = useCallback(
     async (args: any): Promise<Hex> => {
       try {
-        return await rawWrite(args)
+        return await rawWrite(args);
       } catch (error) {
-        const e = error as { code?: number; cause?: { code?: number }; walk?: (fn: (e: unknown) => boolean) => unknown }
+        const e = error as {
+          code?: number;
+          cause?: { code?: number };
+          walk?: (fn: (e: unknown) => boolean) => unknown;
+        };
         const unauthorized =
           e?.code === 4100 ||
           e?.cause?.code === 4100 ||
-          !!e?.walk?.((x) => (x as { code?: number })?.code === 4100)
-        if (!unauthorized) throw error
-        console.warn('[multivault] wallet returned 4100, re-requesting permissions', error)
+          !!e?.walk?.((x) => (x as { code?: number })?.code === 4100);
+        if (!unauthorized) throw error;
+        console.warn(
+          "[multivault] wallet returned 4100, re-requesting permissions",
+          error,
+        );
         // Re-open the wallet's permission dialog (accounts + networks in MetaMask),
         // then make sure Intuition is both selected and permitted.
-        const provider = await providerOf()
+        const provider = await providerOf();
         await provider
-          ?.request({ method: 'wallet_requestPermissions', params: [{ eth_accounts: {} }] })
-          .catch((e) => console.warn('[multivault] wallet_requestPermissions failed', e))
-        await ensureAuthorized()
-        await ensureChainPermitted()
+          ?.request({
+            method: "wallet_requestPermissions",
+            params: [{ eth_accounts: {} }],
+          })
+          .catch((e) =>
+            console.warn("[multivault] wallet_requestPermissions failed", e),
+          );
+        await ensureAuthorized();
+        await ensureChainPermitted();
         try {
-          return await rawWrite(args)
+          return await rawWrite(args);
         } catch (retryError) {
-          const r = retryError as { code?: number; walk?: (fn: (e: unknown) => boolean) => unknown }
-          if (r?.code === 4100 || r?.walk?.((x) => (x as { code?: number })?.code === 4100)) {
+          const r = retryError as {
+            code?: number;
+            walk?: (fn: (e: unknown) => boolean) => unknown;
+          };
+          if (
+            r?.code === 4100 ||
+            r?.walk?.((x) => (x as { code?: number })?.code === 4100)
+          ) {
             throw new Error(
               `Your wallet hasn't authorized this site on ${INTUITION.chain.name} (chain ${CHAIN_ID}). ` +
                 `In your wallet, open the connected-sites settings for this site, allow ${INTUITION.chain.name}, then retry.`,
-            )
+            );
           }
-          throw retryError
+          throw retryError;
         }
       }
     },
     [rawWrite, ensureAuthorized, ensureChainPermitted, providerOf],
-  ) as unknown as typeof rawWrite // keep wagmi's per-ABI typing at call sites
+  ) as unknown as typeof rawWrite; // keep wagmi's per-ABI typing at call sites
 
   const getConfig = useCallback(
     () =>
@@ -194,29 +223,35 @@ export function useMultivault() {
         staleTime: 10 * 60 * 1000,
       }),
     [client, queryClient],
-  )
+  );
 
   const requireAccount = useCallback(async () => {
-    if (!address) throw new Error('Connect a wallet first')
-    await ensureAuthorized()
-    await ensureChainPermitted()
+    if (!address) throw new Error("Connect a wallet first");
+    await ensureAuthorized();
+    await ensureChainPermitted();
     if (walletChainId !== CHAIN_ID) {
       // keep wagmi's state in step (wallet is already on the chain by now)
-      await switchChainAsync({ chainId: CHAIN_ID }).catch(() => {})
+      await switchChainAsync({ chainId: CHAIN_ID }).catch(() => {});
     }
-    return address
-  }, [address, walletChainId, switchChainAsync, ensureAuthorized, ensureChainPermitted])
+    return address;
+  }, [
+    address,
+    walletChainId,
+    switchChainAsync,
+    ensureAuthorized,
+    ensureChainPermitted,
+  ]);
 
   const wait = useCallback(
     async (hash: Hex): Promise<TransactionReceipt> => {
-      const receipt = await client.waitForTransactionReceipt({ hash })
-      if (receipt.status !== 'success') {
-        throw new Error(`Transaction reverted: ${hash}`)
+      const receipt = await client.waitForTransactionReceipt({ hash });
+      if (receipt.status !== "success") {
+        throw new Error(`Transaction reverted: ${hash}`);
       }
-      return receipt
+      return receipt;
     },
     [client],
-  )
+  );
 
   // ------------------------------------------------------------ reads
 
@@ -225,51 +260,55 @@ export function useMultivault() {
     (uri: string) =>
       client.readContract({
         ...MV,
-        functionName: 'calculateAtomId',
+        functionName: "calculateAtomId",
         args: [stringToHex(uri)],
       }),
     [client],
-  )
+  );
 
   const tripleIdOf = useCallback(
     (t: TripleInput) =>
       client.readContract({
         ...MV,
-        functionName: 'calculateTripleId',
+        functionName: "calculateTripleId",
         args: [t.subjectId, t.predicateId, t.objectId],
       }),
     [client],
-  )
+  );
 
   const termExists = useCallback(
     (termId: Hex) =>
-      client.readContract({ ...MV, functionName: 'isTermCreated', args: [termId] }),
+      client.readContract({
+        ...MV,
+        functionName: "isTermCreated",
+        args: [termId],
+      }),
     [client],
-  )
+  );
 
   const getShares = useCallback(
     async (termId: Hex, account?: Hex) => {
-      const who = account ?? address
-      if (!who) return 0n
-      const { curveId } = await getConfig()
+      const who = account ?? address;
+      if (!who) return 0n;
+      const { curveId } = await getConfig();
       return client.readContract({
         ...MV,
-        functionName: 'getShares',
+        functionName: "getShares",
         args: [who, termId, curveId],
-      })
+      });
     },
     [client, address, getConfig],
-  )
+  );
 
   const counterIdOf = useCallback(
     (tripleId: Hex) =>
       client.readContract({
         ...MV,
-        functionName: 'getCounterIdFromTripleId',
+        functionName: "getCounterIdFromTripleId",
         args: [tripleId],
       }),
     [client],
-  )
+  );
 
   // ------------------------------------------------------------ writes
 
@@ -279,32 +318,39 @@ export function useMultivault() {
    */
   const ensureAtoms = useCallback(
     async (uris: string[]) => {
-      const ids = await Promise.all(uris.map(atomIdFromUri))
-      const exists = await Promise.all(ids.map(termExists))
+      const ids = await Promise.all(uris.map(atomIdFromUri));
+      const exists = await Promise.all(ids.map(termExists));
       // de-duplicate URIs that map to the same missing atom
-      const missing = new Map<Hex, string>()
+      const missing = new Map<Hex, string>();
       ids.forEach((id, i) => {
-        if (!exists[i] && !missing.has(id)) missing.set(id, uris[i])
-      })
-      let hash: Hex | undefined
+        if (!exists[i] && !missing.has(id)) missing.set(id, uris[i]);
+      });
+      let hash: Hex | undefined;
       if (missing.size > 0) {
-        await requireAccount()
-        const { atomCost } = await getConfig()
-        const datas = [...missing.values()].map((u) => stringToHex(u))
-        const assets = datas.map(() => atomCost)
+        await requireAccount();
+        const { atomCost } = await getConfig();
+        const datas = [...missing.values()].map((u) => stringToHex(u));
+        const assets = datas.map(() => atomCost);
         hash = await writeContractAsync({
           ...MV,
           chainId: CHAIN_ID,
-          functionName: 'createAtoms',
+          functionName: "createAtoms",
           args: [datas, assets],
           value: atomCost * BigInt(datas.length),
-        })
-        await wait(hash)
+        });
+        await wait(hash);
       }
-      return { ids, created: [...missing.keys()], hash }
+      return { ids, created: [...missing.keys()], hash };
     },
-    [atomIdFromUri, termExists, requireAccount, getConfig, writeContractAsync, wait],
-  )
+    [
+      atomIdFromUri,
+      termExists,
+      requireAccount,
+      getConfig,
+      writeContractAsync,
+      wait,
+    ],
+  );
 
   /**
    * Returns the triple id of every (s, p, o), creating the missing ones in ONE tx.
@@ -317,21 +363,21 @@ export function useMultivault() {
    */
   const ensureTriples = useCallback(
     async (triples: TripleInput[], opts: { stake?: bigint } = {}) => {
-      const ids = await Promise.all(triples.map(tripleIdOf))
-      const exists = await Promise.all(ids.map(termExists))
-      const missing = new Map<Hex, TripleInput>()
+      const ids = await Promise.all(triples.map(tripleIdOf));
+      const exists = await Promise.all(ids.map(termExists));
+      const missing = new Map<Hex, TripleInput>();
       ids.forEach((id, i) => {
-        if (!exists[i] && !missing.has(id)) missing.set(id, triples[i])
-      })
-      let hash: Hex | undefined
+        if (!exists[i] && !missing.has(id)) missing.set(id, triples[i]);
+      });
+      let hash: Hex | undefined;
       if (missing.size > 0) {
-        await requireAccount()
-        const { tripleCost } = await getConfig()
-        const list = [...missing.values()]
+        await requireAccount();
+        const { tripleCost } = await getConfig();
+        const list = [...missing.values()];
         hash = await writeContractAsync({
           ...MV,
           chainId: CHAIN_ID,
-          functionName: 'createTriples',
+          functionName: "createTriples",
           args: [
             list.map((t) => t.subjectId),
             list.map((t) => t.predicateId),
@@ -339,38 +385,45 @@ export function useMultivault() {
             list.map(() => tripleCost + (opts.stake ?? 0n)),
           ],
           value: (tripleCost + (opts.stake ?? 0n)) * BigInt(list.length),
-        })
-        await wait(hash)
+        });
+        await wait(hash);
       }
-      return { ids, created: [...missing.keys()], hash }
+      return { ids, created: [...missing.keys()], hash };
     },
-    [tripleIdOf, termExists, requireAccount, getConfig, writeContractAsync, wait],
-  )
+    [
+      tripleIdOf,
+      termExists,
+      requireAccount,
+      getConfig,
+      writeContractAsync,
+      wait,
+    ],
+  );
 
   /** Deposit `assets` (wei) into one term (triple, counter-triple or atom). */
   const deposit = useCallback(
     async (termId: Hex, assets: bigint, slippageBps = DEFAULT_SLIPPAGE_BPS) => {
-      const receiver = await requireAccount()
-      const { curveId, minDeposit } = await getConfig()
+      const receiver = await requireAccount();
+      const { curveId, minDeposit } = await getConfig();
       if (assets < minDeposit) {
-        throw new Error(`Minimum deposit is ${minDeposit} wei`)
+        throw new Error(`Minimum deposit is ${minDeposit} wei`);
       }
       const [shares] = await client.readContract({
         ...MV,
-        functionName: 'previewDeposit',
+        functionName: "previewDeposit",
         args: [termId, curveId, assets],
-      })
+      });
       const hash = await writeContractAsync({
         ...MV,
         chainId: CHAIN_ID,
-        functionName: 'deposit',
+        functionName: "deposit",
         args: [receiver, termId, curveId, applySlippage(shares, slippageBps)],
         value: assets,
-      })
-      return { hash, receipt: await wait(hash) }
+      });
+      return { hash, receipt: await wait(hash) };
     },
     [client, requireAccount, getConfig, writeContractAsync, wait],
-  )
+  );
 
   /** Deposit into several terms in one tx. `msg.value = Σ assets`. */
   const depositBatch = useCallback(
@@ -380,27 +433,27 @@ export function useMultivault() {
       /** progress: called once the wallet signed and the tx was broadcast */
       opts?: { onSubmitted?: (hash: Hex) => void },
     ) => {
-      const list = items.filter((i) => i.assets > 0n)
-      if (list.length === 0) throw new Error('Nothing to deposit')
-      const receiver = await requireAccount()
-      const { curveId, minDeposit } = await getConfig()
-      const tooSmall = list.find((i) => i.assets < minDeposit)
+      const list = items.filter((i) => i.assets > 0n);
+      if (list.length === 0) throw new Error("Nothing to deposit");
+      const receiver = await requireAccount();
+      const { curveId, minDeposit } = await getConfig();
+      const tooSmall = list.find((i) => i.assets < minDeposit);
       if (tooSmall) {
-        throw new Error(`Each deposit must be at least ${minDeposit} wei`)
+        throw new Error(`Each deposit must be at least ${minDeposit} wei`);
       }
       const previews = await Promise.all(
         list.map((i) =>
           client.readContract({
             ...MV,
-            functionName: 'previewDeposit',
+            functionName: "previewDeposit",
             args: [i.termId, curveId, i.assets],
           }),
         ),
-      )
+      );
       const hash = await writeContractAsync({
         ...MV,
         chainId: CHAIN_ID,
-        functionName: 'depositBatch',
+        functionName: "depositBatch",
         args: [
           receiver,
           list.map((i) => i.termId),
@@ -409,40 +462,40 @@ export function useMultivault() {
           previews.map(([shares]) => applySlippage(shares, slippageBps)),
         ],
         value: list.reduce<bigint>((acc, i) => acc + i.assets, 0n),
-      })
-      opts?.onSubmitted?.(hash)
-      return { hash, receipt: await wait(hash) }
+      });
+      opts?.onSubmitted?.(hash);
+      return { hash, receipt: await wait(hash) };
     },
     [client, requireAccount, getConfig, writeContractAsync, wait],
-  )
+  );
 
   /** Redeem `shares` (or all of them) from a term back to the user. */
   const redeem = useCallback(
     async (
       termId: Hex,
-      shares: bigint | 'max',
+      shares: bigint | "max",
       slippageBps = DEFAULT_SLIPPAGE_BPS,
     ) => {
-      const receiver = await requireAccount()
-      const { curveId } = await getConfig()
+      const receiver = await requireAccount();
+      const { curveId } = await getConfig();
       const amount =
-        shares === 'max'
+        shares === "max"
           ? await client.readContract({
               ...MV,
-              functionName: 'maxRedeem',
+              functionName: "maxRedeem",
               args: [receiver, termId, curveId],
             })
-          : shares
-      if (amount <= 0n) throw new Error('No shares to redeem')
+          : shares;
+      if (amount <= 0n) throw new Error("No shares to redeem");
       const [assetsAfterFees] = await client.readContract({
         ...MV,
-        functionName: 'previewRedeem',
+        functionName: "previewRedeem",
         args: [termId, curveId, amount],
-      })
+      });
       const hash = await writeContractAsync({
         ...MV,
         chainId: CHAIN_ID,
-        functionName: 'redeem',
+        functionName: "redeem",
         args: [
           receiver,
           termId,
@@ -450,11 +503,11 @@ export function useMultivault() {
           amount,
           applySlippage(assetsAfterFees, slippageBps),
         ],
-      })
-      return { hash, receipt: await wait(hash) }
+      });
+      return { hash, receipt: await wait(hash) };
     },
     [client, requireAccount, getConfig, writeContractAsync, wait],
-  )
+  );
 
   /**
    * Redeem from several terms in one tx. `shares: 'max'` = the whole position
@@ -462,40 +515,41 @@ export function useMultivault() {
    */
   const redeemBatch = useCallback(
     async (
-      items: Array<{ termId: Hex; shares: bigint | 'max' }>,
+      items: Array<{ termId: Hex; shares: bigint | "max" }>,
       slippageBps = DEFAULT_SLIPPAGE_BPS,
       /** progress: called once the wallet signed and the tx was broadcast */
       opts?: { onSubmitted?: (hash: Hex) => void },
     ) => {
-      const receiver = await requireAccount()
-      const { curveId } = await getConfig()
+      const receiver = await requireAccount();
+      const { curveId } = await getConfig();
       const resolved = (
         await Promise.all(
           items.map(async (i) => {
             const max = await client.readContract({
               ...MV,
-              functionName: 'maxRedeem',
+              functionName: "maxRedeem",
               args: [receiver, i.termId, curveId],
-            })
-            const shares = i.shares === 'max' || i.shares > max ? max : i.shares
-            return { termId: i.termId, shares }
+            });
+            const shares =
+              i.shares === "max" || i.shares > max ? max : i.shares;
+            return { termId: i.termId, shares };
           }),
         )
-      ).filter((i) => i.shares > 0n)
-      if (resolved.length === 0) throw new Error('No shares to redeem')
+      ).filter((i) => i.shares > 0n);
+      if (resolved.length === 0) throw new Error("No shares to redeem");
       const previews = await Promise.all(
         resolved.map((i) =>
           client.readContract({
             ...MV,
-            functionName: 'previewRedeem',
+            functionName: "previewRedeem",
             args: [i.termId, curveId, i.shares],
           }),
         ),
-      )
+      );
       const hash = await writeContractAsync({
         ...MV,
         chainId: CHAIN_ID,
-        functionName: 'redeemBatch',
+        functionName: "redeemBatch",
         args: [
           receiver,
           resolved.map((i) => i.termId),
@@ -503,12 +557,12 @@ export function useMultivault() {
           resolved.map((i) => i.shares),
           previews.map(([assets]) => applySlippage(assets, slippageBps)),
         ],
-      })
-      opts?.onSubmitted?.(hash)
-      return { hash, receipt: await wait(hash) }
+      });
+      opts?.onSubmitted?.(hash);
+      return { hash, receipt: await wait(hash) };
     },
     [client, requireAccount, getConfig, writeContractAsync, wait],
-  )
+  );
 
   return {
     isPending,
@@ -526,5 +580,5 @@ export function useMultivault() {
     deposit,
     depositBatch,
     redeem,
-  }
+  };
 }

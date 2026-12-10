@@ -1,5 +1,9 @@
-import { BEST_OF, QUEST_COLLECTION } from '@intuition-box/core/quests/constants'
-import { useIntuitionQuery } from '@/intuition/use-intuition-query'
+import {
+  BEST_OF,
+  QUEST_COLLECTION,
+} from "@intuition-box/core/quests/constants";
+
+import { useIntuitionQuery } from "@/intuition/use-intuition-query";
 
 /**
  * Quest claims only: proposals and quests (*, best of, Intuition.box Quest)
@@ -19,29 +23,44 @@ export const QUEST_SCOPE = {
       },
     },
   ],
-}
+};
 
 const GET_SCOPE_LABELS = /* GraphQL */ `
   query QuestScopeLabels($where: triples_bool_exp, $limit: Int) {
     triples(where: $where, limit: $limit) {
-      subject { label }
-      predicate { label }
-      object { label }
+      subject {
+        label
+      }
+      predicate {
+        label
+      }
+      object {
+        label
+      }
     }
   }
-`
+`;
 
-export type ClaimParts = { subject: string; predicate: string; object: string }
+export type ClaimParts = { subject: string; predicate: string; object: string };
 
 /** Subject / predicate / object labels of every quest claim, for search suggestions. */
 export function useQuestClaimLabels() {
   const q = useIntuitionQuery<{
-    triples: { subject: { label: string }; predicate: { label: string }; object: { label: string } }[]
-  }>(['quest-scope-labels'], GET_SCOPE_LABELS, { where: QUEST_SCOPE, limit: 1000 }, { staleTime: 60_000 })
+    triples: {
+      subject: { label: string };
+      predicate: { label: string };
+      object: { label: string };
+    }[];
+  }>(
+    ["quest-scope-labels"],
+    GET_SCOPE_LABELS,
+    { where: QUEST_SCOPE, limit: 1000 },
+    { staleTime: 60_000 },
+  );
   const claims: ClaimParts[] = (q.data?.triples ?? []).map((t) => ({
-    subject: t.subject?.label ?? '',
-    predicate: t.predicate?.label ?? '',
-    object: t.object?.label ?? '',
-  }))
-  return { claims, isLoading: q.isLoading }
+    subject: t.subject?.label ?? "",
+    predicate: t.predicate?.label ?? "",
+    object: t.object?.label ?? "",
+  }));
+  return { claims, isLoading: q.isLoading };
 }

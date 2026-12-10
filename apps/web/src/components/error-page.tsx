@@ -1,13 +1,14 @@
-import { Button, Text } from '@0xintuition/buildproof_ui'
+import { Link, useRouteError } from "react-router";
 
-import { Logomark } from '@intuition-box/ui/brand'
-import logger from '@/lib/logger'
-import { cn } from '@/lib/misc'
-import { Link, useRouteError } from 'react-router'
-import { DISCORD_URL } from '@/lib/constants'
-import { PATHS } from '@/lib/paths'
+import { Button, Text } from "@0xintuition/buildproof_ui";
+import { Logomark } from "@intuition-box/ui/brand";
 
-import NavigationButton from './navigation-link'
+import { DISCORD_URL } from "@/lib/constants";
+import logger from "@/lib/logger";
+import { cn } from "@/lib/misc";
+import { PATHS } from "@/lib/paths";
+
+import NavigationButton from "./navigation-link";
 
 const StatusCode = ({ statusCode }: { statusCode: number }) => {
   return (
@@ -23,23 +24,23 @@ const StatusCode = ({ statusCode }: { statusCode: number }) => {
         </Text>
       </span>
     </>
-  )
-}
+  );
+};
 
 const ErrorPageTitle = ({
   statusCode,
   title,
 }: {
-  statusCode?: number
-  title?: string
+  statusCode?: number;
+  title?: string;
 }) => {
   if (!title) {
-    return <Logomark size={56} className="mb-4 text-white/80" />
+    return <Logomark size={56} className="mb-4 text-white/80" />;
   }
   return (
     <>
       <span className="max-sm:hidden">
-        <Text variant={statusCode ? 'heading1' : 'heading3'} weight="medium">
+        <Text variant={statusCode ? "heading1" : "heading3"} weight="medium">
           {title}
         </Text>
       </span>
@@ -49,8 +50,8 @@ const ErrorPageTitle = ({
         </Text>
       </span>
     </>
-  )
-}
+  );
+};
 
 export const ErrorPage = ({
   isAtRoot,
@@ -59,31 +60,33 @@ export const ErrorPage = ({
   title,
   description,
 }: {
-  isAtRoot?: boolean
-  routeName: string
-  statusCode?: number
-  title?: string
-  description?: string
+  isAtRoot?: boolean;
+  routeName: string;
+  statusCode?: number;
+  title?: string;
+  description?: string;
 }) => {
-  const error = useRouteError()
-  logger(`ERROR BOUNDARY (${routeName}):`, error)
+  const error = useRouteError();
+  logger(`ERROR BOUNDARY (${routeName}):`, error);
 
   const descriptionArray = description
-    ? description.split('\n')
-    : ['Something went wrong on our side. Refresh the page, or come back in a moment.']
+    ? description.split("\n")
+    : [
+        "Something went wrong on our side. Refresh the page, or come back in a moment.",
+      ];
   return (
-    <div className="flex h-[100vh] w-full items-center p-6 justify-center gap-12 max-lg:flex-col-reverse max-lg:gap-2 max-md:gap-0">
+    <div className="flex h-[100vh] w-full items-center justify-center gap-12 p-6 max-lg:flex-col-reverse max-lg:gap-2 max-md:gap-0">
       <div
         className={cn(
-          'flex flex-col max-w-[500px] gap-2 max-lg:items-center max-lg:text-center max-sm:gap-6',
-          !statusCode && 'items-center [&>div]:text-center gap-4',
+          "flex max-w-[500px] flex-col gap-2 max-lg:items-center max-lg:text-center max-sm:gap-6",
+          !statusCode && "items-center gap-4 [&>div]:text-center",
         )}
       >
         <ErrorPageTitle statusCode={statusCode} title={title} />
         <div className="flex flex-col max-lg:text-center">
           {descriptionArray?.map((content, index) => (
             <Text
-              variant={statusCode ? 'bodyLarge' : 'headline'}
+              variant={statusCode ? "bodyLarge" : "headline"}
               className="text-secondary/50"
               key={index}
             >
@@ -91,7 +94,7 @@ export const ErrorPage = ({
             </Text>
           ))}
         </div>
-        <div className="flex gap-6 mt-5 max-sm:flex-col max-sm:w-full">
+        <div className="mt-5 flex gap-6 max-sm:w-full max-sm:flex-col">
           {isAtRoot ? (
             <NavigationButton
               reloadDocument={!isAtRoot}
@@ -119,5 +122,5 @@ export const ErrorPage = ({
       </div>
       {statusCode && <StatusCode statusCode={statusCode} />}
     </div>
-  )
-}
+  );
+};

@@ -55,7 +55,7 @@
  * kit's theme variables used by every shared component. Dark only. Outside any
  * layer, so it wins over the kit's own [data-theme='dark'] block.
  */
-html[data-theme='dark'] {
+html[data-theme="dark"] {
   --background: rgb(9 9 11);
   --foreground: rgb(235 235 235);
   --card: rgb(18 18 18);
@@ -93,7 +93,7 @@ body {
 }
 
 body {
-  font-family: 'Google Sans Flex', ui-sans-serif, system-ui, sans-serif;
+  font-family: "Google Sans Flex", ui-sans-serif, system-ui, sans-serif;
 }
 
 * {

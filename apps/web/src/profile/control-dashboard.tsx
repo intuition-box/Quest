@@ -1,22 +1,28 @@
-import { useState } from 'react'
+import { useState } from "react";
 
-import { AccountCard, Figure, type CardState } from './account-card'
-import { AmountForm, DEFAULT_FLOAT, fmtTrust } from '@/components/amount-form'
-import { BrowserKeys, needsRecovery, RevokeEverything } from '@/delegation/manager-security'
-import { Detail, DetailList, ModalSection, pillCls } from './modal-layout'
-import { shortAddress } from '@/components/account-picker'
-import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from '@/lib/constants'
-import { LOW_BALANCE_CASTS } from '@intuition-box/core/delegation/delegate-split'
-import { countPassedOn } from '@intuition-box/core/delegation/voices-passed-on'
-import type { useAccountSetup } from '@/delegation/use-account-setup'
-import type { DelegationBudget } from '@/delegation/use-delegation-budget'
-import type { useManagerSecurity } from '@/delegation/use-manager-security'
-import { formatEther, type Address, type Hex } from 'viem'
+import { LOW_BALANCE_CASTS } from "@intuition-box/core/delegation/delegate-split";
+import { countPassedOn } from "@intuition-box/core/delegation/voices-passed-on";
+import { formatEther, type Address, type Hex } from "viem";
+
+import { shortAddress } from "@/components/account-picker";
+import { AmountForm, DEFAULT_FLOAT, fmtTrust } from "@/components/amount-form";
+import {
+  BrowserKeys,
+  needsRecovery,
+  RevokeEverything,
+} from "@/delegation/manager-security";
+import type { useAccountSetup } from "@/delegation/use-account-setup";
+import type { DelegationBudget } from "@/delegation/use-delegation-budget";
+import type { useManagerSecurity } from "@/delegation/use-manager-security";
+import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from "@/lib/constants";
+
+import { AccountCard, Figure, type CardState } from "./account-card";
+import { Detail, DetailList, ModalSection, pillCls } from "./modal-layout";
 
 /** The voting account card's element id: the header's low-balance badge links here. */
-export const VOTING_ACCOUNT_ID = 'voting-account'
+export const VOTING_ACCOUNT_ID = "voting-account";
 
-type CardId = 'wallet' | 'browser' | 'voting' | 'manager'
+type CardId = "wallet" | "browser" | "voting" | "manager";
 
 /** The account on the explorer, its full address in mono. */
 const Explorer = ({ address }: { address: Address }) => (
@@ -24,14 +30,16 @@ const Explorer = ({ address }: { address: Address }) => (
     href={`${BLOCK_EXPLORER_URL}/address/${address}`}
     target="_blank"
     rel="noreferrer"
-    className="underline decoration-white/30 underline-offset-2 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ib-brand/40"
+    className="underline decoration-white/30 underline-offset-2 hover:text-white focus-visible:ring-2 focus-visible:ring-ib-brand/40 focus-visible:outline-hidden"
   >
     {address} <span aria-hidden>↗</span>
   </a>
-)
+);
 
 /** A vertical connector between the cards and the control band. */
-const Down = () => <span aria-hidden className="mx-auto block h-5 w-px bg-white/25" />
+const Down = () => (
+  <span aria-hidden className="mx-auto block h-5 w-px bg-white/25" />
+);
 
 /**
  * The top of the profile (ADR 0080, spec/plan/profile-dashboard.md): the
@@ -48,27 +56,43 @@ export function ControlDashboard({
   security,
   given,
 }: {
-  wallet: Address
-  walletName: string
-  setup: ReturnType<typeof useAccountSetup>
-  budget: DelegationBudget | null
-  security: ReturnType<typeof useManagerSecurity>
+  wallet: Address;
+  walletName: string;
+  setup: ReturnType<typeof useAccountSetup>;
+  budget: DelegationBudget | null;
+  security: ReturnType<typeof useManagerSecurity>;
   /** The delegations the wallet gave, the voices it carries and its live relays; null until read. */
-  given: { delegations: number; voices: ReadonlyArray<{ hash: Hex }>; relays: ReadonlyArray<{ parent: Hex }> } | null
+  given: {
+    delegations: number;
+    voices: ReadonlyArray<{ hash: Hex }>;
+    relays: ReadonlyArray<{ parent: Hex }>;
+  } | null;
 }) {
-  const [open, setOpen] = useState<CardId | null>(null)
-  const toggle = (id: CardId) => () => setOpen((o) => (o === id ? null : id))
+  const [open, setOpen] = useState<CardId | null>(null);
+  const toggle = (id: CardId) => () => setOpen((o) => (o === id ? null : id));
 
-  const read = setup.status.kind === 'read' ? setup.status.setup : null
-  const state = read?.state ?? null
-  const ready = read?.ready ?? false
-  const recovery = security.data?.recovery
-  const manager = recovery && 'manager' in recovery && recovery.kind !== 'not-set-up' ? recovery.manager.address : null
-  const keyCount = security.data?.keys.length ?? 0
-  const voices = given ? countPassedOn(given.voices, given.relays) : null
+  const read = setup.status.kind === "read" ? setup.status.setup : null;
+  const state = read?.state ?? null;
+  const ready = read?.ready ?? false;
+  const recovery = security.data?.recovery;
+  const manager =
+    recovery && "manager" in recovery && recovery.kind !== "not-set-up"
+      ? recovery.manager.address
+      : null;
+  const keyCount = security.data?.keys.length ?? 0;
+  const voices = given ? countPassedOn(given.voices, given.relays) : null;
 
-  const browserState: CardState = !manager ? 'not-set-up' : needsRecovery(security) ? 'attention' : 'live'
-  const managerState: CardState = recovery?.kind === 'taken-over' ? 'attention' : manager ? 'live' : 'not-set-up'
+  const browserState: CardState = !manager
+    ? "not-set-up"
+    : needsRecovery(security)
+      ? "attention"
+      : "live";
+  const managerState: CardState =
+    recovery?.kind === "taken-over"
+      ? "attention"
+      : manager
+        ? "live"
+        : "not-set-up";
 
   return (
     <div aria-label="Your accounts" role="group" className="space-y-0">
@@ -76,15 +100,23 @@ export function ControlDashboard({
         <AccountCard
           title={walletName}
           account={wallet}
-          subtitle={walletName === shortAddress(wallet) ? 'No name on Intuition' : undefined}
+          subtitle={
+            walletName === shortAddress(wallet)
+              ? "No name on Intuition"
+              : undefined
+          }
           state="live"
           note="Your wallet (EOA): it owns your voting account and signs for your delegation manager."
-          open={open === 'wallet'}
-          onToggle={toggle('wallet')}
+          open={open === "wallet"}
+          onToggle={toggle("wallet")}
         >
           <ModalSection title="Details">
             <DetailList>
-              <Detail label="Name">{walletName === shortAddress(wallet) ? 'No name on Intuition' : walletName}</Detail>
+              <Detail label="Name">
+                {walletName === shortAddress(wallet)
+                  ? "No name on Intuition"
+                  : walletName}
+              </Detail>
               <Detail label="Address" mono>
                 <Explorer address={wallet} />
               </Detail>
@@ -95,34 +127,46 @@ export function ControlDashboard({
         <AccountCard
           title="Browser account"
           account={state?.key ?? undefined}
-          subtitle={browserState === 'attention' ? 'No key in this browser' : undefined}
+          subtitle={
+            browserState === "attention" ? "No key in this browser" : undefined
+          }
           state={browserState}
-          noteInModal={browserState !== 'attention'}
+          noteInModal={browserState !== "attention"}
           note={
-            browserState === 'attention'
-              ? 'No working key in this browser: add it to vote and delegate from here.'
-              : 'The keys that sign for your delegation manager without a wallet popup, one per browser.'
+            browserState === "attention"
+              ? "No working key in this browser: add it to vote and delegate from here."
+              : "The keys that sign for your delegation manager without a wallet popup, one per browser."
           }
           figures={
             manager && (
               <>
-                <Figure value={keyCount} label={keyCount === 1 ? 'key' : 'keys'} />
-                <Figure value={state ? fmtTrust(state.keyFloat) : '–'} label="this key’s gas" />
+                <Figure
+                  value={keyCount}
+                  label={keyCount === 1 ? "key" : "keys"}
+                />
+                <Figure
+                  value={state ? fmtTrust(state.keyFloat) : "–"}
+                  label="this key’s gas"
+                />
               </>
             )
           }
-          open={open === 'browser'}
-          onToggle={toggle('browser')}
+          open={open === "browser"}
+          onToggle={toggle("browser")}
         >
           {manager && (
             <BrowserKeys security={security}>
               <ModalSection title="Details">
                 <DetailList>
                   <Detail label="This browser’s key" mono>
-                    {state?.key ? <span title={state.key}>{shortAddress(state.key)}</span> : 'None'}
+                    {state?.key ? (
+                      <span title={state.key}>{shortAddress(state.key)}</span>
+                    ) : (
+                      "None"
+                    )}
                   </Detail>
                   <Detail label="Its gas" mono>
-                    {state ? fmtTrust(state.keyFloat) : '–'}
+                    {state ? fmtTrust(state.keyFloat) : "–"}
                   </Detail>
                   <Detail label="Keys" mono>
                     {keyCount}
@@ -138,7 +182,7 @@ export function ControlDashboard({
                     cta="Top up key"
                     success="Key topped up."
                     action={async (wei) => {
-                      await setup.topUpKey(wei)
+                      await setup.topUpKey(wei);
                     }}
                   />
                 </ModalSection>
@@ -159,7 +203,7 @@ export function ControlDashboard({
               aria-disabled="true"
               title="Coming soon"
               aria-describedby="agent-coming-soon"
-              className="inline-flex cursor-not-allowed items-center rounded-full border border-white/15 px-3 py-1 font-medium text-white/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40"
+              className="inline-flex cursor-not-allowed items-center rounded-full border border-white/15 px-3 py-1 font-medium text-white/60 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
             >
               Add
             </button>
@@ -172,9 +216,11 @@ export function ControlDashboard({
         <Down />
         <span />
       </div>
-      <p className="my-4 rounded-xl border border-dashed md:my-0 border-white/15 px-4 py-2.5 text-center text-xs leading-relaxed text-white/55">
-        <span className="font-medium text-white/80">Control</span> · Your wallet owns the voting account and signs for the
-        delegation manager. Each browser key signs for the delegation manager too. An agent account will, later.
+      <p className="my-4 rounded-xl border border-dashed border-white/15 px-4 py-2.5 text-center text-xs leading-relaxed text-white/55 md:my-0">
+        <span className="font-medium text-white/80">Control</span> · Your wallet
+        owns the voting account and signs for the delegation manager. Each
+        browser key signs for the delegation manager too. An agent account will,
+        later.
       </p>
       <div className="hidden grid-cols-2 md:grid" aria-hidden>
         <Down />
@@ -186,25 +232,36 @@ export function ControlDashboard({
           id={VOTING_ACCOUNT_ID}
           title="Voting account"
           account={state?.votingAccount}
-          state={ready ? (budget?.low ? 'attention' : 'live') : 'not-set-up'}
+          state={ready ? (budget?.low ? "attention" : "live") : "not-set-up"}
           note={
             !ready
-              ? 'Not set up yet: the setup above creates it. It will hold the TRUST your delegates vote with.'
+              ? "Not set up yet: the setup above creates it. It will hold the TRUST your delegates vote with."
               : budget?.low
                 ? `Covers fewer than ${LOW_BALANCE_CASTS.toString()} casts at ${fmtTrust(budget.totalPerQuest)} per quest: top it up so your delegates keep voting for you.`
-                : 'Holds the TRUST your votes and your delegates’ votes use. Every vote lands on your wallet.'
+                : "Holds the TRUST your votes and your delegates’ votes use. Every vote lands on your wallet."
           }
           figures={
             ready &&
             state && (
               <>
-                <Figure value={fmtTrust(state.budget)} label="budget" tone={budget?.low ? 'warn' : undefined} />
-                <Figure value={budget?.casts != null ? budget.casts.toString() : '–'} label={budget?.casts != null ? `casts at ${fmtTrust(budget.totalPerQuest)}` : 'no delegates yet'} />
+                <Figure
+                  value={fmtTrust(state.budget)}
+                  label="budget"
+                  tone={budget?.low ? "warn" : undefined}
+                />
+                <Figure
+                  value={budget?.casts != null ? budget.casts.toString() : "–"}
+                  label={
+                    budget?.casts != null
+                      ? `casts at ${fmtTrust(budget.totalPerQuest)}`
+                      : "no delegates yet"
+                  }
+                />
               </>
             )
           }
-          open={open === 'voting'}
-          onToggle={toggle('voting')}
+          open={open === "voting"}
+          onToggle={toggle("voting")}
         >
           {ready && state && (
             <>
@@ -222,18 +279,37 @@ export function ControlDashboard({
                     </Detail>
                   )}
                   <Detail label="Casts left" mono={budget?.casts != null}>
-                    {budget?.casts != null ? budget.casts.toString() : 'No delegates yet'}
+                    {budget?.casts != null
+                      ? budget.casts.toString()
+                      : "No delegates yet"}
                   </Detail>
                 </DetailList>
               </ModalSection>
               <ModalSection title="Top up">
                 <p className="text-sm text-white/60">One wallet popup.</p>
-                <AmountForm id="va-topup" label={`Add ${CURRENCY_SYMBOL}`} defaultAmount="" cta="Top up" success="Voting account topped up." action={setup.fundBudget} />
+                <AmountForm
+                  id="va-topup"
+                  label={`Add ${CURRENCY_SYMBOL}`}
+                  defaultAmount=""
+                  cta="Top up"
+                  success="Voting account topped up."
+                  action={setup.fundBudget}
+                />
               </ModalSection>
               {state.budget > 0n && (
                 <ModalSection title="Withdraw">
-                  <p className="text-sm text-white/60">Two wallet popups: a signature for the voting account, then the transaction that runs it.</p>
-                  <AmountForm id="va-withdraw" label={`Withdraw ${CURRENCY_SYMBOL}`} defaultAmount={formatEther(state.budget)} cta="Withdraw" success="Withdrawn to your wallet." action={setup.withdraw} />
+                  <p className="text-sm text-white/60">
+                    Two wallet popups: a signature for the voting account, then
+                    the transaction that runs it.
+                  </p>
+                  <AmountForm
+                    id="va-withdraw"
+                    label={`Withdraw ${CURRENCY_SYMBOL}`}
+                    defaultAmount={formatEther(state.budget)}
+                    cta="Withdraw"
+                    success="Withdrawn to your wallet."
+                    action={setup.withdraw}
+                  />
                 </ModalSection>
               )}
             </>
@@ -244,7 +320,10 @@ export function ControlDashboard({
           <span aria-hidden className="hidden md:inline">
             ── delegate ──▶
           </span>
-          <span className="md:sr-only">The voting account delegates to the delegation manager through your manager link.</span>
+          <span className="md:sr-only">
+            The voting account delegates to the delegation manager through your
+            manager link.
+          </span>
         </div>
 
         <AccountCard
@@ -252,29 +331,45 @@ export function ControlDashboard({
           account={manager ?? undefined}
           state={managerState}
           note={
-            managerState === 'attention'
-              ? 'Your wallet no longer signs for this manager: a browser key removed it. Revoke everything, then set up again.'
-              : 'Signs your delegations and relays, and casts your own votes, under the link from your voting account.'
+            managerState === "attention"
+              ? "Your wallet no longer signs for this manager: a browser key removed it. Revoke everything, then set up again."
+              : "Signs your delegations and relays, and casts your own votes, under the link from your voting account."
           }
           figures={
             manager &&
             given &&
             voices && (
               <>
-                <Figure value={given.delegations} label={given.delegations === 1 ? 'delegation given' : 'delegations given'} />
-                <Figure value={given.voices.length} label={given.voices.length === 1 ? 'voice carried' : 'voices carried'} />
+                <Figure
+                  value={given.delegations}
+                  label={
+                    given.delegations === 1
+                      ? "delegation given"
+                      : "delegations given"
+                  }
+                />
+                <Figure
+                  value={given.voices.length}
+                  label={
+                    given.voices.length === 1
+                      ? "voice carried"
+                      : "voices carried"
+                  }
+                />
               </>
             )
           }
           summary={
             manager && voices && given && given.voices.length > 0 ? (
               <>
-                <span className="font-mono">{voices.passedOn}</span> passed on · <span className="font-mono">{voices.kept}</span> you cast yourself
+                <span className="font-mono">{voices.passedOn}</span> passed on ·{" "}
+                <span className="font-mono">{voices.kept}</span> you cast
+                yourself
               </>
             ) : undefined
           }
-          open={open === 'manager'}
-          onToggle={toggle('manager')}
+          open={open === "manager"}
+          onToggle={toggle("manager")}
         >
           {manager && (
             <>
@@ -284,7 +379,8 @@ export function ControlDashboard({
                     <Explorer address={manager} />
                   </Detail>
                   <Detail label="Signers">
-                    your wallet · <span className="font-mono">{keyCount}</span> browser {keyCount === 1 ? 'key' : 'keys'}
+                    your wallet · <span className="font-mono">{keyCount}</span>{" "}
+                    browser {keyCount === 1 ? "key" : "keys"}
                   </Detail>
                   {/* the manager is a MultiSigDeleGator of threshold 1: any one signer suffices (ADR 0032) */}
                   <Detail label="Threshold" mono>
@@ -295,10 +391,18 @@ export function ControlDashboard({
               <ModalSection title="Go to">
                 {/* the anchors are on the page behind the modal: it closes as the page scrolls there */}
                 <div className="flex flex-wrap gap-2">
-                  <a href="#my-delegates-title" className={pillCls} onClick={() => setOpen(null)}>
+                  <a
+                    href="#my-delegates-title"
+                    className={pillCls}
+                    onClick={() => setOpen(null)}
+                  >
                     My delegates <span aria-hidden>→</span>
                   </a>
-                  <a href="#voices-title" className={pillCls} onClick={() => setOpen(null)}>
+                  <a
+                    href="#voices-title"
+                    className={pillCls}
+                    onClick={() => setOpen(null)}
+                  >
                     Voices I carry <span aria-hidden>→</span>
                   </a>
                 </div>
@@ -309,5 +413,5 @@ export function ControlDashboard({
         </AccountCard>
       </div>
     </div>
-  )
+  );
 }

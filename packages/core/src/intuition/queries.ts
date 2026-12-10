@@ -1,4 +1,4 @@
-import { getAddress } from 'viem'
+import { getAddress } from "viem";
 
 /**
  * Intuition V2 GraphQL documents used by this app, with hand-written result types.
@@ -25,7 +25,7 @@ const ATOM_FIELDS = /* GraphQL */ `
   type
   created_at
   creator_id
-`
+`;
 
 const VAULT_FIELDS = /* GraphQL */ `
   curve_id
@@ -34,7 +34,7 @@ const VAULT_FIELDS = /* GraphQL */ `
   current_share_price
   position_count
   market_cap
-`
+`;
 
 /**
  * Quest admins' FOR positions on a quest's own triples: a timestamp schedule
@@ -48,81 +48,83 @@ const ADMIN_POSITIONS = /* GraphQL */ `
     shares
     curve_id
   }
-`
+`;
 
 // ---------------------------------------------------------------- types
 
 export type AtomLite = {
-  term_id: string
-  label: string | null
-  image: string | null
-  data: string | null
-  type: string
-  created_at: string
-  creator_id: string
-}
+  term_id: string;
+  label: string | null;
+  image: string | null;
+  data: string | null;
+  type: string;
+  created_at: string;
+  creator_id: string;
+};
 
 export type VaultState = {
-  curve_id: string
-  total_shares: string
-  total_assets: string
-  current_share_price: string
-  position_count: number
-  market_cap: string
-}
+  curve_id: string;
+  total_shares: string;
+  total_assets: string;
+  current_share_price: string;
+  position_count: number;
+  market_cap: string;
+};
 
 export type PositionLite = {
-  account_id: string
-  shares: string
-  curve_id: string
-}
+  account_id: string;
+  shares: string;
+  curve_id: string;
+};
 
 export type SubjectTriple = {
-  term_id: string
-  creator_id: string
-  predicate: AtomLite | null
-  object: AtomLite | null
+  term_id: string;
+  creator_id: string;
+  predicate: AtomLite | null;
+  object: AtomLite | null;
   /** the listed admins' FOR positions, default curve (`$admins`) */
-  positions?: PositionLite[]
-}
+  positions?: PositionLite[];
+};
 
 export type AtomWithTriples = AtomLite & {
-  term: { vaults: VaultState[] } | null
-  as_subject_triples: SubjectTriple[]
-}
+  term: { vaults: VaultState[] } | null;
+  as_subject_triples: SubjectTriple[];
+};
 
 export type TripleDetailed = {
-  term_id: string
-  counter_term_id: string
-  created_at: string
-  creator_id: string
-  subject: AtomWithTriples | null
-  predicate: AtomLite | null
-  object: AtomLite | null
-}
+  term_id: string;
+  counter_term_id: string;
+  created_at: string;
+  creator_id: string;
+  subject: AtomWithTriples | null;
+  predicate: AtomLite | null;
+  object: AtomLite | null;
+};
 
 /** schema.org Thing fields the indexer resolves from an atom's IPFS data */
 export type AtomThing = {
-  value?: { thing?: { description?: string | null; url?: string | null } | null } | null
-}
+  value?: {
+    thing?: { description?: string | null; url?: string | null } | null;
+  } | null;
+};
 
 export type TripleWithPositions = {
-  term_id: string
-  counter_term_id: string
-  created_at: string
-  creator_id: string
-  subject: (AtomLite & AtomThing) | null
-  predicate: AtomLite | null
-  object: AtomLite | null
+  term_id: string;
+  counter_term_id: string;
+  created_at: string;
+  creator_id: string;
+  subject: (AtomLite & AtomThing) | null;
+  predicate: AtomLite | null;
+  object: AtomLite | null;
   /** vaults of the FOR side, filtered to the requested curve */
-  term: { vaults: VaultState[] } | null
+  term: { vaults: VaultState[] } | null;
   /** vaults of the AGAINST side, filtered to the requested curve */
-  counter_term: { vaults: VaultState[] } | null
+  counter_term: { vaults: VaultState[] } | null;
   /** connected user's FOR positions (empty when no address) */
-  positions: PositionLite[]
+  positions: PositionLite[];
   /** connected user's AGAINST positions (empty when no address) */
-  counter_positions: PositionLite[]
-}
+  counter_positions: PositionLite[];
+};
 
 // ---------------------------------------------------------------- queries
 
@@ -176,20 +178,20 @@ export const GET_TRIPLES_DETAILED = /* GraphQL */ `
       }
     }
   }
-`
+`;
 export type GetTriplesDetailedData = {
-  total: { aggregate: { count: number } }
-  triples: TripleDetailed[]
-}
+  total: { aggregate: { count: number } };
+  triples: TripleDetailed[];
+};
 export type GetTriplesDetailedVars = {
-  where: Record<string, unknown>
-  limit?: number
-  offset?: number
-  orderBy?: Array<Record<string, unknown>>
-  curveId: string
+  where: Record<string, unknown>;
+  limit?: number;
+  offset?: number;
+  orderBy?: Array<Record<string, unknown>>;
+  curveId: string;
   /** checksummed admin addresses whose schedule positions to load */
-  admins?: string[]
-}
+  admins?: string[];
+};
 
 /** Triples with FOR / AGAINST vault state and the user's positions on both sides. */
 export const GET_TRIPLES_WITH_POSITIONS = /* GraphQL */ `
@@ -252,20 +254,20 @@ export const GET_TRIPLES_WITH_POSITIONS = /* GraphQL */ `
       }
     }
   }
-`
+`;
 export type GetTriplesWithPositionsData = {
-  total: { aggregate: { count: number } }
-  triples: TripleWithPositions[]
-}
+  total: { aggregate: { count: number } };
+  triples: TripleWithPositions[];
+};
 export type GetTriplesWithPositionsVars = {
-  where?: Record<string, unknown>
-  limit?: number
-  offset?: number
-  orderBy?: Array<Record<string, unknown>>
+  where?: Record<string, unknown>;
+  limit?: number;
+  offset?: number;
+  orderBy?: Array<Record<string, unknown>>;
   /** checksummed address — use `positionsAddress(addr)`; Hasura rejects null here */
-  address: string
-  curveId: string
-}
+  address: string;
+  curveId: string;
+};
 
 /** One atom by term_id, with its vault state and outgoing triples. */
 export const GET_ATOM = /* GraphQL */ `
@@ -295,23 +297,23 @@ export const GET_ATOM = /* GraphQL */ `
       }
     }
   }
-`
+`;
 export type AtomFull = AtomWithTriples & {
-  creator: { id: string; label: string; image: string | null } | null
-}
-export type GetAtomData = { atom: AtomFull | null }
+  creator: { id: string; label: string; image: string | null } | null;
+};
+export type GetAtomData = { atom: AtomFull | null };
 export type GetAtomVars = {
-  termId: string
-  curveId: string
+  termId: string;
+  curveId: string;
   /** checksummed admin addresses whose schedule positions to load */
-  admins?: string[]
-}
+  admins?: string[];
+};
 
 /** Live version of GET_ATOM (websocket). */
 export const SUB_ATOM = GET_ATOM.replace(
-  'query GetAtom(',
-  'subscription SubAtom(',
-)
+  "query GetAtom(",
+  "subscription SubAtom(",
+);
 
 /** Atoms by exact label, most-used as predicate first (predicate / tag resolution). */
 export const GET_ATOMS_BY_LABEL = /* GraphQL */ `
@@ -327,9 +329,9 @@ export const GET_ATOMS_BY_LABEL = /* GraphQL */ `
       ${ATOM_FIELDS}
     }
   }
-`
-export type GetAtomsByLabelData = { atoms: AtomLite[] }
-export type GetAtomsByLabelVars = { label: string; limit?: number }
+`;
+export type GetAtomsByLabelData = { atoms: AtomLite[] };
+export type GetAtomsByLabelVars = { label: string; limit?: number };
 
 /** Atoms matching `$where` (search / lists). */
 export const GET_ATOMS = /* GraphQL */ `
@@ -354,22 +356,22 @@ export const GET_ATOMS = /* GraphQL */ `
       }
     }
   }
-`
+`;
 export type GetAtomsData = {
-  total: { aggregate: { count: number } }
-  atoms: Array<AtomLite & { term: { vaults: VaultState[] } | null }>
-}
+  total: { aggregate: { count: number } };
+  atoms: Array<AtomLite & { term: { vaults: VaultState[] } | null }>;
+};
 export type GetAtomsVars = {
-  where?: Record<string, unknown>
-  limit?: number
-  offset?: number
-  orderBy?: Array<Record<string, unknown>>
-  curveId: string
-}
+  where?: Record<string, unknown>;
+  limit?: number;
+  offset?: number;
+  orderBy?: Array<Record<string, unknown>>;
+  curveId: string;
+};
 
 // ---------------------------------------------------------------- helpers
 
-const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000'
+const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
 /**
  * Address variable for position filters: checksummed (V2 account ids are
@@ -377,15 +379,15 @@ const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000'
  * and the zero address never holds positions → empty arrays).
  */
 export const positionsAddress = (address?: string | null) =>
-  address ? getAddress(address) : ZERO_ADDRESS
+  address ? getAddress(address) : ZERO_ADDRESS;
 
 /** First vault of a term (the query already filters by curve). */
 export const vaultOf = (term: { vaults: VaultState[] } | null | undefined) =>
-  term?.vaults?.[0] ?? null
+  term?.vaults?.[0] ?? null;
 
 /** Sum of a user's shares across returned positions (wei string → bigint). */
 export const sharesOf = (positions: PositionLite[] | null | undefined) =>
-  (positions ?? []).reduce((acc, p) => acc + BigInt(p.shares), 0n)
+  (positions ?? []).reduce((acc, p) => acc + BigInt(p.shares), 0n);
 
 /** All documents, for schema validation scripts. */
 /** Number of triples with a given predicate pointing at an object (e.g. a quest's submissions). */
@@ -402,11 +404,14 @@ export const COUNT_TRIPLES_TO_OBJECT = /* GraphQL */ `
       }
     }
   }
-`
+`;
 export type CountTriplesToObjectData = {
-  triples_aggregate: { aggregate: { count: number } | null }
-}
-export type CountTriplesToObjectVars = { objectId: string; predicateLabel: string }
+  triples_aggregate: { aggregate: { count: number } | null };
+};
+export type CountTriplesToObjectVars = {
+  objectId: string;
+  predicateLabel: string;
+};
 
 // ------------------------------------------------------------ activity (live)
 
@@ -414,7 +419,7 @@ const ACCOUNT_LITE = /* GraphQL */ `
   id
   label
   image
-`
+`;
 
 /**
  * Votes and withdrawals: one `signals` row per deposit / redemption.
@@ -463,31 +468,31 @@ export const SUB_ACTIVITY_SIGNALS = /* GraphQL */ `
       }
     }
   }
-`
+`;
 export type ActivitySignal = {
-  id: string
-  created_at: string
-  transaction_hash: string
-  delta: string
-  deposit_id: string | null
-  redemption_id: string | null
-  account: { id: string; label: string; image: string | null } | null
+  id: string;
+  created_at: string;
+  transaction_hash: string;
+  delta: string;
+  deposit_id: string | null;
+  redemption_id: string | null;
+  account: { id: string; label: string; image: string | null } | null;
   /** a delegated deposit has sender (the voting account) != receiver (the owner's wallet), ADR 0020 */
   deposit: {
-    sender_id: string
-    receiver_id: string
-    receiver: { id: string; label: string; image: string | null } | null
-  } | null
+    sender_id: string;
+    receiver_id: string;
+    receiver: { id: string; label: string; image: string | null } | null;
+  } | null;
   term: {
-    type: string
+    type: string;
     triple: {
-      term_id: string
-      subject: { term_id: string; label: string; image: string | null } | null
-      object: { term_id: string; label: string } | null
-    } | null
-  } | null
-}
-export type ActivitySignalsData = { signals: ActivitySignal[] }
+      term_id: string;
+      subject: { term_id: string; label: string; image: string | null } | null;
+      object: { term_id: string; label: string } | null;
+    } | null;
+  } | null;
+};
+export type ActivitySignalsData = { signals: ActivitySignal[] };
 
 /** New claims (e.g. submissions): triples matching `where`, newest first. */
 export const SUB_ACTIVITY_TRIPLES = /* GraphQL */ `
@@ -510,17 +515,17 @@ export const SUB_ACTIVITY_TRIPLES = /* GraphQL */ `
       }
     }
   }
-`
+`;
 export type ActivityTriple = {
-  term_id: string
-  created_at: string
-  transaction_hash: string
-  creator: { id: string; label: string; image: string | null } | null
-  subject: { term_id: string; label: string; image: string | null } | null
-  object: { term_id: string; label: string } | null
-}
-export type ActivityTriplesData = { triples: ActivityTriple[] }
-export type ActivityVars = { where: Record<string, unknown>; limit: number }
+  term_id: string;
+  created_at: string;
+  transaction_hash: string;
+  creator: { id: string; label: string; image: string | null } | null;
+  subject: { term_id: string; label: string; image: string | null } | null;
+  object: { term_id: string; label: string } | null;
+};
+export type ActivityTriplesData = { triples: ActivityTriple[] };
+export type ActivityVars = { where: Record<string, unknown>; limit: number };
 
 export const ALL_DOCUMENTS = {
   SUB_ACTIVITY_SIGNALS,
@@ -532,4 +537,4 @@ export const ALL_DOCUMENTS = {
   SUB_ATOM,
   GET_ATOMS_BY_LABEL,
   GET_ATOMS,
-}
+};

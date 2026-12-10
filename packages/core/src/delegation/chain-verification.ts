@@ -1,5 +1,9 @@
-import { ANY_BENEFICIARY, ROOT_AUTHORITY, type Delegation } from '@metamask/smart-accounts-kit'
-import { getDelegationHashOffchain } from '@metamask/smart-accounts-kit/utils'
+import {
+  ANY_BENEFICIARY,
+  ROOT_AUTHORITY,
+  type Delegation,
+} from "@metamask/smart-accounts-kit";
+import { getDelegationHashOffchain } from "@metamask/smart-accounts-kit/utils";
 import {
   getAddress,
   hashTypedData,
@@ -13,10 +17,10 @@ import {
   type Address,
   type Hex,
   type PublicClient,
-} from 'viem'
+} from "viem";
 
-import { FRAMEWORK } from './framework'
-import { isManagerLinkLive } from './manager-link'
+import { FRAMEWORK } from "./framework";
+import { isManagerLinkLive } from "./manager-link";
 import {
   decodeEnforcerTerms,
   decodeQuestVoteTerms,
@@ -24,9 +28,9 @@ import {
   MANAGER_TERMS_LENGTH,
   type EnforcerTerms,
   type QuestVoteEnforcerConfig,
-} from './quest-vote-enforcer'
-import { delegationTypedData } from './signing'
-import { deriveVotingAccount } from './voting-account'
+} from "./quest-vote-enforcer";
+import { delegationTypedData } from "./signing";
+import { deriveVotingAccount } from "./voting-account";
 
 /**
  * Checks a chain before the app redeems it: what the DelegationManager and
@@ -42,59 +46,74 @@ import { deriveVotingAccount } from './voting-account'
  */
 
 export type ChainFault =
-  | { kind: 'empty' }
-  | { kind: 'any-delegate'; index: number }
-  | { kind: 'not-the-redeemer'; delegate: Address; redeemer: Address }
-  | { kind: 'broken-authority'; index: number }
-  | { kind: 'broken-link'; index: number }
-  | { kind: 'not-rooted' }
+  | { kind: "empty" }
+  | { kind: "any-delegate"; index: number }
+  | { kind: "not-the-redeemer"; delegate: Address; redeemer: Address }
+  | { kind: "broken-authority"; index: number }
+  | { kind: "broken-link"; index: number }
+  | { kind: "not-rooted" }
   /** Not the caveat set the app signs: a manager link at the root, a delegation or relay with no manager above it. */
-  | { kind: 'caveats'; index: number }
+  | { kind: "caveats"; index: number }
   /** An address word of the terms has non-zero upper bytes: viem decodes it, Solidity's `abi.decode` reverts. */
-  | { kind: 'non-canonical-terms'; index: number }
+  | { kind: "non-canonical-terms"; index: number }
   /** A link names another owner's wallet than the root's. */
-  | { kind: 'mixed-owners'; index: number }
+  | { kind: "mixed-owners"; index: number }
   /** The manager link's delegate is not the DM its terms name. */
-  | { kind: 'delegate-not-manager'; delegate: Address; manager: Address }
+  | { kind: "delegate-not-manager"; delegate: Address; manager: Address }
   /** The manager link's domain is not the collection (spec "Chains"). */
-  | { kind: 'manager-link-domain'; domainId: Hex }
+  | { kind: "manager-link-domain"; domainId: Hex }
   /** A delegation to the owner itself (its wallet, or its DM): not a delegation, the owner votes its own voice (ADR 0012). */
-  | { kind: 'self-delegation' }
+  | { kind: "self-delegation" }
   /** The root's delegator is not the voting account of its wallet; on a manager link the enforcer reverts `ManagerLinkNotFromVotingAccount`. */
-  | { kind: 'root-not-voting-account'; delegator: Address; expected: Address }
-  | { kind: 'bad-signature'; index: number }
-  | { kind: 'disabled'; index: number; hash: Hex }
+  | { kind: "root-not-voting-account"; delegator: Address; expected: Address }
+  | { kind: "bad-signature"; index: number }
+  | { kind: "disabled"; index: number; hash: Hex }
   /** The delegate's manager link a link names is disabled: the enforcer reverts `DelegateLinkDisabled` (ADR 0039). */
-  | { kind: 'delegate-link-disabled'; index: number; delegateLink: Hex }
+  | { kind: "delegate-link-disabled"; index: number; delegateLink: Hex };
 
-export type ChainCheck = { ok: true; owner: Address; hashes: Hex[] } | { ok: false; fault: ChainFault }
+export type ChainCheck =
+  | { ok: true; owner: Address; hashes: Hex[] }
+  | { ok: false; fault: ChainFault };
 
 /** The framework's ANY_DELEGATE. */
-const ANY_DELEGATE = ANY_BENEFICIARY
-const ERC1271_MAGIC = '0x1626ba7e'
-const WORD = 32
+const ANY_DELEGATE = ANY_BENEFICIARY;
+const ERC1271_MAGIC = "0x1626ba7e";
+const WORD = 32;
 /** The address words of manager-link and linked terms: `wallet` (word 0) and `manager` (word 3). */
-const ADDRESS_WORDS = [0, 3]
+const ADDRESS_WORDS = [0, 3];
 
 const readAbi = parseAbi([
-  'function isValidSignature(bytes32 hash, bytes signature) view returns (bytes4)',
-  'function disabledDelegations(bytes32 hash) view returns (bool)',
-])
+  "function isValidSignature(bytes32 hash, bytes signature) view returns (bytes4)",
+  "function disabledDelegations(bytes32 hash) view returns (bool)",
+]);
 
 /** The delegation's EIP-712 struct hash, as the DelegationManager computes it; args are not part of it. */
 export function delegationHash(delegation: Delegation): Hex {
-  return getDelegationHashOffchain(delegation)
+  return getDelegationHashOffchain(delegation);
 }
 
-const fail = (fault: ChainFault): ChainCheck => ({ ok: false, fault })
+const fail = (fault: ChainFault): ChainCheck => ({ ok: false, fault });
 
 /** The owner a link's caveats name, when they are `[QuestVoteEnforcer]` or `[QuestVoteEnforcer, TimestampEnforcer]`. */
-function linkOwner(link: Delegation, config: QuestVoteEnforcerConfig): Address | null {
-  const [enforcer, expiry, ...rest] = link.caveats
-  if (!enforcer || rest.length > 0 || !isAddressEqual(enforcer.enforcer, config.enforcer)) return null
-  if (expiry && (!isAddressEqual(expiry.enforcer, FRAMEWORK.enforcers.timestamp) || size(expiry.terms) !== 32)) return null
-  const terms = decodeQuestVoteTerms(enforcer.terms)
-  return terms ? getAddress(terms.wallet) : null
+function linkOwner(
+  link: Delegation,
+  config: QuestVoteEnforcerConfig,
+): Address | null {
+  const [enforcer, expiry, ...rest] = link.caveats;
+  if (
+    !enforcer ||
+    rest.length > 0 ||
+    !isAddressEqual(enforcer.enforcer, config.enforcer)
+  )
+    return null;
+  if (
+    expiry &&
+    (!isAddressEqual(expiry.enforcer, FRAMEWORK.enforcers.timestamp) ||
+      size(expiry.terms) !== 32)
+  )
+    return null;
+  const terms = decodeQuestVoteTerms(enforcer.terms);
+  return terms ? getAddress(terms.wallet) : null;
 }
 
 /**
@@ -108,26 +127,37 @@ export function checkChainShape(
   chain: Delegation[],
   { redeemer, config }: { redeemer: Address; config: QuestVoteEnforcerConfig },
 ): ChainCheck {
-  if (chain.length === 0) return fail({ kind: 'empty' })
-  const anyIndex = chain.findIndex((link) => isAddressEqual(link.delegate, ANY_DELEGATE))
-  if (anyIndex >= 0) return fail({ kind: 'any-delegate', index: anyIndex })
-  if (!isAddressEqual(chain[0].delegate, redeemer)) return fail({ kind: 'not-the-redeemer', delegate: chain[0].delegate, redeemer })
-  const hashes = chain.map(delegationHash)
+  if (chain.length === 0) return fail({ kind: "empty" });
+  const anyIndex = chain.findIndex((link) =>
+    isAddressEqual(link.delegate, ANY_DELEGATE),
+  );
+  if (anyIndex >= 0) return fail({ kind: "any-delegate", index: anyIndex });
+  if (!isAddressEqual(chain[0].delegate, redeemer))
+    return fail({
+      kind: "not-the-redeemer",
+      delegate: chain[0].delegate,
+      redeemer,
+    });
+  const hashes = chain.map(delegationHash);
   for (let i = 0; i < chain.length - 1; i++) {
-    if (chain[i].authority.toLowerCase() !== hashes[i + 1].toLowerCase()) return fail({ kind: 'broken-authority', index: i })
-    if (!isAddressEqual(chain[i].delegator, chain[i + 1].delegate)) return fail({ kind: 'broken-link', index: i })
+    if (chain[i].authority.toLowerCase() !== hashes[i + 1].toLowerCase())
+      return fail({ kind: "broken-authority", index: i });
+    if (!isAddressEqual(chain[i].delegator, chain[i + 1].delegate))
+      return fail({ kind: "broken-link", index: i });
   }
-  const root = chain[chain.length - 1]
-  if (root.authority.toLowerCase() !== ROOT_AUTHORITY.toLowerCase()) return fail({ kind: 'not-rooted' })
+  const root = chain[chain.length - 1];
+  if (root.authority.toLowerCase() !== ROOT_AUTHORITY.toLowerCase())
+    return fail({ kind: "not-rooted" });
 
-  const owners = chain.map((link) => linkOwner(link, config))
-  const badIndex = owners.findIndex((owner) => owner === null)
-  if (badIndex >= 0) return fail({ kind: 'caveats', index: badIndex })
-  const owner = owners[owners.length - 1] as Address // every entry is non-null past the check above
-  const mixed = owners.findIndex((o) => !o || !isAddressEqual(o, owner))
-  if (mixed >= 0) return fail({ kind: 'mixed-owners', index: mixed })
-  if (isAddressEqual(root.delegate, owner)) return fail({ kind: 'self-delegation' })
-  return { ok: true, owner, hashes }
+  const owners = chain.map((link) => linkOwner(link, config));
+  const badIndex = owners.findIndex((owner) => owner === null);
+  if (badIndex >= 0) return fail({ kind: "caveats", index: badIndex });
+  const owner = owners[owners.length - 1] as Address; // every entry is non-null past the check above
+  const mixed = owners.findIndex((o) => !o || !isAddressEqual(o, owner));
+  if (mixed >= 0) return fail({ kind: "mixed-owners", index: mixed });
+  if (isAddressEqual(root.delegate, owner))
+    return fail({ kind: "self-delegation" });
+  return { ok: true, owner, hashes };
 }
 
 /**
@@ -138,28 +168,31 @@ export function checkChainShape(
  * answer of a code-less delegator is ignored.
  */
 async function checkSignature(
-  client: Pick<PublicClient, 'getCode' | 'readContract'>,
+  client: Pick<PublicClient, "getCode" | "readContract">,
   delegation: Delegation,
   chainId: number,
 ): Promise<boolean> {
-  const typedData = delegationTypedData(delegation, chainId)
+  const typedData = delegationTypedData(delegation, chainId);
   const [code, erc1271] = await Promise.all([
     client.getCode({ address: delegation.delegator }),
     client
       .readContract({
         address: delegation.delegator,
         abi: readAbi,
-        functionName: 'isValidSignature',
+        functionName: "isValidSignature",
         args: [hashTypedData(typedData), delegation.signature],
       })
       // a voting account that reverts on the signature refuses it, as the manager would; a wallet has no answer
       .catch(() => null),
-  ])
-  if (!code || code === '0x') {
-    const signer = await recoverTypedDataAddress({ ...typedData, signature: delegation.signature }).catch(() => null)
-    return !!signer && isAddressEqual(signer, delegation.delegator)
+  ]);
+  if (!code || code === "0x") {
+    const signer = await recoverTypedDataAddress({
+      ...typedData,
+      signature: delegation.signature,
+    }).catch(() => null);
+    return !!signer && isAddressEqual(signer, delegation.delegator);
   }
-  return erc1271?.toLowerCase() === ERC1271_MAGIC
+  return erc1271?.toLowerCase() === ERC1271_MAGIC;
 }
 
 /**
@@ -169,40 +202,63 @@ async function checkSignature(
  * @deprecated TODO(2026-12-08, Wieedze): removed when the hooks switch in step 5 (ADR 0047).
  */
 export async function verifyChain(
-  client: Pick<PublicClient, 'getCode' | 'readContract'>,
+  client: Pick<PublicClient, "getCode" | "readContract">,
   chain: Delegation[],
   { redeemer, config }: { redeemer: Address; config: QuestVoteEnforcerConfig },
 ): Promise<ChainCheck> {
-  const shape = checkChainShape(chain, { redeemer, config })
-  if (!shape.ok) return shape
+  const shape = checkChainShape(chain, { redeemer, config });
+  if (!shape.ok) return shape;
 
-  const root = chain[chain.length - 1]
-  const expected = (await deriveVotingAccount(config.chainId, shape.owner)).address
-  if (!isAddressEqual(root.delegator, expected)) return fail({ kind: 'root-not-voting-account', delegator: root.delegator, expected })
+  const root = chain[chain.length - 1];
+  const expected = (await deriveVotingAccount(config.chainId, shape.owner))
+    .address;
+  if (!isAddressEqual(root.delegator, expected))
+    return fail({
+      kind: "root-not-voting-account",
+      delegator: root.delegator,
+      expected,
+    });
 
   // signatures and revocations read together: one round trip for the whole chain
   const [signatures, disabled] = await Promise.all([
-    Promise.all(chain.map((link) => checkSignature(client, link, config.chainId))),
+    Promise.all(
+      chain.map((link) => checkSignature(client, link, config.chainId)),
+    ),
     Promise.all(
       shape.hashes.map((hash) =>
-        client.readContract({ address: FRAMEWORK.delegationManager, abi: readAbi, functionName: 'disabledDelegations', args: [hash] }),
+        client.readContract({
+          address: FRAMEWORK.delegationManager,
+          abi: readAbi,
+          functionName: "disabledDelegations",
+          args: [hash],
+        }),
       ),
     ),
-  ])
-  const badSignature = signatures.indexOf(false)
-  if (badSignature >= 0) return fail({ kind: 'bad-signature', index: badSignature })
-  const disabledIndex = disabled.indexOf(true)
-  if (disabledIndex >= 0) return fail({ kind: 'disabled', index: disabledIndex, hash: shape.hashes[disabledIndex] })
-  return shape
+  ]);
+  const badSignature = signatures.indexOf(false);
+  if (badSignature >= 0)
+    return fail({ kind: "bad-signature", index: badSignature });
+  const disabledIndex = disabled.indexOf(true);
+  if (disabledIndex >= 0)
+    return fail({
+      kind: "disabled",
+      index: disabledIndex,
+      hash: shape.hashes[disabledIndex],
+    });
+  return shape;
 }
 
-type ManagerLinkTermsOf = Extract<EnforcerTerms, { kind: 'manager-link' }>
-type LinkedTermsOf = Extract<EnforcerTerms, { kind: 'linked' }>
-type LinkTerms = { ok: true; terms: ManagerLinkTermsOf | LinkedTermsOf } | { ok: false; fault: ChainFault }
+type ManagerLinkTermsOf = Extract<EnforcerTerms, { kind: "manager-link" }>;
+type LinkedTermsOf = Extract<EnforcerTerms, { kind: "linked" }>;
+type LinkTerms =
+  | { ok: true; terms: ManagerLinkTermsOf | LinkedTermsOf }
+  | { ok: false; fault: ChainFault };
 
 /** Whether every address word of `terms` has zero upper 12 bytes, as Solidity's `abi.decode` requires. */
 function hasCanonicalAddresses(terms: Hex): boolean {
-  return ADDRESS_WORDS.every((word) => BigInt(sliceHex(terms, word * WORD, word * WORD + 12)) === 0n)
+  return ADDRESS_WORDS.every(
+    (word) => BigInt(sliceHex(terms, word * WORD, word * WORD + 12)) === 0n,
+  );
 }
 
 /**
@@ -211,18 +267,41 @@ function hasCanonicalAddresses(terms: Hex): boolean {
  * terms (ADR 0033); below it, 160-byte terms with no manager (ADR 0039),
  * optionally followed by `TimestampEnforcer` (ADR 0012).
  */
-function linkTerms(link: Delegation, index: number, isRoot: boolean, config: QuestVoteEnforcerConfig): LinkTerms {
-  const caveats = { ok: false, fault: { kind: 'caveats', index } } as const
-  const [enforcer, expiry, ...rest] = link.caveats
-  if (!enforcer || rest.length > 0 || !isAddressEqual(enforcer.enforcer, config.enforcer)) return caveats
-  if (expiry && (isRoot || !isAddressEqual(expiry.enforcer, FRAMEWORK.enforcers.timestamp) || size(expiry.terms) !== 32)) return caveats
-  const length = size(enforcer.terms)
-  if (length !== (isRoot ? MANAGER_TERMS_LENGTH : LINKED_TERMS_LENGTH)) return caveats
-  if (!hasCanonicalAddresses(enforcer.terms)) return { ok: false, fault: { kind: 'non-canonical-terms', index } }
-  const terms = decodeEnforcerTerms(enforcer.terms)
-  if (isRoot && terms?.kind === 'manager-link') return { ok: true, terms }
-  if (!isRoot && terms?.kind === 'linked' && isAddressEqual(terms.manager, zeroAddress)) return { ok: true, terms }
-  return caveats
+function linkTerms(
+  link: Delegation,
+  index: number,
+  isRoot: boolean,
+  config: QuestVoteEnforcerConfig,
+): LinkTerms {
+  const caveats = { ok: false, fault: { kind: "caveats", index } } as const;
+  const [enforcer, expiry, ...rest] = link.caveats;
+  if (
+    !enforcer ||
+    rest.length > 0 ||
+    !isAddressEqual(enforcer.enforcer, config.enforcer)
+  )
+    return caveats;
+  if (
+    expiry &&
+    (isRoot ||
+      !isAddressEqual(expiry.enforcer, FRAMEWORK.enforcers.timestamp) ||
+      size(expiry.terms) !== 32)
+  )
+    return caveats;
+  const length = size(enforcer.terms);
+  if (length !== (isRoot ? MANAGER_TERMS_LENGTH : LINKED_TERMS_LENGTH))
+    return caveats;
+  if (!hasCanonicalAddresses(enforcer.terms))
+    return { ok: false, fault: { kind: "non-canonical-terms", index } };
+  const terms = decodeEnforcerTerms(enforcer.terms);
+  if (isRoot && terms?.kind === "manager-link") return { ok: true, terms };
+  if (
+    !isRoot &&
+    terms?.kind === "linked" &&
+    isAddressEqual(terms.manager, zeroAddress)
+  )
+    return { ok: true, terms };
+  return caveats;
 }
 
 /**
@@ -236,46 +315,66 @@ export function checkManagerChainShape(
   chain: Delegation[],
   { redeemer, config }: { redeemer: Address; config: QuestVoteEnforcerConfig },
 ): ChainCheck {
-  if (chain.length === 0) return fail({ kind: 'empty' })
-  const anyIndex = chain.findIndex((link) => isAddressEqual(link.delegate, ANY_DELEGATE))
-  if (anyIndex >= 0) return fail({ kind: 'any-delegate', index: anyIndex })
-  if (!isAddressEqual(chain[0].delegate, redeemer)) return fail({ kind: 'not-the-redeemer', delegate: chain[0].delegate, redeemer })
-  const hashes = chain.map(delegationHash)
+  if (chain.length === 0) return fail({ kind: "empty" });
+  const anyIndex = chain.findIndex((link) =>
+    isAddressEqual(link.delegate, ANY_DELEGATE),
+  );
+  if (anyIndex >= 0) return fail({ kind: "any-delegate", index: anyIndex });
+  if (!isAddressEqual(chain[0].delegate, redeemer))
+    return fail({
+      kind: "not-the-redeemer",
+      delegate: chain[0].delegate,
+      redeemer,
+    });
+  const hashes = chain.map(delegationHash);
   for (let i = 0; i < chain.length - 1; i++) {
-    if (chain[i].authority.toLowerCase() !== hashes[i + 1].toLowerCase()) return fail({ kind: 'broken-authority', index: i })
-    if (!isAddressEqual(chain[i].delegator, chain[i + 1].delegate)) return fail({ kind: 'broken-link', index: i })
+    if (chain[i].authority.toLowerCase() !== hashes[i + 1].toLowerCase())
+      return fail({ kind: "broken-authority", index: i });
+    if (!isAddressEqual(chain[i].delegator, chain[i + 1].delegate))
+      return fail({ kind: "broken-link", index: i });
   }
-  const rootIndex = chain.length - 1
-  const root = chain[rootIndex]
-  if (root.authority.toLowerCase() !== ROOT_AUTHORITY.toLowerCase()) return fail({ kind: 'not-rooted' })
+  const rootIndex = chain.length - 1;
+  const root = chain[rootIndex];
+  if (root.authority.toLowerCase() !== ROOT_AUTHORITY.toLowerCase())
+    return fail({ kind: "not-rooted" });
 
-  const terms: (ManagerLinkTermsOf | LinkedTermsOf)[] = []
+  const terms: (ManagerLinkTermsOf | LinkedTermsOf)[] = [];
   for (const [index, link] of chain.entries()) {
-    const read = linkTerms(link, index, index === rootIndex, config)
-    if (!read.ok) return read
-    terms.push(read.terms)
+    const read = linkTerms(link, index, index === rootIndex, config);
+    if (!read.ok) return read;
+    terms.push(read.terms);
   }
-  const rootTerms = terms[rootIndex] as ManagerLinkTermsOf // linkTerms reads only a manager link at the root
-  const owner = getAddress(rootTerms.wallet)
-  const mixed = terms.findIndex((t) => !isAddressEqual(t.wallet, owner))
-  if (mixed >= 0) return fail({ kind: 'mixed-owners', index: mixed })
+  const rootTerms = terms[rootIndex] as ManagerLinkTermsOf; // linkTerms reads only a manager link at the root
+  const owner = getAddress(rootTerms.wallet);
+  const mixed = terms.findIndex((t) => !isAddressEqual(t.wallet, owner));
+  if (mixed >= 0) return fail({ kind: "mixed-owners", index: mixed });
   if (!isAddressEqual(root.delegate, rootTerms.manager)) {
-    return fail({ kind: 'delegate-not-manager', delegate: root.delegate, manager: rootTerms.manager })
+    return fail({
+      kind: "delegate-not-manager",
+      delegate: root.delegate,
+      manager: rootTerms.manager,
+    });
   }
   if (rootTerms.domainId.toLowerCase() !== config.collectionId.toLowerCase()) {
-    return fail({ kind: 'manager-link-domain', domainId: rootTerms.domainId })
+    return fail({ kind: "manager-link-domain", domainId: rootTerms.domainId });
   }
-  const delegation = chain[rootIndex - 1]
-  if (delegation && (isAddressEqual(delegation.delegate, root.delegate) || isAddressEqual(delegation.delegate, owner))) {
-    return fail({ kind: 'self-delegation' })
+  const delegation = chain[rootIndex - 1];
+  if (
+    delegation &&
+    (isAddressEqual(delegation.delegate, root.delegate) ||
+      isAddressEqual(delegation.delegate, owner))
+  ) {
+    return fail({ kind: "self-delegation" });
   }
-  return { ok: true, owner, hashes }
+  return { ok: true, owner, hashes };
 }
 
 /** The delegate link a delegation or relay names (ADR 0039), or null when zero or on the manager link. */
 function delegateLinkOfLink(link: Delegation): Hex | null {
-  const terms = decodeEnforcerTerms(link.caveats[0].terms)
-  return terms?.kind === 'linked' && terms.delegateLink !== zeroHash ? terms.delegateLink : null
+  const terms = decodeEnforcerTerms(link.caveats[0].terms);
+  return terms?.kind === "linked" && terms.delegateLink !== zeroHash
+    ? terms.delegateLink
+    : null;
 }
 
 /**
@@ -286,31 +385,54 @@ function delegateLinkOfLink(link: Delegation): Hex | null {
  * delegate link a link names disabled (ADR 0039).
  */
 export async function verifyManagerChain(
-  client: Pick<PublicClient, 'getCode' | 'readContract'>,
+  client: Pick<PublicClient, "getCode" | "readContract">,
   chain: Delegation[],
   { redeemer, config }: { redeemer: Address; config: QuestVoteEnforcerConfig },
 ): Promise<ChainCheck> {
-  const shape = checkManagerChainShape(chain, { redeemer, config })
-  if (!shape.ok) return shape
+  const shape = checkManagerChainShape(chain, { redeemer, config });
+  if (!shape.ok) return shape;
 
-  const root = chain[chain.length - 1]
-  const expected = (await deriveVotingAccount(config.chainId, shape.owner)).address
-  if (!isAddressEqual(root.delegator, expected)) return fail({ kind: 'root-not-voting-account', delegator: root.delegator, expected })
+  const root = chain[chain.length - 1];
+  const expected = (await deriveVotingAccount(config.chainId, shape.owner))
+    .address;
+  if (!isAddressEqual(root.delegator, expected))
+    return fail({
+      kind: "root-not-voting-account",
+      delegator: root.delegator,
+      expected,
+    });
 
-  const delegateLinks = chain.map(delegateLinkOfLink)
+  const delegateLinks = chain.map(delegateLinkOfLink);
   // signatures, revocations and delegate links read together: one round trip for the whole chain
   const [signatures, live, delegateLive] = await Promise.all([
-    Promise.all(chain.map((link) => checkSignature(client, link, config.chainId))),
+    Promise.all(
+      chain.map((link) => checkSignature(client, link, config.chainId)),
+    ),
     Promise.all(shape.hashes.map((hash) => isManagerLinkLive(client, hash))),
-    Promise.all(delegateLinks.map(async (hash) => (hash ? isManagerLinkLive(client, hash) : true))),
-  ])
-  const badSignature = signatures.indexOf(false)
-  if (badSignature >= 0) return fail({ kind: 'bad-signature', index: badSignature })
+    Promise.all(
+      delegateLinks.map(async (hash) =>
+        hash ? isManagerLinkLive(client, hash) : true,
+      ),
+    ),
+  ]);
+  const badSignature = signatures.indexOf(false);
+  if (badSignature >= 0)
+    return fail({ kind: "bad-signature", index: badSignature });
   // the DelegationManager refuses a disabled link before any caveat runs
-  const disabledIndex = live.indexOf(false)
-  if (disabledIndex >= 0) return fail({ kind: 'disabled', index: disabledIndex, hash: shape.hashes[disabledIndex] })
-  const deadIndex = delegateLive.indexOf(false)
-  const delegateLink = delegateLinks[deadIndex]
-  if (deadIndex >= 0 && delegateLink) return fail({ kind: 'delegate-link-disabled', index: deadIndex, delegateLink })
-  return shape
+  const disabledIndex = live.indexOf(false);
+  if (disabledIndex >= 0)
+    return fail({
+      kind: "disabled",
+      index: disabledIndex,
+      hash: shape.hashes[disabledIndex],
+    });
+  const deadIndex = delegateLive.indexOf(false);
+  const delegateLink = delegateLinks[deadIndex];
+  if (deadIndex >= 0 && delegateLink)
+    return fail({
+      kind: "delegate-link-disabled",
+      index: deadIndex,
+      delegateLink,
+    });
+  return shape;
 }

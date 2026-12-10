@@ -1,7 +1,7 @@
-import type { Address, Hex, PublicClient } from 'viem'
+import type { Address, Hex, PublicClient } from "viem";
 
-import { multivaultV2Abi } from '../intuition/abi'
-import type { QuestVoteEnforcerConfig } from './quest-vote-enforcer'
+import { multivaultV2Abi } from "../intuition/abi";
+import type { QuestVoteEnforcerConfig } from "./quest-vote-enforcer";
 
 /**
  * The MultiVault refuses a deposit for a receiver that holds the other side of
@@ -14,18 +14,22 @@ import type { QuestVoteEnforcerConfig } from './quest-vote-enforcer'
 
 /** A line left out because its receiver already holds the other side of the entry. */
 export type CounterStake = {
-  owner: Address
+  owner: Address;
   /** The term the split stakes. */
-  termId: Hex
-  entryId: Hex
+  termId: Hex;
+  entryId: Hex;
   /** The side the owner already holds. */
-  holds: 'for' | 'against'
-}
+  holds: "for" | "against";
+};
 
 /** A split term's entry, the side an owner would hold to block it, and that side's term. */
-export type Side = { entryId: Hex; holds: CounterStake['holds']; opposite: Hex }
+export type Side = {
+  entryId: Hex;
+  holds: CounterStake["holds"];
+  opposite: Hex;
+};
 
-type Reads = Pick<PublicClient, 'readContract'>
+type Reads = Pick<PublicClient, "readContract">;
 
 /**
  * Each term's entry, the side an owner would already hold to block it, and
@@ -34,43 +38,75 @@ type Reads = Pick<PublicClient, 'readContract'>
  */
 export async function readSides(
   client: Reads,
-  { config, questId, entryOf, termIds }: { config: QuestVoteEnforcerConfig; questId: Hex; entryOf: (termId: Hex) => Hex | undefined; termIds: readonly Hex[] },
+  {
+    config,
+    questId,
+    entryOf,
+    termIds,
+  }: {
+    config: QuestVoteEnforcerConfig;
+    questId: Hex;
+    entryOf: (termId: Hex) => Hex | undefined;
+    termIds: readonly Hex[];
+  },
 ): Promise<Map<string, Side>> {
-  const vault = { address: config.multivault, abi: multivaultV2Abi } as const
-  const sides = new Map<string, Side>()
+  const vault = { address: config.multivault, abi: multivaultV2Abi } as const;
+  const sides = new Map<string, Side>();
   for (const termId of termIds) {
-    const entryId = entryOf(termId)
-    if (!entryId || sides.has(termId.toLowerCase())) continue
-    const triple = await client.readContract({ ...vault, functionName: 'calculateTripleId', args: [entryId, config.bestOfId, questId] })
-    const counter = await client.readContract({ ...vault, functionName: 'getCounterIdFromTripleId', args: [triple] })
-    const term = termId.toLowerCase()
-    if (term === triple.toLowerCase()) sides.set(term, { entryId, holds: 'against', opposite: counter })
-    else if (term === counter.toLowerCase()) sides.set(term, { entryId, holds: 'for', opposite: triple })
+    const entryId = entryOf(termId);
+    if (!entryId || sides.has(termId.toLowerCase())) continue;
+    const triple = await client.readContract({
+      ...vault,
+      functionName: "calculateTripleId",
+      args: [entryId, config.bestOfId, questId],
+    });
+    const counter = await client.readContract({
+      ...vault,
+      functionName: "getCounterIdFromTripleId",
+      args: [triple],
+    });
+    const term = termId.toLowerCase();
+    if (term === triple.toLowerCase())
+      sides.set(term, { entryId, holds: "against", opposite: counter });
+    else if (term === counter.toLowerCase())
+      sides.set(term, { entryId, holds: "for", opposite: triple });
   }
-  return sides
+  return sides;
 }
 
 /** The terms `owner` holds the other side of, on `curveId`: each with the side it holds. */
 export async function readCounterStakes(
   client: Reads,
-  { multivault, curveId, sides, owner, terms }: {
-    multivault: Address
-    curveId: bigint
-    sides: ReadonlyMap<string, Side>
-    owner: Address
-    terms: readonly Hex[]
+  {
+    multivault,
+    curveId,
+    sides,
+    owner,
+    terms,
+  }: {
+    multivault: Address;
+    curveId: bigint;
+    sides: ReadonlyMap<string, Side>;
+    owner: Address;
+    terms: readonly Hex[];
   },
 ): Promise<CounterStake[]> {
-  const out: CounterStake[] = []
+  const out: CounterStake[] = [];
   for (const termId of terms) {
-    const side = sides.get(termId.toLowerCase())
-    if (!side) continue
-    const shares = await client.readContract({ address: multivault, abi: multivaultV2Abi, functionName: 'getShares', args: [owner, side.opposite, curveId] })
-    if (shares > 0n) out.push({ owner, termId, entryId: side.entryId, holds: side.holds })
+    const side = sides.get(termId.toLowerCase());
+    if (!side) continue;
+    const shares = await client.readContract({
+      address: multivault,
+      abi: multivaultV2Abi,
+      functionName: "getShares",
+      args: [owner, side.opposite, curveId],
+    });
+    if (shares > 0n)
+      out.push({ owner, termId, entryId: side.entryId, holds: side.holds });
   }
-  return out
+  return out;
 }
 
 /** Whether `termId` is one of the lines `stakes` leaves out. */
 export const isBlocked = (stakes: readonly CounterStake[], termId: Hex) =>
-  stakes.some((c) => c.termId.toLowerCase() === termId.toLowerCase())
+  stakes.some((c) => c.termId.toLowerCase() === termId.toLowerCase());

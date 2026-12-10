@@ -1,41 +1,41 @@
-import { useState } from 'react'
+import { useState } from "react";
 
-import { QUEST_TRIPLES_ORDER_BY } from '@/quests/use-quest-triples'
 import {
   GET_TRIPLES_WITH_POSITIONS,
   positionsAddress,
   type GetTriplesWithPositionsData,
   type GetTriplesWithPositionsVars,
-} from '@intuition-box/core/intuition/queries'
-import { useCurveId } from '@/intuition/multivault'
-import { useIntuitionQuery } from '@/intuition/use-intuition-query'
-import { getUser } from '@/lib/auth.server'
-import { QUEST_SCOPE } from '@/quests/scope'
+} from "@intuition-box/core/intuition/queries";
 
-import { StakeDistribution } from '@/voting/stake-distribution'
-import { SearchBar, type ClaimSearch } from '@/voting/search-bar'
+import { useCurveId } from "@/intuition/multivault";
+import { useIntuitionQuery } from "@/intuition/use-intuition-query";
+import { getUser } from "@/lib/auth.server";
+import { QUEST_SCOPE } from "@/quests/scope";
+import { QUEST_TRIPLES_ORDER_BY } from "@/quests/use-quest-triples";
+import { SearchBar, type ClaimSearch } from "@/voting/search-bar";
+import { StakeDistribution } from "@/voting/stake-distribution";
 
-import type { Route } from './+types/vote-list'
+import type { Route } from "./+types/vote-list";
 
 /** Safety cap on how many claims are listed. */
-const MAX_TRIPLES = 100
+const MAX_TRIPLES = 100;
 
 export async function loader({ request }: Route.LoaderArgs) {
   // Public: the wallet (if connected) only adds the visitor's own positions.
-  const user = await getUser(request)
-  return { userAddress: user?.wallet?.address ?? undefined }
+  const user = await getUser(request);
+  return { userAddress: user?.wallet?.address ?? undefined };
 }
 
 const VotePage = ({ loaderData }: Route.ComponentProps) => {
-  const { userAddress } = loaderData
-  const [searchConditions, setSearchConditions] = useState<any[]>([])
+  const { userAddress } = loaderData;
+  const [searchConditions, setSearchConditions] = useState<any[]>([]);
   const [currentSearch, setCurrentSearch] = useState<ClaimSearch>({
     subject: null,
     predicate: null,
     object: null,
-  })
+  });
 
-  const curveId = useCurveId()
+  const curveId = useCurveId();
 
   // Fetch triples data using GraphQL
   const {
@@ -46,7 +46,7 @@ const VotePage = ({ loaderData }: Route.ComponentProps) => {
     GetTriplesWithPositionsData,
     GetTriplesWithPositionsVars
   >(
-    ['vote-list-triples', searchConditions],
+    ["vote-list-triples", searchConditions],
     GET_TRIPLES_WITH_POSITIONS,
     {
       where: { _and: [QUEST_SCOPE, ...searchConditions] },
@@ -57,20 +57,20 @@ const VotePage = ({ loaderData }: Route.ComponentProps) => {
     },
     // keep showing the previous results while a new filter loads
     { placeholderData: (prev) => prev, live: true },
-  )
+  );
 
   // Options come from the dropdowns, so labels match exactly.
   const handleSearch = (search: ClaimSearch) => {
-    const conditions = (['subject', 'predicate', 'object'] as const)
+    const conditions = (["subject", "predicate", "object"] as const)
       .filter((k) => search[k])
-      .map((k) => ({ [k]: { label: { _eq: search[k] } } }))
-    setSearchConditions(conditions)
-    setCurrentSearch(search)
-  }
+      .map((k) => ({ [k]: { label: { _eq: search[k] } } }));
+    setSearchConditions(conditions);
+    setCurrentSearch(search);
+  };
 
   // Loading state
   if (isLoading) {
-    return <div className="p-4">Loading entries…</div>
+    return <div className="p-4">Loading entries…</div>;
   }
 
   // Error state
@@ -79,7 +79,7 @@ const VotePage = ({ loaderData }: Route.ComponentProps) => {
       <div className="p-4 text-ib-red">
         Entries couldn’t be loaded: {(error as Error).message}
       </div>
-    )
+    );
   }
 
   return (
@@ -99,7 +99,7 @@ const VotePage = ({ loaderData }: Route.ComponentProps) => {
         <div className="p-4 text-white/50">No claims found.</div>
       )}
     </div>
-  )
-}
+  );
+};
 
-export default VotePage
+export default VotePage;

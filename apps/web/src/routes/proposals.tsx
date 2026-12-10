@@ -1,16 +1,18 @@
-import { StakeDistribution } from '@/voting/stake-distribution'
-import { QUEST_COLLECTION } from '@intuition-box/core/quests/constants'
-import { useQuestTriples } from '@/quests/use-quest-triples'
-import { useQuests } from '@/quests/use-quests'
-import { useAtomIdByLabel } from '@/quests/ontology'
-import { Link } from 'react-router'
-import { getUser } from '@/lib/auth.server'
+import { Link } from "react-router";
 
-import type { Route } from './+types/proposals'
+import { QUEST_COLLECTION } from "@intuition-box/core/quests/constants";
+
+import { getUser } from "@/lib/auth.server";
+import { useAtomIdByLabel } from "@/quests/ontology";
+import { useQuestTriples } from "@/quests/use-quest-triples";
+import { useQuests } from "@/quests/use-quests";
+import { StakeDistribution } from "@/voting/stake-distribution";
+
+import type { Route } from "./+types/proposals";
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const user = await getUser(request)
-  return { userAddress: user?.wallet?.address ?? undefined }
+  const user = await getUser(request);
+  return { userAddress: user?.wallet?.address ?? undefined };
 }
 
 /**
@@ -18,23 +20,28 @@ export async function loader({ request }: Route.LoaderArgs) {
  * claim, with the same FOR / AGAINST staking as entries.
  */
 export default function Proposals({ loaderData }: Route.ComponentProps) {
-  const { userAddress } = loaderData
-  const collection = useAtomIdByLabel(QUEST_COLLECTION)
+  const { userAddress } = loaderData;
+  const collection = useAtomIdByLabel(QUEST_COLLECTION);
   const { triplesData, loading, error } = useQuestTriples({
     questId: collection.data ?? undefined,
     userAddress,
-  })
+  });
 
   // Scheduled quests are no longer proposals: keep the rest.
-  const { quests } = useQuests()
-  const scheduled = new Set(quests.filter((q) => q.status !== 'proposed').map((q) => q.id))
+  const { quests } = useQuests();
+  const scheduled = new Set(
+    quests.filter((q) => q.status !== "proposed").map((q) => q.id),
+  );
   const proposals = triplesData && {
     ...triplesData,
-    triples: triplesData.triples.filter((t) => !scheduled.has(t.subject?.term_id ?? '')),
-  }
+    triples: triplesData.triples.filter(
+      (t) => !scheduled.has(t.subject?.term_id ?? ""),
+    ),
+  };
 
-  const isLoading = collection.isLoading || (!!collection.data && loading)
-  const empty = !collection.isLoading && (!collection.data || !proposals?.triples.length)
+  const isLoading = collection.isLoading || (!!collection.data && loading);
+  const empty =
+    !collection.isLoading && (!collection.data || !proposals?.triples.length);
 
   return (
     <div className="w-full py-6">
@@ -62,7 +69,8 @@ export default function Proposals({ loaderData }: Route.ComponentProps) {
           <p className="text-white/60">Loading proposals…</p>
         ) : collection.error || error ? (
           <p className="text-ib-red">
-            Proposals couldn’t be loaded. Check your connection and refresh the page.
+            Proposals couldn’t be loaded. Check your connection and refresh the
+            page.
           </p>
         ) : empty ? (
           <div className="rounded-2xl border border-dashed border-white/10 px-6 py-14 text-center">
@@ -72,9 +80,12 @@ export default function Proposals({ loaderData }: Route.ComponentProps) {
             </p>
           </div>
         ) : (
-          <StakeDistribution triplesData={proposals!} userAddress={userAddress} />
+          <StakeDistribution
+            triplesData={proposals!}
+            userAddress={userAddress}
+          />
         )}
       </div>
     </div>
-  )
+  );
 }

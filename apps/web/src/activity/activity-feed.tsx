@@ -1,98 +1,104 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from "react";
+import { Link } from "react-router";
 
-import { Skeleton } from '@0xintuition/buildproof_ui'
-
-import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from '@/lib/constants'
-import {
-  useActivityFeed,
-  type ActivityEvent,
-  type FeedStatus,
-} from './use-activity-feed'
-import { delegatedTxHashes } from '@intuition-box/core/delegation/delegated-votes'
+import { Skeleton } from "@0xintuition/buildproof_ui";
+import { delegatedTxHashes } from "@intuition-box/core/delegation/delegated-votes";
 import {
   filterHistory,
   groupHistory,
   type HistoryCast,
   type HistoryFilter,
-} from '@intuition-box/core/delegation/history-casts'
-import { useRedeemers } from './use-redeemers'
-import { Link } from 'react-router'
-import { formatUnits } from 'viem'
+} from "@intuition-box/core/delegation/history-casts";
+import { formatUnits } from "viem";
 
-const shortHex = (v: string) => `${v.slice(0, 6)}…${v.slice(-4)}`
-const accountName = (a: ActivityEvent['account']) =>
-  a.label && !a.label.startsWith('0x') ? a.label : shortHex(a.id)
+import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from "@/lib/constants";
+
+import {
+  useActivityFeed,
+  type ActivityEvent,
+  type FeedStatus,
+} from "./use-activity-feed";
+import { useRedeemers } from "./use-redeemers";
+
+const shortHex = (v: string) => `${v.slice(0, 6)}…${v.slice(-4)}`;
+const accountName = (a: ActivityEvent["account"]) =>
+  a.label && !a.label.startsWith("0x") ? a.label : shortHex(a.id);
 const formatAmount = (wei: bigint) => {
-  const n = Number(formatUnits(wei, 18))
-  return `${n < 0.0001 ? n.toExponential(1) : n.toFixed(4).replace(/\.?0+$/, '')} ${CURRENCY_SYMBOL}`
-}
+  const n = Number(formatUnits(wei, 18));
+  return `${n < 0.0001 ? n.toExponential(1) : n.toFixed(4).replace(/\.?0+$/, "")} ${CURRENCY_SYMBOL}`;
+};
 
 /** Re-renders every `ms` so relative times stay current. */
 function useNow(ms = 30_000) {
-  const [now, setNow] = useState(() => Date.now())
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), ms)
-    return () => clearInterval(t)
-  }, [ms])
-  return now
+    const t = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+  return now;
 }
 
 const rtf =
-  typeof Intl !== 'undefined'
-    ? new Intl.RelativeTimeFormat(undefined, { numeric: 'auto', style: 'short' })
-    : null
+  typeof Intl !== "undefined"
+    ? new Intl.RelativeTimeFormat(undefined, {
+        numeric: "auto",
+        style: "short",
+      })
+    : null;
 function ago(at: Date, now: number) {
-  const s = Math.round((at.getTime() - now) / 1000)
-  const abs = Math.abs(s)
-  if (!rtf) return at.toISOString()
-  if (abs < 45) return 'just now'
-  if (abs < 3600) return rtf.format(Math.round(s / 60), 'minute')
-  if (abs < 86_400) return rtf.format(Math.round(s / 3600), 'hour')
-  if (abs < 30 * 86_400) return rtf.format(Math.round(s / 86_400), 'day')
-  return at.toLocaleDateString()
+  const s = Math.round((at.getTime() - now) / 1000);
+  const abs = Math.abs(s);
+  if (!rtf) return at.toISOString();
+  if (abs < 45) return "just now";
+  if (abs < 3600) return rtf.format(Math.round(s / 60), "minute");
+  if (abs < 86_400) return rtf.format(Math.round(s / 3600), "hour");
+  if (abs < 30 * 86_400) return rtf.format(Math.round(s / 86_400), "day");
+  return at.toLocaleDateString();
 }
 
 const KIND_STYLE: Record<string, { dot: string; icon: string }> = {
-  submitted: { dot: 'bg-white/10 text-white', icon: '＋' },
-  'voted-for': { dot: 'bg-ib-brand/15 text-ib-brand', icon: '↑' },
-  'voted-against': { dot: 'bg-ib-orange/15 text-ib-orange', icon: '↓' },
-  withdrew: { dot: 'bg-white/5 text-white/60', icon: '−' },
-  'flipped-for': { dot: 'bg-ib-brand/15 text-ib-brand', icon: '⇅' },
-  'flipped-against': { dot: 'bg-ib-orange/15 text-ib-orange', icon: '⇅' },
-}
+  submitted: { dot: "bg-white/10 text-white", icon: "＋" },
+  "voted-for": { dot: "bg-ib-brand/15 text-ib-brand", icon: "↑" },
+  "voted-against": { dot: "bg-ib-orange/15 text-ib-orange", icon: "↓" },
+  withdrew: { dot: "bg-white/5 text-white/60", icon: "−" },
+  "flipped-for": { dot: "bg-ib-brand/15 text-ib-brand", icon: "⇅" },
+  "flipped-against": { dot: "bg-ib-orange/15 text-ib-orange", icon: "⇅" },
+};
 
 function StatusBadge({ status }: { status: FeedStatus }) {
   const map: Record<FeedStatus, [string, string]> = {
-    connecting: ['Connecting…', 'bg-white/40'],
-    live: ['Live', 'bg-ib-brand motion-safe:animate-pulse'],
-    polling: ['Updating every 10s', 'bg-ib-teal'],
-    error: ['Offline', 'bg-red-400'],
-  }
-  const [label, dot] = map[status]
+    connecting: ["Connecting…", "bg-white/40"],
+    live: ["Live", "bg-ib-brand motion-safe:animate-pulse"],
+    polling: ["Updating every 10s", "bg-ib-teal"],
+    error: ["Offline", "bg-red-400"],
+  };
+  const [label, dot] = map[status];
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-white/60">
       <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden />
       {label}
     </span>
-  )
+  );
 }
 
-const sideLabel = (side?: 'for' | 'against') => (
+const sideLabel = (side?: "for" | "against") => (
   <span
     className={
-      side === 'against' ? 'font-medium text-ib-orange' : 'font-medium text-ib-brand'
+      side === "against"
+        ? "font-medium text-ib-orange"
+        : "font-medium text-ib-brand"
     }
   >
-    {side === 'against' ? 'AGAINST' : 'FOR'}
+    {side === "against" ? "AGAINST" : "FOR"}
   </span>
-)
+);
 
 const EMPTY =
-  'rounded-lg border border-dashed border-white/10 px-4 py-8 text-center text-sm text-white/55'
+  "rounded-lg border border-dashed border-white/10 px-4 py-8 text-center text-sm text-white/55";
 
-const ACCOUNT_LINK = 'font-mono text-white/90 hover:text-white'
+const ACCOUNT_LINK = "font-mono text-white/90 hover:text-white";
 
-function AccountLink({ account }: { account: ActivityEvent['account'] }) {
+function AccountLink({ account }: { account: ActivityEvent["account"] }) {
   return (
     <a
       href={`${BLOCK_EXPLORER_URL}/address/${account.id}`}
@@ -102,7 +108,7 @@ function AccountLink({ account }: { account: ActivityEvent['account'] }) {
     >
       {accountName(account)}
     </a>
-  )
+  );
 }
 
 /**
@@ -115,21 +121,21 @@ function CastRow({
   showQuest,
   fresh,
 }: {
-  cast: HistoryCast<ActivityEvent>
-  now: number
+  cast: HistoryCast<ActivityEvent>;
+  now: number;
   /** false in a quest's feed, whose rows omit their quest */
-  showQuest: boolean
-  fresh: boolean
+  showQuest: boolean;
+  fresh: boolean;
 }) {
-  const [open, setOpen] = useState(false)
-  const detailId = useId()
-  const voices = cast.owners.length
-  const severalQuests = cast.quests.length > 1
+  const [open, setOpen] = useState(false);
+  const detailId = useId();
+  const voices = cast.owners.length;
+  const severalQuests = cast.quests.length > 1;
 
   return (
     <li
       className={`flex items-start gap-3 rounded-lg px-3 py-3 transition-colors duration-1000 ${
-        fresh ? 'bg-ib-brand/10' : ''
+        fresh ? "bg-ib-brand/10" : ""
       }`}
     >
       <span
@@ -150,13 +156,13 @@ function CastRow({
               {shortHex(cast.delegate)}
             </a>
           ) : (
-            'A delegate'
-          )}{' '}
-          cast {voices} {voices === 1 ? 'voice' : 'voices'}
+            "A delegate"
+          )}{" "}
+          cast {voices} {voices === 1 ? "voice" : "voices"}
           {showQuest && (
             <>
-              {' '}
-              in{' '}
+              {" "}
+              in{" "}
               {severalQuests ? (
                 `${cast.quests.length} quests`
               ) : (
@@ -171,10 +177,10 @@ function CastRow({
           )}
         </p>
         <p className="mt-0.5 text-xs text-white/45">
-          for{' '}
+          for{" "}
           {cast.owners.map((owner, i) => (
             <span key={owner.id}>
-              {i > 0 && ', '}
+              {i > 0 && ", "}
               <a
                 href={`${BLOCK_EXPLORER_URL}/address/${owner.id}`}
                 target="_blank"
@@ -184,9 +190,12 @@ function CastRow({
                 {accountName(owner)}
               </a>
             </span>
-          ))}{' '}
-          ·{' '}
-          <span className="font-mono tabular-nums">{formatAmount(cast.total)}</span> ·{' '}
+          ))}{" "}
+          ·{" "}
+          <span className="font-mono tabular-nums">
+            {formatAmount(cast.total)}
+          </span>{" "}
+          ·{" "}
           <a
             href={`${BLOCK_EXPLORER_URL}/tx/${cast.txHash}`}
             target="_blank"
@@ -202,10 +211,13 @@ function CastRow({
           aria-expanded={open}
           aria-controls={detailId}
           onClick={() => setOpen((o) => !o)}
-          className="mt-2 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40"
+          className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium whitespace-nowrap text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
         >
-          {cast.votes.length} {cast.votes.length === 1 ? 'vote' : 'votes'}
-          <span aria-hidden className={`transition-transform ${open ? 'rotate-180' : ''}`}>
+          {cast.votes.length} {cast.votes.length === 1 ? "vote" : "votes"}
+          <span
+            aria-hidden
+            className={`transition-transform ${open ? "rotate-180" : ""}`}
+          >
             ▾
           </span>
         </button>
@@ -216,10 +228,12 @@ function CastRow({
         >
           {cast.votes.map((v) => (
             <li key={v.id}>
-              <AccountLink account={v.account} /> {sideLabel(v.side)}{' '}
-              <span className="font-medium text-white">{v.submission.label}</span>
-              {severalQuests && <> in {v.quest.label}</>}{' '}
-              <span className="font-mono tabular-nums text-white/55">
+              <AccountLink account={v.account} /> {sideLabel(v.side)}{" "}
+              <span className="font-medium text-white">
+                {v.submission.label}
+              </span>
+              {severalQuests && <> in {v.quest.label}</>}{" "}
+              <span className="font-mono text-white/55 tabular-nums">
                 {formatAmount(v.amount)}
               </span>
             </li>
@@ -227,42 +241,48 @@ function CastRow({
         </ul>
       </div>
     </li>
-  )
+  );
 }
 
 /** The History's chips (ADR 0024), each with the empty state of its filter. */
-const HISTORY_FILTERS: Array<{ value: HistoryFilter; label: string; empty: string }> = [
+const HISTORY_FILTERS: Array<{
+  value: HistoryFilter;
+  label: string;
+  empty: string;
+}> = [
   {
-    value: 'all',
-    label: 'All',
+    value: "all",
+    label: "All",
     empty:
-      'No activity yet. Your votes, the votes you cast for others and the ones cast for you will appear here.',
+      "No activity yet. Your votes, the votes you cast for others and the ones cast for you will appear here.",
   },
   {
-    value: 'mine',
-    label: 'My votes',
-    empty: 'No votes of your own yet. Your votes, withdrawals and submissions show here.',
-  },
-  {
-    value: 'for-others',
-    label: 'Cast for others',
-    empty: 'No votes cast for others yet. Votes you cast with a delegation show here.',
-  },
-  {
-    value: 'for-me',
-    label: 'Cast for me',
+    value: "mine",
+    label: "My votes",
     empty:
-      'No votes cast for you yet. Votes your delegates cast with your voting account show here.',
+      "No votes of your own yet. Your votes, withdrawals and submissions show here.",
   },
-]
+  {
+    value: "for-others",
+    label: "Cast for others",
+    empty:
+      "No votes cast for others yet. Votes you cast with a delegation show here.",
+  },
+  {
+    value: "for-me",
+    label: "Cast for me",
+    empty:
+      "No votes cast for you yet. Votes your delegates cast with your voting account show here.",
+  },
+];
 
 /** The home page's quest filter, as toggle buttons: a click filters the History. */
 function HistoryChips({
   value,
   onChange,
 }: {
-  value: HistoryFilter
-  onChange: (f: HistoryFilter) => void
+  value: HistoryFilter;
+  onChange: (f: HistoryFilter) => void;
 }) {
   return (
     <div
@@ -276,15 +296,17 @@ function HistoryChips({
           type="button"
           aria-pressed={value === f.value}
           onClick={() => onChange(f.value)}
-          className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/40 sm:px-3.5 sm:text-sm ${
-            value === f.value ? 'bg-white/10 text-white' : 'text-white/55 hover:text-white'
+          className={`rounded-full px-3 py-1.5 text-xs whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden sm:px-3.5 sm:text-sm ${
+            value === f.value
+              ? "bg-white/10 text-white"
+              : "text-white/55 hover:text-white"
           }`}
         >
           {f.label}
         </button>
       ))}
     </div>
-  )
+  );
 }
 
 function ActivityRow({
@@ -293,25 +315,25 @@ function ActivityRow({
   showQuest,
   fresh,
 }: {
-  event: ActivityEvent
-  now: number
-  showQuest: boolean
-  fresh: boolean
+  event: ActivityEvent;
+  now: number;
+  showQuest: boolean;
+  fresh: boolean;
 }) {
   const styleKey =
-    event.kind === 'voted' || event.kind === 'flipped'
+    event.kind === "voted" || event.kind === "flipped"
       ? `${event.kind}-${event.side}`
-      : event.kind
-  const st = KIND_STYLE[styleKey]
-  const sideText = sideLabel(event.side)
+      : event.kind;
+  const st = KIND_STYLE[styleKey];
+  const sideText = sideLabel(event.side);
   const submission = (
     <span className="font-medium text-white">{event.submission.label}</span>
-  )
+  );
 
   return (
     <li
       className={`flex items-start gap-3 rounded-lg px-3 py-3 transition-colors duration-1000 ${
-        fresh ? 'bg-ib-brand/10' : ''
+        fresh ? "bg-ib-brand/10" : ""
       }`}
     >
       <span
@@ -329,29 +351,31 @@ function ActivityRow({
             className="font-mono text-white/90 hover:text-white"
           >
             {accountName(event.account)}
-          </a>{' '}
-          {event.kind === 'submitted' && <>submitted {submission}</>}
-          {event.kind === 'voted' && (
+          </a>{" "}
+          {event.kind === "submitted" && <>submitted {submission}</>}
+          {event.kind === "voted" && (
             <>
               voted {sideText} {submission}
             </>
           )}
-          {event.kind === 'flipped' && (
+          {event.kind === "flipped" && (
             <>
-              flipped their vote on {submission}: {sideLabel(event.fromSide)}{' '}
-              <span aria-hidden className="text-white/40">→</span>
+              flipped their vote on {submission}: {sideLabel(event.fromSide)}{" "}
+              <span aria-hidden className="text-white/40">
+                →
+              </span>
               <span className="sr-only">to</span> {sideText}
             </>
           )}
-          {event.kind === 'withdrew' && (
+          {event.kind === "withdrew" && (
             <>
               withdrew their {sideText} vote on {submission}
             </>
           )}
           {showQuest && (
             <>
-              {' '}
-              in{' '}
+              {" "}
+              in{" "}
               <Link
                 to={`/app/quest/${event.quest.id}/overview`}
                 className="text-white/90 underline decoration-white/20 underline-offset-2 hover:decoration-white/60"
@@ -364,8 +388,8 @@ function ActivityRow({
         <p className="mt-0.5 text-xs text-white/45">
           {event.amount > 0n && (
             <span className="font-mono tabular-nums">
-              {event.kind === 'submitted' ? 'initial stake ' : ''}
-              {formatAmount(event.amount)} ·{' '}
+              {event.kind === "submitted" ? "initial stake " : ""}
+              {formatAmount(event.amount)} ·{" "}
             </span>
           )}
           <a
@@ -380,7 +404,7 @@ function ActivityRow({
         </p>
       </div>
     </li>
-  )
+  );
 }
 
 /**
@@ -396,32 +420,33 @@ export function ActivityFeed({
   account,
   limit = 50,
   compact = false,
-  title = 'Activity',
+  title = "Activity",
 }: {
-  questId?: string
-  account?: string
-  limit?: number
-  compact?: boolean
-  title?: string
+  questId?: string;
+  account?: string;
+  limit?: number;
+  compact?: boolean;
+  title?: string;
 }) {
   const { events, loading, status, freshIds, redeemedTxs } = useActivityFeed({
     questId,
     account,
     limit,
-  })
-  const now = useNow()
-  const castBy = useRedeemers(delegatedTxHashes(events))
-  const [filter, setFilter] = useState<HistoryFilter>('all')
+  });
+  const now = useNow();
+  const castBy = useRedeemers(delegatedTxHashes(events));
+  const [filter, setFilter] = useState<HistoryFilter>("all");
   // one block per delegated cast in every feed (ADR 0025); the History alone
   // has a wallet, hence the redeemed fallback and the role chips (ADR 0024)
   const items = useMemo(
-    () => groupHistory(events, { castBy, wallet: account ?? null, redeemedTxs }),
+    () =>
+      groupHistory(events, { castBy, wallet: account ?? null, redeemedTxs }),
     [account, events, castBy, redeemedTxs],
-  )
+  );
   const shown = useMemo(
     () => (account ? filterHistory(items, filter, account) : items),
     [account, items, filter],
-  )
+  );
 
   return (
     <section aria-label={title} className="text-white">
@@ -446,13 +471,13 @@ export function ActivityFeed({
             </li>
           ))}
         </ul>
-      ) : events.length === 0 && (status === 'error' || !account) ? (
+      ) : events.length === 0 && (status === "error" || !account) ? (
         <p className={EMPTY}>
-          {status === 'error'
-            ? 'Activity is unavailable right now. Check your connection and refresh the page.'
+          {status === "error"
+            ? "Activity is unavailable right now. Check your connection and refresh the page."
             : questId
-              ? 'No activity yet. Submissions and votes on this quest will appear here as they happen.'
-              : 'No activity yet. Submissions and votes on any quest will appear here as they happen.'}
+              ? "No activity yet. Submissions and votes on this quest will appear here as they happen."
+              : "No activity yet. Submissions and votes on any quest will appear here as they happen."}
         </p>
       ) : (
         <>
@@ -468,7 +493,7 @@ export function ActivityFeed({
               aria-live="polite"
             >
               {shown.map((item) =>
-                item.kind === 'cast' ? (
+                item.kind === "cast" ? (
                   <CastRow
                     key={item.id}
                     cast={item}
@@ -491,5 +516,5 @@ export function ActivityFeed({
         </>
       )}
     </section>
-  )
+  );
 }
