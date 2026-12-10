@@ -149,9 +149,9 @@ How it went:
 
 ### 6. Wave UI
 
-- [ ] `@waveso/ui` and `lucide-react` added, and `globals.css` importing Tailwind, Wave UI's
+- [x] `@waveso/ui` and `lucide-react` added, and `globals.css` importing Tailwind, Wave UI's
   styles and `packages/ui/src/theme.css`
-- [ ] Every primitive of the old kit replaced, and the sidebar marking the current page
+- [x] Every primitive of the old kit replaced, and the sidebar marking the current page
 
 | Old kit | Wave UI |
 |---|---|
@@ -171,20 +171,38 @@ How it went:
 | `EmptyStateCard`, `ClaimRow` | components in `packages/ui` built on `card` and `item` |
 | `Icon` and its 14 icons | `lucide-react` |
 
-- [ ] `packages/buildproof_ui` deleted (`packages/1ui` went in step 5), with
+- [x] `packages/buildproof_ui` deleted (`packages/1ui` went in step 5), with
   `apps/web/tailwind.config.ts`, `tailwindcss-animate` and what `globals.css` keeps from
   Tailwind 3 for it
 
-Notes for this step:
+How it went:
 
-- Wave UI's theme and the old kit's cannot share one stylesheet. Both define `--primary`, `--muted`,
-  `--radius`, the shadows and the dark variant, with other meanings. Every primitive is swapped
-  in one go.
-- The theme code goes with the kit (client hints, `/actions/set-theme`, the root loader's
-  `requestInfo`): Wave UI follows the system with a class on `<html>`.
-- The mobile "Connect" pill has no padding: `AuthButton` asks the kit's `Button` for a size `sm`
-  it does not have. Wave UI's button fixes it.
-- The kit's sidebar starts in its desktop layout on the server, so phones show it for a moment.
+- **One swap.** Wave UI's theme and the old kit's could not share one stylesheet, so every
+  control moved in one commit, and the kit was deleted in the next.
+- **Wave UI 0.20 is patched.** Its `useIsMobile` reads the window while it first renders, so the
+  server and the browser drew different sidebars. `patches/@waveso%2Fui@0.20.0.patch` starts it at
+  not mobile, and its effect reads the width after hydration. Redo the patch or drop it with each
+  upgrade. Two more gaps are worked around in the app. `SidebarMenuButton` drops its `render`
+  when given a `tooltip`, so `RootLayout` puts the link and the tooltip together, and
+  `PaginationLink` only renders a link, so the voting list pages with buttons.
+- **The theme.** `packages/ui/src/theme.css` is a first draft of the brand on Wave UI's tokens
+  (see Design, alongside). `<html>` is pinned to Graphite, and FOR and AGAINST keep stand-in
+  colors (`--color-for`, `--color-against`), until step 7 moves every module onto the tokens.
+  The theme cookie, `/actions/set-theme`, the client hints and the root loader's `requestInfo`
+  are gone. Nothing read them, since `<html>` pinned the dark theme whatever they held.
+- **The shell.** Wave UI's sidebar folds to icons with each label as a tooltip, marks the current
+  page, and is a drawer on phones that closes once a link is chosen. Its open state is kept in a
+  cookie the root loader reads, so the server draws it as the visitor left it. The mobile Connect
+  button has its padding back.
+- **Voting keeps its own components.** `ClaimRow` and `StakeSlider` live in `voting/`, not in
+  `packages/ui` as the table planned, since only voting shows them. `StakeSlider` is built on
+  Base UI's `Slider`, because Wave UI's fills from its start and a stake fills from the center.
+  `EmptyStateCard` and `SegmentedControl` needed no replacement, since no page used them any more.
+- **Tests.** jsdom has no `PointerEvent`, which Base UI creates, so `vitest.setup.ts` provides one.
+  The tests that stood in for the kit's controls now drive Wave UI's.
+- **Checks.** `dev` came in first, around its format commit (ADR 0091). No type errors, 862 tests
+  pass in `packages/core` and 205 in `apps/web`, the format check and the build pass, and lint has
+  no errors and 215 warnings, so its ceiling went down from 242.
 
 ### 7. Modules on tokens
 
@@ -244,7 +262,11 @@ Step 6 needs the first item. The others land in step 7 or after the merge.
 
 - [ ] `theme.css`, the brand on Wave UI's tokens for Paper and Graphite. `primary` is a mint that
   carries white text, since Wave UI's chosen items keep white text and today's mint gives 1.35
-  to 1.
+  to 1. A first draft is in (2026-12-10). Still open:
+  - Graphite's surfaces are mid gray, and the brand's dark is near black (#09090B).
+  - Mint text on Graphite reads at 2.4 to 3.2 to 1, and Wave UI has no token for it.
+  - AGAINST in Wave UI's orange 500 (#BF5801) or the brand's #FC7840.
+  - Whether success stays mint.
 - [ ] Google Sans Flex served from the app's own files instead of Google Fonts
 - [ ] Logo rules for the mark and the wordmark (clear space, minimum sizes, each theme)
 - [ ] The voice, how the product writes, on top of `spec/CONTEXT.md`
