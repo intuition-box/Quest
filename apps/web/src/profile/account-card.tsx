@@ -6,7 +6,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@0xintuition/buildproof_ui";
+} from "@waveso/ui/dialog";
 import type { Address } from "viem";
 
 import { addressGradient, shortAddress } from "@/components/account-picker";
@@ -150,22 +150,18 @@ export function AccountCard({
       </div>
       {children && (
         <Dialog open={!!open} onOpenChange={(next) => !next && onToggle?.()}>
-          {/* without the note, the settings' own alert describes the dialog: no aria-describedby */}
-          {/* the kit pads the header and the content by pb-10 each: the title sits right above the note (ADR 0087) */}
-          <DialogContent
-            className="max-h-[90vh] max-w-xl gap-3 overflow-y-auto pb-6"
-            {...(noteInModal ? {} : { "aria-describedby": undefined })}
-          >
-            <DialogHeader className="pb-0">
+          {/* the title, then the note right under it (ADR 0087); without the note, the settings' own alert describes the dialog */}
+          <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
+            <DialogHeader>
               <DialogTitle>{title}</DialogTitle>
+              {noteInModal && (
+                <DialogDescription
+                  className={`text-sm leading-relaxed ${state === "attention" ? "text-amber-400" : "text-white/60"}`}
+                >
+                  {note}
+                </DialogDescription>
+              )}
             </DialogHeader>
-            {noteInModal && (
-              <DialogDescription
-                className={`text-sm leading-relaxed ${state === "attention" ? "text-amber-400" : "text-white/60"}`}
-              >
-                {note}
-              </DialogDescription>
-            )}
             <div className="mt-2 space-y-6">{children}</div>
           </DialogContent>
         </Dialog>

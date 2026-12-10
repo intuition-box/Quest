@@ -1,37 +1,28 @@
 import { useNavigate } from "react-router";
 
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  Icon,
-  IconName,
-} from "@0xintuition/buildproof_ui";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
+import { Button } from "@waveso/ui/button";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@waveso/ui/menu";
+import { CircleUserRound, Link2, LogOut, Wallet } from "lucide-react";
 
 import { useAuth } from "@/lib/use-auth";
 
-/** `compact`: smaller variant for the mobile top bar. */
-export function AuthButton({ compact = false }: { compact?: boolean }) {
+/** The wallet button in the top bar: connect, or the connected wallet's menu. */
+export function AuthButton() {
   const { logout } = useAuth();
   const navigate = useNavigate();
 
   return (
     <ConnectButton.Custom>
       {({ account, chain, openConnectModal, openChainModal, mounted }) => {
+        // RainbowKit knows the wallet only once mounted: the server renders nothing here.
         if (!mounted) return null;
 
         if (!account || !chain) {
           return (
-            <Button
-              onClick={openConnectModal}
-              variant="primary"
-              size={compact ? "sm" : "md"}
-              className="rounded-full whitespace-nowrap"
-            >
-              {compact ? "Connect" : "Connect Wallet"}
+            <Button onClick={openConnectModal} className="rounded-full">
+              <span className="sm:hidden">Connect</span>
+              <span className="max-sm:hidden">Connect wallet</span>
             </Button>
           );
         }
@@ -39,10 +30,9 @@ export function AuthButton({ compact = false }: { compact?: boolean }) {
         if (chain.unsupported) {
           return (
             <Button
+              variant="danger"
               onClick={openChainModal}
-              variant="destructive"
-              size={compact ? "sm" : "md"}
-              className="rounded-full whitespace-nowrap"
+              className="rounded-full"
             >
               Wrong network
             </Button>
@@ -50,35 +40,26 @@ export function AuthButton({ compact = false }: { compact?: boolean }) {
         }
 
         return (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="primary"
-                size={compact ? "sm" : "md"}
-                className="gap-2 rounded-full whitespace-nowrap"
-              >
-                <Icon name={IconName.wallet} className="h-4 w-4" />
-                {account.ensName ?? account.displayName}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="mt-2 w-48 rounded-lg">
-              <DropdownMenuItem
-                onClick={() => navigate("/app/profile")}
-                className="gap-2"
-              >
-                <Icon name={IconName.personCircle} className="h-4 w-4" />
+          <Menu>
+            <MenuTrigger render={<Button className="rounded-full" />}>
+              <Wallet aria-hidden />
+              {account.ensName ?? account.displayName}
+            </MenuTrigger>
+            <MenuContent align="end" className="w-48">
+              <MenuItem onClick={() => void navigate("/app/profile")}>
+                <CircleUserRound aria-hidden />
                 Profile
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={openChainModal} className="gap-2">
-                <Icon name={IconName.chainLink} className="h-4 w-4" />
+              </MenuItem>
+              <MenuItem onClick={openChainModal}>
+                <Link2 aria-hidden />
                 {chain.name ?? "Switch network"}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={logout} className="gap-2">
-                <Icon name={IconName.arrowBoxLeft} className="h-4 w-4" />
+              </MenuItem>
+              <MenuItem onClick={logout}>
+                <LogOut aria-hidden />
                 Disconnect
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </MenuItem>
+            </MenuContent>
+          </Menu>
         );
       }}
     </ConnectButton.Custom>

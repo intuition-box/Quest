@@ -1,4 +1,4 @@
-import { Input } from "@0xintuition/buildproof_ui";
+import { Input } from "@waveso/ui/input";
 
 import { SupportedCurrency } from "./types";
 

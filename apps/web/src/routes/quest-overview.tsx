@@ -1,7 +1,7 @@
 import { Suspense, useState } from "react";
 import { Link, useOutletContext, useParams } from "react-router";
 
-import { Skeleton } from "@0xintuition/buildproof_ui";
+import { Skeleton } from "@waveso/ui/skeleton";
 
 import { ActivityFeed } from "@/activity/activity-feed";
 import { Countdown } from "@/quests/countdown";

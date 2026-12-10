@@ -1,8 +1,8 @@
 import { ChangeEvent, useState } from "react";
 import { Link } from "react-router";
 
-import { Input } from "@0xintuition/buildproof_ui";
 import { Logomark } from "@intuition-box/ui/brand";
+import { Input } from "@waveso/ui/input";
 
 import { OnboardingBanner } from "@/onboarding/onboarding-banner";
 import { QuestCard } from "@/quests/quest-card";

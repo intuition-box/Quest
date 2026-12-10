@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
 
+import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "@waveso/ui/button";
 import {
-  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  Input,
-  toast,
-} from "@0xintuition/buildproof_ui";
-import { useQueryClient } from "@tanstack/react-query";
+} from "@waveso/ui/dialog";
+import { Input } from "@waveso/ui/input";
+import { toast } from "@waveso/ui/toast";
 import type { Hex } from "viem";
 
 import { refreshAfterTx } from "@/intuition/indexer";
@@ -109,20 +109,21 @@ export function RedeemStakeModal({
     displayAmount > maxStake;
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Redeem Stake</DialogTitle>
+          <DialogTitle>Redeem stake</DialogTitle>
           <DialogDescription>
             Choose how much stake you want to redeem from this claim.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div>
-            <label className="text-sm font-medium">
-              Amount to Redeem ({currency})
+            <label htmlFor="redeem-amount" className="text-sm font-medium">
+              Amount to redeem ({currency})
             </label>
             <Input
+              id="redeem-amount"
               type="number"
               value={displayAmount}
               onChange={handleInputChange}
@@ -131,7 +132,7 @@ export function RedeemStakeModal({
               step="0.000001"
               className="mt-1"
             />
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-muted">
               Maximum available: {maxStake} {currency} (before exit fees)
             </p>
             <div className="mt-2 flex gap-2">
@@ -159,7 +160,7 @@ export function RedeemStakeModal({
               Cancel
             </Button>
             <Button onClick={handleRedeem} disabled={isDisabled}>
-              {isPending ? "Redeeming..." : "Redeem Stake"}
+              {isPending ? "Redeeming…" : "Redeem stake"}
             </Button>
           </div>
         </div>

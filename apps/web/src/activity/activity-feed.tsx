@@ -1,7 +1,6 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { Link } from "react-router";
 
-import { Skeleton } from "@0xintuition/buildproof_ui";
 import { delegatedTxHashes } from "@intuition-box/core/delegation/delegated-votes";
 import {
   filterHistory,
@@ -9,6 +8,7 @@ import {
   type HistoryCast,
   type HistoryFilter,
 } from "@intuition-box/core/delegation/history-casts";
+import { Skeleton } from "@waveso/ui/skeleton";
 import { formatUnits } from "viem";
 
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from "@/lib/constants";

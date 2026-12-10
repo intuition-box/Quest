@@ -1,28 +1,30 @@
 import { useState, type ReactNode } from "react";
 
+import { Button } from "@waveso/ui/button";
 import {
-  ClaimPosition,
-  ClaimRow,
-  cn,
-  MultiSlider,
+  Pagination,
+  PaginationContent,
   PaginationEllipsis,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
+  PaginationItem,
+} from "@waveso/ui/pagination";
+import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from "@0xintuition/buildproof_ui";
-import type { CurrencyType } from "@0xintuition/buildproof_ui";
+} from "@waveso/ui/tooltip";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { formatUnits, type Hex } from "viem";
 
+import { cn } from "@/lib/misc";
 import { useReorder } from "@/lib/use-reorder";
 
 import { calculateStakeValue } from "./calculate-stake-value";
+import { ClaimRow } from "./claim-row";
 import { CurrencyToggle } from "./currency-toggle";
 import { RedeemStakeModal } from "./redeem-stake-modal";
-import type { SupportedCurrency, VoteItem } from "./types";
+import { StakeSlider } from "./stake-slider";
+import { ClaimPosition, type SupportedCurrency, type VoteItem } from "./types";
 
 /** wei string -> display string in TRUST (6 decimals). */
 const formatTVL = (value: string | undefined) => {
@@ -162,9 +164,6 @@ export const VotingPageView = ({
     maxStake: number;
   }>(closedRedeemState);
 
-  // buildproof_ui types `currency` as 'ETH' only, but just prints it as a label
-  const uiCurrency = currency as CurrencyType;
-
   // Calculer les pages à afficher
   const getVisiblePages = (current: number, total: number) => {
     if (total <= 3) return Array.from({ length: total }, (_, i) => i + 1);
@@ -279,19 +278,13 @@ export const VotingPageView = ({
                     totalTVL={formatTVL(item.totalTVL)}
                     tvlFor={formatTVL(item.tvlFor)}
                     tvlAgainst={formatTVL(item.tvlAgainst)}
-                    currency={uiCurrency}
+                    currency={currency}
                     userPosition={
                       item.userPosition
                         ? formatTVL(item.userPosition)
                         : undefined
                     }
                     positionDirection={item.positionDirection}
-                    onStakeForClick={() =>
-                      console.log("Vote FOR entry", item.subject)
-                    }
-                    onStakeAgainstClick={() =>
-                      console.log("Vote AGAINST entry", item.subject)
-                    }
                   >
                     <div className="flex w-full min-w-0 flex-col gap-4">
                       <EntryHeading item={item} showRelation={!shared} />
@@ -304,15 +297,15 @@ export const VotingPageView = ({
                             </div>
                           ) : (
                             <>
-                              <MultiSlider
-                                slider={{
-                                  id: item.id,
-                                  value: sliderValues[item.id] ?? 0,
-                                  onChange: (value: number) =>
-                                    handleSliderChange(item.id, value),
-                                  onChangeEnd: (value: number) =>
-                                    handleSliderCommit(item.id, value),
-                                }}
+                              <StakeSlider
+                                value={sliderValues[item.id] ?? 0}
+                                onChange={(value) =>
+                                  handleSliderChange(item.id, value)
+                                }
+                                onCommit={(value) =>
+                                  handleSliderCommit(item.id, value)
+                                }
+                                label={item.subject}
                               />
                               {pendingNotes[item.id] ? (
                                 <div
@@ -389,32 +382,56 @@ export const VotingPageView = ({
                 <span className="mr-4">
                   Page {currentPage} of {totalPages}
                 </span>
-                <div className="flex">
-                  <PaginationPrevious
-                    href="#"
-                    disabled={currentPage === 1}
-                    onClick={() => setCurrentPage(currentPage - 1)}
-                  />
-                  {visiblePages.map((pageNum, idx) =>
-                    pageNum === null ? (
-                      <PaginationEllipsis key={idx} />
-                    ) : (
-                      <PaginationLink
-                        key={idx}
-                        href="#"
-                        isActive={pageNum === currentPage}
-                        onClick={() => setCurrentPage(pageNum)}
+                {/* Wave UI's page links are anchors for URL paging; this list pages in
+                    state, so its controls are buttons with the same look */}
+                <Pagination className="mx-0 w-auto" aria-label="Claims pages">
+                  <PaginationContent>
+                    <PaginationItem>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Previous page"
+                        disabled={currentPage === 1}
+                        onClick={() => setCurrentPage(currentPage - 1)}
                       >
-                        {pageNum}
-                      </PaginationLink>
-                    ),
-                  )}
-                  <PaginationNext
-                    href="#"
-                    disabled={currentPage === totalPages}
-                    onClick={() => setCurrentPage(currentPage + 1)}
-                  />
-                </div>
+                        <ChevronLeft aria-hidden />
+                      </Button>
+                    </PaginationItem>
+                    {visiblePages.map((pageNum, idx) =>
+                      pageNum === null ? (
+                        <PaginationItem key={`gap-${idx}`}>
+                          <PaginationEllipsis />
+                        </PaginationItem>
+                      ) : (
+                        <PaginationItem key={pageNum}>
+                          <Button
+                            variant={
+                              pageNum === currentPage ? "default" : "ghost"
+                            }
+                            size="icon"
+                            aria-current={
+                              pageNum === currentPage ? "page" : undefined
+                            }
+                            onClick={() => setCurrentPage(pageNum)}
+                          >
+                            {pageNum}
+                          </Button>
+                        </PaginationItem>
+                      ),
+                    )}
+                    <PaginationItem>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Next page"
+                        disabled={currentPage === totalPages}
+                        onClick={() => setCurrentPage(currentPage + 1)}
+                      >
+                        <ChevronRight aria-hidden />
+                      </Button>
+                    </PaginationItem>
+                  </PaginationContent>
+                </Pagination>
               </div>
             </div>
           </div>
@@ -473,31 +490,33 @@ function ClaimActions({
 }) {
   if (!hasPosition && !hasSlider) return null;
   return (
-    <TooltipProvider delayDuration={200}>
+    <TooltipProvider delay={200}>
       <div className="flex shrink-0 items-center gap-1.5">
         {hasPosition && (
           <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={onRedeem}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium whitespace-nowrap text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={onRedeem}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium whitespace-nowrap text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
+                />
+              }
+            >
+              <svg
+                aria-hidden
+                viewBox="0 0 16 16"
+                className="h-3.5 w-3.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               >
-                <svg
-                  aria-hidden
-                  viewBox="0 0 16 16"
-                  className="h-3.5 w-3.5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M8 10V2.5M5 5.5l3-3 3 3" />
-                  <path d="M3 9.5v3a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3" />
-                </svg>
-                Redeem now
-              </button>
+                <path d="M8 10V2.5M5 5.5l3-3 3 3" />
+                <path d="M3 9.5v3a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3" />
+              </svg>
+              Redeem now
             </TooltipTrigger>
             <TooltipContent side="top" className="px-2 py-1 text-xs">
               Withdraw this position right away (separate transaction)
@@ -506,29 +525,31 @@ function ClaimActions({
         )}
         {hasSlider && (
           <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={onClear}
-                aria-label={
-                  hasPosition
-                    ? "Add withdrawal to pending changes"
-                    : "Clear this vote"
-                }
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/60 transition-colors hover:border-amber-400/50 hover:bg-amber-400/10 hover:text-amber-300 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={onClear}
+                  aria-label={
+                    hasPosition
+                      ? "Add withdrawal to pending changes"
+                      : "Clear this vote"
+                  }
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/60 transition-colors hover:border-amber-400/50 hover:bg-amber-400/10 hover:text-amber-300 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
+                />
+              }
+            >
+              <svg
+                aria-hidden
+                viewBox="0 0 16 16"
+                className="h-3.5 w-3.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
               >
-                <svg
-                  aria-hidden
-                  viewBox="0 0 16 16"
-                  className="h-3.5 w-3.5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                >
-                  <path d="M4 4l8 8M12 4l-8 8" />
-                </svg>
-              </button>
+                <path d="M4 4l8 8M12 4l-8 8" />
+              </svg>
             </TooltipTrigger>
             <TooltipContent side="top" className="px-2 py-1 text-xs">
               {hasPosition

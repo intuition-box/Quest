@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 
-import { Skeleton } from "@0xintuition/buildproof_ui";
 import {
   COUNT_TRIPLES_TO_OBJECT,
   type CountTriplesToObjectData,
   type CountTriplesToObjectVars,
 } from "@intuition-box/core/intuition/queries";
 import { BEST_OF, META } from "@intuition-box/core/quests/constants";
+import { Skeleton } from "@waveso/ui/skeleton";
 
 import { useIntuitionQuery } from "@/intuition/use-intuition-query";
 import { BLOCK_EXPLORER_URL } from "@/lib/constants";

@@ -11,25 +11,6 @@ import { describe, expect, it, vi } from "vitest";
 import { BrowserKeys, RevokeEverything } from "./manager-security";
 import type { OwnKeyOutcome, ResignCandidate } from "./use-manager-security";
 
-// the UI package's barrel pulls Remix-only components from outside the app; a native checkbox stands in for the kit's
-vi.mock("@0xintuition/buildproof_ui", () => ({
-  Checkbox: ({
-    id,
-    checked,
-    onCheckedChange,
-  }: {
-    id: string;
-    checked: boolean;
-    onCheckedChange: (v: boolean) => void;
-  }) => (
-    <input
-      type="checkbox"
-      id={id}
-      checked={checked}
-      onChange={() => onCheckedChange(!checked)}
-    />
-  ),
-}));
 vi.mock("@/lib/use-auth", () => ({
   useAuth: () => ({ authenticated: true, login: () => {} }),
 }));
@@ -90,17 +71,16 @@ describe("ManagerSecurity: the recovery’s tick list (ADR 0057)", () => {
     render(<BrowserKeys security={securityHook(recover)} />);
     await screen.findByText("Created recently: check it");
     // the two delegations; the key to remove waits behind “Also remove a key”
+    // Base UI's checkboxes: role="checkbox", their state in aria-checked
     expect(
       screen
         .getAllByRole("checkbox")
-        .map((b) => (b as HTMLInputElement).checked),
-    ).toEqual([true, false]); // checkbox inputs
+        .map((b) => b.getAttribute("aria-checked")),
+    ).toEqual(["true", "false"]);
 
     fireEvent.click(screen.getByRole("button", { name: "Also remove a key" }));
-    const key = screen.getByRole("checkbox", {
-      name: /^0xa0a0/,
-    }) as HTMLInputElement; // a checkbox input
-    expect(key.checked).toBe(false);
+    const key = screen.getByRole("checkbox", { name: /^0xa0a0/ });
+    expect(key.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(key);
     fireEvent.click(screen.getByRole("button", { name: "Add this browser" }));
     await waitFor(() => expect(recover).toHaveBeenCalled());
@@ -442,9 +422,10 @@ describe("ManagerSecurity: adding this browser reads short (ADR 0088)", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByText(/what it signed stops counting/)).toBeTruthy();
     expect(
-      (screen.getByRole("checkbox", { name: /^0xa0a0/ }) as HTMLInputElement)
-        .checked,
-    ).toBe(false); // a checkbox input
+      screen
+        .getByRole("checkbox", { name: /^0xa0a0/ })
+        .getAttribute("aria-checked"),
+    ).toBe("false");
   });
 
   it("removes no key ticked then folded away", async () => {

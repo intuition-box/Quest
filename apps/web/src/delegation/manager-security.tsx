@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { Checkbox } from "@0xintuition/buildproof_ui";
+import { Checkbox } from "@waveso/ui/checkbox";
 import { maxUint256, type Address, type Hex } from "viem";
 
 import { shortAddress } from "@/components/account-picker";

@@ -1,27 +1,15 @@
-import type { ReactNode } from "react";
-
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { parseEther, type Address, type Hex } from "viem";
 import { describe, expect, it, vi } from "vitest";
 
 import { ControlDashboard } from "./control-dashboard";
 
-// the UI package's barrel pulls Remix-only components from outside the app: plain elements stand in for its modal
-vi.mock("@0xintuition/buildproof_ui", () => ({
-  Checkbox: () => null,
-  Dialog: ({ open, children }: { open: boolean; children: ReactNode }) =>
-    open ? <div role="dialog">{children}</div> : null,
-  DialogContent: ({ children }: { children: ReactNode }) => <>{children}</>,
-  DialogHeader: ({ children }: { children: ReactNode }) => <>{children}</>,
-  DialogTitle: ({ children }: { children: ReactNode }) => <h2>{children}</h2>,
-  DialogDescription: ({
-    children,
-    className,
-  }: {
-    children: ReactNode;
-    className?: string;
-  }) => <p className={className}>{children}</p>,
-}));
 vi.mock("@/lib/use-auth", () => ({
   useAuth: () => ({ authenticated: true, login: () => {} }),
 }));
@@ -166,37 +154,48 @@ describe("ControlDashboard: who controls what, one card per account (ADR 0080)",
     ).toBe("Coming soon");
   });
 
-  it("opens each card’s settings in a modal, one at a time (ADR 0082)", () => {
+  it("opens each card’s settings in a modal, one at a time (ADR 0082)", async () => {
     render_();
     expect(screen.queryByRole("dialog")).toBeNull();
+    // a modal hides the page behind it: each one is closed before the next card is reached
+    const closeDialog = async () => {
+      fireEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: "Close",
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    };
     fireEvent.click(
       within(card("Voting account")).getByRole("button", {
         name: "Manage Voting account",
       }),
     );
     expect(
-      within(screen.getByRole("dialog")).getByRole("button", {
+      within(await screen.findByRole("dialog")).getByRole("button", {
         name: "Top up",
       }),
     ).toBeTruthy();
+    await closeDialog();
     fireEvent.click(
       within(card("Browser account")).getByRole("button", {
         name: "Manage Browser account",
       }),
     );
-    expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(
-      within(screen.getByRole("dialog")).getByRole("button", {
+      within(await screen.findByRole("dialog")).getByRole("button", {
         name: `Declare lost: key ${OTHER}`,
       }),
     ).toBeTruthy();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    await closeDialog();
     fireEvent.click(
       within(card("Delegation manager")).getByRole("button", {
         name: "Manage Delegation manager",
       }),
     );
     expect(
-      within(screen.getByRole("dialog")).getByRole("button", {
+      within(await screen.findByRole("dialog")).getByRole("button", {
         name: "Revoke everything",
       }),
     ).toBeTruthy();

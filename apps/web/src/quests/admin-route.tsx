@@ -1,7 +1,5 @@
 import { Navigate } from "react-router";
 
-import { Text } from "@0xintuition/buildproof_ui";
-
 import { useIsAdmin } from "./use-is-admin";
 
 interface AdminRouteProps {
@@ -14,7 +12,7 @@ export function AdminRoute({ children }: AdminRouteProps) {
   if (isLoading) {
     return (
       <div className="p-6">
-        <Text>Checking your permissions…</Text>
+        <p className="text-muted">Checking your permissions…</p>
       </div>
     );
   }

@@ -1,7 +1,6 @@
 import { useEffect } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 
-import { Text } from "@0xintuition/buildproof_ui";
 import { Logomark } from "@intuition-box/ui/brand";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 
@@ -29,27 +28,25 @@ export default function Login() {
         {/* spacer: keeps the sign-in block vertically centred */}
         <div aria-hidden />
         <div className="flex flex-col items-center text-center">
-          <Logomark size={40} className="mb-6 text-white" />
-          <Text variant="heading4" weight="semibold" className="mb-4">
+          <Logomark size={40} className="mb-6 text-contrast" />
+          <h1 className="mb-4 text-3xl font-semibold text-contrast">
             Sign in to Intuition.box Quest
-          </Text>
-          <Text variant="body" className="mb-10 text-secondary-foreground/60">
+          </h1>
+          <p className="mb-10 text-muted">
             Connect your wallet to submit entries and vote.
-          </Text>
+          </p>
           <ConnectButton showBalance={false} />
         </div>
         <div className="flex items-center justify-center gap-1 max-sm:flex-col max-sm:items-center max-sm:gap-2 max-sm:text-center">
-          <Text variant="body" className="text-secondary-foreground/60">
-            Have a question or need help?
-          </Text>
-          <Link
-            to={DISCORD_URL}
+          <p className="text-muted">Have a question or need help?</p>
+          <a
+            href={DISCORD_URL}
             target="_blank"
             rel="noreferrer"
-            className="text-base text-foreground/70 hover:text-foreground/90"
+            className="text-contrast underline-offset-4 hover:underline"
           >
             Ask on Discord
-          </Link>
+          </a>
         </div>
       </div>
     </div>

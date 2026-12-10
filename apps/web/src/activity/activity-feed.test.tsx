@@ -47,11 +47,6 @@ vi.mock("react-router", () => ({
   ),
 }));
 
-// the UI package's barrel pulls Remix-only components from outside the app; the feed uses only its Skeleton
-vi.mock("@0xintuition/buildproof_ui", () => ({
-  Skeleton: () => <span data-testid="skeleton" />,
-}));
-
 /** What the indexer sends to each subscription. */
 // typing the empty array: each test fills it with indexer-shaped rows
 const rows = vi.hoisted(() => ({ signals: [] as unknown[] }));

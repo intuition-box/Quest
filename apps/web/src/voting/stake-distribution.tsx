@@ -1,20 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
-  ClaimPosition,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  toast,
-} from "@0xintuition/buildproof_ui";
-import {
   sharesOf,
   vaultOf,
   type GetTriplesWithPositionsData,
   type TripleWithPositions,
 } from "@intuition-box/core/intuition/queries";
 import { useQueryClient } from "@tanstack/react-query";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@waveso/ui/dialog";
+import { toast } from "@waveso/ui/toast";
 import { Subject } from "rxjs";
 import { distinctUntilChanged } from "rxjs/operators";
 import { formatUnits, parseEther, type Hex } from "viem";
@@ -43,7 +42,7 @@ import {
   type OpStep,
 } from "./pending-operations-panel";
 import { sortItems } from "./sort-items";
-import type { VoteItem } from "./types";
+import { ClaimPosition, type VoteItem } from "./types";
 import { castOutcome, useOwnVote } from "./use-own-vote";
 import { VotingPageView } from "./voting-page-view";
 
