@@ -10,7 +10,7 @@ const M1: Address = "0xa0a0000000000000000000000000000000000001";
 const M2: Address = "0xb0b0000000000000000000000000000000000002";
 const NOBODY = { accounts: [], members: [] };
 
-vi.mock("@/lib/auth.server", () => ({ getUser: vi.fn() }));
+vi.mock("@/lib/auth.server", () => ({ getUser: vi.fn<() => null>() }));
 vi.mock("@/lib/use-auth", () => ({
   useAuth: () => ({ authenticated: false, login: () => {} }),
 }));
@@ -26,12 +26,14 @@ vi.mock("@/members/members", () => ({
     isLoading: false,
     error: null,
   }),
-  useNominate: () => vi.fn(),
+  useNominate: () => vi.fn<() => Promise<void>>(),
 }));
 vi.mock("@/intuition/multivault", () => ({
   useProtocolConfig: () => ({ data: undefined }),
 }));
-vi.mock("@/intuition/indexer", () => ({ refreshAfterTx: vi.fn() }));
+vi.mock("@/intuition/indexer", () => ({
+  refreshAfterTx: vi.fn<() => Promise<void>>(),
+}));
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}) }));
 // the nominee list and the picker reach the indexer and the UI kit's barrel; neither is under test here
 vi.mock("@/voting/stake-distribution", () => ({

@@ -7,7 +7,7 @@ import { usePeople } from "./use-people";
 const M = getAddress("0xa0a0000000000000000000000000000000000001");
 const V = getAddress("0xb0b0000000000000000000000000000000000002");
 const X = getAddress("0xc0c0000000000000000000000000000000000003");
-const read = vi.fn();
+const read = vi.fn<(accounts: string[]) => void>();
 
 vi.mock("@/quests/standings", () => ({
   useQuestMembers: () => ({ members: [M], isLoading: false, error: null }),

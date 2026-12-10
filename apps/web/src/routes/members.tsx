@@ -6,6 +6,7 @@ import {
   MEMBER_PREDICATES,
 } from "@intuition-box/core/quests/constants";
 import { useQueryClient } from "@tanstack/react-query";
+import { Input } from "@waveso/ui/input";
 import { formatEther, getAddress, isAddress, parseEther } from "viem";
 
 import {
@@ -13,13 +14,7 @@ import {
   shortAddress,
   type AccountStatus,
 } from "@/components/account-picker";
-import {
-  Field,
-  inputCls,
-  SubmitButton,
-  TxError,
-  useTxAction,
-} from "@/components/forms";
+import { Field, SubmitButton, TxError, useTxAction } from "@/components/forms";
 import { DelegateCard } from "@/delegation/delegate-card";
 import { refreshAfterTx } from "@/intuition/indexer";
 import { useProtocolConfig } from "@/intuition/multivault";
@@ -60,17 +55,17 @@ export default function Members({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="w-full py-6">
-      <h1 className="text-3xl font-semibold tracking-tight text-white">
+      <h1 className="text-3xl font-semibold tracking-tight text-contrast">
         Intuition.box members
       </h1>
-      <p className="mt-2 max-w-[64ch] text-[15px] leading-relaxed text-ib-text">
+      <p className="mt-2 max-w-prose text-base leading-relaxed text-muted">
         Members pick the quest winners: each member’s vote counts once, whatever
         they stake. Anyone can say who should be a member.
       </p>
 
-      <aside className="mt-6 rounded-2xl border border-amber-400/25 bg-amber-400/[0.05] p-4 text-sm leading-relaxed text-white/75 sm:p-5">
-        <p className="font-medium text-amber-200">Interim rule</p>
-        <p className="mt-1 max-w-[80ch]">
+      <aside className="mt-6 rounded-lg border border-warning/25 bg-amber-400/[0.05] p-4 text-sm leading-relaxed text-muted sm:p-5">
+        <p className="font-medium text-warning">Interim rule</p>
+        <p className="mt-1 max-w-2xl">
           Until we agree on clear membership rules, a small group of long-term
           contributors chooses the Intuition.box members. A member is approved
           when one of them stakes FOR on the claim{" "}
@@ -80,7 +75,7 @@ export default function Members({ loaderData }: Route.ComponentProps) {
           . Everyone else’s FOR and AGAINST stakes don’t approve anyone on their
           own, but they show the group who the community wants.
         </p>
-        <p className="mt-2 text-white/50">
+        <p className="mt-2 text-muted">
           Approvers ({QUEST_ADMINS.length}):{" "}
           {QUEST_ADMINS.map((a, i) => (
             <span key={a}>
@@ -92,16 +87,16 @@ export default function Members({ loaderData }: Route.ComponentProps) {
       </aside>
 
       <section className="mt-10">
-        <h2 className="text-xl font-semibold text-white">
+        <h2 className="text-xl font-semibold text-contrast">
           Approved members
           {!loadingMembers && (
-            <span className="text-white/45"> · {members.length}</span>
+            <span className="text-subtle"> · {members.length}</span>
           )}
         </h2>
         {loadingMembers ? (
-          <p className="mt-4 text-white/50">Loading members…</p>
+          <p className="mt-4 text-muted">Loading members…</p>
         ) : members.length === 0 ? (
-          <p className="mt-4 rounded-xl border border-dashed border-white/10 px-5 py-8 text-center text-white/55">
+          <p className="mt-4 rounded-lg border border-dashed border-edge px-5 py-8 text-center text-muted">
             No approved members yet.
           </p>
         ) : (
@@ -124,19 +119,19 @@ export default function Members({ loaderData }: Route.ComponentProps) {
 
       <section className="mt-12">
         <div className="flex flex-col gap-1">
-          <h2 className="text-xl font-semibold text-white">
+          <h2 className="text-xl font-semibold text-contrast">
             Who should be a member?
           </h2>
-          <p className="max-w-[70ch] text-[15px] leading-relaxed text-ib-text">
+          <p className="max-w-prose text-base leading-relaxed text-muted">
             Stake FOR the people you think should be members, AGAINST the ones
             who shouldn’t. Approved or not, every nominee is listed here.
           </p>
         </div>
         <div className="mt-4">
           {claims.isLoading ? (
-            <p className="text-white/50">Loading nominations…</p>
+            <p className="text-muted">Loading nominations…</p>
           ) : claims.error ? (
-            <p className="text-ib-red">
+            <p className="text-danger">
               Nominations couldn’t be loaded. Refresh the page.
             </p>
           ) : claims.data?.triples.length ? (
@@ -150,7 +145,7 @@ export default function Members({ loaderData }: Route.ComponentProps) {
               }}
             />
           ) : (
-            <p className="text-white/50">No nominations yet.</p>
+            <p className="text-muted">No nominations yet.</p>
           )}
         </div>
       </section>
@@ -237,11 +232,13 @@ function Nominate({
   return (
     <form
       onSubmit={onSubmit}
-      className="max-w-2xl space-y-4 rounded-2xl border border-white/10 bg-ib-card p-5 md:p-6"
+      className="max-w-2xl space-y-4 rounded-lg border border-edge bg-surface p-5 md:p-6"
     >
       <div>
-        <h2 className="text-xl font-semibold text-white">Nominate someone</h2>
-        <p className="mt-1 text-[15px] leading-relaxed text-ib-text">
+        <h2 className="text-xl font-semibold text-contrast">
+          Nominate someone
+        </h2>
+        <p className="mt-1 text-base leading-relaxed text-muted">
           Publishes{" "}
           <Code>
             account — {MEMBER_PREDICATES[0]} — {MEMBER_ORGS[0]}
@@ -278,22 +275,24 @@ function Nominate({
           "Deposited on the FOR side of the claim. You can withdraw it later."
         }
       >
-        <input
+        <Input
           id="nominee-stake"
           type="number"
           inputMode="decimal"
           min="0"
           step="any"
-          className={`${inputCls} max-w-48 tabular-nums`}
+          className="max-w-48 tabular-nums"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           aria-invalid={!!stakeError}
         />
       </Field>
       {config && stake !== null && !stakeError && (
-        <p className="text-sm text-white/65">
+        <p className="text-sm text-muted">
           You pay{" "}
-          <span className="text-white">{fmt(config.tripleCost + stake)}</span>{" "}
+          <span className="text-contrast">
+            {fmt(config.tripleCost + stake)}
+          </span>{" "}
           if the claim is new (creation fee {fmt(config.tripleCost)} + stake),
           or {fmt(stake)} if it already exists. Creating their account atom
           first, when missing, adds {fmt(config.atomCost)} and one transaction.
@@ -301,11 +300,11 @@ function Nominate({
       )}
       {state.kind === "error" && <TxError message={state.message} />}
       {done && (
-        <p className="text-sm text-ib-brand">
+        <p className="text-sm text-primary">
           {done.created ? "Nominated" : "Staked on the nomination of"}{" "}
           {short(done.address)} with {fmt(done.stake)} FOR.{" "}
           {syncing ? (
-            <span className="text-white/60">Updating the list…</span>
+            <span className="text-muted">Updating the list…</span>
           ) : (
             "The list above is up to date."
           )}
@@ -324,7 +323,7 @@ function Nominate({
 
 function Code({ children }: { children: React.ReactNode }) {
   return (
-    <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[0.85em] whitespace-nowrap text-white/85">
+    <code className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[0.85em] whitespace-nowrap text-contrast">
       {children}
     </code>
   );
@@ -343,7 +342,7 @@ function AddressLink({
       href={`${INTUITION.explorerUrl}/address/${a}`}
       target="_blank"
       rel="noreferrer"
-      className={`font-mono text-white/55 hover:text-white hover:underline ${className}`}
+      className={`font-mono text-muted hover:text-contrast hover:underline ${className}`}
       title={a}
     >
       {short(a)}
