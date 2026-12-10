@@ -275,6 +275,9 @@ describe("useManagerSecurity: keys, revoke everything, recovery (ADRs 0051, 0055
       cap: parseEther("1"),
       quest: null,
       recent: true,
+      // the old key still signs for the manager: nothing is void until it is removed (ADR 0094)
+      void: false,
+      signer: OLD_KEY.address,
     });
   });
 
@@ -461,6 +464,7 @@ describe("useManagerSecurity: declare another device’s key lost (ADR 0081)", (
       expect(await result.current.resignCandidates()).toHaveLength(1),
     );
     const candidates = await result.current.resignCandidates();
+    expect(candidates[0].void).toBe(true);
     expect(candidates[0]).toMatchObject({
       hash: published.hash,
       delegate: DELEGATE.address,

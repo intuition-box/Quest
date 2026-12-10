@@ -287,7 +287,10 @@ function Recovery({
         {
           remove: removing ? [...remove] : [],
           float: floatParsed.wei,
-          resign: [...ticked],
+          // a delegation no longer listed is not re-signed, ticked or not
+          resign: (toResign ?? [])
+            .filter((c) => ticked.has(c.hash))
+            .map((c) => c.hash),
         },
         candidates,
         (step, phase) => setProgress((prev) => ({ ...prev, [step]: phase })),
@@ -297,6 +300,15 @@ function Recovery({
   };
 
   const otherKeys = security.data?.keys.filter((k) => !k.thisDevice) ?? [];
+  // Adding a key voids nothing: a delegation needs a new signature only when
+  // the manager already refuses its own, or when its key is removed here (ADR 0094).
+  const removed = new Set(
+    (removing ? [...remove] : []).map((key) => key.toLowerCase()),
+  );
+  const toResign =
+    candidates?.filter(
+      (c) => c.void || (c.signer && removed.has(c.signer.toLowerCase())),
+    ) ?? null;
   const steps: RecoveryStep[] = pending
     ? ["resign"]
     : ["float", "replace", "resign"];
@@ -409,10 +421,9 @@ function Recovery({
       )}
 
       {/* nothing to tick, or not read yet: no block at all (ADR 0088) */}
-      {(readError !== null ||
-        (candidates !== null && candidates.length > 0)) && (
+      {(readError !== null || (toResign !== null && toResign.length > 0)) && (
         <ResignList
-          candidates={candidates}
+          candidates={toResign}
           readError={readError}
           ticked={ticked}
           onToggle={(hash) => setTicked((s) => toggleIn(s, hash))}

@@ -8,6 +8,8 @@ import {
   hashTypedData,
   isAddressEqual,
   parseAbi,
+  recoverAddress,
+  size,
   type Account,
   type Address,
   type Chain,
@@ -845,6 +847,22 @@ function unsignedCopy(old: SignedDelegation): Delegation {
     caveats: delegation.caveats.map((c) => ({ ...c })),
     signature: "0x",
   };
+}
+
+/**
+ * The key whose signature a delegation carries, or null when it is not one
+ * key's signature (a manager with a threshold of one takes exactly one). A
+ * delegation stays valid as long as this key is a signer of its delegator.
+ */
+export async function signerOf(
+  delegation: SignedDelegation,
+  chainId: number,
+): Promise<Address | null> {
+  if (size(delegation.signature) !== 65) return null;
+  return recoverAddress({
+    hash: hashTypedData(delegationTypedData(delegation, chainId)),
+    signature: delegation.signature,
+  }).catch(() => null);
 }
 
 /** Whether the delegator DM accepts the delegation's signature now; a revert is a refusal. */

@@ -43,6 +43,11 @@ const candidate = (
   hash: Hex,
   delegate: Address,
   recent: boolean,
+  // by default what a removed key signed: the manager refuses it already
+  state: Pick<ResignCandidate, "void" | "signer"> = {
+    void: true,
+    signer: LOST,
+  },
 ): ResignCandidate => ({
   hash,
   kind: "delegation",
@@ -51,6 +56,7 @@ const candidate = (
   cap: parseEther("1"),
   publishedAt: "2026-12-05T10:00:00Z",
   recent,
+  ...state,
   // the form passes the publication through untouched: never read here
   publication: {} as ResignCandidate["publication"],
 });
@@ -58,7 +64,10 @@ const candidate = (
 const OLD: Hex = `0x${"01".repeat(32)}`;
 const NEW: Hex = `0x${"02".repeat(32)}`;
 
-const securityHook = (recover = vi.fn(async (_input: unknown) => {})) =>
+const securityHook = (
+  recover = vi.fn(async (_input: unknown) => {}),
+  candidates = [candidate(OLD, B, false), candidate(NEW, C, true)],
+) =>
   ({
     data: {
       recovery: {
@@ -71,10 +80,7 @@ const securityHook = (recover = vi.fn(async (_input: unknown) => {})) =>
     isLoading: false,
     error: null,
     revokeEverything: vi.fn(),
-    resignCandidates: async () => [
-      candidate(OLD, B, false),
-      candidate(NEW, C, true),
-    ],
+    resignCandidates: async () => candidates,
     recover,
     declareLost: vi.fn(async () => {}),
     resign: vi.fn(async () => {}),
@@ -108,6 +114,79 @@ describe("ManagerSecurity: the recovery’s tick list (ADR 0057)", () => {
       remove: [LOST],
       float: parseEther("1"),
       resign: [OLD],
+    });
+  });
+
+  describe("when the other key still signs (ADR 0094)", () => {
+    // what LOST signed is still accepted: adding a browser voids nothing
+    const valid = { void: false, signer: LOST };
+    const stillValid = () => [
+      candidate(OLD, B, false, valid),
+      candidate(NEW, C, true, valid),
+    ];
+    const add = () =>
+      fireEvent.click(screen.getByRole("button", { name: "Add this browser" }));
+
+    it("lists nothing to re-sign and re-signs nothing", async () => {
+      const recover = vi.fn<(input: unknown) => Promise<void>>(async () => {});
+      render(<BrowserKeys security={securityHook(recover, stillValid())} />);
+      await screen.findByRole("button", { name: "Also remove a key" });
+      expect(screen.queryByText("Delegations to re-sign")).toBeNull();
+      add();
+      await waitFor(() => expect(recover).toHaveBeenCalled());
+      expect(recover.mock.calls[0][0]).toEqual({
+        remove: [],
+        float: parseEther("1"),
+        resign: [],
+      });
+    });
+
+    it("lists what a key signed once that key is ticked for removal", async () => {
+      const recover = vi.fn<(input: unknown) => Promise<void>>(async () => {});
+      render(<BrowserKeys security={securityHook(recover, stillValid())} />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Also remove a key" }),
+      );
+      expect(screen.queryByText("Delegations to re-sign")).toBeNull();
+      fireEvent.click(screen.getByRole("checkbox", { name: /^0xa0a0/ }));
+      expect(screen.getByText("Delegations to re-sign")).toBeTruthy();
+      expect(screen.getByText("Created recently: check it")).toBeTruthy();
+      add();
+      await waitFor(() => expect(recover).toHaveBeenCalled());
+      expect(recover.mock.calls[0][0]).toEqual({
+        remove: [LOST],
+        float: parseEther("1"),
+        resign: [OLD],
+      });
+    });
+
+    it("re-signs nothing when the ticked key is folded away", async () => {
+      const recover = vi.fn<(input: unknown) => Promise<void>>(async () => {});
+      render(<BrowserKeys security={securityHook(recover, stillValid())} />);
+      const disclosure = await screen.findByRole("button", {
+        name: "Also remove a key",
+      });
+      fireEvent.click(disclosure);
+      fireEvent.click(screen.getByRole("checkbox", { name: /^0xa0a0/ }));
+      fireEvent.click(disclosure);
+      expect(screen.queryByText("Delegations to re-sign")).toBeNull();
+      add();
+      await waitFor(() => expect(recover).toHaveBeenCalled());
+      expect(recover.mock.calls[0][0]).toEqual({
+        remove: [],
+        float: parseEther("1"),
+        resign: [],
+      });
+    });
+
+    it("still lists a delegation the manager already refuses", async () => {
+      const mixed = [
+        candidate(OLD, B, false, { void: true, signer: null }),
+        candidate(NEW, C, false, valid),
+      ];
+      render(<BrowserKeys security={securityHook(undefined, mixed)} />);
+      await screen.findByText("Delegations to re-sign");
+      expect(screen.getAllByRole("checkbox")).toHaveLength(1);
     });
   });
 

@@ -17,6 +17,7 @@ import {
   removeOwnKey as removeOwnKeyFromManager,
   returnKeyGas,
   runResign,
+  signerOf,
   type ListedKey,
   type RecoveryState,
 } from "@intuition-box/core/delegation/manager-recovery";
@@ -59,6 +60,10 @@ export type ResignCandidate = {
   publishedAt: string;
   /** Published in the days just before the recovery: unticked, "check it" (ADR 0057). */
   recent: boolean;
+  /** The manager no longer accepts its signature: the key that signed it was removed. */
+  void: boolean;
+  /** The key that signed it; removing that key voids it. Null when it cannot be told. */
+  signer: Address | null;
   publication: ManagerPublication;
 };
 
@@ -175,7 +180,13 @@ export function useManagerSecurity() {
     await refresh();
   }, [ready, deployment, managerLinks, walletSubmitter, keys, refresh]);
 
-  /** What the lost key signed, for the user to tick (ADR 0057): the manager's own, newest first. */
+  /**
+   * The manager's live delegations a key change can void, for the user to tick
+   * (ADR 0057), newest first: those it no longer accepts (`void`), and, from a
+   * browser with no working key, those it still accepts, each with the key
+   * that signed it: they need a new signature only if that key is removed in
+   * the same form (ADR 0094). Expired and disabled ones are left out.
+   */
   const resignCandidates = useCallback(async (): Promise<ResignCandidate[]> => {
     const recovery = query.data?.recovery;
     const kinds = ["no-key", "key-not-signer", "pending-key-signer", "healthy"];
@@ -196,44 +207,54 @@ export function useManagerSecurity() {
         publication.delegation.delegator.toLowerCase() ===
         recovery.manager.address.toLowerCase(),
     );
-    // with a working key, only what the manager no longer accepts: what a key declared lost signed (ADR 0081)
-    const void_ =
-      recovery.kind === "healthy"
-        ? new Set(
-            (
-              await planResign(
-                { config: deployment.config, client },
-                {
-                  manager: recovery.manager.address,
-                  signed: own.map((o) => o.publication.delegation),
-                },
-              )
-            ).replacements.map((r) => r.old.hash.toLowerCase()),
-          )
-        : null;
-    return own
-      .filter(
-        ({ publication }) =>
-          !void_ || void_.has(publication.delegation.hash.toLowerCase()),
-      )
-      .map(({ publication, publishedAt }) => {
-        const terms = delegationTerms(publication.delegation, reads.ctx.config);
-        return {
-          hash: publication.delegation.hash,
-          kind: publication.kind === "relay" ? "relay" : "delegation",
-          delegate: publication.to,
-          quest:
-            terms &&
-            terms.domainId.toLowerCase() !==
-              reads.ctx.config.collectionId.toLowerCase()
-              ? terms.domainId
-              : null,
-          cap: terms?.capPerQuest ?? null,
-          publishedAt,
-          recent: now - Date.parse(publishedAt) < RECENT_MS,
-          publication,
-        };
-      });
+    const plan = await planResign(
+      { config: deployment.config, client },
+      {
+        manager: recovery.manager.address,
+        signed: own.map((o) => o.publication.delegation),
+      },
+    );
+    const voidNow = new Set(
+      plan.replacements.map((r) => r.old.hash.toLowerCase()),
+    );
+    const stillValid = new Set(
+      plan.skipped
+        .filter((skip) => skip.reason === "still-valid")
+        .map((skip) => skip.hash.toLowerCase()),
+    );
+    // with a working key, nothing more can be voided here: only what already is (ADR 0081)
+    const listed = own.filter(({ publication }) => {
+      const hash = publication.delegation.hash.toLowerCase();
+      return (
+        voidNow.has(hash) ||
+        (recovery.kind !== "healthy" && stillValid.has(hash))
+      );
+    });
+    const signers = await Promise.all(
+      listed.map(({ publication }) =>
+        signerOf(publication.delegation, DELEGATION_CHAIN_ID),
+      ),
+    );
+    return listed.map(({ publication, publishedAt }, index) => {
+      const terms = delegationTerms(publication.delegation, reads.ctx.config);
+      return {
+        hash: publication.delegation.hash,
+        kind: publication.kind === "relay" ? "relay" : "delegation",
+        delegate: publication.to,
+        quest:
+          terms &&
+          terms.domainId.toLowerCase() !==
+            reads.ctx.config.collectionId.toLowerCase()
+            ? terms.domainId
+            : null,
+        cap: terms?.capPerQuest ?? null,
+        publishedAt,
+        recent: now - Date.parse(publishedAt) < RECENT_MS,
+        void: voidNow.has(publication.delegation.hash.toLowerCase()),
+        signer: signers[index],
+        publication,
+      };
+    });
   }, [query.data, wallet, client, deployment, published]);
 
   /**
