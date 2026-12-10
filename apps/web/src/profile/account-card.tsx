@@ -46,6 +46,16 @@ export function Figure({
   );
 }
 
+/** One grey shape standing in for a value still being read. */
+export function Bone({ className }: { className: string }) {
+  return (
+    <span
+      aria-hidden
+      className={`block rounded-md bg-white/[0.07] motion-safe:animate-pulse ${className}`}
+    />
+  );
+}
+
 /**
  * One account of the profile's dashboard (ADRs 0080, 0082), in the
  * onboarding's card style: its name and address and its figures; "Manage"
@@ -66,6 +76,7 @@ export function AccountCard({
   onToggle,
   children,
   action,
+  loading = false,
 }: {
   id?: string;
   title: string;
@@ -90,6 +101,12 @@ export function AccountCard({
   children?: ReactNode;
   /** A control in the footer instead of "Manage" (the agent's "Add"). */
   action?: ReactNode;
+  /**
+   * Its state is still being read: the title and the note stay, and grey
+   * shapes hold the place of the address, the figures and "Manage", at the
+   * size they take once read, so the card does not change height.
+   */
+  loading?: boolean;
 }) {
   const titleId = useId();
   return (
@@ -97,10 +114,13 @@ export function AccountCard({
       id={id}
       tabIndex={id ? -1 : undefined}
       aria-labelledby={titleId}
-      className={`flex min-w-0 flex-col rounded-2xl border transition-colors focus-visible:outline-hidden ${FRAME[state]}`}
+      aria-busy={loading || undefined}
+      className={`flex min-w-0 flex-col rounded-2xl border transition-colors focus-visible:outline-hidden ${FRAME[loading ? "live" : state]}`}
     >
       <div className="flex items-center gap-3 px-4 pt-4">
-        {account ? (
+        {loading ? (
+          <Bone className="h-10 w-10 shrink-0 rounded-full" />
+        ) : account ? (
           <span
             aria-hidden
             className="h-10 w-10 shrink-0 rounded-full"
@@ -116,26 +136,45 @@ export function AccountCard({
           <h3 id={titleId} className="truncate font-medium text-white">
             {title}
           </h3>
-          <p
-            id={subtitleId}
-            className={`truncate text-xs text-white/55 ${subtitle ? "" : "font-mono"}`}
-            title={account}
-          >
-            {subtitle ?? (account ? shortAddress(account) : "Not set up")}
-          </p>
+          {loading ? (
+            <p id={subtitleId} className="py-0.5">
+              <span className="sr-only">Loading…</span>
+              <Bone className="h-3 w-24" />
+            </p>
+          ) : (
+            <p
+              id={subtitleId}
+              className={`truncate text-xs text-white/55 ${subtitle ? "" : "font-mono"}`}
+              title={account}
+            >
+              {subtitle ?? (account ? shortAddress(account) : "Not set up")}
+            </p>
+          )}
         </div>
       </div>
       <div className="space-y-3 px-4 pt-3 pb-3">
         <p
-          className={`text-xs leading-relaxed ${state === "attention" ? "text-amber-400" : "text-white/55"}`}
+          className={`text-xs leading-relaxed ${state === "attention" && !loading ? "text-amber-400" : "text-white/55"}`}
         >
           {note}
         </p>
-        {figures && <dl className="grid grid-cols-2 gap-2">{figures}</dl>}
-        {summary && <p className="text-xs text-white/70">{summary}</p>}
+        {loading ? (
+          <div aria-hidden className="grid grid-cols-2 gap-2">
+            <Bone className="h-[54px] rounded-xl" />
+            <Bone className="h-[54px] rounded-xl" />
+          </div>
+        ) : (
+          <>
+            {figures && <dl className="grid grid-cols-2 gap-2">{figures}</dl>}
+            {summary && <p className="text-xs text-white/70">{summary}</p>}
+          </>
+        )}
       </div>
       <div className="mt-auto flex h-11 items-center justify-end gap-3 px-4 text-xs text-white/45">
-        {action ??
+        {loading ? (
+          <Bone className="h-6 w-16 rounded-full" />
+        ) : (
+          (action ??
           (children && (
             <button
               type="button"
@@ -146,9 +185,10 @@ export function AccountCard({
             >
               Manage
             </button>
-          ))}
+          )))
+        )}
       </div>
-      {children && (
+      {children && !loading && (
         <Dialog open={!!open} onOpenChange={(next) => !next && onToggle?.()}>
           {/* without the note, the settings' own alert describes the dialog: no aria-describedby */}
           {/* the kit pads the header and the content by pb-10 each: the title sits right above the note (ADR 0087) */}

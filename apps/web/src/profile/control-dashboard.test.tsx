@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router";
 
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { parseEther, type Address, type Hex } from "viem";
@@ -88,25 +89,42 @@ const securityHook = (kind: string) =>
     resign: vi.fn(),
   }) as unknown as Props["security"]; // the fields the cards read
 
-const render_ = ({ ready = true, recovery = "healthy" } = {}) =>
+const render_ = ({
+  ready = true,
+  recovery = "healthy",
+  loading = false,
+} = {}) =>
   render(
-    <ControlDashboard
-      wallet={WALLET}
-      walletName="zet.box"
-      setup={setupHook(ready)}
-      budget={{
-        balance: parseEther("35"),
-        casts: 70n,
-        totalPerQuest: parseEther("0.5"),
-        low: false,
-      }}
-      security={securityHook(recovery)}
-      given={{
-        delegations: 6,
-        voices: [{ hash: h("a") }, { hash: h("b") }, { hash: h("c") }],
-        relays: [{ parent: h("a") }, { parent: h("b") }],
-      }}
-    />,
+    <MemoryRouter initialEntries={["/app/profile"]}>
+      <ControlDashboard
+        wallet={WALLET}
+        walletName="zet.box"
+        setup={
+          loading
+            ? ({ status: { kind: "loading" } } as unknown as Props["setup"])
+            : setupHook(ready)
+        }
+        budget={{
+          balance: parseEther("35"),
+          casts: 70n,
+          totalPerQuest: parseEther("0.5"),
+          low: false,
+        }}
+        security={
+          loading
+            ? ({
+                data: undefined,
+                isLoading: true,
+              } as unknown as Props["security"])
+            : securityHook(recovery)
+        }
+        given={{
+          delegations: 6,
+          voices: [{ hash: h("a") }, { hash: h("b") }, { hash: h("c") }],
+          relays: [{ parent: h("a") }, { parent: h("b") }],
+        }}
+      />
+    </MemoryRouter>,
   );
 
 const card = (title: string) => screen.getByRole("region", { name: title });
@@ -298,14 +316,18 @@ describe("ControlDashboard: every modal reads the same way (ADR 0087)", () => {
     const delegates = section(dialog, "Go to").getByRole("link", {
       name: "My delegates",
     });
-    expect(delegates.getAttribute("href")).toBe("#my-delegates-title");
+    expect(delegates.getAttribute("href")).toBe(
+      "/app/profile?tab=delegates#my-delegates-title",
+    );
     fireEvent.click(delegates);
     expect(screen.queryByRole("dialog")).toBeNull();
     dialog = manage("Delegation manager");
     const voices = section(dialog, "Go to").getByRole("link", {
       name: "Voices I carry",
     });
-    expect(voices.getAttribute("href")).toBe("#voices-title");
+    expect(voices.getAttribute("href")).toBe(
+      "/app/profile?tab=voices#voices-title",
+    );
     fireEvent.click(voices);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -368,5 +390,35 @@ describe("ControlDashboard: every modal reads the same way (ADR 0087)", () => {
     const dialog = manage("zet.box");
     expect(detail(dialog, "Name")).toBe("zet.box");
     expect(detail(dialog, "Address")).toMatch(new RegExp(WALLET));
+  });
+});
+
+describe("ControlDashboard: while the accounts are read", () => {
+  it("holds each card's place instead of saying it is not set up", () => {
+    render_({ loading: true });
+    for (const title of [
+      "Browser account",
+      "Voting account",
+      "Delegation manager",
+    ]) {
+      const region = card(title);
+      expect(region.getAttribute("aria-busy")).toBe("true");
+      expect(within(region).queryByText(/not set up/i)).toBeNull();
+      expect(
+        within(region).queryByRole("button", { name: `Manage ${title}` }),
+      ).toBeNull();
+    }
+    // the wallet is known from the start: its card is not waiting
+    expect(card("zet.box").getAttribute("aria-busy")).toBeNull();
+  });
+
+  it("shows the cards' state once read", () => {
+    render_();
+    expect(card("Voting account").getAttribute("aria-busy")).toBeNull();
+    expect(
+      within(card("Voting account")).getByRole("button", {
+        name: "Manage Voting account",
+      }),
+    ).toBeTruthy();
   });
 });

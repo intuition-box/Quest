@@ -56,6 +56,7 @@ import { useProtocolConfig } from "@/intuition/multivault";
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 import { useReorder } from "@/lib/use-reorder";
 import { useAccountNames } from "@/members/use-account-names";
+import { DelegatesSkeleton } from "@/profile/profile-skeleton";
 import {
   OpStepBlock,
   PendingOperationsPanel,
@@ -752,8 +753,7 @@ export function MyDelegates({
     12,
   );
 
-  if (!data)
-    return <p className="text-sm text-white/50">Loading your delegates…</p>;
+  if (!data) return <DelegatesSkeleton />;
   if (data.kind === "predicate-missing") {
     return (
       <p

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 
 import { LOW_BALANCE_CASTS } from "@intuition-box/core/delegation/delegate-split";
 import { countPassedOn } from "@intuition-box/core/delegation/voices-passed-on";
@@ -71,6 +72,8 @@ export function ControlDashboard({
   const [open, setOpen] = useState<CardId | null>(null);
   const toggle = (id: CardId) => () => setOpen((o) => (o === id ? null : id));
 
+  // until both are read a card cannot say "not set up": it holds its place instead
+  const loading = setup.status.kind === "loading" || security.isLoading;
   const read = setup.status.kind === "read" ? setup.status.setup : null;
   const state = read?.state ?? null;
   const ready = read?.ready ?? false;
@@ -131,6 +134,7 @@ export function ControlDashboard({
             browserState === "attention" ? "No key in this browser" : undefined
           }
           state={browserState}
+          loading={loading}
           noteInModal={browserState !== "attention"}
           note={
             browserState === "attention"
@@ -233,8 +237,9 @@ export function ControlDashboard({
           title="Voting account"
           account={state?.votingAccount}
           state={ready ? (budget?.low ? "attention" : "live") : "not-set-up"}
+          loading={loading}
           note={
-            !ready
+            !ready && !loading
               ? "Not set up yet: the setup above creates it. It will hold the TRUST your delegates vote with."
               : budget?.low
                 ? `Covers fewer than ${LOW_BALANCE_CASTS.toString()} casts at ${fmtTrust(budget.totalPerQuest)} per quest: top it up so your delegates keep voting for you.`
@@ -330,6 +335,7 @@ export function ControlDashboard({
           title="Delegation manager"
           account={manager ?? undefined}
           state={managerState}
+          loading={loading}
           note={
             managerState === "attention"
               ? "Your wallet no longer signs for this manager: a browser key removed it. Revoke everything, then set up again."
@@ -389,22 +395,22 @@ export function ControlDashboard({
                 </DetailList>
               </ModalSection>
               <ModalSection title="Go to">
-                {/* the anchors are on the page behind the modal: it closes as the page scrolls there */}
+                {/* each has its own tab: the modal closes as the page goes there */}
                 <div className="flex flex-wrap gap-2">
-                  <a
-                    href="#my-delegates-title"
+                  <Link
+                    to="?tab=delegates#my-delegates-title"
                     className={pillCls}
                     onClick={() => setOpen(null)}
                   >
                     My delegates <span aria-hidden>→</span>
-                  </a>
-                  <a
-                    href="#voices-title"
+                  </Link>
+                  <Link
+                    to="?tab=voices#voices-title"
                     className={pillCls}
                     onClick={() => setOpen(null)}
                   >
                     Voices I carry <span aria-hidden>→</span>
-                  </a>
+                  </Link>
                 </div>
               </ModalSection>
               <RevokeEverything security={security} />
