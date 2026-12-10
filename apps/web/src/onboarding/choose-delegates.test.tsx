@@ -103,7 +103,7 @@ describe("ChooseDelegates", () => {
   });
 
   it("takes a delegate out when clicked again, and continues with the set", () => {
-    const onContinue = vi.fn();
+    const onContinue = vi.fn<() => void>();
     render(<Harness onContinue={onContinue} />);
     fireEvent.click(card("p1.box"));
     fireEvent.click(card("p2.box"));

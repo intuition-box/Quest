@@ -1,16 +1,9 @@
-import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-
-import {
-  browserStore,
-  readChoice,
-  writeChoice,
-} from "@intuition-box/core/delegation/onboarding-choice";
-import type { Address } from "viem";
 
 import { useAuth } from "@/lib/use-auth";
 import { ChooseDelegates } from "@/onboarding/choose-delegates";
 import { HowItWorks } from "@/onboarding/how-it-works";
+import { useStoredChoice } from "@/onboarding/use-stored-choice";
 
 const STEPS = [
   { id: "how", label: "How it works" },
@@ -31,19 +24,13 @@ export default function Onboarding() {
   const step = params.get("step") === "delegates" ? "delegates" : "how";
   const at = STEPS.findIndex((s) => s.id === step);
 
-  // read after mount: the server renders no choice
-  const [chosen, setChosen] = useState<Address[]>([]);
-  useEffect(() => setChosen(readChoice(browserStore())), []);
-  const choose = (next: Address[]) => {
-    setChosen(next);
-    writeChoice(browserStore(), next);
-  };
+  const [chosen, choose] = useStoredChoice();
   const go = (id: "how" | "delegates") =>
     setParams(id === "how" ? {} : { step: id });
 
   return (
     <div className="w-full py-6">
-      <h1 className="text-3xl font-semibold tracking-tight text-white">
+      <h1 className="text-3xl font-semibold tracking-tight text-contrast">
         Get started
       </h1>
       <ol
@@ -56,14 +43,14 @@ export default function Onboarding() {
             className="flex items-center gap-2"
             aria-current={i === at ? "step" : undefined}
           >
-            {i > 0 && <span aria-hidden className="h-px w-6 bg-white/15" />}
+            {i > 0 && <span aria-hidden className="h-px w-6 bg-line" />}
             <span
-              className={`grid h-6 w-6 place-items-center rounded-full font-mono text-xs ${i === at ? "bg-ib-brand text-ib-brand-dark" : i < at ? "bg-ib-brand/15 text-ib-brand" : "bg-white/10 text-white/50"}`}
+              className={`grid h-6 w-6 place-items-center rounded-full font-mono text-xs ${i === at ? "bg-primary text-white" : i < at ? "bg-primary/15 text-primary" : "bg-secondary text-muted"}`}
             >
               {i + 1}
             </span>
             <span
-              className={i === at ? "font-medium text-white" : "text-white/50"}
+              className={i === at ? "font-medium text-contrast" : "text-muted"}
             >
               {s.label}
             </span>

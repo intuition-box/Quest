@@ -14,12 +14,21 @@ import {
   equalShareText,
   toggleDelegate,
 } from "@intuition-box/core/delegation/onboarding-choice";
+import { Button } from "@waveso/ui/button";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from "@waveso/ui/input-group";
+import { Search } from "lucide-react";
 import { getAddress, isAddress, type Address } from "viem";
 
 import { AccountPicker, accountName } from "@/components/account-picker";
 import { DelegateCard } from "@/delegation/delegate-card";
 import { useDelegateCandidates } from "@/delegation/use-delegate-candidates";
 import { useDelegateReputation } from "@/delegation/use-delegate-reputation";
+import { useHydrated } from "@/lib/use-hydrated";
 import { useAccountNames } from "@/members/use-account-names";
 
 import { DelegateFilters } from "./delegate-filters";
@@ -53,15 +62,15 @@ function ChoiceMeter({ count }: { count: number }) {
         {Array.from({ length: MAX }, (_, i) => (
           <span
             key={i}
-            className={`h-2 flex-1 rounded-full transition-colors ${i < count ? (count > MAX ? "bg-ib-orange" : "bg-ib-brand") : "bg-white/10"}`}
+            className={`h-2 flex-1 rounded-full motion-color ${i < count ? (count > MAX ? "bg-warning" : "bg-primary") : "bg-secondary"}`}
           />
         ))}
       </div>
-      <div className="mt-1.5 flex gap-1 text-[11px] text-white/40">
+      <div className="mt-1.5 flex gap-1 text-xs text-subtle">
         <span style={{ flexGrow: MIN - 1, flexBasis: 0 }} />
         <span
           style={{ flexGrow: MAX - MIN + 1, flexBasis: 0 }}
-          className="border-t border-white/25 pt-1 text-center"
+          className="border-t border-line pt-1 text-center"
         >
           recommended
         </span>
@@ -108,7 +117,10 @@ export function ChooseDelegates({
     () => new Set(candidates.map((c) => c.account)),
     [candidates],
   );
-  const extras = chosen.filter((a) => !listed.has(a));
+  const extras = useMemo(
+    () => chosen.filter((a) => !listed.has(a)),
+    [chosen, listed],
+  );
   const shown = useMemo(
     () => [
       ...extras.map((account) => ({
@@ -120,8 +132,7 @@ export function ChooseDelegates({
       })),
       ...candidates,
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [extras.join(","), candidates],
+    [extras, candidates],
   );
   const names = useAccountNames(shown.map((c) => c.account));
   const nameOf = (c: { account: Address; label: string | null }) =>
@@ -155,18 +166,17 @@ export function ChooseDelegates({
   );
   const [limit, setLimit] = useState(PAGE);
   // with nothing narrowing the list, the chosen stay listed whatever the page
+  // no observer (an old browser): everything is listed
+  const unpaged = useHydrated() && typeof IntersectionObserver === "undefined";
   const visible = matching.filter(
-    (c, i) => i < limit || (!narrowed && chosen.includes(c.account)),
+    (c, i) => unpaged || i < limit || (!narrowed && chosen.includes(c.account)),
   );
   const more = matching.length > visible.length;
   // lazy loading (user, 2026-12-08): the next cards come when the end of the list nears the screen
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = sentinel.current;
-    if (!more || !el) return;
-    // no observer (an old browser): everything is listed
-    if (typeof IntersectionObserver === "undefined")
-      return setLimit(Number.POSITIVE_INFINITY);
+    if (!more || !el || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
       (entries) =>
         entries.some((e) => e.isIntersecting) && setLimit((n) => n + PAGE),
@@ -206,44 +216,37 @@ export function ChooseDelegates({
         <div className="min-w-0">
           <h2
             id="choose-title"
-            className="text-2xl font-semibold tracking-tight text-white sm:text-3xl"
+            className="text-2xl font-semibold tracking-tight text-contrast sm:text-3xl"
           >
             Choose your delegates
           </h2>
-          <p className="mt-2 max-w-[62ch] text-[15px] leading-relaxed text-ib-text">
+          <p className="mt-2 max-w-prose text-base leading-relaxed text-muted">
             They stake small amounts for you on every quest: beside your own
             vote when you cast one, as your whole vote when you don’t. Nothing
             is signed here, and you can change the list at any time.
           </p>
         </div>
-        <div className="w-full shrink-0 lg:w-[26rem]">
+        <div className="w-full shrink-0 lg:w-104">
           <ChoiceMeter count={count} />
           <p
             role="status"
             aria-label="Your choice"
-            className={`mt-2 text-sm ${advice === "many" ? "text-ib-orange" : "text-white/70"}`}
+            className={`mt-2 text-sm ${advice === "many" ? "text-warning" : "text-muted"}`}
           >
-            <span className="font-mono text-white tabular-nums">{count}</span>{" "}
+            <span className="font-mono text-contrast tabular-nums">
+              {count}
+            </span>{" "}
             chosen. {adviceLine(count)}
           </p>
           <div className="mt-3 flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onBack}
-              className="rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
-            >
+            <Button variant="outline" onClick={onBack}>
               How it works
-            </button>
-            <button
-              type="button"
-              disabled={count === 0}
-              onClick={onContinue}
-              className="rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:ring-2 focus-visible:ring-ib-brand/50 focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-40"
-            >
+            </Button>
+            <Button disabled={count === 0} onClick={onContinue}>
               {count === 0
                 ? "Choose at least one"
                 : `Continue with ${plural(count, "delegate", "delegates")}`}
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -259,20 +262,11 @@ export function ChooseDelegates({
           loading={reputation.isLoading}
         />
         <div className="min-w-0">
-          <div className="relative">
-            <svg
-              aria-hidden
-              viewBox="0 0 20 20"
-              className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-white/40"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            >
-              <circle cx="9" cy="9" r="5.5" />
-              <path d="m13.5 13.5 3.5 3.5" />
-            </svg>
-            <input
+          <InputGroup size="lg">
+            <InputGroupAddon>
+              <Search aria-hidden />
+            </InputGroupAddon>
+            <InputGroupInput
               id="onboarding-filter"
               type="search"
               value={query}
@@ -284,43 +278,43 @@ export function ChooseDelegates({
               placeholder={`Search ${shown.length} people by name or address (0x…)`}
               autoComplete="off"
               spellCheck={false}
-              className="w-full rounded-xl border border-white/10 bg-ib-card py-3 pr-28 pl-11 text-[15px] text-white placeholder:text-white/35 focus:border-ib-brand/60 focus:outline-hidden"
             />
             {narrowed && (
-              <span
-                role="status"
-                aria-label="Matches"
-                className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-xs text-white/45 tabular-nums"
-              >
-                {matching.length} of {shown.length}
-              </span>
+              <InputGroupAddon align="inline-end">
+                <InputGroupText
+                  role="status"
+                  aria-label="Matches"
+                  className="tabular-nums"
+                >
+                  {matching.length} of {shown.length}
+                </InputGroupText>
+              </InputGroupAddon>
             )}
-          </div>
+          </InputGroup>
           {askedSelf && (
-            <p role="alert" className="mt-5 text-sm text-ib-red">
+            <p role="alert" className="mt-5 text-sm text-danger">
               That is your own wallet: your own vote is already yours.
             </p>
           )}
           {canAdd && askedAddress && (
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-white/15 px-5 py-4 text-sm text-white/70">
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-line px-5 py-4 text-sm text-muted">
               <span>
-                <span className="font-mono text-white">{askedAddress}</span> is
-                not on the list.
+                <span className="font-mono text-contrast">{askedAddress}</span>{" "}
+                is not on the list.
               </span>
-              <button
-                type="button"
+              <Button
+                size="sm"
                 onClick={() => {
                   onChange([...chosen, askedAddress]);
                   setQuery("");
                 }}
-                className="rounded-full bg-ib-brand px-4 py-2 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:ring-2 focus-visible:ring-ib-brand/50 focus-visible:outline-hidden"
               >
                 Add as a delegate
-              </button>
+              </Button>
             </div>
           )}
           {error ? (
-            <p role="alert" className="mt-6 text-sm text-ib-red">
+            <p role="alert" className="mt-6 text-sm text-danger">
               The suggestions couldn’t be read:{" "}
               {
                 (error instanceof Error ? error.message : String(error)).split(
@@ -330,13 +324,13 @@ export function ChooseDelegates({
               . Paste an address above to add an account.
             </p>
           ) : isLoading && shown.length === 0 ? (
-            <p className="mt-6 text-sm text-white/50">
+            <p className="mt-6 text-sm text-muted">
               Reading Atlas, members and voters…
             </p>
           ) : matching.length === 0 ? (
             !canAdd &&
             !askedSelf && (
-              <div className="mt-6 rounded-xl border border-dashed border-white/10 px-5 py-6 text-sm text-white/60">
+              <div className="mt-6 rounded-lg border border-dashed border-edge px-5 py-6 text-sm text-muted">
                 <p>
                   {asked
                     ? `Nobody on the list matches “${query.trim()}”${filterCount(filters) > 0 ? " with these filters" : ""}.`
@@ -356,7 +350,7 @@ export function ChooseDelegates({
                   />
                 </div>
                 {typedSelf && (
-                  <p role="alert" className="mt-1.5 text-xs text-ib-red">
+                  <p role="alert" className="mt-1.5 text-xs text-danger">
                     That is your own wallet: your own vote is already yours.
                   </p>
                 )}
