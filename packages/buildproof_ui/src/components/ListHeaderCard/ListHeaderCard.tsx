@@ -1,6 +1,6 @@
 import * as React from 'react'
 
-import { cn } from 'styles'
+import { cn } from '../../styles'
 
 import { ClaimProps, Text, TextVariant, TextWeight } from '..'
 

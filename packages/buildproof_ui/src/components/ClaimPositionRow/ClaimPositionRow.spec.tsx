@@ -159,11 +159,11 @@ describe('ClaimPositionRow', () => {
                   class="flex items-center h-[6px] mb-4"
                 >
                   <button
-                    class="h-full w-full bg-for block rounded-r-sm"
+                    class="h-full w-full bg-for block rounded-r-xs"
                     data-state="closed"
                   />
                   <button
-                    class="h-full bg-against block rounded-l-sm"
+                    class="h-full bg-against block rounded-l-xs"
                     data-state="closed"
                     style="min-width: 33.33333333333333%;"
                   />

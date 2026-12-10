@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-import { cn } from 'styles'
+import { cn } from '../../../styles'
 
 interface SidebarLayoutContentProps
   extends React.HTMLAttributes<HTMLDivElement> {

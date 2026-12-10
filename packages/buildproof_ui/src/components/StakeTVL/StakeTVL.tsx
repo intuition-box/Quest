@@ -1,15 +1,15 @@
 import React from 'react'
 
-import { ClaimStakeCard } from 'components/ClaimStakeCard'
+import { ClaimStakeCard } from '../ClaimStakeCard'
 import {
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
-} from 'components/HoverCard'
-import { PieChart, PieChartSize, PieChartVariant } from 'components/PieChart'
-import { Text, TextVariant } from 'components/Text'
-import { cn } from 'styles'
-import { CurrencyType } from 'types'
+} from '../HoverCard'
+import { PieChart, PieChartSize, PieChartVariant } from '../PieChart'
+import { Text, TextVariant } from '../Text'
+import { cn } from '../../styles'
+import { CurrencyType } from '../../types'
 
 export interface StakeTVLProps {
   totalTVL: number

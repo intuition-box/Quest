@@ -69,7 +69,7 @@ describe('SidebarLayout', () => {
             style="width: 100%;"
           >
             <div
-              class="from-primary/10 to-primary/2 bg-gradient-to-b flex flex-col h-full w-full relative top-0"
+              class="from-primary/10 to-primary/2 bg-linear-to-b flex flex-col h-full w-full relative top-0"
             >
               <div
                 class="border-border/20 flex w-full items-center border-0 border-b-[1px] p-2"
@@ -100,7 +100,7 @@ describe('SidebarLayout', () => {
                 </button>
               </div>
               <div
-                class="w-full p-2 fixed top-[3.45rem] left-0 right-0 bottom-0 bg-background overflow-none z-50 h-auto from-primary/10 to-primary/2 bg-gradient-to-b collapse flex flex-col justify-between"
+                class="w-full p-2 fixed top-[3.45rem] left-0 right-0 bottom-0 bg-background overflow-none z-50 h-auto from-primary/10 to-primary/2 bg-linear-to-b collapse flex flex-col justify-between"
               >
                 <div
                   class="flex flex-col gap-px"

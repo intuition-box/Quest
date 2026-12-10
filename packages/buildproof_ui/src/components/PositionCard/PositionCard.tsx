@@ -1,5 +1,5 @@
-import { Button } from 'components/Button'
-import { cn } from 'styles'
+import { Button } from '../Button'
+import { cn } from '../../styles'
 
 interface PositionCardProps extends React.HTMLAttributes<HTMLDivElement> {
   onButtonClick?: () => void

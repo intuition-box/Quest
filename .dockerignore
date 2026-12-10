@@ -5,7 +5,7 @@
 **/build
 **/dist
 **/.cache
-**/.content-collections
+**/.react-router
 **/storybook-static
 tmp/
 .git

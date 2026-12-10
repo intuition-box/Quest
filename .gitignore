@@ -1,3 +1,6 @@
+# macOS Finder files, ignored in every folder
+.DS_Store
+
 node_modules/
 .vscode/
 out/
@@ -6,7 +9,6 @@ tmp/
 
 .nx/cache
 .nx/workspace-data
-packages/1ui/storybook-static
 
 .env*
 !.env.example

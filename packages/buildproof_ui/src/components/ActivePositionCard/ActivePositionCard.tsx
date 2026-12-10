@@ -1,6 +1,6 @@
 import * as React from 'react'
 
-import { ClaimPosition, ClaimPositionType, Currency, CurrencyType } from 'types'
+import { ClaimPosition, ClaimPositionType, Currency, CurrencyType } from '../../types'
 
 import { Tag, TagSize, TagVariant, Text, TextVariant } from '..'
 

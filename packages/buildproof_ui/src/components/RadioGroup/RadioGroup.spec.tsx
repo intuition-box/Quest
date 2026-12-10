@@ -63,7 +63,7 @@ describe('RadioGroup', () => {
               </label>
               <button
                 aria-checked="true"
-                class="aspect-square rounded-full border border-primary text-primary ring-offset-background focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 h-5 w-5"
+                class="aspect-square rounded-full border border-primary text-primary ring-offset-background focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 h-5 w-5"
                 data-radix-collection-item=""
                 data-state="checked"
                 id="minimum"
@@ -103,7 +103,7 @@ describe('RadioGroup', () => {
               </label>
               <button
                 aria-checked="false"
-                class="aspect-square rounded-full border border-primary text-primary ring-offset-background focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 h-5 w-5"
+                class="aspect-square rounded-full border border-primary text-primary ring-offset-background focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 h-5 w-5"
                 data-radix-collection-item=""
                 data-state="unchecked"
                 id="default"
@@ -134,7 +134,7 @@ describe('RadioGroup', () => {
               </label>
               <button
                 aria-checked="false"
-                class="aspect-square rounded-full border border-primary text-primary ring-offset-background focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 h-5 w-5"
+                class="aspect-square rounded-full border border-primary text-primary ring-offset-background focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 h-5 w-5"
                 data-radix-collection-item=""
                 data-state="unchecked"
                 id="strong"
@@ -184,7 +184,7 @@ describe('RadioGroup', () => {
             >
               <button
                 aria-checked="true"
-                class="aspect-square rounded-full border border-primary text-primary ring-offset-background focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 h-4 w-4"
+                class="aspect-square rounded-full border border-primary text-primary ring-offset-background focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 h-4 w-4"
                 data-radix-collection-item=""
                 data-state="checked"
                 id="minimum"
@@ -216,7 +216,7 @@ describe('RadioGroup', () => {
             >
               <button
                 aria-checked="false"
-                class="aspect-square rounded-full border border-primary text-primary ring-offset-background focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 h-4 w-4"
+                class="aspect-square rounded-full border border-primary text-primary ring-offset-background focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 h-4 w-4"
                 data-radix-collection-item=""
                 data-state="unchecked"
                 id="default"
@@ -239,7 +239,7 @@ describe('RadioGroup', () => {
             >
               <button
                 aria-checked="false"
-                class="aspect-square rounded-full border border-primary text-primary ring-offset-background focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 h-4 w-4"
+                class="aspect-square rounded-full border border-primary text-primary ring-offset-background focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 h-4 w-4"
                 data-radix-collection-item=""
                 data-state="unchecked"
                 id="strong"

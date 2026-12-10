@@ -32,7 +32,7 @@ export const SidebarLayoutNav = ({
       }}
     >
       <div
-        className="from-primary/10 to-primary/2 bg-gradient-to-b flex flex-col h-full w-full relative top-0"
+        className="from-primary/10 to-primary/2 bg-linear-to-b flex flex-col h-full w-full relative top-0"
         {...props}
       />
       {!isMobileView && (

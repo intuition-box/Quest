@@ -1,0 +1,60 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "oxc", "unicorn", "jsx-a11y", "vitest"],
+  "options": {
+    "typeAware": true,
+    // A ceiling, not zero: the 242 warnings left need refactors (effects that set
+    // state, clickable elements without keyboard support, files that export
+    // helpers beside components, untyped test mocks), done module by module in
+    // step 7 of spec/plan/uxui-foundation.md. Lower this number with each fix,
+    // never raise it, and set "denyWarnings": true once it reaches zero.
+    "maxWarnings": 242,
+    "reportUnusedDisableDirectives": "error"
+  },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    "jsx-a11y/prefer-tag-over-role": "off",
+    // Vitest takes a failure message as expect's second argument.
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }]
+  },
+  "overrides": [
+    {
+      // Route modules export these beside the component, and the framework's
+      // Vite plugin keeps fast refresh working for them.
+      "files": ["apps/web/src/root.tsx", "apps/web/src/routes/**"],
+      "rules": {
+        "react/only-export-components": [
+          "warn",
+          {
+            "allowConstantExport": true,
+            "allowExportNames": [
+              "meta",
+              "links",
+              "headers",
+              "loader",
+              "clientLoader",
+              "action",
+              "clientAction",
+              "middleware",
+              "clientMiddleware",
+              "handle",
+              "shouldRevalidate",
+              "Layout",
+              "ErrorBoundary",
+              "HydrateFallback"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "ignorePatterns": [
+    "**/build",
+    "**/dist",
+    "**/.react-router",
+    "contracts",
+    "spec",
+    "packages/buildproof_ui"
+  ]
+}

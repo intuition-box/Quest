@@ -19,10 +19,10 @@ import {
   TextVariant,
   TextWeight,
   Trunctacular,
-} from 'components'
-import { cn } from 'styles'
-import { ClaimPositionType, CurrencyType } from 'types'
-import { formatDate } from 'utils/date'
+} from '..'
+import { cn } from '../../styles'
+import { ClaimPositionType, CurrencyType } from '../../types'
+import { formatDate } from '../../utils/date'
 
 import {
   ClaimPositionRowVariant,

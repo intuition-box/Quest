@@ -1,6 +1,6 @@
 import * as React from 'react'
 
-import { formatWalletAddress } from 'utils'
+import { formatWalletAddress } from '../../utils'
 
 import {
   Text,

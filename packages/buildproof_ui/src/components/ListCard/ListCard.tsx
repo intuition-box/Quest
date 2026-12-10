@@ -1,5 +1,5 @@
-import { cn } from 'styles'
-import { Identity } from 'types'
+import { cn } from '../../styles'
+import { Identity } from '../../types'
 
 import {
   Avatar,
@@ -52,7 +52,7 @@ const ListCard: React.FC<ListCardProps> = ({
           className="w-full h-auto rounded-xl"
         />
       </div>
-      <div className="flex flex-col justify-between flex-grow mt-4">
+      <div className="flex flex-col justify-between grow mt-4">
         <div>
           <Trunctacular
             value={displayName}

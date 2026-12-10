@@ -4,8 +4,8 @@ import {
   TextVariant,
   TextVariantType,
   TextWeight,
-} from 'components/Text'
-import { Currency, CurrencyType } from 'types'
+} from '../../Text'
+import { Currency, CurrencyType } from '../../../types'
 
 interface MonetaryValueProps extends TextProps {
   value: number

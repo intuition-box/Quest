@@ -37,7 +37,7 @@ describe('ListIdentityCard', () => {
             </span>
           </span>
           <div
-            class="text-center flex-grow flex flex-col justify-between items-center"
+            class="text-center grow flex flex-col justify-between items-center"
           >
             <div
               class="text-lg font-medium text-primary/80 mb-2"

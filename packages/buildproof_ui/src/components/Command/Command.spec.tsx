@@ -76,7 +76,7 @@ describe('Command', () => {
               aria-labelledby=":r1:"
               autocomplete="off"
               autocorrect="off"
-              class="flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              class="flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
               cmdk-input=""
               id=":r2:"
               placeholder="Type a command or search..."
@@ -117,7 +117,7 @@ describe('Command', () => {
                   <div
                     aria-disabled="false"
                     aria-selected="true"
-                    class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accent/30 aria-selected:text-accent-foreground data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
+                    class="relative flex cursor-default select-none items-center rounded-xs px-2 py-1.5 text-sm outline-hidden aria-selected:bg-accent/30 aria-selected:text-accent-foreground data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
                     cmdk-item=""
                     data-disabled="false"
                     data-selected="true"
@@ -130,7 +130,7 @@ describe('Command', () => {
                   <div
                     aria-disabled="false"
                     aria-selected="false"
-                    class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accent/30 aria-selected:text-accent-foreground data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
+                    class="relative flex cursor-default select-none items-center rounded-xs px-2 py-1.5 text-sm outline-hidden aria-selected:bg-accent/30 aria-selected:text-accent-foreground data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
                     cmdk-item=""
                     data-disabled="false"
                     data-selected="false"
@@ -143,7 +143,7 @@ describe('Command', () => {
                   <div
                     aria-disabled="false"
                     aria-selected="false"
-                    class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accent/30 aria-selected:text-accent-foreground data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
+                    class="relative flex cursor-default select-none items-center rounded-xs px-2 py-1.5 text-sm outline-hidden aria-selected:bg-accent/30 aria-selected:text-accent-foreground data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
                     cmdk-item=""
                     data-disabled="false"
                     data-selected="false"
@@ -181,7 +181,7 @@ describe('Command', () => {
                   <div
                     aria-disabled="false"
                     aria-selected="false"
-                    class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accent/30 aria-selected:text-accent-foreground data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
+                    class="relative flex cursor-default select-none items-center rounded-xs px-2 py-1.5 text-sm outline-hidden aria-selected:bg-accent/30 aria-selected:text-accent-foreground data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
                     cmdk-item=""
                     data-disabled="false"
                     data-selected="false"
@@ -194,7 +194,7 @@ describe('Command', () => {
                   <div
                     aria-disabled="false"
                     aria-selected="false"
-                    class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accent/30 aria-selected:text-accent-foreground data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
+                    class="relative flex cursor-default select-none items-center rounded-xs px-2 py-1.5 text-sm outline-hidden aria-selected:bg-accent/30 aria-selected:text-accent-foreground data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
                     cmdk-item=""
                     data-disabled="false"
                     data-selected="false"
@@ -207,7 +207,7 @@ describe('Command', () => {
                   <div
                     aria-disabled="false"
                     aria-selected="false"
-                    class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accent/30 aria-selected:text-accent-foreground data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
+                    class="relative flex cursor-default select-none items-center rounded-xs px-2 py-1.5 text-sm outline-hidden aria-selected:bg-accent/30 aria-selected:text-accent-foreground data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
                     cmdk-item=""
                     data-disabled="false"
                     data-selected="false"

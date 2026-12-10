@@ -1,4 +1,4 @@
-import { Text } from 'components/Text'
+import { Text } from '../../Text'
 
 interface PositionCardLastUpdatedProps {
   timestamp: string // UTC timestamp

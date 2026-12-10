@@ -26,11 +26,11 @@ export const useSidebarLayoutContext = () => {
 
 export const SidebarLayoutProvider = ({ ...props }) => {
   const [isMobileView, setIsMobileView] = React.useState(false)
-  const [isCollapsed, setIsCollapsed] = React.useState(
-    localStorage.getItem(SIDEBAR_LOCAL_STORAGE_VARIABLE) === 'true',
-  )
+  // Read once in the browser: the server has no localStorage.
+  const [isCollapsed, setIsCollapsed] = React.useState(false)
 
   React.useEffect(() => {
+    setIsCollapsed(localStorage.getItem(SIDEBAR_LOCAL_STORAGE_VARIABLE) === 'true')
     const eventListenerType = 'resize'
     const handleScreenResize = () => {
       const isMobileSizing = window.innerWidth < 1100
