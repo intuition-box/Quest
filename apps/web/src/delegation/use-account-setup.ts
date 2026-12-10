@@ -40,6 +40,9 @@ import { askPublisher } from "@intuition-box/core/delegation/publisher-client";
 import type { PackedUserOp } from "@intuition-box/core/delegation/user-operation";
 import { preflightCall } from "@intuition-box/core/delegation/vote";
 import {
+  APPROVAL_DEPOSIT,
+  APPROVAL_NONE,
+  buildApproveCall,
   buildFundCall,
   buildWithdrawBudgetUserOp,
   deriveVotingAccount,
@@ -474,6 +477,24 @@ export function useAccountSetup() {
   );
 
   /** Sends `amount` of the budget back to the wallet: the voting account's own operation, the wallet signing (ADR 0012). */
+  /** Gives (true) or takes back (false) the voting account's DEPOSIT approval on the MultiVault: one wallet transaction. */
+  const setDepositApproval = useCallback(
+    async (allowed: boolean) => {
+      const { wallet: owner } = await ready();
+      if (deployment.kind !== "deployed")
+        throw new Error("Delegation is not deployed on this network");
+      await send(
+        buildApproveCall(
+          deployment.config.multivault,
+          (await deriveVotingAccount(DELEGATION_CHAIN_ID, owner)).address,
+          allowed ? APPROVAL_DEPOSIT : APPROVAL_NONE,
+        ),
+      );
+      await refresh();
+    },
+    [ready, send, refresh, deployment],
+  );
+
   const withdraw = useCallback(
     async (amount: bigint) => {
       const view = query.data;
@@ -515,5 +536,5 @@ export function useAccountSetup() {
           ? { kind: "read", setup: query.data }
           : { kind: "loading" };
 
-  return { status, run, topUpKey, fundBudget, withdraw };
+  return { status, run, topUpKey, fundBudget, withdraw, setDepositApproval };
 }

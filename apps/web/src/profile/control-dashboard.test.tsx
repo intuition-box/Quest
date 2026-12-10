@@ -1,7 +1,14 @@
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { parseEther, type Address, type Hex } from "viem";
 import { describe, expect, it, vi } from "vitest";
 
@@ -40,7 +47,11 @@ const h = (n: string): Hex => `0x${n.repeat(64)}`;
 
 type Props = Parameters<typeof ControlDashboard>[0];
 
-const setupHook = (ready: boolean) =>
+const setDepositApproval = vi.fn<(allowed: boolean) => Promise<void>>(
+  async () => {},
+);
+
+const setupHook = (ready: boolean, approved = true) =>
   ({
     status: {
       kind: "read",
@@ -48,6 +59,8 @@ const setupHook = (ready: boolean) =>
         ready,
         state: {
           votingAccount: VA,
+          votingAccountDeployed: true,
+          depositApproved: approved,
           budget: parseEther("35"),
           key: KEY,
           keyFloat: parseEther("0.5"),
@@ -57,6 +70,7 @@ const setupHook = (ready: boolean) =>
     fundBudget: vi.fn(async () => {}),
     withdraw: vi.fn(),
     topUpKey: vi.fn(),
+    setDepositApproval,
   }) as unknown as Props["setup"]; // the fields the cards read
 
 const securityHook = (kind: string) =>
@@ -93,6 +107,7 @@ const render_ = ({
   ready = true,
   recovery = "healthy",
   loading = false,
+  approved = true,
 } = {}) =>
   render(
     <MemoryRouter initialEntries={["/app/profile"]}>
@@ -102,7 +117,7 @@ const render_ = ({
         setup={
           loading
             ? ({ status: { kind: "loading" } } as unknown as Props["setup"])
-            : setupHook(ready)
+            : setupHook(ready, approved)
         }
         budget={{
           balance: parseEther("35"),
@@ -459,11 +474,13 @@ describe("ControlDashboard: the control band follows the pointer (ADR 0097)", ()
     expect(screen.getByText(/it cannot withdraw/)).toBeTruthy();
   });
 
-  it("goes back to the general line when the pointer leaves, and follows the keyboard too", () => {
+  it("goes back to the general line when the pointer leaves, and follows the keyboard too", async () => {
     render_();
     point(card("Voting account"), true);
     point(card("Voting account"), false);
-    expect(emphasis("zet.box")).toBeNull();
+    // leaving waits a moment: the time to cross from a card to the band
+    expect(emphasis("zet.box")).toBe("related");
+    await waitFor(() => expect(emphasis("zet.box")).toBeNull());
     expect(screen.getByText(/Point at an account/)).toBeTruthy();
     fireEvent.focusIn(
       within(card("Browser account")).getByRole("button", {
@@ -478,5 +495,73 @@ describe("ControlDashboard: the control band follows the pointer (ADR 0097)", ()
     point(card("Delegation account"), true);
     expect(emphasis("zet.box")).toBe("dim");
     expect(emphasis("Browser account")).toBe("related");
+  });
+});
+
+describe("ControlDashboard: the MultiVault permission (ADR 0100)", () => {
+  const point = (el: HTMLElement) =>
+    act(() => {
+      el.dispatchEvent(new Event("pointerenter"));
+    });
+  const vault = () =>
+    screen.queryByRole("region", { name: "MultiVault permission" });
+  const manageVault = () => {
+    fireEvent.click(
+      screen.getByRole("button", { name: "Manage the MultiVault permission" }),
+    );
+    return within(screen.getByRole("dialog"));
+  };
+
+  it("shows the MultiVault card for the voting account only", () => {
+    render_();
+    expect(vault()).toBeNull();
+    point(card("Voting account"));
+    expect(screen.getByText("Deposit only")).toBeTruthy();
+    point(card("Delegation manager"));
+    expect(vault()).toBeNull();
+  });
+
+  it("keeps the card while the pointer crosses to the band", async () => {
+    render_();
+    point(card("Voting account"));
+    const band = vault()?.parentElement;
+    act(() => {
+      card("Voting account").dispatchEvent(new Event("pointerleave"));
+      band?.dispatchEvent(new Event("pointerenter"));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(vault()).not.toBeNull();
+  });
+
+  it("removes the permission from its settings, with the wallet, and offers no rotation", async () => {
+    render_();
+    point(card("Voting account"));
+    const dialog = manageVault();
+    expect(dialog.queryByText(/rotate/i)).toBeNull();
+    setDepositApproval.mockClear();
+    await act(async () => {
+      fireEvent.click(
+        dialog.getByRole("button", { name: "Remove permission" }),
+      );
+    });
+    expect(setDepositApproval).toHaveBeenCalledWith(false);
+  });
+
+  it("says deposits are refused once removed, and gives the permission back", async () => {
+    render_({ ready: false, approved: false });
+    expect(
+      within(card("Voting account")).getByText(/no longer lets it deposit/),
+    ).toBeTruthy();
+    point(card("Voting account"));
+    expect(screen.getByText("No permission")).toBeTruthy();
+    const dialog = manageVault();
+    expect(
+      dialog.queryByRole("button", { name: "Remove permission" }),
+    ).toBeNull();
+    setDepositApproval.mockClear();
+    await act(async () => {
+      fireEvent.click(dialog.getByRole("button", { name: "Allow deposits" }));
+    });
+    expect(setDepositApproval).toHaveBeenCalledWith(true);
   });
 });

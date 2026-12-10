@@ -36,6 +36,8 @@ export type WalletCall = { to: Address; data?: Hex; value: bigint };
  * (`MultiVault_RedeemerNotApproved`), ADR 0012.
  */
 export const APPROVAL_DEPOSIT = 1;
+/** No approval: the MultiVault refuses the account as sender (`MultiVault_SenderNotApproved`). */
+export const APPROVAL_NONE = 0;
 
 const APPROVAL_NAMES = ["none", "deposit", "redemption", "both"] as const;
 export type Approval = (typeof APPROVAL_NAMES)[number];
@@ -86,17 +88,21 @@ export function buildFundCall(
   return { to: votingAccount, value: amount };
 }
 
-/** `approve(votingAccount, DEPOSIT)`, sent by the wallet: the receiver approves its sender. */
+/**
+ * `approve(votingAccount, DEPOSIT)`, sent by the wallet: the receiver approves
+ * its sender. With `APPROVAL_NONE` the wallet takes the approval back.
+ */
 export function buildApproveCall(
   multivault: Address,
   votingAccount: Address,
+  approval: typeof APPROVAL_DEPOSIT | typeof APPROVAL_NONE = APPROVAL_DEPOSIT,
 ): WalletCall & { data: Hex } {
   return {
     to: multivault,
     data: encodeFunctionData({
       abi: multivaultV2Abi,
       functionName: "approve",
-      args: [votingAccount, APPROVAL_DEPOSIT],
+      args: [votingAccount, approval],
     }),
     value: 0n,
   };

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { LOW_BALANCE_CASTS } from "@intuition-box/core/delegation/delegate-split";
@@ -26,11 +26,19 @@ import {
 import { ControlBand, Wire } from "./control-band";
 import { controlView, policyOf, type AccountId } from "./control-view";
 import { Detail, DetailList, ModalSection, pillCls } from "./modal-layout";
+import {
+  MultiVaultCard,
+  MultiVaultPermissionDialog,
+  type VaultPermission,
+} from "./multivault-permission";
 
 /** The voting account card's element id: the header's low-balance badge links here. */
 export const VOTING_ACCOUNT_ID = "voting-account";
 
-type CardId = "wallet" | "browser" | "voting" | "manager";
+type CardId = "wallet" | "browser" | "voting" | "manager" | "multivault";
+
+/** How long the band keeps its subject after the pointer left: the time to cross from a card to the band. */
+const POINT_GRACE_MS = 250;
 
 /** The account on the explorer, its full address in mono. */
 const Explorer = ({ address }: { address: Address }) => (
@@ -75,8 +83,24 @@ export function ControlDashboard({
   const toggle = (id: CardId) => () => setOpen((o) => (o === id ? null : id));
   // the account under the pointer or the focus: the band explains it, its controllers light up
   const [pointed, setPointed] = useState<AccountId | null>(null);
-  const point = (id: AccountId) => (on: boolean) =>
-    setPointed((current) => (on ? id : current === id ? null : current));
+  // leaving is delayed: the band holds a control (the MultiVault's "Manage") the pointer has to reach
+  const leaving = useRef<number | undefined>(undefined);
+  const stay = () => window.clearTimeout(leaving.current);
+  const leave = (clear: (current: AccountId | null) => AccountId | null) => {
+    stay();
+    leaving.current = window.setTimeout(
+      () => setPointed(clear),
+      POINT_GRACE_MS,
+    );
+  };
+  useEffect(() => stay, []);
+  const point = (id: AccountId) => (on: boolean) => {
+    if (on) {
+      stay();
+      setPointed(id);
+    } else leave((current) => (current === id ? null : current));
+  };
+  const pointBand = (on: boolean) => (on ? stay() : leave(() => null));
 
   // until both are read a card cannot say "not set up": it holds its place instead
   const loading = setup.status.kind === "loading" || security.isLoading;
@@ -90,6 +114,15 @@ export function ControlDashboard({
       : null;
   const keyCount = security.data?.keys.length ?? 0;
   const voices = given ? countPassedOn(given.voices, given.relays) : null;
+  // what the wallet lets the voting account do on the MultiVault (ADR 0100)
+  const permission: VaultPermission = !state
+    ? null
+    : state.depositApproved
+      ? "deposit-only"
+      : "none";
+  // deployed, then its approval taken back: it exists, and its deposits are refused
+  const approvalRemoved =
+    !!state && state.votingAccountDeployed && !state.depositApproved;
 
   const browserState: CardState = !manager
     ? "not-set-up"
@@ -249,7 +282,25 @@ export function ControlDashboard({
         <Wire lit={lit("browser")} />
         <Wire lit={lit("agent")} dashed />
       </div>
-      <ControlBand view={view} />
+      <ControlBand
+        view={view}
+        onPoint={pointBand}
+        aside={
+          pointed === "voting" && !loading && state?.votingAccountDeployed ? (
+            <MultiVaultCard
+              permission={permission}
+              onManage={() => setOpen("multivault")}
+            />
+          ) : undefined
+        }
+      />
+      <MultiVaultPermissionDialog
+        open={open === "multivault"}
+        onClose={() => setOpen(null)}
+        permission={permission}
+        votingAccount={state?.votingAccount}
+        setAllowed={setup.setDepositApproval}
+      />
       <div className="hidden grid-cols-2 md:grid" aria-hidden>
         <Wire lit={lit("voting")} />
         <Wire lit={lit("manager")} />
@@ -262,14 +313,22 @@ export function ControlDashboard({
           emphasis={emphasis("voting")}
           onPoint={point("voting")}
           account={state?.votingAccount}
-          state={ready ? (budget?.low ? "attention" : "live") : "not-set-up"}
+          state={
+            approvalRemoved || (ready && budget?.low)
+              ? "attention"
+              : ready
+                ? "live"
+                : "not-set-up"
+          }
           loading={loading}
           note={
-            !ready && !loading
-              ? "Not set up yet: the setup above creates it. It will hold the TRUST your delegates vote with."
-              : budget?.low
-                ? `Covers fewer than ${LOW_BALANCE_CASTS.toString()} casts at ${fmtTrust(budget.totalPerQuest)} per quest: top it up so your delegates keep voting for you.`
-                : "Holds the TRUST your votes and your delegates’ votes use. Every vote lands on your wallet."
+            approvalRemoved && !loading
+              ? "Your wallet no longer lets it deposit on the MultiVault: your delegates cannot vote for you. Allow deposits again under “MultiVault permission”."
+              : !ready && !loading
+                ? "Not set up yet: the setup above creates it. It will hold the TRUST your delegates vote with."
+                : budget?.low
+                  ? `Covers fewer than ${LOW_BALANCE_CASTS.toString()} casts at ${fmtTrust(budget.totalPerQuest)} per quest: top it up so your delegates keep voting for you.`
+                  : "Holds the TRUST your votes and your delegates’ votes use. Every vote lands on your wallet."
           }
           figures={
             ready &&
@@ -315,6 +374,20 @@ export function ControlDashboard({
                       : "No delegates yet"}
                   </Detail>
                 </DetailList>
+              </ModalSection>
+              <ModalSection title="MultiVault permission">
+                <p className="text-sm text-white/60">
+                  {permission === "none"
+                    ? "Your wallet does not let this account deposit on the MultiVault."
+                    : "Your wallet lets this account deposit on the MultiVault in its name, never withdraw."}
+                </p>
+                <button
+                  type="button"
+                  className={pillCls}
+                  onClick={() => setOpen("multivault")}
+                >
+                  Manage the permission <span aria-hidden>→</span>
+                </button>
               </ModalSection>
               <ModalSection title="Top up">
                 <p className="text-sm text-white/60">One wallet popup.</p>
