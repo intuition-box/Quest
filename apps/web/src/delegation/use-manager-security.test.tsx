@@ -251,6 +251,16 @@ describe("useManagerSecurity: keys, revoke everything, recovery (ADRs 0051, 0055
     ]);
   });
 
+  it("reads each key’s gas, another device’s included", async () => {
+    net.balances[OLD_KEY.address] = parseEther("1");
+    net.balances[OTHER_DEVICE] = parseEther("0.4");
+    const { result } = await loaded();
+    expect(result.current.data?.keys.map((k) => k.gas)).toEqual([
+      parseEther("1"),
+      parseEther("0.4"),
+    ]);
+  });
+
   it("revokes everything: the wallet sends the voting account’s disable, and the kept link is forgotten", async () => {
     const { result } = await loaded();
     await act(() => result.current.revokeEverything());

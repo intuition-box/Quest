@@ -74,7 +74,14 @@ const securityHook = (
         kind: "no-key",
         manager: { address: DM, wallet: DM, version: 1 },
       },
-      keys: [{ address: LOST, thisDevice: false, addedAt: 12n }],
+      keys: [
+        {
+          address: LOST,
+          thisDevice: false,
+          addedAt: 12n,
+          gas: parseEther("0.5"),
+        },
+      ],
       revocable: true,
     },
     isLoading: false,
@@ -89,6 +96,46 @@ const securityHook = (
       returned: { amount: parseEther("0.9"), hash: "0xbac0" },
     })),
   }) as unknown as Parameters<typeof BrowserKeys>[0]["security"]; // the fields the cards read
+
+describe("BrowserKeys: each key’s gas", () => {
+  const withKeys = (keys: unknown[]) => {
+    const hook = securityHook();
+    return { ...hook, data: { ...hook.data, keys } } as typeof hook;
+  };
+
+  it("shows another device’s gas and says only that browser can send it back", () => {
+    render(<BrowserKeys security={securityHook()} />);
+    const rows = within(screen.getByRole("list", { name: "Browser keys" }));
+    expect(rows.getByText(/^0\.5 /)).toBeTruthy();
+    expect(
+      rows.getByText(
+        /Only that browser can send it back, by removing its key\./,
+      ),
+    ).toBeTruthy();
+  });
+
+  it("gives no such hint for this browser’s key, an empty key or an unread balance", () => {
+    render(
+      <BrowserKeys
+        security={withKeys([
+          {
+            address: LOST,
+            thisDevice: true,
+            addedAt: 12n,
+            gas: parseEther("1"),
+          },
+          { address: B, thisDevice: false, addedAt: 13n, gas: 0n },
+          { address: C, thisDevice: false, addedAt: 14n, gas: null },
+        ])}
+      />,
+    );
+    const rows = within(screen.getByRole("list", { name: "Browser keys" }));
+    expect(rows.queryByText(/Only that browser/)).toBeNull();
+    expect(rows.getByText("Gas not read")).toBeTruthy();
+    expect(rows.getByText(/^1 /)).toBeTruthy();
+    expect(rows.getByText(/^0 /)).toBeTruthy();
+  });
+});
 
 describe("ManagerSecurity: the recovery’s tick list (ADR 0057)", () => {
   it("ticks the older delegations, leaves the recent ones unticked with a warning, and re-signs only the ticked", async () => {
@@ -253,8 +300,18 @@ describe("BrowserKeys: declare another device’s key lost (ADR 0081)", () => {
           key: C,
         },
         keys: [
-          { address: C, thisDevice: true, addedAt: 10n },
-          { address: LOST, thisDevice: false, addedAt: 12n },
+          {
+            address: C,
+            thisDevice: true,
+            addedAt: 10n,
+            gas: parseEther("0.5"),
+          },
+          {
+            address: LOST,
+            thisDevice: false,
+            addedAt: 12n,
+            gas: parseEther("0.5"),
+          },
         ],
       },
     } as typeof hook; // the same hook, from a browser that keeps its key
@@ -341,7 +398,14 @@ describe("BrowserKeys: declare another device’s key lost (ADR 0081)", () => {
                 kind: "key-not-signer",
                 manager: { address: DM, wallet: DM, version: 1 },
               },
-              keys: [{ address: LOST, thisDevice: false, addedAt: 12n }],
+              keys: [
+                {
+                  address: LOST,
+                  thisDevice: false,
+                  addedAt: 12n,
+                  gas: parseEther("0.5"),
+                },
+              ],
             },
           } as typeof hook
         }
@@ -373,7 +437,14 @@ describe("BrowserKeys: declare another device’s key lost (ADR 0081)", () => {
           kind: "no-key",
           manager: { address: DM, wallet: DM, version: 1 },
         },
-        keys: [{ address: LOST, thisDevice: false, addedAt: 12n }],
+        keys: [
+          {
+            address: LOST,
+            thisDevice: false,
+            addedAt: 12n,
+            gas: parseEther("0.5"),
+          },
+        ],
       },
     } as typeof hook; // the same hook, refreshed
     rerender(<BrowserKeys security={removed} />);

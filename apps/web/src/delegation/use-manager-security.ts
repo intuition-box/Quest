@@ -67,10 +67,17 @@ export type ResignCandidate = {
   publication: ManagerPublication;
 };
 
+/** A browser key and the gas it holds; null when its balance could not be read. */
+export type KeyWithGas = ListedKey & { gas: bigint | null };
+
 export type SecurityView = {
   recovery: RecoveryState;
-  /** The manager's browser keys, this device's marked; empty while the manager is not deployed. */
-  keys: ListedKey[];
+  /**
+   * The manager's browser keys, this device's marked, each with its gas: a
+   * key's gas only comes back from the browser that holds it, so the amount
+   * says whether that is worth doing. Empty while the manager is not deployed.
+   */
+  keys: KeyWithGas[];
   /** A live manager link, or several: "revoke everything" has something to revoke. */
   revocable: boolean;
 };
@@ -141,7 +148,16 @@ export function useManagerSecurity() {
             },
           )
         : [];
-      return { recovery, keys: keyList, revocable: active.kind !== "default" };
+      const gas = await Promise.all(
+        keyList.map((key) =>
+          client.getBalance({ address: key.address }).catch(() => null),
+        ),
+      );
+      return {
+        recovery,
+        keys: keyList.map((key, index) => ({ ...key, gas: gas[index] })),
+        revocable: active.kind !== "default",
+      };
     },
     enabled: !!wallet && !!client && deployment.kind === "deployed",
     ...DELEGATION_QUERY,

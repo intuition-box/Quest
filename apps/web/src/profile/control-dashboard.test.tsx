@@ -69,8 +69,13 @@ const securityHook = (kind: string) =>
         kind === "not-set-up"
           ? []
           : [
-              { address: KEY, thisDevice: kind === "healthy", addedAt: 1n },
-              { address: OTHER, thisDevice: false, addedAt: 2n },
+              {
+                address: KEY,
+                thisDevice: kind === "healthy",
+                addedAt: 1n,
+                gas: 10n ** 18n,
+              },
+              { address: OTHER, thisDevice: false, addedAt: 2n, gas: 0n },
             ],
       revocable: kind !== "not-set-up",
     },

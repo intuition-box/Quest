@@ -799,6 +799,22 @@ export function BrowserKeys({
                     )}
                   </span>
                 </div>
+                {/* a key's gas only comes back from its own browser: the amount says if it is worth it */}
+                <p className="mt-1 text-right text-xs text-white/50">
+                  {k.gas === null ? (
+                    "Gas not read"
+                  ) : (
+                    <>
+                      <span className="font-mono text-white/80">
+                        {fmtTrust(k.gas)}
+                      </span>{" "}
+                      of gas
+                      {!k.thisDevice &&
+                        k.gas > 0n &&
+                        ". Only that browser can send it back, by removing its key."}
+                    </>
+                  )}
+                </p>
                 {!k.thisDevice && healthy && (
                   <DeclareLost security={security} address={k.address} />
                 )}

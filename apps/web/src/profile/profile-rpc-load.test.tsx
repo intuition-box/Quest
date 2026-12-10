@@ -287,7 +287,7 @@ describe("one profile load: fewer RPC requests (testnet RPC limits)", () => {
           "calls": 38,
           "posts": 17,
         },
-        "before": 92,
+        "before": 93,
       }
     `);
     expect(rpc.posts * 2).toBeLessThan(unbatchedPosts);
