@@ -36,7 +36,6 @@ export default [
 
   ...prefix("actions", [
     route("logout", "routes/actions/logout.ts"), // forget the connected wallet
-    route("set-theme", "routes/actions/set-theme.ts"), // remember a theme choice
   ]),
 
   ...prefix("resources", [

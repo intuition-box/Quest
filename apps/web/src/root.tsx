@@ -14,12 +14,9 @@ import { useAccount, useSwitchChain } from "wagmi";
 import { ErrorPage } from "@/components/error-page";
 import { Providers } from "@/components/providers";
 import RootLayout from "@/components/root-layout";
-import { ClientHintCheck, getHints } from "@/lib/client-hints";
 import { CURRENT_ENV } from "@/lib/constants";
 import { getEnv } from "@/lib/env.server";
 import { getChainEnvConfig } from "@/lib/environment";
-import { useNonce } from "@/lib/nonce-provider";
-import { getTheme } from "@/lib/theme.server";
 import { readWalletState } from "@/lib/wallet-state.server";
 
 import type { Route } from "./+types/root";
@@ -77,23 +74,14 @@ export async function loader({ request }: Route.LoaderArgs) {
     // the wallet the browser is about to restore, checked; never the raw
     // Cookie header, which can hold HttpOnly cookies
     walletState: readWalletState(request),
-    requestInfo: {
-      hints: getHints(request),
-      userPrefs: {
-        theme: getTheme(request),
-      },
-    },
   };
 }
 
 /** The document around every page, the error page included. */
 export function Layout({ children }: { children: ReactNode }) {
-  const nonce = useNonce();
-
   return (
     <html lang="en" data-theme="dark">
       <head>
-        {nonce && <ClientHintCheck nonce={nonce} />}
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <Meta />
