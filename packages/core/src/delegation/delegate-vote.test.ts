@@ -188,47 +188,59 @@ function chainReads({
   } as Record<Address, bigint>,
 } = {}) {
   return {
-    readContract: vi.fn(async ({ address, functionName, args }: ReadCall) => {
-      const a = args ?? [];
-      switch (functionName) {
-        case "getBondingCurveConfig":
-          return { registry: ADMIN, defaultCurveId: DEFAULT_CURVE };
-        case "getVaultFees":
-          return fees;
-        case "getGeneralConfig":
-          return { feeDenominator: 10_000n, minDeposit };
-        case "previewDeposit":
-          return [curve(a[2] as bigint), a[2]]; // assets is the third argument
-        case "disabledDelegations":
-          expect(address).toBe(FRAMEWORK.delegationManager);
-          return disabled.has((a[0] as string).toLowerCase());
-        case "isUsed":
-          expect(address).toBe(CONFIG.enforcer);
-          expect(a[0]).toBe(FRAMEWORK.delegationManager);
-          expect(a[2]).toBe(QUEST);
-          return used.has((a[1] as string).toLowerCase());
-        case "calculateTripleId": {
-          const entryTerm = (Object.keys(ENTRY) as Hex[]).find(
-            (t) => ENTRY[t] === a[0],
-          );
-          if (entryTerm && a[1] === CONFIG.bestOfId && a[2] === QUEST)
-            return entryTerm;
-          return `0x${(a as Hex[]).map((x) => x.slice(2, 6)).join("")}${"00".repeat(26)}`;
+    readContract: vi.fn<(call: ReadCall) => Promise<unknown>>(
+      async ({ address, functionName, args }) => {
+        const a = args ?? [];
+        switch (functionName) {
+          case "getBondingCurveConfig":
+            return { registry: ADMIN, defaultCurveId: DEFAULT_CURVE };
+          case "getVaultFees":
+            return fees;
+          case "getGeneralConfig":
+            return { feeDenominator: 10_000n, minDeposit };
+          case "previewDeposit":
+            return [curve(a[2] as bigint), a[2]]; // assets is the third argument
+          case "disabledDelegations":
+            if (address !== FRAMEWORK.delegationManager)
+              throw new Error(
+                `unexpected disabledDelegations read on ${String(address)}`,
+              );
+            return disabled.has((a[0] as string).toLowerCase());
+          case "isUsed":
+            // isUsed(delegation manager, hash, quest), on the enforcer
+            if (
+              address !== CONFIG.enforcer ||
+              a[0] !== FRAMEWORK.delegationManager ||
+              a[2] !== QUEST
+            )
+              throw new Error(`unexpected isUsed read on ${String(address)}`);
+            return used.has((a[1] as string).toLowerCase());
+          case "calculateTripleId": {
+            const entryTerm = (Object.keys(ENTRY) as Hex[]).find(
+              (t) => ENTRY[t] === a[0],
+            );
+            if (entryTerm && a[1] === CONFIG.bestOfId && a[2] === QUEST)
+              return entryTerm;
+            return `0x${(a as Hex[]).map((x) => x.slice(2, 6)).join("")}${"00".repeat(26)}`;
+          }
+          case "getCounterIdFromTripleId":
+            return COUNTER[a[0] as Hex] ?? `0x${"00".repeat(32)}`;
+          case "getShares":
+            // getShares(account, term, curve): only the default curve
+            if (a[2] !== DEFAULT_CURVE)
+              throw new Error(`unexpected curve ${String(a[2])}`);
+            return (
+              held[`${getAddress(a[0] as Address)}:${a[1] as string}`] ?? 0n
+            );
+          case "isTermCreated":
+            return domainTriples.has(a[0] as string);
+          default:
+            throw new Error(`unexpected read ${functionName}`);
         }
-        case "getCounterIdFromTripleId":
-          return COUNTER[a[0] as Hex] ?? `0x${"00".repeat(32)}`;
-        case "getShares":
-          expect(a[2]).toBe(DEFAULT_CURVE);
-          return held[`${getAddress(a[0] as Address)}:${a[1] as string}`] ?? 0n;
-        case "isTermCreated":
-          return domainTriples.has(a[0] as string);
-        default:
-          throw new Error(`unexpected read ${functionName}`);
-      }
-    }),
-    getBalance: vi.fn(
-      async ({ address }: { address: Address }) =>
-        balances[getAddress(address)] ?? 0n,
+      },
+    ),
+    getBalance: vi.fn<(call: { address: Address }) => Promise<bigint>>(
+      async ({ address }) => balances[getAddress(address)] ?? 0n,
     ),
   } as unknown as PublicClient & {
     readContract: Mock<(call: ReadCall) => Promise<unknown>>;
@@ -1022,7 +1034,9 @@ describe("planDelegateVote: an owner whose approval is withdrawn is left out, th
   /** The chain's reads, and `eth_call` of the DM's redemption: a deposit from `unapproved`'s voting account reverts it whole. */
   const simulating = (unapproved: Address[], revert: Hex = notApproved) => {
     const reads = chainReads();
-    const call = vi.fn(async ({ data }: { account: Address; data: Hex }) => {
+    const call = vi.fn<
+      (call: { account: Address; data: Hex }) => Promise<{ data: Hex }>
+    >(async ({ data }) => {
       const roots = executionsOf(data).map((e) => e.root);
       if (roots.some((root) => unapproved.some((w) => va(w) === root)))
         throw Object.assign(new Error("execution reverted"), { data: revert });

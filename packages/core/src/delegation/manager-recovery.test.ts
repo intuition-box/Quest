@@ -152,52 +152,53 @@ const has = (list: Address[] | undefined, addr: Address) =>
  * MultiSigDeleGator does, recovering the raw digest's signer against its signers.
  */
 function clientOf(chain: ChainState) {
-  const readContract = vi.fn(
-    async ({
-      functionName,
-      args,
-    }: {
+  const readContract = vi.fn<
+    (call: {
       functionName: string;
       args?: readonly unknown[];
-    }) => {
-      // the arguments are the ones each read encodes: an address, a hash, a signature
-      if (functionName === "isSigner")
-        return has(chain.signers, args?.[0] as Address); // isSigner(address): its arg is an address
-      if (functionName === "disabledDelegations")
-        return (chain.disabled ?? []).includes(args?.[0] as Hex); // disabledDelegations(bytes32): its arg is a delegation hash
-      if (functionName === "getNonce") return 3n;
-      if (functionName === "getSigners") return chain.signers ?? [];
-      if (functionName === "isValidSignature") {
-        // a signature as the hook hands it in, hex bytes
-        const signer = await recoverAddress({
-          hash: args?.[0] as Hex,
-          signature: args?.[1] as Hex,
-        });
-        return has(chain.signers, signer) ? ERC1271_MAGIC : "0xffffffff";
-      }
-      throw new Error(`unexpected read ${functionName}`);
-    },
-  );
+    }) => Promise<unknown>
+  >(async ({ functionName, args }) => {
+    // the arguments are the ones each read encodes: an address, a hash, a signature
+    if (functionName === "isSigner")
+      return has(chain.signers, args?.[0] as Address); // isSigner(address): its arg is an address
+    if (functionName === "disabledDelegations")
+      return (chain.disabled ?? []).includes(args?.[0] as Hex); // disabledDelegations(bytes32): its arg is a delegation hash
+    if (functionName === "getNonce") return 3n;
+    if (functionName === "getSigners") return chain.signers ?? [];
+    if (functionName === "isValidSignature") {
+      // a signature as the hook hands it in, hex bytes
+      const signer = await recoverAddress({
+        hash: args?.[0] as Hex,
+        signature: args?.[1] as Hex,
+      });
+      return has(chain.signers, signer) ? ERC1271_MAGIC : "0xffffffff";
+    }
+    throw new Error(`unexpected read ${functionName}`);
+  });
   const client = {
-    getCode: vi.fn(async ({ address }: { address: Address }) =>
-      has(chain.code, address) ? "0x6080" : undefined,
+    getCode: vi.fn<(call: { address: Address }) => Promise<Hex | undefined>>(
+      async ({ address }) => (has(chain.code, address) ? "0x6080" : undefined),
     ),
-    getBalance: vi.fn(
-      async ({ address }: { address: Address }) =>
+    getBalance: vi.fn<(call: { address: Address }) => Promise<bigint>>(
+      async ({ address }) =>
         chain.balances?.find(([a]) => isAddressEqual(a, address))?.[1] ?? 0n,
     ),
-    estimateFeesPerGas: vi.fn(async () => ({
+    estimateFeesPerGas: vi.fn<
+      () => Promise<{ maxFeePerGas: bigint; maxPriorityFeePerGas: bigint }>
+    >(async () => ({
       maxFeePerGas: 1_000_000_000n,
       maxPriorityFeePerGas: 0n,
     })),
-    getLogs: vi.fn(async () =>
+    getLogs: vi.fn<() => Promise<unknown[]>>(async () =>
       chain.signerLogs === "refused"
         ? Promise.reject(new Error("range too wide"))
         : (chain.signerLogs ?? []),
     ),
-    getBlock: vi.fn(async () => ({ timestamp: chain.now ?? 1_800_000_000n })),
+    getBlock: vi.fn<() => Promise<{ timestamp: bigint }>>(async () => ({
+      timestamp: chain.now ?? 1_800_000_000n,
+    })),
     readContract,
-    verifyTypedData: vi.fn(verifyTypedData),
+    verifyTypedData: vi.fn<typeof verifyTypedData>(verifyTypedData),
   };
   // the recovery reads only these: code, balances, fees, the latest block, contract views and the link's signature
   return {
@@ -208,7 +209,7 @@ function clientOf(chain: ChainState) {
 }
 
 const readerOf = (links: SignedDelegation[]): ManagerLinkReader => ({
-  managerLinksOf: vi.fn(async () => links),
+  managerLinksOf: vi.fn<ManagerLinkReader["managerLinksOf"]>(async () => links),
 });
 
 const dmOf = () => deriveDelegationManager(CHAIN, OWNER, 1);
@@ -571,7 +572,7 @@ function submitterOf(address: Address, success: boolean) {
   const sent: Sent[] = [];
   const submitter: Submitter = {
     address,
-    send: vi.fn(async (call) => {
+    send: vi.fn<Submitter["send"]>(async (call) => {
       sent.push(call);
       const { args } = decodeFunctionData({
         abi: entryPoint07Abi,
@@ -848,7 +849,7 @@ describe("removeOwnKey (ADR 0083)", () => {
     const sent: { to: Address; data: Hex; value: bigint; gas: bigint }[] = [];
     const submitter: Submitter = {
       address: NEW_KEY.address,
-      send: vi.fn(async (call) => {
+      send: vi.fn<Submitter["send"]>(async (call) => {
         sent.push({ ...call, value: call.value ?? 0n });
         if (call.data === "0x") {
           if (!transferOk) throw new Error("nonce too low");
@@ -997,7 +998,7 @@ describe("returnKeyGas (ADR 0085)", () => {
     const sent: { to: Address; value?: bigint; gas: bigint; data: Hex }[] = [];
     const submitter: Submitter = {
       address: OLD_KEY.address,
-      send: vi.fn(async (call) => {
+      send: vi.fn<Submitter["send"]>(async (call) => {
         sent.push(call);
         if (!ok) throw new Error("nonce too low");
         return {

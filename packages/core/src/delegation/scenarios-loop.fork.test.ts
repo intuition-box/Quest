@@ -34,7 +34,7 @@ import {
 } from "viem";
 import { entryPoint07Abi } from "viem/account-abstraction";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { beforeAll, describe, expect, it } from "vitest";
+import { assert, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { multivaultV2Abi } from "../intuition/abi";
@@ -737,9 +737,10 @@ describe.skipIf(!RPC)(
         });
         if (read.kind !== "scheduled")
           throw new Error(`Quest ${quest.id} is not scheduled on 13579`);
-        expect(read.opensAt <= IN_WINDOWS && IN_WINDOWS <= read.closesAt).toBe(
-          true,
-        );
+        if (!(read.opensAt <= IN_WINDOWS && IN_WINDOWS <= read.closesAt))
+          throw new Error(
+            `Quest ${quest.id}'s delegation window misses the test time`,
+          );
         windows.set(quest.id, read);
       }
     });
@@ -940,6 +941,8 @@ describe.skipIf(!RPC)(
 
       const quest = QUESTS.E2E;
       const depthGas: GasLine[] = [];
+      // D5's vote is the one kept, outside a snapshot: its cast is read before the loop moves on
+      let kept: { casts: unknown; hash: Hex } | undefined;
       for (let k = 0; k < 5; k++) {
         // every depth shares the first link's use flag on the quest: each but D5's runs in a snapshot
         const last = k === 4;
@@ -960,12 +963,13 @@ describe.skipIf(!RPC)(
         // one chain's operation has 500,000 + 1,000,000 call gas (ADR 0046); recordGas checks it holds
         expect(line.callLimit).toBe(REDEEM_BASE_GAS + GAS_PER_CHAIN);
         depthGas.push(line);
-        if (last)
-          expect(await castsOn(quest, [owner])).toEqual([
-            [owner.address, ds[4].address, hash.toLowerCase()],
-          ]);
+        if (last) kept = { casts: await castsOn(quest, [owner]), hash };
         if (snapshot) await anvil.revert({ id: snapshot });
       }
+      assert(kept, "D5 votes last");
+      expect(kept.casts).toEqual([
+        [owner.address, ds[4].address, kept.hash.toLowerCase()],
+      ]);
       // each relay deeper costs more
       for (let k = 1; k < 5; k++)
         expect(depthGas[k].callUsed).toBeGreaterThan(depthGas[k - 1].callUsed);

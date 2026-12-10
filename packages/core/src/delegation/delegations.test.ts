@@ -186,18 +186,54 @@ describe('buildDelegation: the owner’s delegation manager to the delegate’s 
     for (const salt of salts) expect(hexToBigInt(salt)).toBeGreaterThan(0n);
   });
 
-  it.each<[string, Partial<Parameters<typeof buildDelegation>[0]>]>([
-    ["ANY_DELEGATE", { delegateManager: ANY_BENEFICIARY as Address }], // the SDK types it as a plain string
-    ["the zero address", { delegateManager: zeroAddress }],
-    ["the owner’s own DM", { delegateManager: dmA.address }],
-    ["the owner’s own wallet", { delegateManager: A }],
-    ["the owner’s own voting account", { delegateManager: vaA }],
-    ["a zero cap", { capPerQuest: 0n }],
-    ["a zero domain", { domainId: zeroHash }],
-    ["an expiry at zero", { expiresAt: 0n }],
-    ["an expiry past uint128", { expiresAt: 2n ** 128n }],
-  ])("refuses %s", (_label, over) => {
-    expect(() => delegation(over)).toThrow();
+  it.each<[string, Partial<Parameters<typeof buildDelegation>[0]>, string]>([
+    [
+      "ANY_DELEGATE",
+      { delegateManager: ANY_BENEFICIARY as Address }, // the SDK types it as a plain string
+      "A voice is never delegated to ANY_DELEGATE",
+    ],
+    [
+      "the zero address",
+      { delegateManager: zeroAddress },
+      "A voice is never delegated to the zero address",
+    ],
+    [
+      "the owner’s own DM",
+      { delegateManager: dmA.address },
+      `A voice is not delegated back to ${dmA.address}`,
+    ],
+    [
+      "the owner’s own wallet",
+      { delegateManager: A },
+      `A voice is not delegated back to ${A}`,
+    ],
+    [
+      "the owner’s own voting account",
+      { delegateManager: vaA },
+      `A voice is not delegated back to ${vaA}`,
+    ],
+    [
+      "a zero cap",
+      { capPerQuest: 0n },
+      "A delegation’s cap per quest is above zero",
+    ],
+    [
+      "a zero domain",
+      { domainId: zeroHash },
+      "A Quest delegation names a domain atom",
+    ],
+    [
+      "an expiry at zero",
+      { expiresAt: 0n },
+      "Not an expiry TimestampEnforcer takes",
+    ],
+    [
+      "an expiry past uint128",
+      { expiresAt: 2n ** 128n },
+      "Not an expiry TimestampEnforcer takes",
+    ],
+  ])("refuses %s", (_label, over, message) => {
+    expect(() => delegation(over)).toThrow(message);
   });
 
   it("refuses an authority that is not a manager link: a delegation hangs below the owner’s manager link", () => {
@@ -287,17 +323,21 @@ describe("buildRelay: a carrier’s DM passes a voice on to the next DM (ADR 000
     expect(delegationTerms(r2, CONFIG)?.wallet).toBe(A);
   });
 
-  it.each<[string, Partial<Parameters<typeof buildRelay>[0]>]>([
+  const NARROWS =
+    "A relay keeps its parent’s domain or narrows the collection to one quest";
+  const CAPPED = "A relay’s cap is above zero and at most its parent’s";
+  it.each<[string, Partial<Parameters<typeof buildRelay>[0]>, string]>([
     [
       "a wider domain: one quest back to the collection",
       { domainId: CONFIG.collectionId },
+      NARROWS,
     ],
-    ["another quest", { domainId: OTHER_QUEST }],
-    ["a higher cap", { capPerQuest: parseEther("3") }],
-    ["a zero cap", { capPerQuest: 0n }],
-  ])("refuses %s", (_label, over) => {
+    ["another quest", { domainId: OTHER_QUEST }, NARROWS],
+    ["a higher cap", { capPerQuest: parseEther("3") }, CAPPED],
+    ["a zero cap", { capPerQuest: 0n }, CAPPED],
+  ])("refuses %s", (_label, over, message) => {
     const parent = delegation({ domainId: QUEST });
-    expect(() => relay(parent, over)).toThrow();
+    expect(() => relay(parent, over)).toThrow(message);
   });
 
   it("refuses a carrier that is not the parent’s delegate", () => {
@@ -311,13 +351,13 @@ describe("buildRelay: a carrier’s DM passes a voice on to the next DM (ADR 000
 
   it("refuses to hand the voice to ANY_DELEGATE, the zero address, the carrier or the owner’s wallet", () => {
     // ANY_BENEFICIARY is typed as a plain string by the SDK; every entry is an address
-    for (const nextManager of [
-      ANY_BENEFICIARY,
-      zeroAddress,
-      dmB.address,
-      A,
-    ] as Address[]) {
-      expect(() => relay(delegation(), { nextManager })).toThrow();
+    for (const [nextManager, message] of [
+      [ANY_BENEFICIARY, "A voice is never delegated to ANY_DELEGATE"],
+      [zeroAddress, "A voice is never delegated to the zero address"],
+      [dmB.address, `A voice is not delegated back to ${dmB.address}`],
+      [A, `A voice is not delegated back to ${A}`],
+    ] as [Address, string][]) {
+      expect(() => relay(delegation(), { nextManager })).toThrow(message);
     }
   });
 
@@ -429,7 +469,7 @@ describe("the wallet-model overloads, kept until the hooks move to the delegatio
         domainId: QUEST,
         capPerQuest: TWO,
       }),
-    ).toThrow();
+    ).toThrow(`A voice is not delegated back to ${vaA}`);
   });
 
   it("relays wallet to wallet with 96-byte terms, narrowing as the DM relay does, never a self-delegation", () => {
@@ -452,7 +492,7 @@ describe("the wallet-model overloads, kept until the hooks move to the delegatio
         nextWallet: B,
         capPerQuest: parseEther("3"),
       }),
-    ).toThrow();
+    ).toThrow("A relay’s cap is above zero and at most its parent’s");
     const self = { ...legacy(), delegate: A };
     expect(() =>
       buildRelay({

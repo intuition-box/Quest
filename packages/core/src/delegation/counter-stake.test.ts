@@ -31,28 +31,29 @@ const entryOf = (t: Hex): Hex | undefined =>
 
 /** The vault at the network boundary: the triples of the quest's entries and the shares `held` keys `owner:term`. */
 function vault(held: Record<string, bigint> = {}) {
-  const readContract = vi.fn(
-    async ({
-      functionName,
-      args,
-    }: {
+  const readContract = vi.fn<
+    (call: {
       functionName: string;
       args: readonly unknown[];
-    }) => {
-      switch (functionName) {
-        case "calculateTripleId":
-          expect(args.slice(1)).toEqual([CONFIG.bestOfId, QUEST]);
-          return args[0] === E1 ? F1 : F2;
-        case "getCounterIdFromTripleId":
-          return args[0] === F1 ? K1 : K2;
-        case "getShares":
-          expect(args[2]).toBe(CURVE);
-          return held[`${args[0] as string}:${args[1] as string}`] ?? 0n;
-        default:
-          throw new Error(`unexpected read ${functionName}`);
-      }
-    },
-  );
+    }) => Promise<unknown>
+  >(async ({ functionName, args }) => {
+    switch (functionName) {
+      case "calculateTripleId":
+        // (entry, best of, quest): only the quest's entry claims
+        if (args[1] !== CONFIG.bestOfId || args[2] !== QUEST)
+          throw new Error(`unexpected claim on ${String(args[2])}`);
+        return args[0] === E1 ? F1 : F2;
+      case "getCounterIdFromTripleId":
+        return args[0] === F1 ? K1 : K2;
+      case "getShares":
+        // getShares(account, term, curve): only the default curve
+        if (args[2] !== CURVE)
+          throw new Error(`unexpected curve ${String(args[2])}`);
+        return held[`${args[0] as string}:${args[1] as string}`] ?? 0n;
+      default:
+        throw new Error(`unexpected read ${functionName}`);
+    }
+  });
   return {
     client: { readContract } as unknown as Pick<PublicClient, "readContract">,
     readContract,

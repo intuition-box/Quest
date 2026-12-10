@@ -25,6 +25,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { describe, expect, it, vi } from "vitest";
 
 import { multivaultV2Abi } from "../intuition/abi";
+import type { ManagerLinkReader } from "./active-manager";
 import {
   deriveDelegationManager,
   type DelegationManager,
@@ -168,69 +169,70 @@ async function world(w: World = {}) {
       { address: BROWSER, privateKey: BROWSER_KEY.privateKey },
       storage,
     );
-  const readContract = vi.fn(
-    async ({
-      functionName,
-      args,
-    }: {
+  const readContract = vi.fn<
+    (call: {
       functionName: string;
       args?: readonly unknown[];
-    }) => {
-      switch (functionName) {
-        case "getBondingCurveConfig":
-          return {
-            registry: FRAMEWORK.delegationManager,
-            defaultCurveId: CURVE,
-          };
-        case "getGeneralConfig":
-          return { minDeposit: MIN_DEPOSIT, feeDenominator: 10_000n };
-        case "calculateTripleId":
-          return TRIPLE[args?.[0] as Hex]; // (entry, best of, quest): the entry is the first argument
-        case "getCounterIdFromTripleId":
-          return COUNTER[args?.[0] as Hex]; // the triple is the only argument
-        case "getShares":
-          return (w.held ?? []).includes(args?.[1] as Hex) ? 5n : 0n; // (owner, term, curve)
-        case "previewDeposit":
-          return [(args?.[2] as bigint) * 2n, args?.[2] as bigint]; // (term, curve, assets): two shares per wei
-        case "disabledDelegations":
-          return (w.disabled ?? []).includes(args?.[0] as Hex); // the hash is the only argument
-        case "isSigner":
-          return (w.signers ?? [OWNER, BROWSER]).includes(args?.[0] as Address); // the address is the only argument
-        case "getNonce":
-          return 3n;
-        case "getPackedUserOperationTypedDataHash":
-          return DIGEST;
-        default:
-          throw new Error(`unexpected read ${functionName}`);
-      }
+    }) => Promise<unknown>
+  >(async ({ functionName, args }) => {
+    switch (functionName) {
+      case "getBondingCurveConfig":
+        return {
+          registry: FRAMEWORK.delegationManager,
+          defaultCurveId: CURVE,
+        };
+      case "getGeneralConfig":
+        return { minDeposit: MIN_DEPOSIT, feeDenominator: 10_000n };
+      case "calculateTripleId":
+        return TRIPLE[args?.[0] as Hex]; // (entry, best of, quest): the entry is the first argument
+      case "getCounterIdFromTripleId":
+        return COUNTER[args?.[0] as Hex]; // the triple is the only argument
+      case "getShares":
+        return (w.held ?? []).includes(args?.[1] as Hex) ? 5n : 0n; // (owner, term, curve)
+      case "previewDeposit":
+        return [(args?.[2] as bigint) * 2n, args?.[2] as bigint]; // (term, curve, assets): two shares per wei
+      case "disabledDelegations":
+        return (w.disabled ?? []).includes(args?.[0] as Hex); // the hash is the only argument
+      case "isSigner":
+        return (w.signers ?? [OWNER, BROWSER]).includes(args?.[0] as Address); // the address is the only argument
+      case "getNonce":
+        return 3n;
+      case "getPackedUserOperationTypedDataHash":
+        return DIGEST;
+      default:
+        throw new Error(`unexpected read ${functionName}`);
+    }
+  });
+  const getBalance = vi.fn<(call: { address: Address }) => Promise<bigint>>(
+    async ({ address }) => {
+      if (address === va.address) return w.budget ?? parseEther("1");
+      if (address === BROWSER) return w.float ?? parseEther("1");
+      throw new Error(`unexpected balance ${address}`);
     },
   );
-  const getBalance = vi.fn(async ({ address }: { address: Address }) => {
-    if (address === va.address) return w.budget ?? parseEther("1");
-    if (address === BROWSER) return w.float ?? parseEther("1");
-    throw new Error(`unexpected balance ${address}`);
-  });
-  const getCode = vi.fn(async () =>
+  const getCode = vi.fn<() => Promise<Hex | undefined>>(async () =>
     (w.deployed ?? true) ? ("0x6080" as Hex) : undefined,
   );
-  const estimateFeesPerGas = vi.fn(async () => ({
+  const estimateFeesPerGas = vi.fn<
+    () => Promise<{ maxFeePerGas: bigint; maxPriorityFeePerGas: bigint }>
+  >(async () => ({
     maxFeePerGas: 10n,
     maxPriorityFeePerGas: 1n,
   }));
-  const call = vi.fn(
-    async (_call: {
+  const call = vi.fn<
+    (call: {
       account: Address;
       to: Address;
       data: Hex;
       value: bigint;
-    }) => {
-      if (w.revert)
-        throw new BaseError("call reverted", {
-          cause: Object.assign(new Error("raw"), { data: w.revert }),
-        });
-      return { data: "0x" as Hex };
-    },
-  );
+    }) => Promise<{ data: Hex }>
+  >(async (_call) => {
+    if (w.revert)
+      throw new BaseError("call reverted", {
+        cause: Object.assign(new Error("raw"), { data: w.revert }),
+      });
+    return { data: "0x" as Hex };
+  });
   // the planner and the cast reach the chain through these reads only
   const client = {
     readContract,
@@ -243,7 +245,11 @@ async function world(w: World = {}) {
   const ctx: OwnVoteContext = {
     config: CONFIG,
     client,
-    links: { managerLinksOf: vi.fn(async () => links) },
+    links: {
+      managerLinksOf: vi.fn<ManagerLinkReader["managerLinksOf"]>(
+        async () => links,
+      ),
+    },
     storage,
   };
   return { ctx, client, dm, va, links, readContract, call };
@@ -484,7 +490,7 @@ function landed(data: Hex): Log[] {
 }
 
 function submitter() {
-  const send = vi.fn(async ({ data }: Parameters<Submitter["send"]>[0]) => {
+  const send = vi.fn<Submitter["send"]>(async ({ data }) => {
     // a receipt carries more fields; the outcome reads status and logs
     const receipt = {
       status: "success",

@@ -57,14 +57,14 @@ const DIGEST: Hex = `0x${"ab".repeat(32)}`;
 const managerErrors = parseAbi(["error CannotUseADisabledDelegation()"]);
 
 function readClient(values: { nonce?: bigint; digest?: Hex } = {}) {
-  const readContract = vi.fn(
-    async ({ functionName }: { functionName: string }) => {
-      if (functionName === "getNonce") return values.nonce ?? 7n;
-      if (functionName === "getPackedUserOperationTypedDataHash")
-        return values.digest ?? DIGEST;
-      throw new Error(`unexpected read ${functionName}`);
-    },
-  );
+  const readContract = vi.fn<
+    (call: { functionName: string }) => Promise<unknown>
+  >(async ({ functionName }) => {
+    if (functionName === "getNonce") return values.nonce ?? 7n;
+    if (functionName === "getPackedUserOperationTypedDataHash")
+      return values.digest ?? DIGEST;
+    throw new Error(`unexpected read ${functionName}`);
+  });
   // the module reads only through readContract: the mock carries nothing else
   return {
     client: { readContract } as unknown as Pick<PublicClient, "readContract">,
@@ -283,7 +283,9 @@ describe("signUserOpWithWallet", () => {
 
   function walletMock() {
     // a hex literal built from a template: viem's Hex is a template-literal type
-    const signTypedData = vi.fn(async () => `0x${"22".repeat(65)}` as Hex);
+    const signTypedData = vi.fn<() => Promise<Hex>>(
+      async () => `0x${"22".repeat(65)}` as Hex,
+    );
     const account = privateKeyToAccount(generatePrivateKey());
     // the module calls only signTypedData and reads the account
     const wallet = { account, signTypedData } as unknown as WalletClient<
@@ -446,7 +448,7 @@ describe("runUserOp", () => {
     const op = await builtOp();
     const hash = userOpHash(CHAIN_ID, signed(op));
     // a fixed transaction hash, a hex literal
-    const send = vi.fn(async () => ({
+    const send = vi.fn<Submitter["send"]>(async () => ({
       hash: "0xfeed" as Hex,
       receipt: receipt("success", [operationEvent(hash, true)]),
     }));
@@ -524,49 +526,49 @@ describe("keySubmitter", () => {
     const key = privateKeyToAccount(generatePrivateKey());
     const sent: Hex[] = [];
     const TX: Hex = `0x${"aa".repeat(32)}`;
-    const request = vi.fn(
-      async ({ method, params }: { method: string; params?: unknown[] }) => {
-        switch (method) {
-          case "eth_chainId":
-            return toHex(intuitionTestnet.id);
-          case "eth_getTransactionCount":
-            return "0x3";
-          case "eth_getBlockByNumber":
-            return {
-              baseFeePerGas: "0x1",
-              number: "0x10",
-              hash: `0x${"01".repeat(32)}`,
-              transactions: [],
-            };
-          case "eth_maxPriorityFeePerGas":
-            return "0x1";
-          case "eth_sendRawTransaction":
-            // eth_sendRawTransaction carries one param, the signed transaction
-            sent.push((params as [Hex])[0]);
-            return TX;
-          case "eth_blockNumber":
-            return "0x11";
-          case "eth_getTransactionReceipt":
-            return {
-              transactionHash: TX,
-              blockNumber: "0x11",
-              blockHash: `0x${"02".repeat(32)}`,
-              status: "0x1",
-              logs: [],
-              from: key.address,
-              to: FRAMEWORK.entryPoint,
-              gasUsed: "0x1",
-              cumulativeGasUsed: "0x1",
-              effectiveGasPrice: "0x1",
-              transactionIndex: "0x0",
-              type: "0x2",
-              logsBloom: `0x${"00".repeat(256)}`,
-            };
-          default:
-            throw new Error(`unexpected ${method}`);
-        }
-      },
-    );
+    const request = vi.fn<
+      (call: { method: string; params?: unknown[] }) => Promise<unknown>
+    >(async ({ method, params }) => {
+      switch (method) {
+        case "eth_chainId":
+          return toHex(intuitionTestnet.id);
+        case "eth_getTransactionCount":
+          return "0x3";
+        case "eth_getBlockByNumber":
+          return {
+            baseFeePerGas: "0x1",
+            number: "0x10",
+            hash: `0x${"01".repeat(32)}`,
+            transactions: [],
+          };
+        case "eth_maxPriorityFeePerGas":
+          return "0x1";
+        case "eth_sendRawTransaction":
+          // eth_sendRawTransaction carries one param, the signed transaction
+          sent.push((params as [Hex])[0]);
+          return TX;
+        case "eth_blockNumber":
+          return "0x11";
+        case "eth_getTransactionReceipt":
+          return {
+            transactionHash: TX,
+            blockNumber: "0x11",
+            blockHash: `0x${"02".repeat(32)}`,
+            status: "0x1",
+            logs: [],
+            from: key.address,
+            to: FRAMEWORK.entryPoint,
+            gasUsed: "0x1",
+            cumulativeGasUsed: "0x1",
+            effectiveGasPrice: "0x1",
+            transactionIndex: "0x0",
+            type: "0x2",
+            logsBloom: `0x${"00".repeat(256)}`,
+          };
+        default:
+          throw new Error(`unexpected ${method}`);
+      }
+    });
     const submitter = keySubmitter(key, intuitionTestnet, custom({ request }));
 
     const result = await submitter.send({
@@ -593,11 +595,13 @@ describe("keySubmitter", () => {
 describe("floatCovers", () => {
   const KEY: Address = "0x2222222222222222222222222222222222222222";
   function feeClient(balance: bigint) {
-    const estimateFeesPerGas = vi.fn(async () => ({
+    const estimateFeesPerGas = vi.fn<
+      () => Promise<{ maxFeePerGas: bigint; maxPriorityFeePerGas: bigint }>
+    >(async () => ({
       maxFeePerGas: 2_000_000_000n,
       maxPriorityFeePerGas: 1n,
     }));
-    const getBalance = vi.fn(async () => balance);
+    const getBalance = vi.fn<() => Promise<bigint>>(async () => balance);
     // floatCovers reads only fees and the key's balance
     return {
       client: { estimateFeesPerGas, getBalance } as unknown as Pick<

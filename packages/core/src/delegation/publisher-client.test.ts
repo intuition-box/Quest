@@ -36,7 +36,9 @@ const TRIPLE: Hex = `0x${"ab".repeat(32)}`;
 const TX: Hex = `0x${"cd".repeat(32)}`;
 
 const reply = (status: number, body: unknown) =>
-  vi.fn(async () => new Response(JSON.stringify(body), { status }));
+  vi.fn<typeof fetch>(
+    async () => new Response(JSON.stringify(body), { status }),
+  );
 
 describe("the Quest publisher, asked from the app (ADR 0027)", () => {
   it("sends the v2 payload and reads what it published", async () => {

@@ -14,6 +14,7 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { beforeAll, describe, expect, it } from "vitest";
+import { ZodError } from "zod";
 
 import type { GraphqlRequest } from "../quests/schedule";
 import * as world from "../test/manager-world";
@@ -367,7 +368,7 @@ describe("findCarried", () => {
       ...ctx([]),
       gql: async () => ({ triples: [{ term_id: "x" }] }),
     };
-    await expect(findCarried(bad, C.address)).rejects.toThrow();
+    await expect(findCarried(bad, C.address)).rejects.toThrow(ZodError);
   });
 });
 

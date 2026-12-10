@@ -145,22 +145,18 @@ const struct = ({ hash: _hash, ...delegation }: SignedDelegation) => {
 
 /** Chain reads at the network boundary: the EntryPoint's nonce of an account. */
 const nonceReads = (nonce: bigint) => {
-  const readContract = vi.fn(
-    async ({
-      address,
-      functionName,
-      args,
-    }: {
+  const readContract = vi.fn<
+    (call: {
       address: Address;
       functionName: string;
       args: readonly unknown[];
-    }) => {
-      expect(address).toBe(FRAMEWORK.entryPoint);
-      expect(functionName).toBe("getNonce");
-      expect(args).toEqual([vaA, 0n]);
-      return nonce;
-    },
-  );
+    }) => Promise<unknown>
+  >(async ({ address, functionName, args }) => {
+    expect(address).toBe(FRAMEWORK.entryPoint);
+    expect(functionName).toBe("getNonce");
+    expect(args).toEqual([vaA, 0n]);
+    return nonce;
+  });
   return { client: { readContract } as unknown as PublicClient, readContract }; // only `readContract` is reached
 };
 
@@ -382,7 +378,9 @@ describe("buildHandleOpsCall", () => {
 
 describe("preflightRevocation", () => {
   it("simulates each disableDelegation from the delegator, as the manager will see it", async () => {
-    const call = vi.fn(async () => ({ data: "0x" as Hex }));
+    const call = vi.fn<() => Promise<{ data: Hex }>>(async () => ({
+      data: "0x" as Hex,
+    }));
     const client = { call } as unknown as PublicClient; // only `call` is reached
     expect(
       await preflightRevocation(client, {
@@ -550,14 +548,14 @@ const lower = (d: Delegation) => {
 
 /** The chain at the network boundary: account reads, and the preflight eth_call. */
 function chain({ revert }: { revert?: Hex } = {}) {
-  const readContract = vi.fn(
-    async ({ functionName }: { functionName: string }) => {
-      if (functionName === "getNonce") return 4n;
-      if (functionName === "getPackedUserOperationTypedDataHash") return DIGEST;
-      throw new Error(`unexpected read ${functionName}`);
-    },
-  );
-  const call = vi.fn(async () => {
+  const readContract = vi.fn<
+    (call: { functionName: string }) => Promise<unknown>
+  >(async ({ functionName }) => {
+    if (functionName === "getNonce") return 4n;
+    if (functionName === "getPackedUserOperationTypedDataHash") return DIGEST;
+    throw new Error(`unexpected read ${functionName}`);
+  });
+  const call = vi.fn<() => Promise<{ data: Hex }>>(async () => {
     if (revert)
       throw Object.assign(new Error("execution reverted"), { data: revert });
     return { data: "0x" as Hex };
@@ -585,7 +583,7 @@ function submitter(
   address: Address,
   outcome: { success: boolean; reason?: Hex } = { success: true },
 ) {
-  const send = vi.fn(async ({ data }: { data: Hex }) => {
+  const send = vi.fn<Submitter["send"]>(async ({ data }) => {
     const op = opOf(data);
     const hash = userOpHash(CHAIN, op);
     const logs: Log[] = [];
@@ -820,7 +818,7 @@ describe("revokeManagerLink: revoke everything, the VA disables the manager link
 describe("isDisabled", () => {
   it("reads disabledDelegations on the DelegationManager", async () => {
     const hash: Hex = `0x${"cd".repeat(32)}`;
-    const readContract = vi.fn(async () => true);
+    const readContract = vi.fn<() => Promise<boolean>>(async () => true);
     const client = { readContract } as unknown as Pick<
       PublicClient,
       "readContract"

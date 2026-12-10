@@ -279,7 +279,7 @@ describe("delegateLinkOf", () => {
 
 describe("isManagerLinkLive", () => {
   const reads = (disabled: boolean) => {
-    const readContract = vi.fn(async () => disabled);
+    const readContract = vi.fn<() => Promise<boolean>>(async () => disabled);
     return {
       client: { readContract } as unknown as Pick<PublicClient, "readContract">,
       readContract,

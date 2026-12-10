@@ -669,9 +669,10 @@ describe.skipIf(!RPC)(
       const ctx = { config, client, links };
       for (const party of parties) {
         const active = await activeManager(ctx, party.address);
-        expect(active.kind).toBe("linked");
-        if (active.kind === "linked")
-          expect(active.manager.address).toBe(party.manager.address);
+        expect(active).toMatchObject({
+          kind: "linked",
+          manager: { address: party.manager.address },
+        });
       }
       const stranger = await freshWallet();
       const forged = await signManagerLink(
