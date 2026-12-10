@@ -1,5 +1,12 @@
 import { useEffect } from "react";
-import { createPortal } from "react-dom";
+
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@waveso/ui/dialog";
 
 import { BLOCK_EXPLORER_URL } from "@/lib/constants";
 
@@ -100,15 +107,15 @@ const StatusIcon = ({
     return (
       <span
         aria-hidden
-        className={`inline-block ${size} shrink-0 animate-spin rounded-full border-2 border-white/20 border-t-white`}
+        className={`inline-block ${size} shrink-0 animate-spin rounded-full border-2 border-line border-t-line`}
       />
     );
   }
   const glyph: Record<string, [string, string]> = {
-    queued: ["○", "text-white/40"],
-    done: ["✓", "text-ib-brand"],
-    failed: ["✕", "text-red-400"],
-    skipped: ["–", "text-white/40"],
+    queued: ["○", "text-subtle"],
+    done: ["✓", "text-primary"],
+    failed: ["✕", "text-danger"],
+    skipped: ["–", "text-subtle"],
   };
   const [g, cls] = glyph[status];
   return (
@@ -122,7 +129,7 @@ const StatusIcon = ({
 };
 
 const lineColor = (kind: OpLine["kind"]) =>
-  kind === "add" ? "text-white/70" : "text-amber-400/90";
+  kind === "add" ? "text-muted" : "text-warning/90";
 
 function TxLink({ hash }: { hash: string }) {
   return (
@@ -130,7 +137,7 @@ function TxLink({ hash }: { hash: string }) {
       href={`${BLOCK_EXPLORER_URL}/tx/${hash}`}
       target="_blank"
       rel="noreferrer"
-      className="inline-block text-xs text-white/50 underline hover:text-gray-200"
+      className="inline-block text-xs text-muted underline hover:text-contrast"
     >
       tx {hash.slice(0, 10)}…{hash.slice(-6)} ↗
     </a>
@@ -142,7 +149,7 @@ function Lines({ lines }: { lines: OpLine[] }) {
     <ul className="space-y-1">
       {lines.map((line) => (
         <li key={line.label + line.text} className="text-sm">
-          <span className="text-white/80">{line.label}</span>
+          <span className="text-contrast">{line.label}</span>
           <span className={`ml-2 ${lineColor(line.kind)}`}>{line.text}</span>
         </li>
       ))}
@@ -170,7 +177,7 @@ export function OpStepBlock({
   ];
   return (
     <div
-      className={`rounded-lg border p-3 ${live && active(step.status) ? "border-white/30" : "border-white/10"}`}
+      className={`rounded-lg border p-3 ${live && active(step.status) ? "border-line" : "border-edge"}`}
     >
       <div className="flex items-start gap-2">
         {live && (
@@ -178,12 +185,12 @@ export function OpStepBlock({
             <StatusIcon status={step.status} />
           </span>
         )}
-        <span className="font-medium text-white/90">
+        <span className="font-medium text-contrast">
           {index + 1}. {step.title}
         </span>
         {live && (
           <span
-            className={`ml-auto shrink-0 pl-2 text-right text-xs ${step.status === "failed" ? "text-red-400" : "text-white/50"}`}
+            className={`ml-auto shrink-0 pl-2 text-right text-xs ${step.status === "failed" ? "text-danger" : "text-muted"}`}
           >
             {active(step.status) && step.detail
               ? step.detail
@@ -203,7 +210,7 @@ export function OpStepBlock({
           {step.substeps.map((sub, j) => (
             <li
               key={sub.key}
-              className={`rounded-md border px-3 py-2 ${live && active(sub.status) ? "border-white/25 bg-white/[0.03]" : "border-white/5"}`}
+              className={`rounded-md border px-3 py-2 ${live && active(sub.status) ? "border-line bg-highlighted" : "border-edge"}`}
             >
               <div className="flex items-start gap-2">
                 {live && (
@@ -211,12 +218,12 @@ export function OpStepBlock({
                     <StatusIcon status={sub.status} small />
                   </span>
                 )}
-                <span className="text-sm text-white/90">
+                <span className="text-sm text-contrast">
                   {index + 1}.{j + 1} {sub.title}
                 </span>
                 {live && (
                   <span
-                    className={`ml-auto shrink-0 pl-2 text-right text-xs ${sub.status === "failed" ? "text-red-400" : "text-white/50"}`}
+                    className={`ml-auto shrink-0 pl-2 text-right text-xs ${sub.status === "failed" ? "text-danger" : "text-muted"}`}
                   >
                     {active(sub.status) && sub.detail
                       ? sub.detail
@@ -227,7 +234,7 @@ export function OpStepBlock({
                 )}
               </div>
               {sub.summary && (
-                <p className="mt-1 ml-5 text-xs leading-relaxed text-white/55">
+                <p className="mt-1 ml-5 text-xs leading-relaxed text-muted">
                   {sub.summary}
                 </p>
               )}
@@ -242,7 +249,7 @@ export function OpStepBlock({
                 </div>
               )}
               {sub.children && sub.children.length > 0 && (
-                <ul className="mt-2 ml-5 space-y-1.5 border-l border-white/10 pl-3">
+                <ul className="mt-2 ml-5 space-y-1.5 border-l border-edge pl-3">
                   {sub.children.map((child) => (
                     <li key={child.key}>
                       <div className="flex items-start gap-2">
@@ -251,12 +258,12 @@ export function OpStepBlock({
                             <StatusIcon status={child.status} small />
                           </span>
                         )}
-                        <span className="text-xs text-white/80">
+                        <span className="text-xs text-contrast">
                           {child.title}
                         </span>
                         {live && (
                           <span
-                            className={`ml-auto shrink-0 pl-2 text-right text-xs ${child.status === "failed" ? "text-red-400" : "text-white/45"}`}
+                            className={`ml-auto shrink-0 pl-2 text-right text-xs ${child.status === "failed" ? "text-danger" : "text-subtle"}`}
                           >
                             {active(child.status) && child.detail
                               ? child.detail
@@ -267,7 +274,7 @@ export function OpStepBlock({
                         )}
                       </div>
                       {child.summary && (
-                        <p className="mt-0.5 ml-5 text-xs leading-relaxed text-white/50">
+                        <p className="mt-0.5 ml-5 text-xs leading-relaxed text-muted">
                           {child.summary}
                         </p>
                       )}
@@ -277,7 +284,7 @@ export function OpStepBlock({
                         </div>
                       )}
                       {child.error && (
-                        <div className="mt-0.5 ml-5 text-xs break-words text-red-400">
+                        <div className="mt-0.5 ml-5 text-xs break-words text-danger">
                           {child.error}
                         </div>
                       )}
@@ -286,7 +293,7 @@ export function OpStepBlock({
                 </ul>
               )}
               {sub.error && (
-                <div className="mt-1 ml-5 text-xs break-words text-red-400">
+                <div className="mt-1 ml-5 text-xs break-words text-danger">
                   {sub.error}
                 </div>
               )}
@@ -303,7 +310,7 @@ export function OpStepBlock({
         )
       )}
       {step.error && (
-        <div className="mt-2 ml-6 text-xs break-words text-red-400">
+        <div className="mt-2 ml-6 text-xs break-words text-danger">
           {step.error}
         </div>
       )}
@@ -313,10 +320,9 @@ export function OpStepBlock({
 
 /**
  * Live view of a multi-transaction action (the vote update, saving
- * delegates): one block per step, with what it signs and sends. Rendered as
- * a modal in a portal on <body> so nothing on the page (sticky footer, claim
- * rows with their own stacking) can paint over it. Closes itself once every
- * step is confirmed; stays open on failure.
+ * delegates): one block per step, with what it signs and sends, in Wave
+ * UI's dialog above the page. Closes itself once every step is confirmed;
+ * stays open on failure.
  */
 export function PendingOperationsPanel({
   run,
@@ -333,41 +339,28 @@ export function PendingOperationsPanel({
     return () => clearTimeout(t);
   }, [run.status, onClose]);
 
-  if (typeof document === "undefined") return null;
-
-  const headline =
-    run.status === "running"
-      ? labels.running
-      : run.status === "done"
-        ? labels.done
-        : labels.failed;
+  const running = run.status === "running";
+  const headline = running
+    ? labels.running
+    : run.status === "done"
+      ? labels.done
+      : labels.failed;
   const wide = run.steps.some((s) => s.substeps?.length);
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/70 p-4"
-      onClick={run.status !== "running" ? onClose : undefined}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
+  return (
+    // it cannot be closed while it runs
+    <Dialog open onOpenChange={(open) => !open && !running && onClose()}>
+      <DialogContent
+        showCloseButton={!running}
         aria-live="polite"
-        aria-label={labels.dialog}
-        onClick={(e) => e.stopPropagation()}
-        className={`w-full ${wide ? "max-w-2xl" : "max-w-xl"} rounded-xl border border-white/10 bg-ib-card p-5 shadow-2xl`}
+        className={wide ? "sm:max-w-2xl" : "sm:max-w-xl"}
       >
-        <div className="mb-3 flex items-center justify-between">
-          <div className="font-medium text-white">{headline}</div>
-          {run.status !== "running" && (
-            <button
-              onClick={onClose}
-              className="text-sm text-white/50 hover:text-gray-200"
-            >
-              Close
-            </button>
-          )}
-        </div>
-
+        <DialogHeader>
+          <DialogTitle>{headline}</DialogTitle>
+          <DialogDescription className="sr-only">
+            {labels.dialog}
+          </DialogDescription>
+        </DialogHeader>
         {/* a save with many relays lists more steps than fit on screen */}
         <ol className="max-h-[75vh] space-y-3 overflow-y-auto pr-1">
           {run.steps.map((step, i) => (
@@ -376,8 +369,7 @@ export function PendingOperationsPanel({
             </li>
           ))}
         </ol>
-      </div>
-    </div>,
-    document.body,
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -201,6 +201,8 @@ describe("MyDelegates: the editor’s rows (PR #21 review, finding 10)", () => {
     expect(screen.getAllByText("Stopped: network down").length).toBeGreaterThan(
       0,
     );
+    // the progress dialog stays open on a failure: the retry is behind it
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(
       screen.getByRole("button", { name: "Retry the remaining steps" }),
     ).toBeTruthy();

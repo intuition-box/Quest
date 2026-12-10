@@ -27,14 +27,16 @@ export interface ClaimRowProps {
   positionDirection?: Side;
   /** Buttons shown above the stake summary, top right (Redeem now, clear). */
   actions?: ReactNode;
+  /** Picked up by a drag: raised above the rows around it. */
+  lifted?: boolean;
   children: ReactNode;
 }
 
 /** A tint toward the side the visitor holds, on the right of the card. */
 const heldTint = (side?: Side) =>
   side === ClaimPosition.claimFor
-    ? "bg-linear-to-r from-transparent to-for/20"
-    : "bg-linear-to-r from-transparent to-against/20";
+    ? "bg-linear-to-r from-transparent to-primary/20"
+    : "bg-linear-to-r from-transparent to-warning/20";
 
 /**
  * One claim on the voting list: its content on the left, and on the right
@@ -51,12 +53,18 @@ export function ClaimRow({
   userPosition,
   positionDirection,
   actions,
+  lifted = false,
   children,
 }: ClaimRowProps) {
   const held = !!userPosition && userPosition !== "0";
 
   return (
-    <div className="flex w-full flex-col overflow-hidden rounded-xl border border-edge">
+    <div
+      className={cn(
+        "flex w-full flex-col overflow-hidden rounded-lg border border-edge",
+        lifted && "border-primary/40 bg-surface shadow-lg",
+      )}
+    >
       <div
         className={cn(
           "flex w-full flex-col items-center justify-between p-4 max-sm:gap-6 md:flex-row md:items-stretch md:gap-6",
@@ -98,8 +106,8 @@ export function ClaimRow({
             "flex h-14 w-full items-center justify-center gap-1.5 px-4 py-0.5 md:h-9 md:justify-end",
             heldTint(positionDirection),
             positionDirection === ClaimPosition.claimFor
-              ? "text-for"
-              : "text-against",
+              ? "text-primary"
+              : "text-warning",
           )}
         >
           <ArrowUp aria-hidden className="size-4" />
@@ -129,12 +137,12 @@ function PositionCount({
     <span
       aria-label={`${count.toLocaleString("en-US")} ${count === 1 ? "position" : "positions"} ${isFor ? "FOR" : "AGAINST"}`}
       className={cn(
-        "inline-flex h-9 w-16 items-center justify-center gap-1.5 rounded-xl border text-sm max-sm:flex-1",
+        "inline-flex h-9 w-16 items-center justify-center gap-1.5 rounded-lg border text-sm max-sm:flex-1",
         held
-          ? cn("border-line text-black/85", isFor ? "bg-for" : "bg-against")
+          ? cn("border-line text-white", isFor ? "bg-primary" : "bg-warning")
           : isFor
-            ? "border-for/30 bg-for/10 text-for"
-            : "border-against/30 bg-against/10 text-against",
+            ? "border-primary/30 bg-primary/10 text-primary"
+            : "border-warning/30 bg-warning/10 text-warning",
       )}
     >
       <Arrow aria-hidden className="size-4" />
@@ -248,8 +256,8 @@ function Figure({
         <span
           aria-hidden
           className={cn(
-            "size-2 rounded-[2px]",
-            side === "for" ? "bg-for" : "bg-against",
+            "size-2 rounded-xs",
+            side === "for" ? "bg-primary" : "bg-warning",
           )}
         />
         {label}

@@ -47,13 +47,15 @@ export function ProposalSupport({
           Compare all proposals →
         </Link>
       </div>
-      {/* the vote list is built for a full page: no min-height, pagination or
-          sticky backdrop for this single claim */}
-      <div className="mt-4 [&_.min-h-screen]:min-h-0! [&_.sticky]:bg-none! [&_.sticky]:pb-0! [&_.text-white\/50.sm\:justify-between]:hidden!">
+      <div className="mt-4">
         {collection.isLoading || loading ? (
           <p className="py-6 text-muted">Loading…</p>
         ) : claim?.triples.length ? (
-          <StakeDistribution triplesData={claim} userAddress={userAddress} />
+          <StakeDistribution
+            embedded
+            triplesData={claim}
+            userAddress={userAddress}
+          />
         ) : (
           <p className="py-6 text-muted">
             This proposal’s claim couldn’t be found.

@@ -1,8 +1,15 @@
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 
 import { sharesOf } from "@intuition-box/core/intuition/queries";
 import { wholePercents } from "@intuition-box/core/quests/score-standings";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@waveso/ui/select";
 
 import { CarriedVoices } from "@/delegation/carried-voices";
 import { getUser } from "@/lib/auth.server";
@@ -24,6 +31,15 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 type Perspective = "global" | "members" | "mine";
+
+const PERSPECTIVES: { value: Perspective; label: string }[] = [
+  { value: "global", label: "Global" },
+  { value: "members", label: "Intuition.box members" },
+  { value: "mine", label: "My current vote" },
+];
+
+const isPerspective = (value: unknown): value is Perspective =>
+  PERSPECTIVES.some((p) => p.value === value);
 
 const PLACES = ["1st", "2nd", "3rd"];
 const fmtAmount = (n: number) =>
@@ -61,6 +77,11 @@ export default function VotePage({ loaderData }: Route.ComponentProps) {
     ]),
   );
   const { authenticated } = useAuth();
+  const perspectiveLabel = useId();
+  // your own vote is a perspective once a wallet is connected
+  const perspectives = authenticated
+    ? PERSPECTIVES
+    : PERSPECTIVES.filter((p) => p.value !== "mine");
   const hasVoted = (triplesData?.triples ?? []).some(
     (t) => sharesOf(t.positions) > 0n || sharesOf(t.counter_positions) > 0n,
   );
@@ -161,7 +182,7 @@ export default function VotePage({ loaderData }: Route.ComponentProps) {
 
   if (error) {
     return (
-      <div className="p-4 text-ib-red">
+      <div className="p-4 text-danger">
         Entries couldn’t be loaded: {String(error)}
       </div>
     );
@@ -169,7 +190,7 @@ export default function VotePage({ loaderData }: Route.ComponentProps) {
 
   if (!triplesData?.triples.length) {
     return (
-      <div className="p-4 text-white/50">
+      <div className="p-4 text-muted">
         No entries to vote on for this quest yet.
       </div>
     );
@@ -180,9 +201,9 @@ export default function VotePage({ loaderData }: Route.ComponentProps) {
       {closed && (
         <div
           role="status"
-          className="mx-auto w-full max-w-4xl rounded-2xl border border-white/15 bg-ib-card px-4 py-3 text-sm text-white/75"
+          className="mx-auto w-full max-w-4xl rounded-lg border border-line bg-surface px-4 py-3 text-sm text-muted"
         >
-          <span className="font-medium text-white">Voting is closed</span>
+          <span className="font-medium text-contrast">Voting is closed</span>
           {end && (
             <>
               {" "}
@@ -201,14 +222,14 @@ export default function VotePage({ loaderData }: Route.ComponentProps) {
           <Link
             to="../overview"
             relative="path"
-            className="text-ib-brand hover:underline"
+            className="text-primary hover:underline"
           >
             See the results
           </Link>
         </div>
       )}
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-white/55">
+        <p className="text-sm text-muted">
           {closed ? (
             perspective === "mine" ? (
               "Your stake on this quest, as it stands now."
@@ -226,7 +247,7 @@ export default function VotePage({ loaderData }: Route.ComponentProps) {
                 <Link
                   to="../overview"
                   relative="path"
-                  className="text-ib-brand hover:underline"
+                  className="text-primary hover:underline"
                 >
                   reward split
                 </Link>
@@ -244,7 +265,7 @@ export default function VotePage({ loaderData }: Route.ComponentProps) {
               <Link
                 to="../details"
                 relative="path"
-                className="text-ib-brand hover:underline"
+                className="text-primary hover:underline"
               >
                 reward split
               </Link>
@@ -252,18 +273,27 @@ export default function VotePage({ loaderData }: Route.ComponentProps) {
             </>
           )}
         </p>
-        <label className="flex shrink-0 items-center gap-2 text-sm text-white/60">
-          Perspective
-          <select
+        <div className="flex shrink-0 items-center gap-2 text-sm text-muted">
+          <span id={perspectiveLabel}>Perspective</span>
+          <Select
+            items={perspectives}
             value={perspective}
-            onChange={(e) => setPerspective(e.target.value as Perspective)}
-            className="rounded-full border border-white/10 bg-ib-card px-3 py-1.5 text-sm text-white focus:border-ib-brand/50 focus:ring-2 focus:ring-ib-brand/30 focus:outline-hidden"
+            onValueChange={(next) => {
+              if (isPerspective(next)) setPerspective(next);
+            }}
           >
-            <option value="global">Global</option>
-            <option value="members">Intuition.box members</option>
-            {authenticated && <option value="mine">My current vote</option>}
-          </select>
-        </label>
+            <SelectTrigger size="sm" aria-labelledby={perspectiveLabel}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {perspectives.map((p) => (
+                <SelectItem key={p.value} value={p.value}>
+                  {p.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
       <StakeDistribution
         questId={id}
@@ -277,23 +307,23 @@ export default function VotePage({ loaderData }: Route.ComponentProps) {
                 const prize = prizes.get(tripleId);
                 return prize ? (
                   <span className="inline-flex flex-wrap items-baseline gap-x-2 text-sm">
-                    <span className="rounded-full border border-ib-brand/40 bg-ib-brand/10 px-2.5 py-0.5 text-xs font-medium text-ib-brand">
+                    <span className="rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
                       {prize.place} place
                     </span>
                     {prize.amount !== null && reward && (
-                      <span className="font-mono text-base font-semibold text-white tabular-nums">
+                      <span className="font-mono text-base font-semibold text-contrast tabular-nums">
                         {fmtAmount(prize.amount)}{" "}
-                        <span className="text-sm font-normal text-white/55">
+                        <span className="text-sm font-normal text-muted">
                           {reward.unit}
                         </span>
                       </span>
                     )}
-                    <span className="text-white/50">
+                    <span className="text-muted">
                       {prize.percent}% of the reward
                     </span>
                   </span>
                 ) : (
-                  <span className="text-sm text-white/40">
+                  <span className="text-sm text-subtle">
                     Not in the top 3: no reward
                   </span>
                 );

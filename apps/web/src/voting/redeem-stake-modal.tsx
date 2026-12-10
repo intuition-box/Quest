@@ -11,8 +11,9 @@ import {
 } from "@waveso/ui/dialog";
 import { Input } from "@waveso/ui/input";
 import { toast } from "@waveso/ui/toast";
-import type { Hex } from "viem";
+import { formatEther, type Hex } from "viem";
 
+import { parseAmount } from "@/components/amount-form";
 import { refreshAfterTx } from "@/intuition/indexer";
 import { useMultivault } from "@/intuition/multivault";
 import { CURRENCY_SYMBOL } from "@/lib/constants";
@@ -22,8 +23,8 @@ interface RedeemStakeModalProps {
   onClose: () => void;
   /** term the user holds shares in: triple term_id (FOR) or counter_term_id (AGAINST) */
   termId: Hex;
-  /** value of the user's position, in TRUST (display only) */
-  maxStake: number;
+  /** value of the user's position, in wei */
+  maxStakeWei: bigint;
   userAddress: string;
   /** user's shares in `termId` (wei string) */
   totalShares: string;
@@ -34,12 +35,20 @@ export function RedeemStakeModal({
   isOpen,
   onClose,
   termId,
-  maxStake,
+  maxStakeWei,
   userAddress,
   totalShares,
   currency = CURRENCY_SYMBOL,
 }: RedeemStakeModalProps) {
-  const [displayAmount, setDisplayAmount] = useState(maxStake);
+  // the amount as typed: parsed with parseEther, never through a float
+  const [typed, setTyped] = useState(() => formatEther(maxStakeWei));
+  // each opening starts on the whole position
+  const [openedOn, setOpenedOn] = useState({ isOpen, maxStakeWei });
+  if (openedOn.isOpen !== isOpen || openedOn.maxStakeWei !== maxStakeWei) {
+    setOpenedOn({ isOpen, maxStakeWei });
+    if (isOpen) setTyped(formatEther(maxStakeWei));
+  }
+  const amount = parseAmount(typed);
   const { redeem, isPending: awaitingWallet } = useMultivault();
   const [isRedeeming, setIsRedeeming] = useState(false);
   const queryClient = useQueryClient();
@@ -49,8 +58,7 @@ export function RedeemStakeModal({
       console.error("Modal opened without user address");
       onClose();
     }
-    setDisplayAmount(maxStake);
-  }, [isOpen, userAddress, onClose, maxStake]);
+  }, [isOpen, userAddress, onClose]);
 
   const handleRedeem = async () => {
     if (!userAddress || userAddress === "undefined") {
@@ -66,12 +74,11 @@ export function RedeemStakeModal({
 
     try {
       setIsRedeeming(true);
-      const percentage = maxStake > 0 ? displayAmount / maxStake : 1;
-      // Redeem the same fraction of shares as of value; 'max' for 100%
+      // the same part of the shares as of the value, in whole numbers; all of it is "max"
       const sharesToRedeem: bigint | "max" =
-        percentage >= 1
+        amount.wei >= maxStakeWei || maxStakeWei === 0n
           ? "max"
-          : (shares * BigInt(Math.floor(percentage * 1_000_000))) / 1_000_000n;
+          : (shares * amount.wei) / maxStakeWei;
 
       const { hash } = await redeem(termId, sharesToRedeem);
       toast.success("Stake redeemed");
@@ -89,15 +96,8 @@ export function RedeemStakeModal({
     }
   };
 
-  const handlePercentageClick = (percentage: number) => {
-    setDisplayAmount(maxStake * (percentage / 100));
-  };
-
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = parseFloat(e.target.value);
-    if (!isNaN(value) && value >= 0 && value <= maxStake) {
-      setDisplayAmount(value);
-    }
+  const handlePercentageClick = (percentage: bigint) => {
+    setTyped(formatEther((maxStakeWei * percentage) / 100n));
   };
 
   const isPending = awaitingWallet || isRedeeming;
@@ -105,8 +105,8 @@ export function RedeemStakeModal({
     !userAddress ||
     userAddress === "undefined" ||
     isPending ||
-    displayAmount <= 0 ||
-    displayAmount > maxStake;
+    !!amount.problem ||
+    amount.wei > maxStakeWei;
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -124,21 +124,20 @@ export function RedeemStakeModal({
             </label>
             <Input
               id="redeem-amount"
-              type="number"
-              value={displayAmount}
-              onChange={handleInputChange}
-              max={maxStake}
-              min={0}
-              step="0.000001"
+              inputMode="decimal"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              aria-invalid={!!amount.problem || amount.wei > maxStakeWei}
               className="mt-1"
             />
             <p className="mt-1 text-sm text-muted">
-              Maximum available: {maxStake} {currency} (before exit fees)
+              Maximum available: {formatEther(maxStakeWei)} {currency} (before
+              exit fees)
             </p>
             <div className="mt-2 flex gap-2">
-              {[25, 50, 75].map((pct) => (
+              {[25n, 50n, 75n].map((pct) => (
                 <Button
-                  key={pct}
+                  key={String(pct)}
                   variant="outline"
                   size="sm"
                   onClick={() => handlePercentageClick(pct)}
@@ -149,7 +148,7 @@ export function RedeemStakeModal({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => handlePercentageClick(100)}
+                onClick={() => handlePercentageClick(100n)}
               >
                 Max
               </Button>

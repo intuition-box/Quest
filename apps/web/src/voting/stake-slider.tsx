@@ -33,11 +33,11 @@ export function StakeSlider({
     <div className="flex w-full items-center gap-4">
       <div
         className={cn(
-          "flex min-w-[84px] items-center justify-center rounded px-2 py-1",
+          "flex min-w-21 items-center justify-center rounded px-2 py-1",
           side === "none" && "bg-neutral text-contrast",
           // FOR and AGAINST are light colors: dark text reads on them
-          side === "for" && "bg-for text-black/85",
-          side === "against" && "bg-against text-black/85",
+          side === "for" && "bg-primary text-white",
+          side === "against" && "bg-warning text-white",
         )}
       >
         <input
@@ -50,7 +50,7 @@ export function StakeSlider({
           onChange={(e) => onChange(round2(Number(e.target.value)))}
           onBlur={(e) => onCommit?.(round2(Number(e.target.value)))}
           aria-label={`Share of your stake on ${label} (%)`}
-          className="w-[58px] [appearance:textfield] bg-transparent text-right text-sm font-semibold tabular-nums focus:outline-hidden [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          className="w-14.5 [appearance:textfield] bg-transparent text-right text-sm font-semibold tabular-nums focus:outline-hidden [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
         <span className="ml-0.5 text-sm font-medium">%</span>
       </div>
@@ -75,7 +75,7 @@ export function StakeSlider({
                 aria-hidden
                 className={cn(
                   "absolute inset-y-0 rounded-full",
-                  side === "for" ? "bg-for" : "bg-against",
+                  side === "for" ? "bg-primary" : "bg-warning",
                 )}
                 style={{
                   left: value < 0 ? `${50 + value / 2}%` : "50%",
@@ -92,8 +92,8 @@ export function StakeSlider({
             className={cn(
               "block size-4 cursor-grab rounded-full border-2 bg-surface ring-focus/50 focus-visible:ring-3 focus-visible:outline-hidden active:cursor-grabbing",
               side === "none" && "border-contour",
-              side === "for" && "border-for",
-              side === "against" && "border-against",
+              side === "for" && "border-primary",
+              side === "against" && "border-warning",
             )}
           />
         </Slider.Control>
