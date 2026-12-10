@@ -70,7 +70,7 @@ function SetupSequence({ hook, steps, popups, needsBudget }: { hook: AccountSetu
     e.preventDefault()
     if (problem) return
     setProgress({})
-    run(() =>
+    void run(() =>
       hook.run(
         { amounts: { budget: budgetParsed.wei, float: floatParsed.wei } },
         (id, event) => setProgress((prev) => ({ ...prev, [id]: event })),

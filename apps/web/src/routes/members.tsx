@@ -179,7 +179,7 @@ function Nominate({ statusOf }: { statusOf: (address: string) => AccountStatus }
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (!valid) return
-    run(async () => {
+    void run(async () => {
       const res = await nominate(trimmed, stake!)
       setDone({ address: getAddress(trimmed), created: res.created, stake: stake! })
       setAddress('')

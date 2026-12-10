@@ -178,7 +178,7 @@ function Recovery({ security, onRecovered }: { security: SecurityHook; onRecover
     e.preventDefault()
     if (floatParsed.problem || candidates === null) return
     setProgress({})
-    run(async () => {
+    void run(async () => {
       // a key ticked then folded away is not removed: only what is shown is sent
       await security.recover({ remove: removing ? [...remove] : [], float: floatParsed.wei, resign: [...ticked] }, candidates, (step, phase) =>
         setProgress((prev) => ({ ...prev, [step]: phase })),

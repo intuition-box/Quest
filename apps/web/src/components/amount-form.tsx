@@ -46,7 +46,7 @@ export function AmountForm({
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (parsed.problem) return
-    run(() => action(parsed.wei))
+    void run(() => action(parsed.wei))
   }
 
   return (

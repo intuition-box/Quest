@@ -150,7 +150,6 @@ export function useMultivault() {
 
   /** writeContract with one re-authorize + retry on wallet error 4100. */
   const writeContractAsync = useCallback(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     async (args: any): Promise<Hex> => {
       try {
         return await rawWrite(args)

@@ -123,7 +123,7 @@ export function ShareTimelineChart({
         return i === 0 ? `M${px},${py}` : `H${px}V${py}`
       })
       .join('')
-  const startOf = ({ id, since }: { id: string; since: Date }) => points.find((p) => p.at.getTime() >= since.getTime())
+  const startOf = ({ since }: { id: string; since: Date }) => points.find((p) => p.at.getTime() >= since.getTime())
   /** The entries already submitted at this moment. */
   const submittedBy = (t: number) => series.filter((s) => s.since.getTime() <= t)
 

@@ -10,7 +10,6 @@ import {
   custom,
   parseEther,
   recoverTypedDataAddress,
-  type Address,
   type Hex,
   type PublicClient,
 } from 'viem'

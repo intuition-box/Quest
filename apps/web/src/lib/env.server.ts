@@ -25,7 +25,6 @@ const schema = z.object({
 })
 
 declare global {
-  /* eslint-disable @typescript-eslint/no-namespace */
   namespace NodeJS {
     interface ProcessEnv extends z.infer<typeof schema> {}
   }

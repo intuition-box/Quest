@@ -58,8 +58,12 @@ export function indexedDbKeyStorage(): KeyStorage {
       const value = await runDb('readonly', (s) => s.get(id))
       return typeof value === 'string' ? value : null
     },
-    set: async (id, value) => void (await runDb('readwrite', (s) => s.put(value, id))),
-    delete: async (id) => void (await runDb('readwrite', (s) => s.delete(id))),
+    set: async (id, value) => {
+      await runDb('readwrite', (s) => s.put(value, id))
+    },
+    delete: async (id) => {
+      await runDb('readwrite', (s) => s.delete(id))
+    },
   }
 }
 

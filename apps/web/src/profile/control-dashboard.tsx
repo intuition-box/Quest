@@ -137,7 +137,9 @@ export function ControlDashboard({
                     defaultAmount={DEFAULT_FLOAT}
                     cta="Top up key"
                     success="Key topped up."
-                    action={async (wei) => void (await setup.topUpKey(wei))}
+                    action={async (wei) => {
+                      await setup.topUpKey(wei)
+                    }}
                   />
                 </ModalSection>
               )}

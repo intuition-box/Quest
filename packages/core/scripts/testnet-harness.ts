@@ -25,7 +25,6 @@ import {
   serializeTransaction,
   toHex,
   type Account,
-  type Address,
   type Chain,
   type Hex,
   type PublicClient,

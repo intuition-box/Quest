@@ -19,7 +19,7 @@ import {
   type Hex,
   type PublicClient,
 } from 'viem'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { multivaultV2Abi } from '../intuition/abi'
 import { FRAMEWORK } from './framework'
@@ -143,7 +143,6 @@ describe('buildVotesCall: one chain per voice the delegate carries (ADRs 0005, 0
   const C = getAddress('0xcccccccccccccccccccccccccccccccccccccccc')
   const D = getAddress('0xdddddddddddddddddddddddddddddddddddddddd')
   const VA_A: Address = '0xa0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0'
-  const VA_C: Address = '0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0'
   const VA_D: Address = '0xd0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0'
 
   const signed = (d: Delegation, n: string): SignedDelegation => ({

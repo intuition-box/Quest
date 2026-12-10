@@ -121,7 +121,7 @@ beforeEach(async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (_url: string, init: RequestInit) => {
-      fetchBodies.push(JSON.parse(String(init.body)))
+      fetchBodies.push(JSON.parse(init.body as string))
       return new Response(JSON.stringify({ tripleId: `0x${'ab'.repeat(32)}`, atoms: ['delegation'], triple: true, transactions: [] }), { status: 200 })
     }),
   )

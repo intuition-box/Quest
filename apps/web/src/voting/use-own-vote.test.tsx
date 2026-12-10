@@ -98,7 +98,9 @@ describe('useOwnVote: the own vote through the browser key (ADRs 0033, 0070, 007
     net.balances[key] = 0n
     const { prepare, topUpKey } = hook()
     expect(await prepare(ONE)).toMatchObject({ kind: 'top-up', have: 0n })
-    await act(async () => void (await topUpKey(parseEther('1'))))
+    await act(async () => {
+      await topUpKey(parseEther('1'))
+    })
     expect(net.sent).toEqual([{ to: key, value: parseEther('1'), data: undefined, gas: undefined }])
     net.balances[key] = parseEther('1')
     expect((await prepare(ONE)).kind).toBe('key')

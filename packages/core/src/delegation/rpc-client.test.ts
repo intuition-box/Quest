@@ -31,7 +31,7 @@ function countingEndpoint() {
   }
   const fetchFn = async (_url: RequestInfo | URL, init?: RequestInit) => {
     seen.posts++
-    const body: RpcCall | RpcCall[] = JSON.parse(String(init?.body)) // the transport's JSON-RPC body
+    const body: RpcCall | RpcCall[] = JSON.parse(init?.body as string) // the transport's JSON-RPC body
     const reply = Array.isArray(body) ? body.map(answer) : answer(body)
     return new Response(JSON.stringify(reply), { headers: { 'content-type': 'application/json' } })
   }

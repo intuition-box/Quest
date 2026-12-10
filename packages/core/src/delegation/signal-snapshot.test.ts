@@ -44,7 +44,7 @@ function fakeChain() {
     multicall: async ({ contracts, blockNumber }: { contracts: Array<{ functionName: string; args: readonly unknown[] }>; blockNumber?: bigint }) => {
       multicalls.push({ blockNumber, calls: contracts.length })
       return contracts.map((c) =>
-        c.functionName === 'getShares' ? (holdings[`${c.args[0]}:${c.args[1]}`.toLowerCase()] ?? 0n) : 10n ** 18n,
+        c.functionName === 'getShares' ? (holdings[`${String(c.args[0])}:${String(c.args[1])}`.toLowerCase()] ?? 0n) : 10n ** 18n,
       )
     },
   } as unknown as SnapshotClient

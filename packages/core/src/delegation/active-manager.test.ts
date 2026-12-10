@@ -50,7 +50,6 @@ async function link(manager: DelegationManager, { wallet = OWNER, salt = '0x01' 
   return signManagerLink(walletOf(key), await unsignedLink(manager, { wallet, salt }), CHAIN)
 }
 
-const readerOf = (links: SignedDelegation[]): ManagerLinkReader => ({ managerLinksOf: vi.fn(async () => links) })
 
 /** A DelegationManager whose `disabledDelegations` is true for `disabled` hashes. */
 function chainWith(disabled: Hex[] = []) {
@@ -64,15 +63,16 @@ function chainWith(disabled: Hex[] = []) {
 
 const ctxOf = (links: SignedDelegation[], disabled: Hex[] = []) => {
   const { client, readContract, verify } = chainWith(disabled)
-  const links_ = readerOf(links)
-  return { ctx: { config: CONFIG, client, links: links_ }, readContract, verify, reader: links_ }
+  const managerLinksOf = vi.fn(async () => links)
+  const links_: ManagerLinkReader = { managerLinksOf }
+  return { ctx: { config: CONFIG, client, links: links_ }, readContract, verify, managerLinksOf }
 }
 
 describe('activeManager', () => {
   it('is DM v1 when the wallet has no manager link (ADR 0036: not onboarded yet)', async () => {
-    const { ctx, reader } = ctxOf([])
+    const { ctx, managerLinksOf } = ctxOf([])
     const result = await activeManager(ctx, OWNER)
-    expect(reader.managerLinksOf).toHaveBeenCalledWith(OWNER)
+    expect(managerLinksOf).toHaveBeenCalledWith(OWNER)
     expect(result).toEqual({ kind: 'default', manager: await deriveDelegationManager(CHAIN, OWNER, 1) })
   })
 
@@ -173,7 +173,7 @@ describe('activeManager', () => {
     const result = await activeManager(ctxOf([a, b]).ctx, OWNER)
     expect(result.kind).toBe('ambiguous')
     if (result.kind !== 'ambiguous') return
-    expect(result.links.map((l) => l.manager.version).sort()).toEqual([1, 2])
+    expect(result.links.map((l) => l.manager.version).sort((a, b) => a - b)).toEqual([1, 2])
     expect(result.links.map((l) => l.delegateLink).sort()).toEqual([managerLinkHash(a), managerLinkHash(b)].sort())
   })
 

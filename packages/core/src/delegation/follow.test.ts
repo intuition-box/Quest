@@ -17,7 +17,6 @@ import {
   type Address,
   type Hex,
   type Log,
-  type PublicClient,
   type TransactionReceipt,
 } from 'viem'
 import { entryPoint07Abi } from 'viem/account-abstraction'

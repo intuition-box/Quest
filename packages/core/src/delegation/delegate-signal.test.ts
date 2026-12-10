@@ -80,7 +80,7 @@ describe('delegateSignals: the signal on a delegate at the quests snapshots (ADR
     const [s] = delegateSignals({ delegates: [D2], questData: thirds })
     const percents = s.votes[0].positions.map((p) => p.percent)
     expect(percents.reduce((a, b) => a + b, 0)).toBe(100)
-    expect([...percents].sort()).toEqual([33, 33, 34])
+    expect([...percents].sort((a, b) => a - b)).toEqual([33, 33, 34])
   })
 
   it('keeps a quest the delegate did not vote on, with no position', () => {

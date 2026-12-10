@@ -35,7 +35,7 @@ describe('the Quest publisher, asked from the app (ADR 0027)', () => {
     expect(outcome).toEqual({ kind: 'published', tripleId: TRIPLE, atoms: ['delegation'], triple: true, transactions: [{ part: 'atoms', hash: TX }] })
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit] // the call's two arguments
     expect(url).toBe('/resources/publish-delegation')
-    const body = JSON.parse(String(init.body)) as { payload: string; version: number }
+    const body = JSON.parse(init.body as string) as { payload: string; version: number }
     expect(body.version).toBe(2)
     expect(decodeManagerPublication(body.payload)?.delegation.hash).toBe(publication.delegation.hash)
   })
@@ -55,6 +55,6 @@ describe('the Quest publisher, asked from the app (ADR 0027)', () => {
     askUnpublish([undefined], fetchFn)
     expect(fetchFn).not.toHaveBeenCalled()
     askUnpublish([TRIPLE, undefined], fetchFn)
-    expect(JSON.parse(String((fetchFn.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toEqual({ tripleIds: [TRIPLE] })
+    expect(JSON.parse((fetchFn.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toEqual({ tripleIds: [TRIPLE] })
   })
 })

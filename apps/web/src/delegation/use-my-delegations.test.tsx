@@ -48,7 +48,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (_url: string, init: RequestInit) => {
       if (!publisherAnswer) throw new TypeError('fetch failed')
-      publisherBodies.push(JSON.parse(String(init.body)))
+      publisherBodies.push(JSON.parse(init.body as string))
       return publisherAnswer()
     }),
   )

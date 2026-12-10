@@ -302,7 +302,7 @@ export async function verifyManagerChain(
   const [signatures, live, delegateLive] = await Promise.all([
     Promise.all(chain.map((link) => checkSignature(client, link, config.chainId))),
     Promise.all(shape.hashes.map((hash) => isManagerLinkLive(client, hash))),
-    Promise.all(delegateLinks.map((hash) => (hash ? isManagerLinkLive(client, hash) : true))),
+    Promise.all(delegateLinks.map(async (hash) => (hash ? isManagerLinkLive(client, hash) : true))),
   ])
   const badSignature = signatures.indexOf(false)
   if (badSignature >= 0) return fail({ kind: 'bad-signature', index: badSignature })

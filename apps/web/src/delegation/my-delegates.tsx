@@ -577,7 +577,9 @@ export function MyDelegates({
     e.preventDefault()
     // nothing to show (or a login first): the button's own error line is enough
     if (steps.length === 0 || !authenticated) {
-      run(async () => void (await save({ total: totalWei ?? 0n, rows })))
+      void run(async () => {
+        await save({ total: totalWei ?? 0n, rows })
+      })
       return
     }
     const submitted = { total, rows }
@@ -585,7 +587,7 @@ export function MyDelegates({
     setOpRun({ steps: steps.map((s) => stepView(s, stepCtx)), status: 'running' })
     const onProgress = (id: SaveStepId, event: SaveProgressEvent) =>
       setOpRun((prev) => prev && { ...prev, steps: prev.steps.map((s) => (s.key === id ? applyEvent(s, event) : s)) })
-    run(async () => {
+    void run(async () => {
       try {
         const outcome = await save({ total: totalWei ?? 0n, rows }, onProgress)
         if (outcome.kind === 'interrupted') {

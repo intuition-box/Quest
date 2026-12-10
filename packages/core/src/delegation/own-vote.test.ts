@@ -153,7 +153,7 @@ async function world(w: World = {}) {
   })
   const getCode = vi.fn(async () => ((w.deployed ?? true) ? ('0x6080' as Hex) : undefined))
   const estimateFeesPerGas = vi.fn(async () => ({ maxFeePerGas: 10n, maxPriorityFeePerGas: 1n }))
-  const call = vi.fn(async (_: { account: Address; to: Address; data: Hex; value: bigint }) => {
+  const call = vi.fn(async (_call: { account: Address; to: Address; data: Hex; value: bigint }) => {
     if (w.revert) throw new BaseError('call reverted', { cause: Object.assign(new Error('raw'), { data: w.revert }) })
     return { data: '0x' as Hex }
   })

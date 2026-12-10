@@ -62,7 +62,7 @@ function decode(data: Hex): Decoded | null {
 export function decodeRevert(data: Hex): string {
   const decoded = decode(data)
   if (!decoded) return `Reverted with ${data.slice(0, 10)}`
-  if (decoded.errorName === 'Error') return String(decoded.args[0] ?? '')
+  if (decoded.errorName === 'Error') return String((decoded.args[0] as string | undefined) ?? '')
   return decoded.args.length ? `${decoded.errorName}(${decoded.args.join(', ')})` : decoded.errorName
 }
 

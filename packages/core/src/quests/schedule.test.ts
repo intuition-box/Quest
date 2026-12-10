@@ -202,7 +202,7 @@ const MIN_DEPOSIT = 10n ** 15n
 const CURVE = 1n
 
 /** Fake ids the vault would derive: atom = "a:<text>", triple = "t:<s>,<p>,<o>", hashed to 32 bytes. */
-const fakeId = (key: string): Hex => `0x${[...key].reduce((h, c) => (h * 31n + BigInt(c.charCodeAt(0))) % 2n ** 256n, 7n).toString(16).padStart(64, '0')}`
+const fakeId = (key: string): Hex => `0x${Array.from(key).reduce((h, c) => (h * 31n + BigInt(c.charCodeAt(0))) % 2n ** 256n, 7n).toString(16).padStart(64, '0')}`
 const atomIdOf = (text: string) => fakeId(`a:${text}`)
 const tripleIdOf = (s: Hex, p: Hex, o: Hex) => fakeId(`t:${s},${p},${o}`)
 
@@ -228,7 +228,7 @@ function vault(
       case 'getShares':
         expect(args![2]).toBe(CURVE)
         // `held`: another account's shares, keyed `account:term`; getShares(account, termId, curve): args[1] is a term id
-        return args![0] === SCHEDULER ? (state.shares?.[args![1] as Hex] ?? 0n) : (state.held?.[`${args![0]}:${args![1]}`] ?? 0n)
+        return args![0] === SCHEDULER ? (state.shares?.[args![1] as Hex] ?? 0n) : (state.held?.[`${String(args![0])}:${String(args![1])}`] ?? 0n)
       case 'triple':
         return state.triples?.[args![0] as Hex] ?? [`0x${'0'.repeat(64)}`, `0x${'0'.repeat(64)}`, `0x${'0'.repeat(64)}`]
       case 'getGeneralConfig':

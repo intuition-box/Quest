@@ -169,7 +169,7 @@ function CarriedVoicesView({
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          run(cast)
+          void run(cast)
         }}
         className="mt-4 space-y-2 border-t border-white/5 pt-4"
       >

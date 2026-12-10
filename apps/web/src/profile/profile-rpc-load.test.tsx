@@ -31,7 +31,6 @@ import {
   CHAIN,
   DELEGATE,
   fakeClient,
-  net,
   OTHER,
   OWNER,
   publishDelegation,
@@ -132,7 +131,7 @@ const rpc: { client: PublicClient; posts: number; calls: number } = { client: fa
 
 const fetchFn = async (_url: RequestInfo | URL, init?: RequestInit) => {
   rpc.posts++
-  const body: RpcCall | RpcCall[] = JSON.parse(String(init?.body)) // the transport's JSON-RPC body
+  const body: RpcCall | RpcCall[] = JSON.parse(init?.body as string) // the transport's JSON-RPC body
   const calls = Array.isArray(body) ? body : [body]
   rpc.calls += calls.length
   const replies = await Promise.all(calls.map(answer))

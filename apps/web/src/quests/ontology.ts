@@ -164,7 +164,7 @@ export function useQuestWrites() {
         [META.startsOn, META.endsOn, META.reward, `${s.total} ${s.ticker}`].map(labelUri),
       )
       const [startsOnId, endsOnId, rewardId, amountId] = await Promise.all(
-        labels.map((l) => l.id ?? mv.atomIdFromUri(l.uri!)),
+        labels.map(async (l) => l.id ?? mv.atomIdFromUri(l.uri!)),
       )
       const previous = await findHeldScheduleTriples(gqlRequest, {
         questId,

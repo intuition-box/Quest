@@ -27,7 +27,7 @@ function fakeVault(block: bigint, shares: Record<string, bigint>, prices: Record
       if (blockNumber !== block) throw new Error(`read at ${blockNumber}, not ${block}`)
       return contracts.map((c) =>
         c.functionName === 'getShares'
-          ? (shares[`${(c.args[0] as string).toLowerCase()}:${c.args[1]}`] ?? 0n)
+          ? (shares[`${(c.args[0] as string).toLowerCase()}:${String(c.args[1])}`] ?? 0n)
           : (prices[c.args[0] as string] ?? 0n),
       )
     }) as unknown as ChainReader['multicall'],

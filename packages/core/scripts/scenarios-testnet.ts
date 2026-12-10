@@ -693,7 +693,7 @@ function appFetch(wallet: Address): typeof fetch {
   const base = APP_URL
   if (!base) throw new Error('--app=<the app served locally against 13579> is required for the R steps')
   const call = (input: RequestInfo | URL, init?: RequestInit) =>
-    fetch(new URL(String(input), base), { ...init, headers: { ...Object.fromEntries(new Headers(init?.headers)), cookie: `bp-wallet=${wallet}` } })
+    fetch(new URL(input instanceof Request ? input.url : input, base), { ...init, headers: { ...Object.fromEntries(new Headers(init?.headers)), cookie: `bp-wallet=${wallet}` } })
   // the publisher client only calls it, never `fetch.preconnect`
   return call as typeof fetch
 }

@@ -211,7 +211,7 @@ export const fakeClient = {
   multicall: async ({ contracts, blockNumber }: { contracts: Array<{ functionName: string; args: readonly unknown[] }>; blockNumber?: bigint }) => {
     net.multicalls.push({ blockNumber, calls: contracts.length })
     return contracts.map((c) =>
-      c.functionName === 'getShares' ? (net.holdings[`${c.args[0]}:${c.args[1]}`.toLowerCase()] ?? 0n) : 10n ** 18n,
+      c.functionName === 'getShares' ? (net.holdings[`${String(c.args[0])}:${String(c.args[1])}`.toLowerCase()] ?? 0n) : 10n ** 18n,
     )
   },
   getTransaction: async ({ hash }: { hash: Hex }) => {

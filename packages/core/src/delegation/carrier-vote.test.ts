@@ -207,7 +207,7 @@ async function world(w: World = {}) {
   })
   const getCode = vi.fn(async () => '0x6080' as Hex)
   const estimateFeesPerGas = vi.fn(async () => ({ maxFeePerGas: 10n, maxPriorityFeePerGas: 1n }))
-  const call = vi.fn(async (_: { account: Address; to: Address; data: Hex; value: bigint }) => ({ data: '0x' as Hex }))
+  const call = vi.fn(async (_call: { account: Address; to: Address; data: Hex; value: bigint }) => ({ data: '0x' as Hex }))
   // the planner and the cast reach the chain through these reads only
   const client = { readContract, getBalance, getCode, estimateFeesPerGas, call, verifyTypedData } as unknown as OwnVoteContext['client'] &
     Parameters<typeof castCarrierVote>[0]

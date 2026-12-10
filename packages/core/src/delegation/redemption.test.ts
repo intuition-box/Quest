@@ -45,7 +45,7 @@ const disabledDelegation = encodeErrorResult({ abi: parseAbi(['error CannotUseAD
  * voting accounts' balances.
  */
 function chain(revert?: Hex | 'empty', balances: Record<Address, bigint> = {}) {
-  const call = vi.fn(async (_: { account: Address; to: Address; data: Hex; value: bigint }) => {
+  const call = vi.fn(async (_call: { account: Address; to: Address; data: Hex; value: bigint }) => {
     if (revert === 'empty') throw new BaseError('call reverted', { cause: new ExecutionRevertedError({}) })
     if (revert) throw new BaseError('call reverted', { cause: Object.assign(new Error('raw'), { data: revert }) })
     return { data: '0x' as Hex }

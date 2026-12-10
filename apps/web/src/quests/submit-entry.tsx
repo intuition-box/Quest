@@ -33,7 +33,7 @@ export function SubmitEntry({ questId, questName }: { questId: string; questName
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (!valid) return
-    run(async () => {
+    void run(async () => {
       await submitEntry(questId as Hex, {
         name: name.trim(),
         url: url.trim(),

@@ -16,7 +16,7 @@ import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { getAddress, isAddress, type Address, type Hex } from 'viem'
+import { getAddress, isAddress, type Hex } from 'viem'
 
 import { META, QUEST_DURATION_DAYS } from '../src/quests/constants'
 import { FRAMEWORK } from '../src/delegation/framework'

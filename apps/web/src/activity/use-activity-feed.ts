@@ -255,7 +255,7 @@ export function useActivityFeed({
       if (disposed || pollTimer) return
       console.warn('[activity] subscription failed, polling instead', e)
       unsubs.forEach((u) => u())
-      poll()
+      void poll()
       pollTimer = setInterval(poll, POLL_MS)
     }
 

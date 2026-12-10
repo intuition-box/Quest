@@ -40,7 +40,7 @@ export default function ProposeQuest() {
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (!valid) return
-    run(async () => {
+    void run(async () => {
       const id = await proposeQuest({
         name: name.trim(),
         description: description.trim(),
