@@ -80,7 +80,7 @@ function FlowDiagram() {
       viewBox="0 0 1100 470"
       role="img"
       aria-label="Your wallet signs once the link from your voting account to your manager; your manager's key delegates to the delegate's manager, which relays or votes; the vote deposits from your voting account and the shares go to your wallet."
-      className="block h-auto w-full text-white"
+      className="block h-auto w-full text-contrast"
     >
       <defs>
         <marker
@@ -103,7 +103,7 @@ function FlowDiagram() {
           markerHeight="7"
           orient="auto-start-reverse"
         >
-          <path d="M0 0L10 5L0 10z" className="fill-ib-brand" />
+          <path d="M0 0L10 5L0 10z" className="fill-primary" />
         </marker>
       </defs>
       <g fontSize="13" fill="currentColor" style={{ fontFamily: "inherit" }}>
@@ -117,7 +117,7 @@ function FlowDiagram() {
               rx={10}
               fill="none"
               stroke="currentColor"
-              className={b.key ? "text-ib-brand" : undefined}
+              className={b.key ? "text-primary" : undefined}
               strokeWidth={b.key ? 2.5 : 1.5}
             />
             <text
@@ -201,7 +201,7 @@ function FlowDiagram() {
           x2={578}
           y2={232}
           stroke="currentColor"
-          className="text-ib-brand"
+          className="text-primary"
           strokeWidth={2.5}
           markerEnd="url(#doc-arrow-key)"
         />
@@ -232,7 +232,7 @@ function FlowDiagram() {
           x2={858}
           y2={232}
           stroke="currentColor"
-          className="text-ib-brand"
+          className="text-primary"
           strokeWidth={2.5}
           markerEnd="url(#doc-arrow-key)"
         />
@@ -268,7 +268,7 @@ function FlowDiagram() {
           x2={675}
           y2={378}
           stroke="currentColor"
-          className="text-ib-brand"
+          className="text-primary"
           strokeWidth={2.5}
           markerEnd="url(#doc-arrow-key)"
         />
@@ -318,70 +318,72 @@ function FlowDiagram() {
 export function DelegationFlowDoc() {
   return (
     <div className="flex flex-col gap-6">
-      <section className="rounded-2xl border border-white/10 bg-ib-card p-5 md:p-6">
-        <h2 className="text-xl font-semibold tracking-tight text-white">
+      <section className="rounded-lg border border-edge bg-surface p-5 md:p-6">
+        <h2 className="text-xl font-semibold tracking-tight text-contrast">
           How a delegated voice flows
         </h2>
         <div
+          // a region that scrolls takes focus, so the keyboard can scroll it
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
           tabIndex={0}
           role="region"
           aria-label="Delegation flow diagram"
-          className="mt-5 overflow-x-auto rounded-lg focus:ring-2 focus:ring-ib-brand/30 focus:outline-hidden"
+          className="mt-5 overflow-x-auto rounded-lg focus:ring-2 focus:ring-focus/50 focus:outline-hidden"
         >
-          <div className="min-w-[640px]">
+          <div className="min-w-160">
             <FlowDiagram />
           </div>
         </div>
-        <p className="mt-4 max-w-[80ch] text-sm leading-relaxed text-ib-text">
+        <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted">
           The wallet signs the link to its manager once. That link goes through{" "}
-          <code className="font-mono text-white/80">QuestVoteEnforcer</code>: it
+          <code className="font-mono text-contrast">QuestVoteEnforcer</code>: it
           only allows deposits on the collection&apos;s entries, credited to the
           wallet. Everything drawn in mint (thick line) is signed by the browser
           key, with no popup. For your own vote, your manager uses that link
           alone.
         </p>
-        <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/80">
+        <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-contrast">
           <li className="inline-flex items-center gap-2">
-            <span aria-hidden className="h-1 w-6 rounded-full bg-white" />
+            <span aria-hidden className="h-1 w-6 rounded-full bg-contrast" />
             signed by the wallet (popup)
           </li>
           <li className="inline-flex items-center gap-2">
-            <span aria-hidden className="h-1 w-6 rounded-full bg-ib-brand" />
+            <span aria-hidden className="h-1 w-6 rounded-full bg-primary" />
             signed by the browser key (no popup)
           </li>
           <li className="inline-flex items-center gap-2">
             <span
               aria-hidden
-              className="w-6 border-t-2 border-dashed border-white"
+              className="w-6 border-t-2 border-dashed border-contrast"
             />
             {"the delegate's link, checked at every vote"}
           </li>
           <li className="inline-flex items-center gap-2">
-            <span aria-hidden className="h-1 w-6 rounded-full bg-white/40" />
+            <span aria-hidden className="h-1 w-6 rounded-full bg-subtle" />
             ownership, execution, shares
           </li>
         </ul>
       </section>
 
-      <section className="rounded-2xl border border-white/10 bg-ib-card p-5 md:p-6">
-        <h2 className="text-xl font-semibold tracking-tight text-white">
+      <section className="rounded-lg border border-edge bg-surface p-5 md:p-6">
+        <h2 className="text-xl font-semibold tracking-tight text-contrast">
           Setup: 4 popups
         </h2>
         <ol className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2.5">
           {SETUP_STEPS.map((step, i) => (
             <li
               key={step.label}
-              className="flex flex-col rounded-xl border border-white/10 bg-ib-black/40 px-3.5 py-3"
+              className="flex flex-col rounded-lg border border-edge bg-foundation/40 px-3.5 py-3"
             >
-              <span className="font-mono text-xs text-white/50">{i + 1}</span>
-              <span className="mt-1 text-[15px] leading-snug font-semibold text-white">
+              <span className="font-mono text-xs text-muted">{i + 1}</span>
+              <span className="mt-1 text-base leading-snug font-semibold text-contrast">
                 {step.label}
               </span>
               <span
                 className={
                   step.signer === "wallet"
-                    ? "mt-2 w-fit rounded-full bg-white px-2 py-0.5 text-xs text-ib-black"
-                    : "mt-2 w-fit rounded-full bg-ib-brand px-2 py-0.5 text-xs text-ib-brand-dark"
+                    ? "mt-2 w-fit rounded-full bg-surface-inverse px-2 py-0.5 text-xs text-contrast-inverse"
+                    : "mt-2 w-fit rounded-full bg-primary px-2 py-0.5 text-xs text-white"
                 }
               >
                 {step.signer === "wallet" ? "wallet popup" : "key"}
