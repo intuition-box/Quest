@@ -8,9 +8,6 @@ export default defineConfig({
   resolve: {
     // the app's `@/` alias, from tsconfig.json, as in vite.config.ts
     tsconfigPaths: true,
-    // The old kits import react-router from outside the app; React Router's
-    // Vite plugin dedupes it for the build, and this does the same in tests.
-    dedupe: ["react-router"],
   },
   test: {
     ...configDefaults,
