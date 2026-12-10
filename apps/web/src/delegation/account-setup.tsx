@@ -3,8 +3,9 @@ import { useState, type FormEvent } from "react";
 import { INTUITION } from "@intuition-box/core/intuition/network";
 import { Input } from "@waveso/ui/input";
 
-import { DEFAULT_FLOAT, parseAmount } from "@/components/amount-form";
-import { Field, SubmitButton, TxError, useTxAction } from "@/components/forms";
+import { DEFAULT_FLOAT, parseAmount } from "@/components/amount";
+import { Field, SubmitButton, TxError } from "@/components/forms";
+import { useTxAction } from "@/components/use-tx-action";
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from "@/lib/constants";
 
 import type {

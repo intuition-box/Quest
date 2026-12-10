@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import type { Hex } from "viem";
 
 import { ActivityFeed } from "@/activity/activity-feed";
-import { shortAddress } from "@/components/account-picker";
+import { shortAddress } from "@/components/account";
 import { AccountSetup } from "@/delegation/account-setup";
 import { MyDelegates } from "@/delegation/my-delegates";
 import { useAccountSetup } from "@/delegation/use-account-setup";

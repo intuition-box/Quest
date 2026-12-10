@@ -20,7 +20,7 @@ export function AuthButton() {
 
         if (!account || !chain) {
           return (
-            <Button onClick={openConnectModal} className="rounded-full">
+            <Button onClick={openConnectModal}>
               <span className="sm:hidden">Connect</span>
               <span className="max-sm:hidden">Connect wallet</span>
             </Button>
@@ -29,11 +29,7 @@ export function AuthButton() {
 
         if (chain.unsupported) {
           return (
-            <Button
-              variant="danger"
-              onClick={openChainModal}
-              className="rounded-full"
-            >
+            <Button variant="danger" onClick={openChainModal}>
               Wrong network
             </Button>
           );
@@ -41,7 +37,7 @@ export function AuthButton() {
 
         return (
           <Menu>
-            <MenuTrigger render={<Button className="rounded-full" />}>
+            <MenuTrigger render={<Button />}>
               <Wallet aria-hidden />
               {account.ensName ?? account.displayName}
             </MenuTrigger>

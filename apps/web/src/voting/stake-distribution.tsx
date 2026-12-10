@@ -18,7 +18,8 @@ import { Subject } from "rxjs";
 import { distinctUntilChanged } from "rxjs/operators";
 import { formatUnits, parseEther, type Hex } from "viem";
 
-import { AmountForm, DEFAULT_FLOAT, fmtTrust } from "@/components/amount-form";
+import { DEFAULT_FLOAT, fmtTrust } from "@/components/amount";
+import { AmountForm } from "@/components/amount-form";
 import { AccountSetup } from "@/delegation/account-setup";
 import { BrowserKeys } from "@/delegation/manager-security";
 import { useAccountSetup } from "@/delegation/use-account-setup";

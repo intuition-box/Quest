@@ -24,7 +24,8 @@ import {
 import { Search } from "lucide-react";
 import { getAddress, isAddress, type Address } from "viem";
 
-import { AccountPicker, accountName } from "@/components/account-picker";
+import { accountName } from "@/components/account";
+import { AccountPicker } from "@/components/account-picker";
 import { DelegateCard } from "@/delegation/delegate-card";
 import { useDelegateCandidates } from "@/delegation/use-delegate-candidates";
 import { useDelegateReputation } from "@/delegation/use-delegate-reputation";

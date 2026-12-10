@@ -32,8 +32,7 @@ vi.mock("@/delegation/use-delegate-reputation", () => ({
 vi.mock("@/members/use-account-names", () => ({
   useAccountNames: () => ({ nameOf: (a: string) => a, hasName: () => false }),
 }));
-vi.mock("@/components/account-picker", async (original) => ({
-  ...(await original<typeof import("@/components/account-picker")>()),
+vi.mock("@/components/account-picker", () => ({
   AccountPicker: ({
     id,
     value,

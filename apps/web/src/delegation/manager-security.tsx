@@ -12,9 +12,10 @@ import { Checkbox } from "@waveso/ui/checkbox";
 import { Input } from "@waveso/ui/input";
 import { maxUint256, type Address, type Hex } from "viem";
 
-import { shortAddress } from "@/components/account-picker";
-import { DEFAULT_FLOAT, fmtTrust, parseAmount } from "@/components/amount-form";
-import { Field, SubmitButton, TxError, useTxAction } from "@/components/forms";
+import { shortAddress } from "@/components/account";
+import { DEFAULT_FLOAT, fmtTrust, parseAmount } from "@/components/amount";
+import { Field, SubmitButton, TxError } from "@/components/forms";
+import { useTxAction } from "@/components/use-tx-action";
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 import { needsRecovery } from "./use-manager-security";

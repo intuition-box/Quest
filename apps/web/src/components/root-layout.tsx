@@ -103,9 +103,7 @@ export function RootLayout({ children, sidebarOpen }: RootLayoutProps) {
           </div>
         </header>
         {/* one centered column for every page; min-w-0 lets pages shrink to the screen */}
-        <div className="mx-auto w-full max-w-[1200px] min-w-0 px-4">
-          {children}
-        </div>
+        <div className="mx-auto w-full max-w-300 min-w-0 px-4">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   );

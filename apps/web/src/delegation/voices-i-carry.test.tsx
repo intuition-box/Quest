@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { VoicesICarry } from "./voices-i-carry";
 
-vi.mock("@/components/account-picker", () => ({
+vi.mock("@/components/account", () => ({
   addressGradient: () => "",
   shortAddress: (a: string) => a,
 }));

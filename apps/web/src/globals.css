@@ -4,31 +4,8 @@
 
 @source "../../../packages/ui/src";
 
-/*
- * The app's own colors, until step 7 of the foundation plan moves every
- * module onto Wave UI's tokens: the ib-* brand colors, and FOR and AGAINST on
- * a vote, which step 7 moves onto `primary` and `warning`.
- */
-@theme {
-  --color-ib-brand: rgb(141 241 201);
-  --color-ib-brand-dark: rgb(16 29 24);
-  --color-ib-text: rgb(255 255 255 / 0.6);
-  --color-ib-white: rgb(246 246 246);
-  --color-ib-black: rgb(11 16 19);
-  --color-ib-gray: rgb(69 69 69);
-  --color-ib-card: rgb(18 18 18);
-  --color-ib-red: rgb(251 51 114);
-  --color-ib-orange: rgb(252 120 64);
-  --color-ib-yellow: rgb(254 244 44);
-  --color-ib-teal: rgb(104 219 241);
-  --color-ib-purple: rgb(159 159 254);
-  --color-ib-lilac: rgb(209 174 241);
-  --color-for: rgb(141 241 201);
-  --color-against: rgb(252 120 64);
-}
-
-/* The app's own buttons, until step 7 moves them onto Wave UI's Button: the
-   cursor Wave UI's controls use. */
+/* Buttons the app builds itself (a slider's ticks, a drag handle, a card that
+   opens): the cursor Wave UI's controls use. */
 @layer base {
   button:not(:disabled),
   [role="button"]:not(:disabled) {

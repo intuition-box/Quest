@@ -2,8 +2,9 @@ import { percentOf, stakeOf } from "@intuition-box/core/delegation/vote";
 import type { TripleWithPositions } from "@intuition-box/core/intuition/queries";
 import { formatEther, type Hex } from "viem";
 
-import { shortAddress } from "@/components/account-picker";
-import { SubmitButton, TxError, useTxAction } from "@/components/forms";
+import { shortAddress } from "@/components/account";
+import { SubmitButton, TxError } from "@/components/forms";
+import { useTxAction } from "@/components/use-tx-action";
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from "@/lib/constants";
 import { useQuestAtom } from "@/quests/use-quests";
 

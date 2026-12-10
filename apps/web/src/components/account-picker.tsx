@@ -1,33 +1,46 @@
 import {
   useEffect,
-  useId,
+  useEffectEvent,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
 
+import { Badge } from "@waveso/ui/badge";
+import {
+  Combobox,
+  ComboboxCollection,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxGroup,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxLabel,
+  ComboboxList,
+} from "@waveso/ui/combobox";
+import { InputGroupAddon, InputGroupText } from "@waveso/ui/input-group";
+import { Search } from "lucide-react";
 import { getAddress, isAddress } from "viem";
 
+import {
+  accountName,
+  addressGradient,
+  shortAddress,
+  type AccountStatus,
+} from "@/components/account";
 import { useIntuitionQuery } from "@/intuition/use-intuition-query";
 import { QUEST_SCOPE } from "@/quests/scope";
 
-type Account = { id: string; label: string | null };
-export type AccountStatus = "member" | "nominated" | undefined;
+interface Account {
+  id: string;
+  label: string | null;
+}
 
-/** The indexer labels unnamed accounts "0x868f...Daf0": that is not a name. */
-export const accountName = (label: string | null | undefined) =>
-  label && !isAddress(label) && !/^0x[0-9a-f]+\.{2,}/i.test(label)
-    ? label
-    : null;
-
-export const shortAddress = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
-
-/** Deterministic two-colour gradient from an address. */
-export const addressGradient = (a: string) => {
-  const h = parseInt(a.slice(2, 8), 16) % 360;
-  return `linear-gradient(135deg, hsl(${h} 70% 60%), hsl(${(h + 60) % 360} 70% 40%))`;
-};
+/** The options under one heading: suggestions are "Active in quests", search results have none. */
+interface OptionGroup {
+  heading: string | null;
+  items: string[];
+}
 
 // People active in quests: authors of entries / proposals and their voters.
 const ACTIVE = /* GraphQL */ `
@@ -52,13 +65,13 @@ const ACTIVE = /* GraphQL */ `
     }
   }
 `;
-type ActiveData = {
+interface ActiveData {
   triples: Array<{
     creator: Account | null;
     positions: Array<{ account: Account | null }>;
     counter_positions: Array<{ account: Account | null }>;
   }>;
-};
+}
 
 // Any Intuition account, by name or address (no ordering: fast on mainnet).
 const SEARCH = /* GraphQL */ `
@@ -88,9 +101,26 @@ const useDebounced = <T,>(value: T, ms: number) => {
   return v;
 };
 
+export interface AccountPickerProps {
+  id: string;
+  /** The picked address (checksummed) or the text typed. */
+  value: string;
+  onChange: (value: string) => void;
+  statusOf: (address: string) => AccountStatus;
+  invalid?: boolean;
+  /** Suggest approved members first, as the delegate picker does (ADR 0013). */
+  membersFirst?: boolean;
+  /** One more line under an option, such as the signals on a delegate. */
+  metaOf?: (address: string) => ReactNode;
+  /** The first options listed while the list is open: what `metaOf` will be asked about. */
+  onShown?: (addresses: string[]) => void;
+}
+
 /**
  * Wallet field with suggestions: click for people active in quests, type to
  * search every Intuition account by name or address, or paste an address.
+ * The field keeps what is typed, so an address the indexer doesn't know
+ * still counts.
  */
 export function AccountPicker({
   id,
@@ -101,29 +131,18 @@ export function AccountPicker({
   membersFirst = false,
   metaOf,
   onShown,
-}: {
-  id: string;
-  /** selected address (checksummed) or the raw text typed */
-  value: string;
-  onChange: (value: string) => void;
-  statusOf: (address: string) => AccountStatus;
-  invalid?: boolean;
-  /** suggest approved members first, as the delegate picker does (ADR 0013) */
-  membersFirst?: boolean;
-  /** One more line under an option, such as the signals on a delegate. */
-  metaOf?: (address: string) => ReactNode;
-  /** The first options listed while the list is open: what `metaOf` will be asked about. */
-  onShown?: (addresses: string[]) => void;
-}) {
-  const listId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
+}: AccountPickerProps) {
   const [open, setOpen] = useState(false);
-  const [highlight, setHighlight] = useState(0);
   const [picked, setPicked] = useState<Account | null>(null);
+
+  const isPicked = picked !== null && picked.id === value;
+  const pickedName = isPicked ? accountName(picked.label) : null;
+  // a picked account reads as its name, with its address beside it
+  const text = pickedName ?? value;
 
   const query = value.trim();
   const debounced = useDebounced(query, 250);
-  const searching = debounced.length >= 2 && !(picked && picked.id === value);
+  const searching = debounced.length >= 2 && !isPicked;
 
   const active = useIntuitionQuery<ActiveData>(
     ["quest-people"],
@@ -174,7 +193,16 @@ export function AccountPicker({
     return found;
   }, [searching, suggestions, search.data, query]);
 
-  useEffect(() => setHighlight(0), [debounced, open]);
+  const byId = useMemo(() => new Map(options.map((a) => [a.id, a])), [options]);
+  const groups: OptionGroup[] = useMemo(
+    () => [
+      {
+        heading: searching ? null : "Active in quests",
+        items: options.map((a) => a.id),
+      },
+    ],
+    [searching, options],
+  );
 
   // told once per distinct list: the parent reads the signals of what is on screen
   const shownKey = open
@@ -183,182 +211,149 @@ export function AccountPicker({
         .map((a) => a.id)
         .join(",")
     : "";
+  const tellShown = useEffectEvent((shown: string[]) => onShown?.(shown));
   useEffect(() => {
-    if (shownKey) onShown?.(shownKey.split(","));
-    // `onShown` is the parent's setter: only a new list matters
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (shownKey) tellShown(shownKey.split(","));
   }, [shownKey]);
 
-  const pick = (a: Account) => {
-    setPicked(a);
-    onChange(a.id);
-    setOpen(false);
-    inputRef.current?.blur();
+  const pick = (address: string) => {
+    setPicked(byId.get(address) ?? { id: address, label: null });
+    onChange(address);
   };
 
   const loading = searching
     ? search.isFetching && !search.data
     : active.isLoading;
-  const selectedName =
-    picked && picked.id === value ? accountName(picked.label) : null;
 
   return (
-    <div className="relative">
-      <div
-        className={`flex items-center gap-3 rounded-xl border bg-black/30 px-3 py-2 transition-colors ${
-          open
-            ? "border-ib-brand/60 ring-2 ring-ib-brand/20"
-            : invalid
-              ? "border-ib-red/60"
-              : "border-white/10 hover:border-white/25"
-        }`}
-        onClick={() => inputRef.current?.focus()}
+    <Combobox
+      items={groups}
+      // the indexer filters: every option it returns is listed
+      filter={null}
+      value={isPicked ? picked.id : null}
+      onValueChange={(next) => {
+        if (typeof next === "string") pick(next);
+      }}
+      inputValue={text}
+      onInputValueChange={(next, { reason }) => {
+        // only typing changes the text: picking is handled above, and the
+        // field keeps an address typed in when the list closes
+        if (reason !== "input-change") return;
+        setPicked(null);
+        onChange(next);
+      }}
+      itemToStringLabel={(item) =>
+        typeof item === "string"
+          ? (accountName(byId.get(item)?.label) ?? item)
+          : ""
+      }
+      open={open}
+      onOpenChange={setOpen}
+    >
+      <ComboboxInput
+        id={id}
+        placeholder="Search a name or paste an address (0x…)"
+        spellCheck={false}
+        aria-invalid={invalid || undefined}
+        showTrigger={false}
+        // an address reads in mono; a name or a search in the body font
+        className={/^0x/i.test(text) ? "font-mono" : undefined}
       >
-        {isAddress(value) ? (
-          <span
-            aria-hidden
-            className="h-7 w-7 shrink-0 rounded-full"
-            style={{ background: addressGradient(value) }}
-          />
-        ) : (
-          <svg
-            aria-hidden
-            viewBox="0 0 20 20"
-            className="h-5 w-5 shrink-0 text-white/40"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          >
-            <circle cx="9" cy="9" r="5.5" />
-            <path d="M13.5 13.5 17 17" />
-          </svg>
-        )}
-        <div className="min-w-0 flex-1">
-          {selectedName && !open && (
-            <div className="truncate text-sm font-medium text-white">
-              {selectedName}
-            </div>
-          )}
-          <input
-            ref={inputRef}
-            id={id}
-            role="combobox"
-            aria-expanded={open}
-            aria-controls={listId}
-            aria-autocomplete="list"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="Search a name or paste an address (0x…)"
-            value={value}
-            onChange={(e) => {
-              setPicked(null);
-              onChange(e.target.value);
-              setOpen(true);
-            }}
-            onFocus={() => setOpen(true)}
-            onBlur={() => setOpen(false)}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowDown") {
-                e.preventDefault();
-                setOpen(true);
-                setHighlight((h) => Math.min(h + 1, options.length - 1));
-              } else if (e.key === "ArrowUp") {
-                e.preventDefault();
-                setHighlight((h) => Math.max(h - 1, 0));
-              } else if (e.key === "Enter" && open && options[highlight]) {
-                e.preventDefault();
-                pick(options[highlight]);
-              } else if (e.key === "Escape") {
-                setOpen(false);
-              }
-            }}
-            aria-invalid={invalid}
-            className={`w-full min-w-0 border-none bg-transparent p-0 font-mono text-white placeholder:font-sans placeholder:text-white/35 focus:ring-0 focus:outline-hidden ${
-              selectedName && !open ? "text-xs text-white/55" : "text-sm"
-            }`}
-          />
-        </div>
-      </div>
-
-      {open && (
-        <ul
-          id={listId}
-          role="listbox"
-          onMouseDown={(e) => e.preventDefault()}
-          className="absolute top-full right-0 left-0 z-40 mt-1.5 max-h-80 overflow-y-auto rounded-xl border border-white/10 bg-[#141416] p-1 shadow-2xl shadow-black/60"
-        >
-          {!searching && (
-            <li className="px-3 pt-2 pb-1 text-[11px] font-medium tracking-wider text-white/40 uppercase">
-              Active in quests
-            </li>
-          )}
-          {loading ? (
-            <li className="px-3 py-2 text-sm text-white/50">
-              {searching ? "Searching…" : "Loading…"}
-            </li>
-          ) : options.length === 0 ? (
-            <li className="px-3 py-2 text-sm text-white/50">
-              {searching
-                ? `No account matches “${query}”. Paste their full address.`
-                : "Type a name or an address."}
-            </li>
+        <InputGroupAddon align="inline-start">
+          {isAddress(value) ? (
+            <span
+              aria-hidden
+              className="size-5 rounded-full"
+              style={{ background: addressGradient(value) }}
+            />
           ) : (
-            options.map((a, i) => {
-              const name = accountName(a.label);
-              const status = statusOf(a.id);
-              return (
-                <li
-                  key={a.id}
-                  role="option"
-                  aria-selected={a.id === value}
-                  onMouseEnter={() => setHighlight(i)}
-                  onClick={() => pick(a)}
-                  className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 ${i === highlight ? "bg-white/[0.07]" : ""}`}
-                >
-                  <span
-                    aria-hidden
-                    className="h-7 w-7 shrink-0 rounded-full"
-                    style={{ background: addressGradient(a.id) }}
-                  />
-                  <span className="min-w-0 flex-1">
-                    {name ? (
-                      <>
-                        <span className="block truncate text-sm font-medium text-white">
-                          {name}
-                        </span>
-                        <span className="block font-mono text-xs text-white/45">
-                          {shortAddress(a.id)}
-                        </span>
-                        {metaOf?.(a.id)}
-                      </>
-                    ) : (
-                      <>
-                        <span className="block truncate font-mono text-sm text-white">
-                          {shortAddress(a.id)}
-                        </span>
-                        <span className="block text-xs text-white/35">
-                          No name
-                        </span>
-                        {metaOf?.(a.id)}
-                      </>
-                    )}
-                  </span>
-                  {status === "member" ? (
-                    <span className="shrink-0 rounded-full border border-ib-brand/30 bg-ib-brand/10 px-2 py-0.5 text-[11px] text-ib-brand">
-                      Member
-                    </span>
-                  ) : status === "nominated" ? (
-                    <span className="shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[11px] text-white/60">
-                      Nominated
-                    </span>
-                  ) : null}
-                </li>
-              );
-            })
+            <Search aria-hidden />
           )}
-        </ul>
-      )}
-    </div>
+        </InputGroupAddon>
+        {pickedName && (
+          <InputGroupAddon align="inline-end">
+            <InputGroupText className="font-mono text-xs text-subtle">
+              {shortAddress(value)}
+            </InputGroupText>
+          </InputGroupAddon>
+        )}
+      </ComboboxInput>
+      {/* as wide as the field: a long search wraps instead of widening the list */}
+      <ComboboxContent className="w-(--anchor-width)">
+        <ComboboxEmpty>
+          {loading
+            ? searching
+              ? "Searching…"
+              : "Loading…"
+            : searching
+              ? `No account matches “${query}”. Paste their full address.`
+              : "Type a name or an address."}
+        </ComboboxEmpty>
+        <ComboboxList>
+          {(group: OptionGroup) => (
+            <ComboboxGroup key={group.heading ?? "found"} items={group.items}>
+              {group.heading && <ComboboxLabel>{group.heading}</ComboboxLabel>}
+              <ComboboxCollection>
+                {(address: string) => (
+                  <AccountOption
+                    key={address}
+                    account={byId.get(address) ?? { id: address, label: null }}
+                    status={statusOf(address)}
+                    meta={metaOf?.(address)}
+                  />
+                )}
+              </ComboboxCollection>
+            </ComboboxGroup>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  );
+}
+
+/** One account in the list: its face, its name and address, and where it stands. */
+function AccountOption({
+  account,
+  status,
+  meta,
+}: {
+  account: Account;
+  status: AccountStatus;
+  meta: ReactNode;
+}) {
+  const name = accountName(account.label);
+  return (
+    <ComboboxItem value={account.id}>
+      <span
+        aria-hidden
+        className="size-8 shrink-0 rounded-full"
+        style={{ background: addressGradient(account.id) }}
+      />
+      <span className="min-w-0 flex-1">
+        {name ? (
+          <>
+            <span className="block truncate font-medium text-contrast">
+              {name}
+            </span>
+            <span className="block font-mono text-xs text-subtle">
+              {shortAddress(account.id)}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="block truncate font-mono text-contrast">
+              {shortAddress(account.id)}
+            </span>
+            <span className="block text-xs text-subtle">No name</span>
+          </>
+        )}
+        {meta}
+      </span>
+      {status === "member" ? (
+        <Badge>Member</Badge>
+      ) : status === "nominated" ? (
+        <Badge variant="outline">Nominated</Badge>
+      ) : null}
+    </ComboboxItem>
   );
 }

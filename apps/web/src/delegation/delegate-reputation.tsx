@@ -12,7 +12,7 @@ import {
   memberShare,
 } from "@intuition-box/core/delegation/voices-carried";
 
-import { addressGradient } from "@/components/account-picker";
+import { addressGradient } from "@/components/account";
 
 import { isAttested } from "./is-attested";
 import { namedFirst } from "./named-first";

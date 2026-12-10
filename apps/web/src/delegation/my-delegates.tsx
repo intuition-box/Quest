@@ -52,13 +52,11 @@ import {
   isHex,
 } from "viem";
 
-import {
-  AccountPicker,
-  addressGradient,
-  shortAddress,
-} from "@/components/account-picker";
-import { fmtTrust } from "@/components/amount-form";
-import { Field, SubmitButton, TxError, useTxAction } from "@/components/forms";
+import { addressGradient, shortAddress } from "@/components/account";
+import { AccountPicker } from "@/components/account-picker";
+import { fmtTrust } from "@/components/amount";
+import { Field, SubmitButton, TxError } from "@/components/forms";
+import { useTxAction } from "@/components/use-tx-action";
 import { useProtocolConfig } from "@/intuition/multivault";
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 import { useReorder } from "@/lib/use-reorder";

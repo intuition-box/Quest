@@ -57,7 +57,7 @@ export function ErrorPage({
     <div className="flex min-h-svh w-full items-center justify-center gap-12 p-6 max-lg:flex-col-reverse max-lg:gap-2">
       <div
         className={cn(
-          "flex max-w-[500px] flex-col gap-2 max-lg:items-center max-lg:text-center max-sm:gap-6",
+          "flex max-w-125 flex-col gap-2 max-lg:items-center max-lg:text-center max-sm:gap-6",
           !statusCode && "items-center gap-4 text-center",
         )}
       >
@@ -74,9 +74,10 @@ export function ErrorPage({
         </div>
         <div className="mt-5 flex gap-6 max-sm:w-full max-sm:flex-col">
           {isAtRoot ? (
-            <Button size="lg" render={<Link to={PATHS.ROOT} />}>
+            // a link that looks like a button: Wave UI's Button would make it role="button"
+            <Link to={PATHS.ROOT} className={buttonVariants({ size: "lg" })}>
               Back to home
-            </Button>
+            </Link>
           ) : (
             <Button size="lg" onClick={() => window.location.reload()}>
               Refresh

@@ -11,8 +11,9 @@ import { Button, buttonVariants } from "@waveso/ui/button";
 import { ArrowRight } from "lucide-react";
 import { formatEther, type Address, type Hex } from "viem";
 
-import { shortAddress } from "@/components/account-picker";
-import { AmountForm, DEFAULT_FLOAT, fmtTrust } from "@/components/amount-form";
+import { shortAddress } from "@/components/account";
+import { DEFAULT_FLOAT, fmtTrust } from "@/components/amount";
+import { AmountForm } from "@/components/amount-form";
 import { BrowserKeys, RevokeEverything } from "@/delegation/manager-security";
 import type { useAccountSetup } from "@/delegation/use-account-setup";
 import type { DelegationBudget } from "@/delegation/use-delegation-budget";

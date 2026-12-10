@@ -37,7 +37,17 @@ export const meta: Route.MetaFunction = ({ loaderData }) => {
   return [
     { title: loaderData ? TITLE : `Error | ${TITLE}` },
     { name: "description", content: DESCRIPTION },
-    { name: "theme-color", content: "#09090b" },
+    // the browser's bar matches the page: Paper's white or Graphite's page
+    {
+      name: "theme-color",
+      media: "(prefers-color-scheme: light)",
+      content: "#ffffff",
+    },
+    {
+      name: "theme-color",
+      media: "(prefers-color-scheme: dark)",
+      content: "#28292e",
+    },
     { property: "og:type", content: "website" },
     { property: "og:url", content: SITE_URL },
     { property: "og:site_name", content: "Intuition.box" },
@@ -85,13 +95,12 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 /**
- * The document around every page, the error page included. Graphite is
- * pinned until step 7 of the foundation plan moves every module onto Wave
- * UI's tokens; then the class goes and Paper follows a light system.
+ * The document around every page, the error page included. Paper and
+ * Graphite follow the system: Wave UI's themes read prefers-color-scheme.
  */
 export function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="graphite">
+    <html lang="en">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />

@@ -23,6 +23,8 @@ vi.mock("@/components/account-picker", () => ({
       onChange={(e: ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
     />
   ),
+}));
+vi.mock("@/components/account", () => ({
   addressGradient: () => "",
   shortAddress: (a: string) => a,
 }));

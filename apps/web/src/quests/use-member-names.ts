@@ -1,6 +1,6 @@
 import { getAddress, isAddress } from "viem";
 
-import { accountName, shortAddress } from "@/components/account-picker";
+import { accountName, shortAddress } from "@/components/account";
 import { useMembershipClaims } from "@/members/members";
 
 /** Display name per member address: the account atom's label (ENS when known), else the short address. */

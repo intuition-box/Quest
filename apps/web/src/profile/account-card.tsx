@@ -10,7 +10,7 @@ import {
 } from "@waveso/ui/dialog";
 import type { Address } from "viem";
 
-import { addressGradient, shortAddress } from "@/components/account-picker";
+import { addressGradient, shortAddress } from "@/components/account";
 
 /** How a card reads: live, not created yet (dashed), needing the user (amber) or not built (greyed). */
 export type CardState = "live" | "not-set-up" | "attention" | "coming-soon";

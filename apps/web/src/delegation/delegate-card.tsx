@@ -11,7 +11,7 @@ import {
 import { Button } from "@waveso/ui/button";
 import type { Address } from "viem";
 
-import { addressGradient, shortAddress } from "@/components/account-picker";
+import { addressGradient, shortAddress } from "@/components/account";
 
 import { Attributes, Faces, Named } from "./delegate-reputation";
 import { isAttested } from "./is-attested";

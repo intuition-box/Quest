@@ -28,7 +28,10 @@ export function WalletCookieSync() {
   const { revalidate } = useRevalidator();
   const pendingClear = useRef<ReturnType<typeof setTimeout> | null>(null);
   const statusRef = useRef(status);
-  statusRef.current = status;
+  // read by the pending clear's timer: the status when it fires
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
 
   const cancelPendingClear = () => {
     if (pendingClear.current) clearTimeout(pendingClear.current);

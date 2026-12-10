@@ -9,12 +9,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@waveso/ui/input";
 import { formatEther, getAddress, isAddress, parseEther } from "viem";
 
-import {
-  AccountPicker,
-  shortAddress,
-  type AccountStatus,
-} from "@/components/account-picker";
-import { Field, SubmitButton, TxError, useTxAction } from "@/components/forms";
+import { shortAddress, type AccountStatus } from "@/components/account";
+import { AccountPicker } from "@/components/account-picker";
+import { Field, SubmitButton, TxError } from "@/components/forms";
+import { useTxAction } from "@/components/use-tx-action";
 import { DelegateCard } from "@/delegation/delegate-card";
 import { refreshAfterTx } from "@/intuition/indexer";
 import { useProtocolConfig } from "@/intuition/multivault";

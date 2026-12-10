@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 
 import { getAddress, isAddress } from "viem";
 
-import { accountName, shortAddress } from "@/components/account-picker";
+import { accountName, shortAddress } from "@/components/account";
 import { useIntuitionQuery } from "@/intuition/use-intuition-query";
 
 // The indexer keys accounts by checksummed address.

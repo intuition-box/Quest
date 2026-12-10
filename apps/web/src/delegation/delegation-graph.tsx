@@ -8,7 +8,7 @@ import {
 } from "@intuition-box/core/delegation/delegation-graph";
 import { formatEther } from "viem";
 
-import { accountName, shortAddress } from "@/components/account-picker";
+import { accountName, shortAddress } from "@/components/account";
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 /**

@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 
 import { getAddress, type Address } from "viem";
 
-import { accountName } from "@/components/account-picker";
+import { accountName } from "@/components/account";
 import { useDelegateCandidates } from "@/delegation/use-delegate-candidates";
 import {
   useDelegateReputation,

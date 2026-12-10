@@ -17,7 +17,8 @@ import {
 } from "@waveso/ui/select";
 import type { Hex } from "viem";
 
-import { Field, SubmitButton, TxError, useTxAction } from "@/components/forms";
+import { Field, SubmitButton, TxError } from "@/components/forms";
+import { useTxAction } from "@/components/use-tx-action";
 import { refreshAfterTx } from "@/intuition/indexer";
 import { useNow } from "@/lib/use-now";
 import { AdminRoute } from "@/quests/admin-route";

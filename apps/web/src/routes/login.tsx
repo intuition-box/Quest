@@ -2,8 +2,8 @@ import { useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
 import { Logomark } from "@intuition-box/ui/brand";
-import { ConnectButton } from "@rainbow-me/rainbowkit";
 
+import { AuthButton } from "@/components/auth-button";
 import { DISCORD_URL } from "@/lib/constants";
 import { safeRedirectPath } from "@/lib/redirect";
 import { useAuth } from "@/lib/use-auth";
@@ -25,7 +25,7 @@ export default function Login() {
   return (
     <div>
       <div className="flex h-screen w-full flex-col justify-between p-8">
-        {/* spacer: keeps the sign-in block vertically centred */}
+        {/* spacer: keeps the sign-in block vertically centered */}
         <div aria-hidden />
         <div className="flex flex-col items-center text-center">
           <Logomark size={40} className="mb-6 text-contrast" />
@@ -35,7 +35,7 @@ export default function Login() {
           <p className="mb-10 text-muted">
             Connect your wallet to submit entries and vote.
           </p>
-          <ConnectButton showBalance={false} />
+          <AuthButton />
         </div>
         <div className="flex items-center justify-center gap-1 max-sm:flex-col max-sm:items-center max-sm:gap-2 max-sm:text-center">
           <p className="text-muted">Have a question or need help?</p>

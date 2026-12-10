@@ -1,6 +1,6 @@
 import type { ScheduleBlocker } from "@intuition-box/core/quests/schedule";
 
-import { shortAddress } from "@/components/account-picker";
+import { shortAddress } from "@/components/account";
 
 const day = (seconds: number) =>
   new Date(seconds * 1000).toLocaleDateString(undefined, {

@@ -1,4 +1,4 @@
-import { addressGradient } from "@/components/account-picker";
+import { addressGradient } from "@/components/account";
 
 /** A member's share of its vote on an entry, as a whole percentage ("<1" under half a percent). */
 const percent = (share: number) => {

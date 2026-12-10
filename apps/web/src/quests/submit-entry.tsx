@@ -5,15 +5,10 @@ import { Input } from "@waveso/ui/input";
 import { Textarea } from "@waveso/ui/textarea";
 import type { Hex } from "viem";
 
-import {
-  Field,
-  isHttpUrl,
-  SubmitButton,
-  TX_NOTE,
-  TxError,
-  useTxAction,
-} from "@/components/forms";
+import { Field, SubmitButton, TX_NOTE, TxError } from "@/components/forms";
+import { useTxAction } from "@/components/use-tx-action";
 import { refreshAfterTx } from "@/intuition/indexer";
+import { isHttpUrl } from "@/lib/is-http-url";
 
 import { useQuestWrites } from "./ontology";
 

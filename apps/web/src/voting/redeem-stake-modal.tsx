@@ -13,7 +13,7 @@ import { Input } from "@waveso/ui/input";
 import { toast } from "@waveso/ui/toast";
 import { formatEther, type Hex } from "viem";
 
-import { parseAmount } from "@/components/amount-form";
+import { parseAmount } from "@/components/amount";
 import { refreshAfterTx } from "@/intuition/indexer";
 import { useMultivault } from "@/intuition/multivault";
 import { CURRENCY_SYMBOL } from "@/lib/constants";

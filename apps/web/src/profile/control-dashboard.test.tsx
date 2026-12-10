@@ -13,7 +13,7 @@ import { ControlDashboard } from "./control-dashboard";
 vi.mock("@/lib/use-auth", () => ({
   useAuth: () => ({ authenticated: true, login: () => {} }),
 }));
-vi.mock("@/components/account-picker", () => ({
+vi.mock("@/components/account", () => ({
   addressGradient: () => "",
   shortAddress: (a: string) => a,
 }));

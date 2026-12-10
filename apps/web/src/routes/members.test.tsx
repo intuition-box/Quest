@@ -39,8 +39,7 @@ vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}) }));
 vi.mock("@/voting/stake-distribution", () => ({
   StakeDistribution: () => null,
 }));
-vi.mock("@/components/account-picker", async (original) => ({
-  ...(await original<typeof import("@/components/account-picker")>()),
+vi.mock("@/components/account-picker", () => ({
   AccountPicker: ({ id }: { id: string }) => <input id={id} />,
 }));
 vi.mock("@/members/use-people", () => ({

@@ -19,7 +19,7 @@ import { INTUITION_NETWORKS } from "@intuition-box/core/intuition/network";
 import { useQuery } from "@tanstack/react-query";
 import { getAddress, type Address } from "viem";
 
-import { accountName } from "@/components/account-picker";
+import { accountName } from "@/components/account";
 
 import {
   DELEGATION_KEY,

@@ -11,9 +11,10 @@ import {
 import { Button } from "@waveso/ui/button";
 import { type Address, type Hex } from "viem";
 
-import { addressGradient, shortAddress } from "@/components/account-picker";
-import { fmtTrust } from "@/components/amount-form";
-import { TxError, useTxAction } from "@/components/forms";
+import { addressGradient, shortAddress } from "@/components/account";
+import { fmtTrust } from "@/components/amount";
+import { TxError } from "@/components/forms";
+import { useTxAction } from "@/components/use-tx-action";
 import { BLOCK_EXPLORER_URL } from "@/lib/constants";
 import { usePeople } from "@/members/use-people";
 
