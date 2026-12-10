@@ -6,10 +6,11 @@ import {
   QUEST_COLLECTION,
 } from "@intuition-box/core/quests/constants";
 import { useQueryClient } from "@tanstack/react-query";
+import { Input } from "@waveso/ui/input";
+import { Textarea } from "@waveso/ui/textarea";
 
 import {
   Field,
-  inputCls,
   isHttpUrl,
   SubmitButton,
   TX_NOTE,
@@ -65,10 +66,10 @@ export default function ProposeQuest() {
 
   return (
     <div className="mx-auto w-full max-w-2xl py-6">
-      <h1 className="text-3xl font-semibold tracking-tight text-white">
+      <h1 className="text-3xl font-semibold tracking-tight text-contrast">
         Propose a quest
       </h1>
-      <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-ib-text">
+      <p className="mt-2 max-w-prose text-base leading-relaxed text-muted">
         One quest runs every week, with $250 for three winners. Write the brief
         somewhere public (a GitHub issue, a Discord post, a doc), then add it
         here. Members vote on the proposals, and the most supported ones are
@@ -77,16 +78,15 @@ export default function ProposeQuest() {
 
       <form
         onSubmit={onSubmit}
-        className="mt-8 space-y-5 rounded-2xl border border-white/10 bg-ib-card p-5 md:p-6"
+        className="mt-8 space-y-5 rounded-lg border border-edge bg-surface p-5 md:p-6"
       >
         <Field
           id="q-name"
           label="Quest title"
           hint="Short and specific, e.g. “Give actionable feedback”."
         >
-          <input
+          <Input
             id="q-name"
-            className={inputCls}
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={80}
@@ -99,9 +99,9 @@ export default function ProposeQuest() {
           label="What to do"
           hint="One or two sentences: the task, the deliverable, and why it helps the DAO."
         >
-          <textarea
+          <Textarea
+            rows={4}
             id="q-desc"
-            className={`${inputCls} min-h-28 resize-y`}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             maxLength={600}
@@ -117,12 +117,11 @@ export default function ProposeQuest() {
             "Link to the full brief: rules, deliverable, how entries are judged."
           }
         >
-          <input
+          <Input
             id="q-url"
             type="url"
             inputMode="url"
             placeholder="https://"
-            className={inputCls}
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             aria-invalid={!!urlError}
@@ -135,26 +134,23 @@ export default function ProposeQuest() {
           label="Cover image (optional)"
           hint={imageError || "A public image link."}
         >
-          <input
+          <Input
             id="q-image"
             type="url"
             inputMode="url"
             placeholder="https://"
-            className={inputCls}
             value={image}
             onChange={(e) => setImage(e.target.value)}
             aria-invalid={!!imageError}
           />
         </Field>
 
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/70">
-          <p className="font-medium text-white">What gets published</p>
-          <p className="mt-1 font-mono text-xs leading-relaxed text-white/60">
+        <div className="rounded-lg border border-edge bg-surface p-4 text-sm text-muted">
+          <p className="font-medium text-contrast">What gets published</p>
+          <p className="mt-1 font-mono text-xs leading-relaxed text-muted">
             ({name.trim() || "your quest"}, {BEST_OF}, {QUEST_COLLECTION})
           </p>
-          <p className="mt-2 text-xs leading-relaxed text-white/50">
-            {TX_NOTE}
-          </p>
+          <p className="mt-2 text-xs leading-relaxed text-muted">{TX_NOTE}</p>
         </div>
 
         {state.kind === "error" && <TxError message={state.message} />}
@@ -169,7 +165,7 @@ export default function ProposeQuest() {
           </SubmitButton>
           <Link
             to="/app/proposals"
-            className="text-sm text-white/60 hover:text-white"
+            className="text-sm text-muted hover:text-contrast"
           >
             See the proposals
           </Link>

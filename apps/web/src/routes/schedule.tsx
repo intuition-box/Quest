@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
 import {
@@ -7,16 +7,19 @@ import {
 } from "@intuition-box/core/quests/constants";
 import type { ScheduleBlocker } from "@intuition-box/core/quests/schedule";
 import { useQueryClient } from "@tanstack/react-query";
+import { Input } from "@waveso/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@waveso/ui/select";
 import type { Hex } from "viem";
 
-import {
-  Field,
-  inputCls,
-  SubmitButton,
-  TxError,
-  useTxAction,
-} from "@/components/forms";
+import { Field, SubmitButton, TxError, useTxAction } from "@/components/forms";
 import { refreshAfterTx } from "@/intuition/indexer";
+import { useNow } from "@/lib/use-now";
 import { AdminRoute } from "@/quests/admin-route";
 import { useQuestWrites } from "@/quests/ontology";
 import { ScheduleBlockers } from "@/quests/schedule-blockers";
@@ -51,15 +54,16 @@ function ScheduleForm() {
 
   const proposals = quests.filter((q) => q.status === "proposed");
   // next free week: the day after the last scheduled quest ends
+  const now = useNow(60_000);
   const nextStart = useMemo(() => {
     const ends = quests
       .filter((q) => q.endDate)
       .map((q) => new Date(q.endDate).getTime());
-    const today = iso(new Date());
+    const today = iso(new Date(now));
     if (!ends.length) return today;
     const after = iso(new Date(Math.max(...ends) + DAY));
     return after > today ? after : today;
-  }, [quests]);
+  }, [quests, now]);
 
   const [questId, setQuestId] = useState(params.get("quest") ?? "");
   const [start, setStart] = useState("");
@@ -70,12 +74,11 @@ function ScheduleForm() {
   const { atom } = useQuestAtom(questId || undefined);
   const [blockers, setBlockers] = useState<ScheduleBlocker[]>([]);
 
-  useEffect(() => {
-    if (!isLoading && !start) {
-      setStart(nextStart);
-      setEnd(addDays(nextStart, QUEST_DURATION_DAYS - 1));
-    }
-  }, [isLoading, nextStart, start]);
+  // once the quests are read, the form starts on the next free week
+  if (!isLoading && !start) {
+    setStart(nextStart);
+    setEnd(addDays(nextStart, QUEST_DURATION_DAYS - 1));
+  }
 
   const errors = [
     !questId && "Pick a quest.",
@@ -105,17 +108,17 @@ function ScheduleForm() {
 
   return (
     <div className="mx-auto w-full max-w-2xl py-6">
-      <h1 className="text-3xl font-semibold tracking-tight text-white">
+      <h1 className="text-3xl font-semibold tracking-tight text-contrast">
         Schedule a quest
       </h1>
-      <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-ib-text">
+      <p className="mt-2 max-w-prose text-base leading-relaxed text-muted">
         Pick a proposal, give it its week and set the reward. Only claims made
         by a quest admin count for the schedule and the reward.
       </p>
 
       <form
         onSubmit={onSubmit}
-        className="mt-8 space-y-5 rounded-2xl border border-white/10 bg-ib-card p-5 md:p-6"
+        className="mt-8 space-y-5 rounded-lg border border-edge bg-surface p-5 md:p-6"
       >
         <Field
           id="s-quest"
@@ -123,37 +126,40 @@ function ScheduleForm() {
           hint={
             <>
               Only proposals are listed.{" "}
-              <Link to="/app/propose" className="text-ib-brand hover:underline">
+              <Link to="/app/propose" className="text-primary hover:underline">
                 Propose a new quest
               </Link>{" "}
               first if it isn’t there yet.
             </>
           }
         >
-          <select
+          <Select
             id="s-quest"
-            className={inputCls}
-            value={questId}
-            onChange={(e) => setQuestId(e.target.value)}
             required
+            items={proposals.map((q) => ({ value: q.id, label: q.title }))}
+            value={questId || null}
+            onValueChange={(value) => setQuestId(value ?? "")}
           >
-            <option value="">
-              {isLoading ? "Loading…" : "Choose a proposal"}
-            </option>
-            {proposals.map((q) => (
-              <option key={q.id} value={q.id}>
-                {q.title}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger className="w-full">
+              <SelectValue
+                placeholder={isLoading ? "Loading…" : "Choose a proposal"}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {proposals.map((q) => (
+                <SelectItem key={q.id} value={q.id}>
+                  {q.title}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="s-start" label="Starts on">
-            <input
+            <Input
               id="s-start"
               type="date"
-              className={inputCls}
               value={start}
               onChange={(e) => {
                 setStart(e.target.value);
@@ -168,10 +174,9 @@ function ScheduleForm() {
             label="Ends on"
             hint="Entries close at the end of this day."
           >
-            <input
+            <Input
               id="s-end"
               type="date"
-              className={inputCls}
               value={end}
               min={start}
               onChange={(e) => setEnd(e.target.value)}
@@ -182,19 +187,17 @@ function ScheduleForm() {
 
         <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
           <Field id="s-total" label="Total reward">
-            <input
+            <Input
               id="s-total"
               type="number"
               min={0}
-              className={inputCls}
               value={total}
               onChange={(e) => setTotal(Number(e.target.value))}
             />
           </Field>
           <Field id="s-ticker" label="Currency">
-            <input
+            <Input
               id="s-ticker"
-              className={inputCls}
               value={ticker}
               onChange={(e) => setTicker(e.target.value.toUpperCase())}
               maxLength={10}
@@ -202,13 +205,13 @@ function ScheduleForm() {
           </Field>
         </div>
 
-        <p className="text-sm text-white/55">
+        <p className="text-sm text-muted">
           The top 3 entries share the reward in proportion to their member
           votes. Each member counts once, however much they stake.
         </p>
 
         {errors.length > 0 && questId && (
-          <ul className="space-y-1 text-sm text-ib-orange">
+          <ul className="space-y-1 text-sm text-warning">
             {errors.map((e) => (
               <li key={e}>{e}</li>
             ))}
@@ -219,7 +222,7 @@ function ScheduleForm() {
         {blockers.length > 0 && (
           <Link
             to={`/app/quest/${questId}/details`}
-            className="inline-block text-sm text-ib-brand hover:underline"
+            className="inline-block text-sm text-primary hover:underline"
           >
             Open the quest
           </Link>

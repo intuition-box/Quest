@@ -32,17 +32,17 @@ export function ProposalSupport({
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-white">
+          <h2 className="text-xl font-semibold text-contrast">
             Support this proposal
           </h2>
-          <p className="mt-1 max-w-[62ch] text-[15px] leading-relaxed text-ib-text">
+          <p className="mt-1 max-w-prose text-base leading-relaxed text-muted">
             Stake FOR if you want this to be the next quest, AGAINST if not. The
             most supported proposals get scheduled.
           </p>
         </div>
         <Link
           to="/app/proposals"
-          className="text-sm text-ib-brand hover:text-ib-brand/80"
+          className="text-sm text-primary hover:text-primary/80"
         >
           Compare all proposals →
         </Link>
@@ -51,11 +51,11 @@ export function ProposalSupport({
           sticky backdrop for this single claim */}
       <div className="mt-4 [&_.min-h-screen]:min-h-0! [&_.sticky]:bg-none! [&_.sticky]:pb-0! [&_.text-white\/50.sm\:justify-between]:hidden!">
         {collection.isLoading || loading ? (
-          <p className="py-6 text-white/50">Loading…</p>
+          <p className="py-6 text-muted">Loading…</p>
         ) : claim?.triples.length ? (
           <StakeDistribution triplesData={claim} userAddress={userAddress} />
         ) : (
-          <p className="py-6 text-white/50">
+          <p className="py-6 text-muted">
             This proposal’s claim couldn’t be found.
           </p>
         )}

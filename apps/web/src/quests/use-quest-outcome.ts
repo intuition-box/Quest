@@ -19,6 +19,7 @@ import {
 } from "@/delegation/use-delegation-env";
 import { useCurveId } from "@/intuition/multivault";
 import { QUEST_ADMINS } from "@/lib/constants";
+import { useNow } from "@/lib/use-now";
 
 import { useQuestStandings } from "./standings";
 
@@ -57,7 +58,8 @@ export function useQuestOutcome({
   const curveId = useCurveId();
   const { client, deployment } = useDelegationEnv();
   const endDate = end ? end.toISOString() : "";
-  const ended = !!end && end.getTime() < Date.now();
+  const now = useNow(60_000);
+  const ended = !!end && end.getTime() < now;
 
   const deps: SnapshotDeps | null = useMemo(
     () =>

@@ -10,7 +10,7 @@ import type { ShareTimeline } from "@intuition-box/core/quests/share-timeline";
 import { useTimeBrush } from "./use-time-brush";
 
 const eyebrow =
-  "font-sans text-[11px] font-medium uppercase tracking-[0.14em] text-white/45";
+  "font-sans text-xs font-medium uppercase tracking-widest text-subtle";
 /**
  * One colour per entry, in a fixed order (the order the entries were
  * submitted), so an entry keeps its colour whatever its rank. Eight hues
@@ -18,16 +18,17 @@ const eyebrow =
  * and contrast; a ninth entry gets no line.
  */
 const COLORS = [
-  "#338ced",
-  "#e76624",
-  "#00a888",
-  "#d28e05",
-  "#e24d8b",
-  "#0aac23",
-  "#9887ef",
-  "#eb6263",
+  "var(--wave-blue-500)",
+  "var(--wave-orange-500)",
+  "var(--wave-teal-500)",
+  "var(--wave-yellow-500)",
+  "var(--wave-pink-500)",
+  "var(--wave-green-500)",
+  "var(--wave-purple-500)",
+  "var(--wave-red-500)",
 ];
-const SURFACE = "#121212";
+/** The card behind the chart: dots are cut out of the lines in its color. */
+const SURFACE = "var(--surface)";
 
 const HEIGHT = 260;
 const M = { top: 22, right: 14, bottom: 26, left: 40 };
@@ -226,7 +227,7 @@ export function ShareTimelineChart({
 
   if (points.length <= 2 && final.voters === 0) {
     return (
-      <p className="mt-4 rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-sm text-white/55">
+      <p className="mt-4 rounded-lg border border-dashed border-edge px-4 py-6 text-center text-sm text-muted">
         No member voted during the session: there is nothing to plot.
       </p>
     );
@@ -234,7 +235,7 @@ export function ShareTimelineChart({
 
   return (
     <div>
-      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-white/75">
+      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-muted">
         {drawable.map((s) => {
           const shown = !hiddenIds.has(s.id);
           return (
@@ -248,21 +249,21 @@ export function ShareTimelineChart({
                     : "Show this entry on the chart"
                 }
                 onClick={() => toggle(s.id)}
-                className={`flex min-w-0 items-center gap-2 rounded px-1 py-0.5 text-left outline-hidden transition-opacity hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-ib-brand/40 ${shown ? "" : "opacity-40"}`}
+                className={`flex min-w-0 items-center gap-2 rounded px-1 py-0.5 text-left outline-hidden transition-opacity hover:bg-highlighted focus-visible:ring-2 focus-visible:ring-focus/50 ${shown ? "" : "opacity-40"}`}
               >
                 <span
                   className="h-0.5 w-4 shrink-0 rounded-full"
                   style={{
-                    background: shown ? s.color : "rgba(255,255,255,0.4)",
+                    background: shown ? s.color : "var(--subtle)",
                   }}
                   aria-hidden
                 />
                 <span
-                  className={`max-w-[16rem] truncate ${shown ? "" : "line-through"}`}
+                  className={`max-w-64 truncate ${shown ? "" : "line-through"}`}
                 >
                   {s.label}
                 </span>
-                <span className="font-mono text-white/50 tabular-nums">
+                <span className="font-mono text-muted tabular-nums">
                   {pct(final.shares[s.id] ?? 0)}
                 </span>
               </button>
@@ -273,10 +274,15 @@ export function ShareTimelineChart({
 
       <div
         ref={box}
-        className={`relative mt-3 touch-pan-y outline-hidden select-none focus-visible:ring-2 focus-visible:ring-ib-brand/40 ${onView ? "cursor-crosshair" : ""}`}
+        className={`relative mt-3 touch-pan-y outline-hidden select-none focus-visible:ring-2 focus-visible:ring-focus/50 ${onView ? "cursor-crosshair" : ""}`}
         tabIndex={0}
-        role="img"
+        // the arrow keys move along the points: a slider over the session
+        role="slider"
         aria-label="Each entry’s share of the members’ vote over the quest’s session. The same figures are in the table after the chart."
+        aria-valuemin={0}
+        aria-valuemax={points.length - 1}
+        aria-valuenow={active ?? points.length - 1}
+        aria-valuetext={`${moment(points[active ?? points.length - 1].at)}: ${points[active ?? points.length - 1].voters} members had voted`}
         {...brush.handlers}
         onPointerMove={(e) => {
           brush.handlers.onPointerMove(e);
@@ -307,7 +313,7 @@ export function ShareTimelineChart({
                 x2={width - M.right}
                 y1={y(t)}
                 y2={y(t)}
-                stroke="#fff"
+                stroke="var(--contrast)"
                 strokeOpacity={t === 0 ? 0.2 : 0.07}
               />
               <text
@@ -315,7 +321,7 @@ export function ShareTimelineChart({
                 y={y(t)}
                 dy="0.32em"
                 textAnchor="end"
-                className="fill-white/40 font-mono text-[11px] tabular-nums"
+                className="fill-subtle font-mono text-xs tabular-nums"
               >
                 {Math.round(t * 100)}%
               </text>
@@ -330,7 +336,7 @@ export function ShareTimelineChart({
                       x2={x(d.getTime())}
                       y1={M.top}
                       y2={M.top + plotH}
-                      stroke="#fff"
+                      stroke="var(--contrast)"
                       strokeOpacity={startsDay(d) ? 0.2 : 0.07}
                     />
                   )}
@@ -339,7 +345,7 @@ export function ShareTimelineChart({
                     x={x(d.getTime())}
                     y={HEIGHT - 8}
                     textAnchor={d.getTime() === t0 ? "start" : "middle"}
-                    className={`text-[11px] ${startsDay(d) ? "fill-white/70" : "fill-white/45 font-mono tabular-nums"}`}
+                    className={`text-xs ${startsDay(d) ? "fill-muted" : "fill-subtle font-mono tabular-nums"}`}
                   >
                     {startsDay(d) ? dayLabel(d) : hourLabel(d)}
                   </text>
@@ -356,7 +362,7 @@ export function ShareTimelineChart({
                         x2={x(d.getTime())}
                         y1={M.top}
                         y2={M.top + plotH}
-                        stroke="#fff"
+                        stroke="var(--contrast)"
                         strokeOpacity={0.07}
                       />
                     )}
@@ -368,7 +374,7 @@ export function ShareTimelineChart({
                       }
                       y={HEIGHT - 8}
                       textAnchor="middle"
-                      className="fill-white/50 text-[11px]"
+                      className="fill-muted text-xs"
                     >
                       {dayLabel(d)}
                     </text>
@@ -382,7 +388,7 @@ export function ShareTimelineChart({
                 y={M.top}
                 width={M.left + plotW - xNow}
                 height={plotH}
-                fill="#fff"
+                fill="var(--contrast)"
                 fillOpacity={0.035}
               />
               <line
@@ -390,7 +396,7 @@ export function ShareTimelineChart({
                 x2={xNow}
                 y1={M.top - 4}
                 y2={M.top + plotH}
-                stroke="#fff"
+                stroke="var(--contrast)"
                 strokeOpacity={0.45}
                 strokeDasharray="3 3"
               />
@@ -398,7 +404,7 @@ export function ShareTimelineChart({
                 x={xNow}
                 y={M.top - 7}
                 textAnchor="middle"
-                className="fill-white/70 text-[11px]"
+                className="fill-muted text-xs"
               >
                 now
               </text>
@@ -406,7 +412,7 @@ export function ShareTimelineChart({
                 x={(xNow + M.left + plotW) / 2}
                 y={M.top + 16}
                 textAnchor="middle"
-                className="fill-white/55 text-[11px]"
+                className="fill-muted text-xs"
               >
                 {toGo}
               </text>
@@ -420,7 +426,7 @@ export function ShareTimelineChart({
                       x2={from}
                       y1={M.top}
                       y2={M.top + plotH}
-                      stroke="#fff"
+                      stroke="var(--contrast)"
                       strokeOpacity={0.12}
                     />
                     {to - from >= 16 && (
@@ -428,7 +434,7 @@ export function ShareTimelineChart({
                         x={(from + to) / 2}
                         y={HEIGHT - 8}
                         textAnchor="middle"
-                        className="fill-white/40 text-[11px] tabular-nums"
+                        className="fill-subtle text-xs tabular-nums"
                       >
                         {d.toLocaleDateString(undefined, {
                           day: "numeric",
@@ -454,7 +460,7 @@ export function ShareTimelineChart({
                 x2={atX}
                 y1={M.top}
                 y2={M.top + plotH}
-                stroke="#fff"
+                stroke="var(--contrast)"
                 strokeOpacity={0.35}
               />
             )}
@@ -516,22 +522,22 @@ export function ShareTimelineChart({
               y={M.top}
               width={(brush.band.to - brush.band.from) * plotW}
               height={plotH}
-              fill="#fff"
+              fill="var(--contrast)"
               fillOpacity={0.1}
-              stroke="#fff"
+              stroke="var(--contrast)"
               strokeOpacity={0.4}
             />
           )}
         </svg>
         {at && (
           <div
-            className="pointer-events-none absolute top-2 z-10 w-max max-w-[18rem] rounded-lg border border-white/15 bg-[#1c1c1c] px-3 py-2 text-xs shadow-xl"
+            className="pointer-events-none absolute top-2 z-10 w-max max-w-72 rounded-lg border border-edge bg-elevated px-3 py-2 text-xs shadow-lg"
             style={
               atX > width / 2 ? { right: width - atX + 12 } : { left: atX + 12 }
             }
           >
-            <p className="font-medium text-white">{moment(at.at)}</p>
-            <p className="mt-0.5 text-white/50">
+            <p className="font-medium text-contrast">{moment(at.at)}</p>
+            <p className="mt-0.5 text-muted">
               {at.voters} member{at.voters === 1 ? "" : "s"} had voted
             </p>
             {submittedBy(at.at.getTime())
@@ -539,7 +545,7 @@ export function ShareTimelineChart({
               .map((s) => (
                 <p
                   key={s.id}
-                  className="mt-1 flex items-center justify-between gap-4 text-white/75"
+                  className="mt-1 flex items-center justify-between gap-4 text-muted"
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <span
@@ -548,7 +554,7 @@ export function ShareTimelineChart({
                     />
                     <span className="truncate">{s.label}</span>
                   </span>
-                  <span className="font-mono text-white tabular-nums">
+                  <span className="font-mono text-contrast tabular-nums">
                     {pct(at.shares[s.id] ?? 0)}
                   </span>
                 </p>
@@ -598,7 +604,7 @@ export function ShareTimelineChart({
       </table>
 
       <p
-        className={`mt-3 tracking-normal normal-case ${eyebrow.replace("uppercase ", "").replace("tracking-[0.14em] ", "")}`}
+        className={`mt-3 tracking-normal normal-case ${eyebrow.replace("uppercase ", "").replace("tracking-widest ", "")}`}
       >
         {hidden > 0 &&
           `${hidden} more entr${hidden > 1 ? "ies are" : "y is"} not drawn: the eight with the highest final share are. `}

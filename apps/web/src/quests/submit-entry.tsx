@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { Input } from "@waveso/ui/input";
+import { Textarea } from "@waveso/ui/textarea";
 import type { Hex } from "viem";
 
 import {
   Field,
-  inputCls,
   isHttpUrl,
   SubmitButton,
   TX_NOTE,
@@ -58,16 +59,16 @@ export function SubmitEntry({
 
   if (state.kind === "done") {
     return (
-      <div className="rounded-xl border border-ib-brand/30 bg-ib-brand/10 p-4 text-sm text-white">
-        <p className="font-medium text-ib-brand">Your entry is in.</p>
-        <p className="mt-1 text-white/70">
+      <div className="rounded-lg border border-primary/30 bg-primary/10 p-4 text-sm text-contrast">
+        <p className="font-medium text-primary">Your entry is in.</p>
+        <p className="mt-1 text-muted">
           It appears in the list below as soon as the graph has indexed it,
           usually within seconds. Members can now vote on it.
         </p>
         <button
           type="button"
           onClick={reset}
-          className="mt-3 text-sm text-white/70 underline-offset-4 hover:text-white hover:underline"
+          className="mt-3 text-sm text-muted underline-offset-4 hover:text-contrast hover:underline"
         >
           Submit another entry
         </button>
@@ -82,19 +83,18 @@ export function SubmitEntry({
       aria-labelledby="submit-entry-title"
     >
       <div>
-        <h2 id="submit-entry-title" className="text-xl font-bold text-white">
+        <h2 id="submit-entry-title" className="text-xl font-bold text-contrast">
           Submit your entry
         </h2>
-        <p className="mt-1 text-sm text-ib-text">
+        <p className="mt-1 text-sm text-muted">
           Link your work for “{questName}”. Your entry becomes a claim on the
           Intuition graph that members vote on.
         </p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <Field id="e-name" label="Entry title">
-          <input
+          <Input
             id="e-name"
-            className={inputCls}
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={80}
@@ -106,12 +106,11 @@ export function SubmitEntry({
           label="Link"
           hint={urlError || "Your PR, video, article or doc."}
         >
-          <input
+          <Input
             id="e-url"
             type="url"
             inputMode="url"
             placeholder="https://"
-            className={inputCls}
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             aria-invalid={!!urlError}
@@ -120,9 +119,9 @@ export function SubmitEntry({
         </Field>
       </div>
       <Field id="e-desc" label="Short note (optional)" hint={TX_NOTE}>
-        <textarea
+        <Textarea
+          rows={3}
           id="e-desc"
-          className={`${inputCls} min-h-20 resize-y`}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           maxLength={400}

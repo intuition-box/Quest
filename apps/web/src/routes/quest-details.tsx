@@ -7,10 +7,14 @@ import {
   type CountTriplesToObjectVars,
 } from "@intuition-box/core/intuition/queries";
 import { BEST_OF, META } from "@intuition-box/core/quests/constants";
+import { Badge, type BadgeProps } from "@waveso/ui/badge";
+import { buttonVariants } from "@waveso/ui/button";
 import { Skeleton } from "@waveso/ui/skeleton";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 
 import { useIntuitionQuery } from "@/intuition/use-intuition-query";
 import { BLOCK_EXPLORER_URL } from "@/lib/constants";
+import { useNow } from "@/lib/use-now";
 import { LiveSplit } from "@/quests/live-split";
 import { adminMetaValue } from "@/quests/ontology";
 import { parseAmount } from "@/quests/reward";
@@ -79,31 +83,25 @@ function schedule(start: Date | null, end: Date | null, now: Date) {
   };
 }
 
-const PHASE_CHIP: Record<Phase, { label: string; cls: string }> = {
-  upcoming: {
-    label: "Upcoming",
-    cls: "border-ib-teal/40 bg-ib-teal/10 text-ib-teal",
-  },
-  live: {
-    label: "Live",
-    cls: "border-ib-brand/40 bg-ib-brand/10 text-ib-brand",
-  },
-  ended: { label: "Ended", cls: "border-white/15 bg-white/5 text-white/60" },
-  unknown: {
-    label: "Proposal",
-    cls: "border-ib-lilac/40 bg-ib-lilac/10 text-ib-lilac",
-  },
+const PHASE_CHIP: Record<
+  Phase,
+  { label: string; variant: BadgeProps["variant"] }
+> = {
+  upcoming: { label: "Upcoming", variant: "outline" },
+  live: { label: "Live", variant: "default" },
+  ended: { label: "Ended", variant: "secondary" },
+  unknown: { label: "Proposal", variant: "outline" },
 };
 
 const PLACES = [
-  { predicate: "First Place", short: "1st", bar: "bg-ib-brand" },
-  { predicate: "Second Place", short: "2nd", bar: "bg-ib-brand/60" },
-  { predicate: "Third Place", short: "3rd", bar: "bg-ib-brand/30" },
+  { predicate: "First Place", short: "1st", bar: "bg-primary" },
+  { predicate: "Second Place", short: "2nd", bar: "bg-primary/60" },
+  { predicate: "Third Place", short: "3rd", bar: "bg-primary/30" },
 ] as const;
 
-const card = "rounded-2xl border border-white/10 bg-ib-card p-5 md:p-6";
+const card = "rounded-lg border border-edge bg-surface p-5 md:p-6";
 const eyebrow =
-  "font-sans text-[11px] font-medium uppercase tracking-[0.14em] text-white/45";
+  "font-sans text-xs font-medium uppercase tracking-widest text-subtle";
 
 // ------------------------------------------------------------------ page
 
@@ -116,13 +114,13 @@ export default function QuestDetails() {
 function DetailsSkeleton() {
   return (
     <div className="space-y-6">
-      <Skeleton className="h-56 w-full rounded-2xl" />
+      <Skeleton className="h-56 w-full rounded-lg" />
       <Skeleton className="h-10 w-2/3" />
       <Skeleton className="h-5 w-1/2" />
-      <Skeleton className="h-36 w-full rounded-2xl" />
+      <Skeleton className="h-36 w-full rounded-lg" />
       <div className="grid gap-6 lg:grid-cols-3">
-        <Skeleton className="h-56 w-full rounded-2xl lg:col-span-2" />
-        <Skeleton className="h-56 w-full rounded-2xl" />
+        <Skeleton className="h-56 w-full rounded-lg lg:col-span-2" />
+        <Skeleton className="h-56 w-full rounded-lg" />
       </div>
     </div>
   );
@@ -133,6 +131,7 @@ interface QuestInfosProps {
 }
 
 export const QuestInfos = ({ questId }: QuestInfosProps) => {
+  const nowMs = useNow(60_000);
   const { atom, ipfs, isLoading, isLoadingIpfs, error, notFound } =
     useQuestAtom(questId);
 
@@ -149,7 +148,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
   if (error) {
     console.error("Error loading quest:", error);
     return (
-      <div className={`${card} text-white/70`}>
+      <div className={`${card} text-muted`}>
         This quest couldn&apos;t be loaded. Check your connection and refresh
         the page.
       </div>
@@ -158,9 +157,9 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
   if (isLoading) return <DetailsSkeleton />;
   if (notFound || !atom) {
     return (
-      <div className={`${card} text-white/70`}>
+      <div className={`${card} text-muted`}>
         No quest exists at this address.{" "}
-        <Link to="/app" className="text-ib-brand hover:text-ib-brand/80">
+        <Link to="/app" className="text-primary hover:text-primary/80">
           Browse quests
         </Link>
       </div>
@@ -178,7 +177,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
     status: schedStatus,
     timeZone,
   } = questSchedule(meta);
-  const now = new Date();
+  const now = new Date(nowMs);
   const sched = schedule(start, end, now);
 
   const total = parseAmount(adminMetaValue(meta, META.reward));
@@ -194,9 +193,9 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
   const chip = PHASE_CHIP[sched.phase];
 
   return (
-    <article className="space-y-6 pb-10 text-white">
+    <article className="space-y-6 pb-10 text-contrast">
       {/* ------------------------------------------------ hero */}
-      <header className="relative overflow-hidden rounded-2xl border border-white/10 bg-ib-card">
+      <header className="relative overflow-hidden rounded-lg border border-edge bg-surface">
         <div className="relative h-48 md:h-64">
           {image && !image.startsWith("/") ? (
             <img
@@ -209,22 +208,20 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
               <img
                 src="/brand/icon-dark.svg"
                 alt=""
-                className="-mt-10 h-14 w-14 rounded-xl"
+                className="-mt-10 h-14 w-14 rounded-lg"
               />
             </div>
           )}
-          <div className="absolute inset-0 bg-linear-to-t from-ib-card via-ib-card/60 to-transparent" />
+          <div className="absolute inset-0 bg-linear-to-t from-surface via-surface/60 to-transparent" />
         </div>
         <div className="relative -mt-16 px-5 pb-6 md:-mt-20 md:px-8">
           <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${chip.cls}`}
-            >
+            <Badge variant={chip.variant}>
               {sched.phase === "live" && (
-                <span className="h-1.5 w-1.5 rounded-full bg-ib-brand motion-safe:animate-pulse" />
+                <span className="size-1.5 rounded-full bg-white motion-safe:animate-pulse" />
               )}
               {chip.label}
-            </span>
+            </Badge>
           </div>
           <div className="mt-3 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <h1 className="text-3xl font-semibold tracking-tight md:text-5xl">
@@ -236,25 +233,25 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
                   href={briefUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-ib-brand/60 focus-visible:outline-hidden"
+                  className={buttonVariants({ variant: "outline" })}
                 >
                   Read the brief
-                  <span aria-hidden>↗</span>
+                  <ArrowUpRight aria-hidden />
                 </a>
               )}
               <Link
                 to="../vote"
                 relative="path"
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:ring-2 focus-visible:ring-ib-brand/60 focus-visible:outline-hidden"
+                className={buttonVariants({ className: "shrink-0" })}
               >
                 {sched.phase === "ended"
                   ? "See the entries"
                   : "Vote on entries"}
-                <span aria-hidden>→</span>
+                <ArrowRight aria-hidden />
               </Link>
             </div>
           </div>
-          <p className="mt-4 max-w-[65ch] text-[15px] leading-relaxed text-white/70">
+          <p className="mt-4 max-w-prose text-base leading-relaxed text-muted">
             {description ||
               (isLoadingIpfs ? "Loading description…" : "No description yet.")}
           </p>
@@ -267,7 +264,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
           <h2 id="schedule-title" className={eyebrow}>
             Schedule
           </h2>
-          <span className="text-sm font-medium text-white/85">
+          <span className="text-sm font-medium text-contrast">
             {sched.caption}
           </span>
         </div>
@@ -275,7 +272,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
         {start && end ? (
           <>
             <div
-              className="relative mt-6 h-2 rounded-full bg-white/10"
+              className="relative mt-6 h-2 rounded-full bg-secondary"
               role="progressbar"
               aria-label="Quest progress"
               aria-valuemin={0}
@@ -284,7 +281,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
             >
               <div
                 className={`absolute inset-y-0 left-0 rounded-full ${
-                  sched.phase === "ended" ? "bg-white/30" : "bg-ib-brand"
+                  sched.phase === "ended" ? "bg-subtle" : "bg-primary"
                 }`}
                 style={{ width: `${sched.progress * 100}%` }}
               />
@@ -293,8 +290,8 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
                   className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
                   style={{ left: `${sched.progress * 100}%` }}
                 >
-                  <div className="h-4 w-4 rounded-full border-2 border-ib-card bg-white shadow-[0_0_0_4px_rgba(141,241,201,0.35)]" />
-                  <div className="absolute top-6 left-1/2 -translate-x-1/2 text-[11px] font-medium whitespace-nowrap text-white/80">
+                  <div className="size-4 rounded-full border-2 border-surface bg-white ring-4 ring-accent/35" />
+                  <div className="absolute top-6 left-1/2 -translate-x-1/2 text-xs font-medium whitespace-nowrap text-contrast">
                     Today
                   </div>
                 </div>
@@ -303,26 +300,26 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
             <div className="mt-8 flex justify-between font-mono text-sm tabular-nums">
               <div>
                 <div className={eyebrow}>Starts</div>
-                <div className="mt-1 text-white/90">
+                <div className="mt-1 text-contrast">
                   {formatDate(start, timeZone)}
                 </div>
               </div>
               <div className="text-center">
                 <div className={eyebrow}>Duration</div>
-                <div className="mt-1 text-white/90">
+                <div className="mt-1 text-contrast">
                   {Math.round((end.getTime() - start.getTime()) / DAY)} days
                 </div>
               </div>
               <div className="text-right">
                 <div className={eyebrow}>Ends</div>
-                <div className="mt-1 text-white/90">
+                <div className="mt-1 text-contrast">
                   {formatDate(end, timeZone)}
                 </div>
               </div>
             </div>
           </>
         ) : (
-          <p className="mt-3 text-sm text-white/60">
+          <p className="mt-3 text-sm text-muted">
             The organizer hasn&apos;t published start and end dates yet.
           </p>
         )}
@@ -343,7 +340,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
                 <span className="font-mono text-4xl font-semibold tabular-nums">
                   {formatAmount(splitBase)}
                 </span>
-                <span className="text-lg text-white/60">{unit}</span>
+                <span className="text-lg text-muted">{unit}</span>
               </div>
 
               <LiveSplit
@@ -355,9 +352,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
               />
             </>
           ) : (
-            <p className="mt-3 text-sm text-white/60">
-              No reward announced yet.
-            </p>
+            <p className="mt-3 text-sm text-muted">No reward announced yet.</p>
           )}
         </section>
 
@@ -373,7 +368,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
                 <Link
                   to="../vote"
                   relative="path"
-                  className="text-sm text-ib-brand hover:text-ib-brand/80"
+                  className="text-sm text-primary hover:text-primary/80"
                 >
                   See all →
                 </Link>
@@ -386,12 +381,12 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
                   href={`${BLOCK_EXPLORER_URL}/address/${atom.creator?.id ?? ""}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="font-mono text-sm text-white/85 hover:text-white"
+                  className="font-mono text-sm text-contrast hover:text-contrast"
                 >
                   {atom.creator?.label && !atom.creator.label.startsWith("0x")
                     ? atom.creator.label
                     : shortHex(atom.creator?.id)}{" "}
-                  <span aria-hidden className="text-white/40">
+                  <span aria-hidden className="text-subtle">
                     ↗
                   </span>
                 </a>
@@ -399,7 +394,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
             </div>
             <div>
               <dt className={eyebrow}>Listed on-chain</dt>
-              <dd className="mt-1 font-mono text-sm text-white/85 tabular-nums">
+              <dd className="mt-1 font-mono text-sm text-contrast tabular-nums">
                 {atom.created_at ? formatDate(new Date(atom.created_at)) : "—"}
               </dd>
             </div>
@@ -429,11 +424,11 @@ function CopyId({ value }: { value: string }) {
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);
       }}
-      className="group inline-flex items-center gap-2 rounded-md font-mono text-sm text-white/85 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
+      className="group inline-flex items-center gap-2 rounded-md font-mono text-sm text-contrast hover:text-contrast focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-hidden"
       aria-label="Copy quest ID"
     >
       {shortHex(value)}
-      <span className="text-xs text-white/45 group-hover:text-white/70">
+      <span className="text-xs text-subtle group-hover:text-muted">
         {copied ? "Copied" : "Copy"}
       </span>
     </button>

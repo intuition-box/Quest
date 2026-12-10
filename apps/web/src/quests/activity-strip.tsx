@@ -160,7 +160,7 @@ export function ActivityStrip({
       >
         {brush.band && (
           <div
-            className="pointer-events-none absolute inset-y-0 z-30 border-x border-white/40 bg-white/10"
+            className="pointer-events-none absolute inset-y-0 z-30 border-x border-line bg-highlighted"
             style={{
               left: `${brush.band.from * 100}%`,
               width: `${(brush.band.to - brush.band.from) * 100}%`,
@@ -172,7 +172,7 @@ export function ActivityStrip({
             t > t0 && (
               <div
                 key={t}
-                className={`absolute inset-y-0 w-px ${hourStep && startsDay(t) ? "bg-white/20" : "bg-white/[0.07]"}`}
+                className={`absolute inset-y-0 w-px ${hourStep && startsDay(t) ? "bg-contour" : "bg-edge"}`}
                 style={{ left: pct(t) }}
               />
             ),
@@ -181,26 +181,26 @@ export function ActivityStrip({
           <>
             {/* the days to come: a dimmed band after "now", one hairline per day */}
             <div
-              className="absolute inset-y-0 right-0 bg-white/[0.035]"
+              className="absolute inset-y-0 right-0 bg-edge"
               style={{ left: pct(tNow) }}
             >
-              <p className="mt-1.5 truncate text-center text-[11px] text-white/55">
+              <p className="mt-1.5 truncate text-center text-xs text-muted">
                 {axis.toGo}
               </p>
             </div>
             {axis.ahead.map((t) => (
               <div
                 key={t}
-                className="absolute inset-y-0 w-px bg-white/[0.12]"
+                className="absolute inset-y-0 w-px bg-line"
                 style={{ left: pct(t) }}
               />
             ))}
             <div
-              className="absolute -top-1 bottom-0 border-l border-dashed border-white/45"
+              className="absolute -top-1 bottom-0 border-l border-dashed border-line"
               style={{ left: pct(tNow) }}
             />
             <span
-              className="absolute -top-5 -translate-x-1/2 text-[11px] text-white/70"
+              className="absolute -top-5 -translate-x-1/2 text-xs text-muted"
               style={{ left: pct(tNow) }}
             >
               now
@@ -214,10 +214,10 @@ export function ActivityStrip({
             style={{ top: row * LANE, height: LANE }}
           >
             {/* the lane: its name in the margin, a hairline the dots sit on */}
-            <span className="absolute top-1/2 right-full mr-2 -translate-y-1/2 text-[10px] whitespace-nowrap text-white/50">
+            <span className="absolute top-1/2 right-full mr-2 -translate-y-1/2 text-xs whitespace-nowrap text-muted">
               {lane.short}
             </span>
-            <div className="absolute inset-x-0 top-1/2 h-px bg-white/[0.12]" />
+            <div className="absolute inset-x-0 top-1/2 h-px bg-line" />
             {lane.dots.map((c) => {
               const id = `${lane.key}:${c.from}`;
               const r = radius(c.n);
@@ -236,7 +236,7 @@ export function ActivityStrip({
                   onMouseLeave={() => setActive((a) => (a === id ? null : a))}
                 >
                   <span
-                    className="flex items-center justify-center rounded-full font-mono text-[10px] font-semibold text-[#121212] tabular-nums ring-2 ring-[#121212]"
+                    className="flex items-center justify-center rounded-full font-mono text-xs font-semibold text-white tabular-nums ring-2 ring-surface"
                     style={{
                       width: `calc(100% - ${2 * (Math.max(r, 9) - r)}px)`,
                       height: 2 * r,
@@ -247,18 +247,18 @@ export function ActivityStrip({
                   </span>
                   {active === id && !brush.dragging && (
                     <div
-                      className={`pointer-events-none absolute bottom-full z-10 mb-2 w-max rounded-lg border border-white/15 bg-[#1c1c1c] px-3 py-2 text-xs shadow-xl ${
+                      className={`pointer-events-none absolute bottom-full z-10 mb-2 w-max rounded-lg border border-edge bg-elevated px-3 py-2 text-xs shadow-lg ${
                         axis.frac(c.at) < 0.5 ? "left-1/2" : "right-1/2"
                       }`}
                     >
-                      <p className="font-medium text-white">{when(c)}</p>
-                      <p className="mt-1 flex items-center gap-2 text-white/70">
+                      <p className="font-medium text-contrast">{when(c)}</p>
+                      <p className="mt-1 flex items-center gap-2 text-muted">
                         <span
                           className="h-2 w-2 rounded-full"
                           style={{ background: lane.color }}
                         />
                         {lane.label}
-                        <span className="ml-2 font-mono text-white tabular-nums">
+                        <span className="ml-2 font-mono text-contrast tabular-nums">
                           {c.n}
                         </span>
                       </p>
@@ -271,12 +271,12 @@ export function ActivityStrip({
         ))}
       </div>
       {/* x axis: the hour where a step begins (the day where a day begins), or the day under its band; the days to come by number */}
-      <div className="relative mt-2 h-4 text-[11px]">
+      <div className="relative mt-2 h-4 text-xs">
         {hourStep
           ? grid.map((t) => (
               <span
                 key={t}
-                className={`absolute whitespace-nowrap ${t === t0 ? "" : "-translate-x-1/2"} ${startsDay(t) ? "text-white/70" : "font-mono text-white/45 tabular-nums"}`}
+                className={`absolute whitespace-nowrap ${t === t0 ? "" : "-translate-x-1/2"} ${startsDay(t) ? "text-muted" : "font-mono text-subtle tabular-nums"}`}
                 style={{ left: pct(t) }}
               >
                 {startsDay(t) ? dayLabel(t) : hourLabel(t)}
@@ -285,7 +285,7 @@ export function ActivityStrip({
           : steps.map((t) => (
               <span
                 key={t}
-                className="absolute truncate text-center text-white/50"
+                className="absolute truncate text-center text-muted"
                 style={span(t, Math.min(t + stepMs, tDetail))}
               >
                 {dayLabel(t)}
@@ -294,7 +294,7 @@ export function ActivityStrip({
         {axis.ahead.map((t) => (
           <span
             key={t}
-            className="absolute truncate text-center text-white/40 tabular-nums"
+            className="absolute truncate text-center text-subtle tabular-nums"
             style={span(t, Math.min(t + DAY, axis.t1))}
           >
             {new Date(t).toLocaleDateString(undefined, {

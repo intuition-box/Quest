@@ -18,6 +18,7 @@ import { RootLayout, SIDEBAR_COOKIE } from "@/components/root-layout";
 import { CURRENT_ENV } from "@/lib/constants";
 import { getEnv } from "@/lib/env.server";
 import { getChainEnvConfig } from "@/lib/environment";
+import { RenderedAt } from "@/lib/use-now";
 import { readWalletState } from "@/lib/wallet-state.server";
 
 import type { Route } from "./+types/root";
@@ -78,6 +79,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     walletState: readWalletState(request),
     // open unless the visitor closed it
     sidebarOpen: cookies[SIDEBAR_COOKIE] !== "false",
+    // the browser's first render reads this time too, so the two renders agree
+    renderedAt: Date.now(),
   };
 }
 
@@ -106,7 +109,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
 export default function App({ loaderData }: Route.ComponentProps) {
   return (
-    <>
+    <RenderedAt value={loaderData.renderedAt}>
       <Toaster position="top-right" />
       <Providers
         walletConnectProjectId={loaderData.env.WALLETCONNECT_PROJECT_ID}
@@ -114,7 +117,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
       >
         <AppLayout sidebarOpen={loaderData.sidebarOpen} />
       </Providers>
-    </>
+    </RenderedAt>
   );
 }
 

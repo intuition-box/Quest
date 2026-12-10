@@ -7,20 +7,22 @@ import {
   type AxisView,
 } from "@intuition-box/core/quests/session-axis";
 import { shareTimeline } from "@intuition-box/core/quests/share-timeline";
+import { Button } from "@waveso/ui/button";
 
 import { useActivityFeed } from "@/activity/use-activity-feed";
+import { useNow } from "@/lib/use-now";
 
 import { ActivityStrip } from "./activity-strip";
 import { ShareTimelineChart } from "./share-timeline-chart";
 import { useQuestOutcome } from "./use-quest-outcome";
 
 const eyebrow =
-  "font-sans text-[11px] font-medium uppercase tracking-[0.14em] text-white/45";
+  "font-sans text-xs font-medium uppercase tracking-widest text-subtle";
 
 /**
- * The kinds of activity, in a fixed order and colour. The colours are
- * the brand's purple, mint and orange stepped down for a dark surface:
- * validated on #121212 for lightness, colour-blind separation and contrast.
+ * The kinds of activity, in a fixed order and color: the brand's purple,
+ * mint and orange, and a neutral gray, at the 500 step of Wave UI's palettes,
+ * which share one lightness and hold white text.
  */
 const SERIES = [
   {
@@ -28,21 +30,21 @@ const SERIES = [
     label: "Entries submitted",
     short: "Entries",
     one: "entry submitted",
-    color: "#8787F0",
+    color: "var(--wave-indigo-500)",
   },
   {
     key: "voted",
     label: "Stakes placed",
     short: "Stakes",
     one: "stake placed",
-    color: "#4DB38D",
+    color: "var(--mint-500)",
   },
   {
     key: "flipped",
     label: "Stakes flipped",
     short: "Flips",
     one: "stake flipped",
-    color: "#E56A33",
+    color: "var(--wave-orange-500)",
   },
   // a removal, not a fourth hue: neutral grey, told apart by its lane
   {
@@ -50,7 +52,7 @@ const SERIES = [
     label: "Stakes withdrawn",
     short: "Withdrawn",
     one: "stake withdrawn",
-    color: "#9A9A9A",
+    color: "var(--wave-gray-500)",
   },
 ] as const;
 
@@ -73,6 +75,7 @@ export function QuestParticipation({
   end: Date;
   timeZone?: string;
 }) {
+  const now = useNow(60_000);
   const feed = useActivityFeed({ questId, limit: EVENTS });
   const outcome = useQuestOutcome({ questId, end });
   const data = useMemo(
@@ -85,9 +88,9 @@ export function QuestParticipation({
       shareTimeline(feed.events, {
         members: outcome.members,
         start,
-        end: new Date(Math.min(Date.now(), end.getTime())),
+        end: new Date(Math.min(now, end.getTime())),
       }),
-    [feed.events, outcome.members, start, end],
+    [feed.events, outcome.members, start, end, now],
   );
   // the time axis the share chart uses, from the same inputs: the two charts line up
   const points = timeline.points;
@@ -144,7 +147,7 @@ export function QuestParticipation({
   return (
     <section
       aria-labelledby="participation-title"
-      className="rounded-2xl border border-white/10 bg-ib-card p-4 text-white shadow sm:p-6"
+      className="rounded-lg border border-edge bg-surface p-4 text-contrast shadow sm:p-6"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="participation-title" className="text-xl font-bold">
@@ -153,18 +156,18 @@ export function QuestParticipation({
         <Link
           to="../activity"
           relative="path"
-          className="text-sm text-ib-brand hover:text-ib-brand/80"
+          className="text-sm text-primary hover:text-primary/80"
         >
           See the activity log →
         </Link>
       </div>
 
       {feed.loading ? (
-        <p className="mt-6 text-sm text-white/50" role="status">
+        <p className="mt-6 text-sm text-muted" role="status">
           Reading the quest’s activity…
         </p>
       ) : feed.status === "error" && feed.events.length === 0 ? (
-        <p className="mt-6 text-sm text-ib-red">
+        <p className="mt-6 text-sm text-danger">
           The quest’s activity couldn’t be loaded. Refresh the page to try
           again.
         </p>
@@ -174,7 +177,7 @@ export function QuestParticipation({
             {tiles.map((t) => (
               <div
                 key={t.label}
-                className="rounded-xl border border-white/10 bg-white/[0.03] p-4"
+                className="rounded-lg border border-edge bg-surface p-4"
               >
                 <dt className={eyebrow}>{t.label}</dt>
                 <dd className="mt-1 font-mono text-3xl font-semibold tabular-nums">
@@ -186,24 +189,24 @@ export function QuestParticipation({
 
           {/* the zoom both charts share: what it shows, and the way back */}
           <p
-            className="mt-6 flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/55"
+            className="mt-6 flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted"
             aria-live="polite"
           >
             {view ? (
               <>
                 <span>
                   Zoomed on{" "}
-                  <span className="text-white">{moment(view.from)}</span> to{" "}
-                  <span className="text-white">{moment(view.to)}</span>
+                  <span className="text-contrast">{moment(view.from)}</span> to{" "}
+                  <span className="text-contrast">{moment(view.to)}</span>
                   {timeZone === "UTC" ? " UTC" : ""}
                 </span>
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  size="xs"
                   onClick={() => setView(null)}
-                  className="rounded-full border border-white/15 px-3 py-1 text-white/80 outline-hidden hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-ib-brand/40"
                 >
                   Whole session
-                </button>
+                </Button>
               </>
             ) : (
               "Drag across either chart to zoom both into a timeframe."
@@ -214,7 +217,7 @@ export function QuestParticipation({
             <h3 className={eyebrow}>
               Activity over the session{timeZone === "UTC" ? " (UTC)" : ""}
             </h3>
-            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-white/70">
+            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
               {SERIES.map((s) => (
                 <li key={s.key} className="flex items-center gap-2">
                   <span
@@ -229,7 +232,7 @@ export function QuestParticipation({
           </div>
 
           {empty ? (
-            <p className="mt-4 rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-sm text-white/55">
+            <p className="mt-4 rounded-lg border border-dashed border-edge px-4 py-6 text-center text-sm text-muted">
               Nothing happened on this quest during its session.
             </p>
           ) : (
@@ -267,7 +270,7 @@ export function QuestParticipation({
             </tbody>
           </table>
 
-          <p className="mt-4 text-xs text-white/45">
+          <p className="mt-4 text-xs text-subtle">
             One dot where something happened; several things close together make
             one numbered mark, stretched from the first to the last. A stake
             placed is one entry staked on, FOR or AGAINST: a vote spread over
@@ -282,7 +285,7 @@ export function QuestParticipation({
             {timeZone === "UTC" ? " (UTC)" : ""}
           </h3>
           {outcome.isLoading ? (
-            <p className="mt-4 text-sm text-white/50" role="status">
+            <p className="mt-4 text-sm text-muted" role="status">
               Reading the members…
             </p>
           ) : (

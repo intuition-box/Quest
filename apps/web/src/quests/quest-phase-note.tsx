@@ -4,6 +4,8 @@ import {
   DELEGATE_OPENS,
 } from "@intuition-box/core/delegation/quest-vote-enforcer";
 
+import { useNow } from "@/lib/use-now";
+
 const utcDate = (seconds: bigint) =>
   new Date(Number(seconds) * 1000).toLocaleString(undefined, {
     month: "short",
@@ -21,11 +23,12 @@ const utcDate = (seconds: bigint) =>
  * quests dated by timestamp atoms: the window exists only there (ADR 0002).
  */
 export function QuestPhaseNote({ start, end }: { start: Date; end: Date }) {
+  const now = useNow(60_000);
   const quest = {
     start: BigInt(Math.floor(start.getTime() / 1000)),
     end: BigInt(Math.floor(end.getTime() / 1000)),
   };
-  const phase = questPhase(quest, BigInt(Math.floor(Date.now() / 1000)));
+  const phase = questPhase(quest, BigInt(Math.floor(now / 1000)));
   if (phase === "owners")
     return (
       <>

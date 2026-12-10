@@ -21,7 +21,7 @@ export function ScheduleBlockers({
 }) {
   if (blockers.length === 0) return null;
   return (
-    <div role="alert" className="space-y-1 text-sm text-ib-orange">
+    <div role="alert" className="space-y-1 text-sm text-warning">
       {blockers.map((b) => (
         <p key={b.tripleId}>
           <span className="font-mono" title={b.admin}>
