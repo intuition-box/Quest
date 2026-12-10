@@ -1,8 +1,8 @@
 import * as React from 'react'
 
-import { cn } from 'styles'
-import { CurrencyType, Identity, IdentityType } from 'types'
-import { formatDate } from 'utils/date'
+import { cn } from '../../styles'
+import { CurrencyType, Identity, IdentityType } from '../../types'
+import { formatDate } from '../../utils/date'
 
 import {
   Avatar,

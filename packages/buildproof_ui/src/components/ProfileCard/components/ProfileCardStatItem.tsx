@@ -1,5 +1,5 @@
-import { Text } from 'components/Text'
-import { formatNumber } from 'utils/number'
+import { Text } from '../../Text'
+import { formatNumber } from '../../../utils/number'
 
 interface ProfileCardStatItemProps {
   value: number | string

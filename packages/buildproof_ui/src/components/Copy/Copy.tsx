@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { cn } from 'styles'
+import { cn } from '../../styles'
 
 import { Button, ButtonVariant, Icon, IconName, toast } from '..'
 

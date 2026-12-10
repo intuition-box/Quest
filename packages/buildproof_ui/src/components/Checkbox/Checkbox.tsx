@@ -1,8 +1,8 @@
 import * as React from 'react'
 
 import * as CheckboxPrimitive from '@radix-ui/react-checkbox'
-import { Icon, IconName } from 'components/Icon'
-import { cn } from 'styles'
+import { Icon, IconName } from '../Icon'
+import { cn } from '../../styles'
 
 const Checkbox = React.forwardRef<
   React.ElementRef<typeof CheckboxPrimitive.Root>,

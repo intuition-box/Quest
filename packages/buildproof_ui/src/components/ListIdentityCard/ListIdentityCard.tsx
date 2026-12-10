@@ -1,10 +1,10 @@
 import * as React from 'react'
 
-import { Avatar } from 'components/Avatar'
-import { Button } from 'components/Button'
-import { Icon } from 'components/Icon'
-import { Text, TextVariant, TextWeight } from 'components/Text'
-import { Currency, CurrencyType } from 'types'
+import { Avatar } from '../Avatar'
+import { Button } from '../Button'
+import { Icon } from '../Icon'
+import { Text, TextVariant, TextWeight } from '../Text'
+import { Currency, CurrencyType } from '../../types'
 
 export interface ListIdentityCardProps {
   displayName: string

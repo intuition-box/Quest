@@ -1,5 +1,5 @@
-import { cn } from 'styles'
-import { Identity } from 'types'
+import { cn } from '../../styles'
+import { Identity } from '../../types'
 
 import {
   Avatar,

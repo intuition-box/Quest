@@ -3,7 +3,7 @@ import {
   TransactionStatus,
   TransactionStatusType,
   TransactionType,
-} from 'types'
+} from '../../types'
 
 import { IconName } from '..'
 

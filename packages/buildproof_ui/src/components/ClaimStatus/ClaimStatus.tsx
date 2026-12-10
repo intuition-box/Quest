@@ -1,12 +1,12 @@
 import React from 'react'
 
-import { Icon, IconName } from 'components/Icon'
+import { Icon, IconName } from '../Icon'
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from 'components/Tooltip'
+} from '../Tooltip'
 
 interface ClaimStatusProps extends React.HTMLAttributes<HTMLDivElement> {
   claimsFor: number

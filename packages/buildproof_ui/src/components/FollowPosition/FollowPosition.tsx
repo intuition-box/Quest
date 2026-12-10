@@ -1,8 +1,8 @@
 import * as React from 'react'
 
-import { ClaimPositionType, CurrencyType } from 'types'
-import { formatDate } from 'utils/date'
-import { formatWalletAddress } from 'utils/wallet'
+import { ClaimPositionType, CurrencyType } from '../../types'
+import { formatDate } from '../../utils/date'
+import { formatWalletAddress } from '../../utils/wallet'
 
 import {
   Avatar,

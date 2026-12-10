@@ -1,5 +1,5 @@
 import { fireEvent, render } from '@testing-library/react'
-import { PieChartVariant } from 'components/PieChart'
+import { PieChartVariant } from '../PieChart'
 import { vi } from 'vitest'
 
 import {

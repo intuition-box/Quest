@@ -1,8 +1,8 @@
 import * as React from 'react'
 
 import * as ContextMenuPrimitive from '@radix-ui/react-context-menu'
-import { Icon, IconName } from 'components/Icon'
-import { cn } from 'styles'
+import { Icon, IconName } from '../Icon'
+import { cn } from '../../styles'
 
 const ContextMenu = ContextMenuPrimitive.Root
 

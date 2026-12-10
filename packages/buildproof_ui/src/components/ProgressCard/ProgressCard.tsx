@@ -1,9 +1,9 @@
 import React from 'react'
 
-import { ProgressBar } from 'components/ProgressBar'
-import { Text, TextVariant } from 'components/Text'
-import { cn } from 'styles'
-import { getProgressPercentage } from 'utils/progress'
+import { ProgressBar } from '../ProgressBar'
+import { Text, TextVariant } from '../Text'
+import { cn } from '../../styles'
+import { getProgressPercentage } from '../../utils/progress'
 
 export interface ProgressCardProps
   extends React.HTMLAttributes<HTMLDivElement> {

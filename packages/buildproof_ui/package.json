@@ -9,7 +9,7 @@
   "types": "src/index.d.ts",
   "scripts": {
     "dev": "tsup --watch",
-    "typecheck": "tsc --noEmit -p ./tsconfig.json"
+    "typecheck": "tsc --noEmit -p ./tsconfig.lib.json"
   },
   "keywords": [],
   "author": "",

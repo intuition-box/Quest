@@ -1,6 +1,6 @@
 import * as React from 'react'
 
-import { IdentityType } from 'types'
+import { IdentityType } from '../../types'
 
 import {
   Button,

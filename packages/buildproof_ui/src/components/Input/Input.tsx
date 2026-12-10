@@ -1,6 +1,6 @@
 import * as React from 'react'
 
-import { cn } from 'styles'
+import { cn } from '../../styles'
 
 import { Icon, IconName, IconNameType, Text, TextVariant, TextWeight } from '..'
 

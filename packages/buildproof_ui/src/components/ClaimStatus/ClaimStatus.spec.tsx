@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react'
-import { Claim } from 'components/Claim'
+import { Claim } from '../Claim'
 
 import { ClaimStatus } from './ClaimStatus'
 

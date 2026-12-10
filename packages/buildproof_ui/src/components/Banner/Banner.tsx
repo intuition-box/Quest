@@ -1,9 +1,9 @@
 import * as React from 'react'
 
 import { cva, VariantProps } from 'class-variance-authority'
-import { Icon, IconName, IconNameType } from 'components/Icon'
-import { Text, TextVariant } from 'components/Text'
-import { cn } from 'styles'
+import { Icon, IconName, IconNameType } from '../Icon'
+import { Text, TextVariant } from '../Text'
+import { cn } from '../../styles'
 
 export const BannerVariant = {
   info: 'info',

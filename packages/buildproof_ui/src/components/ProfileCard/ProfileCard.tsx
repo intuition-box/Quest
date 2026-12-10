@@ -1,10 +1,10 @@
 import React, { HTMLAttributes } from 'react'
 
 import { Link } from 'react-router'
-import { Text } from 'components/Text'
-import { Trunctacular } from 'components/Trunctacular'
-import { cn } from 'styles'
-import { Identity, IdentityType, UserRole } from 'types'
+import { Text } from '../Text'
+import { Trunctacular } from '../Trunctacular'
+import { cn } from '../../styles'
+import { Identity, IdentityType, UserRole } from '../../types'
 
 import { ProfileCardHeader, ProfileCardStatItem } from './components'
 

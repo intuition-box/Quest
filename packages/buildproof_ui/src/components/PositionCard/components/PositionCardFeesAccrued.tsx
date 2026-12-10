@@ -1,6 +1,6 @@
-import { FeesAccrued } from 'components/Indicators'
-import { Text, TextVariant, TextWeight } from 'components/Text'
-import { CurrencyType } from 'types'
+import { FeesAccrued } from '../../Indicators'
+import { Text, TextVariant, TextWeight } from '../../Text'
+import { CurrencyType } from '../../../types'
 
 interface PositionCardFeesAccruedProps
   extends React.HTMLAttributes<HTMLDivElement> {

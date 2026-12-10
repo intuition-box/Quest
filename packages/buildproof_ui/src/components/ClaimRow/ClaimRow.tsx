@@ -1,12 +1,12 @@
 import React from 'react'
 
-import { Icon, IconName } from 'components/Icon'
-import { Separator } from 'components/Separator'
-import { StakeButton, StakeButtonVariant } from 'components/StakeButton'
-import { StakeTVL } from 'components/StakeTVL'
-import { Text, TextVariant } from 'components/Text'
-import { cn } from 'styles'
-import { ClaimPosition, ClaimPositionType, CurrencyType } from 'types'
+import { Icon, IconName } from '../Icon'
+import { Separator } from '../Separator'
+import { StakeButton, StakeButtonVariant } from '../StakeButton'
+import { StakeTVL } from '../StakeTVL'
+import { Text, TextVariant } from '../Text'
+import { cn } from '../../styles'
+import { ClaimPosition, ClaimPositionType, CurrencyType } from '../../types'
 
 export interface ClaimRowProps extends React.HTMLAttributes<HTMLDivElement> {
   numPositionsFor: number

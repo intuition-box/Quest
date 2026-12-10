@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react'
-import { Identity } from 'types'
+import { Identity } from '../../types'
 
 import { IdentityRow } from './IdentityRow'
 

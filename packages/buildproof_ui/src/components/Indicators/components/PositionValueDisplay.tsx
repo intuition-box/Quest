@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { Currency, CurrencyType } from 'types'
+import { Currency, CurrencyType } from '../../../types'
 
 import { Tag, TagVariant, TextProps } from '../..'
 // import { FeesAccrued } from './FeesAccrued'

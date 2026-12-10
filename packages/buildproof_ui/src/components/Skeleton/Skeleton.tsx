@@ -1,4 +1,4 @@
-import { cn } from 'styles'
+import { cn } from '../../styles'
 
 export interface SkeletonProps {}
 

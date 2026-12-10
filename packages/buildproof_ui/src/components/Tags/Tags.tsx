@@ -10,7 +10,7 @@ import {
   Text,
   TextVariant,
   Trunctacular,
-} from 'components'
+} from '..'
 
 import { cn } from '../../styles'
 
