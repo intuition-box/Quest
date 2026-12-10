@@ -155,7 +155,7 @@ describe("liveRelaysOf: the relays a wallet signed, live (ADR 0017)", () => {
   });
 });
 
-describe("voices carried through the delegation manager, keyed by wallet (ADRs 0041, 0047)", () => {
+describe("voices carried through the delegation account, keyed by wallet (ADRs 0041, 0047)", () => {
   let a: world.Member;
   let b: world.Member;
   let c: world.Member;
@@ -187,7 +187,7 @@ describe("voices carried through the delegation manager, keyed by wallet (ADRs 0
       at: "2026-12-01T00:00:00+00:00",
     });
 
-  it("gives a delegated voice its owner, the chain’s wallets (not DMs), the lowest cap and the owner’s budget", async () => {
+  it("gives a delegated voice its owner, the chain’s wallets (not DAs), the lowest cap and the owner’s budget", async () => {
     const aToB = await world.delegate(a, b, {
       capPerQuest: parseEther("2"),
       domainId: QUEST,

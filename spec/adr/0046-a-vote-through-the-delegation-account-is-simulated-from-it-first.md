@@ -1,4 +1,4 @@
-# 0046 — A vote through the delegation manager is simulated from it first
+# 0046 — A vote through the delegation account is simulated from it first
 
 **Status:** Accepted (Claude, 2026-12-08; reported to the user)
 **Date:** 2026-12-08
@@ -6,7 +6,7 @@
 
 ## Context
 
-A vote through the delegation manager is a user operation the browser key signs and submits to
+A vote through the delegation account is a user operation the browser key signs and submits to
 the EntryPoint. When the redemption reverts inside the operation, `handleOps` still succeeds and
 only logs the reason. A dry run of `handleOps` therefore does not show why a vote would fail. Every
 flow must surface its revert reason (`.claude/rules/metamask-delegation.md`).
@@ -14,7 +14,7 @@ flow must surface its revert reason (`.claude/rules/metamask-delegation.md`).
 ## Decision
 
 - **Before signing**, the app simulates `DelegationManager.redeemDelegations` with an `eth_call`
-  from the DM, the method the 13579 stress test used for every revert reason. A revert returns its
+  from the DA, the method the 13579 stress test used for every revert reason. A revert returns its
   decoded reason and nothing is signed or sent.
 - **The call gas** of the user operation is 500,000 plus 1,000,000 per chain, from the stress test
   (8 relayed voices used 4,072,745 gas). The fork suite checks it on executions with many terms.

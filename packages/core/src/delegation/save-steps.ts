@@ -39,7 +39,7 @@ export type SaveStep = {
  * The transactions a step can send:
  * - `atoms`: MultiVault `createAtoms`, the delegation atom (its pinned file) and, if missing, the delegate's account atom;
  * - `triple`: MultiVault `createTriples`, `(delegation, delegates to, delegate)`, which is how the delegate finds it;
- * - `handle-ops`: EntryPoint `handleOps`, sending an account's signed operation: the wallet for its voting account, this browser's key for its delegation manager;
+ * - `handle-ops`: EntryPoint `handleOps`, sending an account's signed operation: the wallet for its voting account, this browser's key for its delegation account;
  * - `disable`: DelegationManager `disableDelegation`, the wallet revoking a relay it signed.
  */
 export type TxPart = "atoms" | "triple" | "handle-ops" | "disable";
@@ -81,7 +81,7 @@ export function saveSteps(
    * A Quest publisher shares new delegations and relays: they ask for no
    * transaction (ADR 0027). This browser's key signs what the voting account
    * signs, the delegations and the revocation: no signature popup (ADR 0028).
-   * Through the delegation manager (`manager`), the DM's browser key signs
+   * Through the delegation account (`manager`), the DA's browser key signs
    * every delegation and relay and sends every revocation as a user
    * operation of its own: only the sharing may ask the wallet (step 5).
    */
@@ -105,7 +105,7 @@ export function saveSteps(
         domainId,
         cap,
       })),
-      // the voting account's user operation, then handleOps; through the DM, the key's own operations
+      // the voting account's user operation, then handleOps; through the DA, the key's own operations
       signatures: accountSignature,
       transactions: revocation,
     });

@@ -15,9 +15,9 @@ import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 import { expect } from "vitest";
 
 import {
-  deriveDelegationManager,
-  type DelegationManager,
-} from "../delegation/delegation-manager";
+  deriveDelegationAccount,
+  type DelegationAccount,
+} from "../delegation/delegation-account";
 import { buildDelegation, buildRelay } from "../delegation/delegations";
 import { FRAMEWORK } from "../delegation/framework";
 import {
@@ -41,9 +41,9 @@ import { deriveVotingAccount } from "../delegation/voting-account";
 import type { GraphqlRequest } from "../quests/schedule";
 
 /**
- * Fixed fixtures of the delegation-manager model for the publication readers'
- * tests (spec/plan/delegation-manager.md "Chains", "Ontology"; ADR 0041): each
- * member has a wallet, a browser key, a voting account, a DM v1 and a signed
+ * Fixed fixtures of the delegation-account model for the publication readers'
+ * tests (spec/plan/delegation-account.md "Chains", "Ontology"; ADR 0041): each
+ * member has a wallet, a browser key, a voting account, a DA v1 and a signed
  * manager link; delegations and relays are signed by the browser keys. The
  * indexer and the chain are faked at the network boundary.
  */
@@ -79,12 +79,12 @@ const KEYS: Hex[] = [
   "0xdbda1821b80551c9d65939329250298aa3472ba22feea921c0cf5d620ea67b97",
 ];
 
-/** A wallet set up with the delegation manager. */
+/** A wallet set up with the delegation account. */
 export type Member = {
   wallet: Address;
   key: ManagerKey;
   votingAccount: Address;
-  manager: DelegationManager;
+  manager: DelegationAccount;
   /** Its manager link, signed by the wallet. */
   link: SignedDelegation;
   delegateLink: DelegateLink;
@@ -108,7 +108,7 @@ export async function member(index: number): Promise<Member> {
     address: privateKeyToAccount(KEYS[index + 4]).address,
     privateKey: KEYS[index + 4],
   };
-  const manager = await deriveDelegationManager(CHAIN, owner.address, 1);
+  const manager = await deriveDelegationAccount(CHAIN, owner.address, 1);
   const votingAccount = (await deriveVotingAccount(CHAIN, owner.address))
     .address;
   const unsigned = await buildManagerLink({
@@ -131,7 +131,7 @@ export async function member(index: number): Promise<Member> {
   };
 }
 
-/** `from`'s DM delegates to `to`'s DM, signed by `from`'s browser key. */
+/** `from`'s DA delegates to `to`'s DA, signed by `from`'s browser key. */
 export function delegate(
   from: Member,
   to: Member,
@@ -153,7 +153,7 @@ export function delegate(
   return signDelegationWithKey(from.key, unsigned, CHAIN);
 }
 
-/** `carrier`'s DM relays `parent` to `next`'s DM, signed by the carrier's browser key. */
+/** `carrier`'s DA relays `parent` to `next`'s DA, signed by the carrier's browser key. */
 export function relay(
   carrier: Member,
   parent: SignedDelegation,
@@ -305,7 +305,7 @@ export const indexer =
 const ERC1271_MAGIC = "0x1626ba7e";
 
 /**
- * The chain: voting accounts answer ERC-1271 for their owner, DMs for any of
+ * The chain: voting accounts answer ERC-1271 for their owner, DAs for any of
  * their signers (the wallet and its browser key); the DelegationManager knows
  * the disabled hashes; voting accounts hold `balances`.
  */

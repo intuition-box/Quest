@@ -1,4 +1,4 @@
-# Delegation manager: vote and chain scenarios
+# Delegation account: vote and chain scenarios
 
 Status: decided (user, 2026-12-08), being built. The scenarios the fork suites run against the step 4
 services, from the playground's story (`spec/brainstorm/playground/story.ts`: Max delegates to
@@ -26,7 +26,7 @@ The fork suites run on an anvil fork of 13579 with throwaway wallets. The core l
 | B2 | Fan-out: Max delegates to Saulo, Ana and Bob; each votes the same quest | each delegation used once; caps independent; three positions on Max's wallet | pass 2026-12-08 |
 | B3 | Fan-in: Saulo carries Max's, Ana's and Bob's voices and votes all of them with his own in one redemption | one transaction; each owner's wallet credited; Saulo's own vote reads `own` | pass 2026-12-08 |
 | B4 | Two paths from one owner to one carrier: Max → Saulo and Max → Ana → Saulo | each delegation usable once per quest; the planner offers both | pass 2026-12-08 |
-| B5 | Cycle: Max → Saulo → Max (the relay back to Max's DM) | redeemable, deposit on Max's wallet; `cycles.ts` flags it for the UI | pass 2026-12-08 |
+| B5 | Cycle: Max → Saulo → Max (the relay back to Max's DA) | redeemable, deposit on Max's wallet; `cycles.ts` flags it for the UI | pass 2026-12-08 |
 | B6 | Same delegation on two quests | used once on each | pass 2026-12-08 (rerun after an RPC 429) |
 
 ## C. Rules of the enforcer
@@ -34,7 +34,7 @@ The fork suites run on an anvil fork of 13579 with throwaway wallets. The core l
 | # | Scenario | Expected | 13579 |
 |---|---|---|---|
 | C1 | The same delegation voted twice on one quest | second refused (use flag) | pass 2026-12-08 |
-| C2 | Race: Saulo votes with Max's voice, then Zet votes through Saulo's relay on the same quest | Zet refused: the flag is shared from the first DM-signed link | pass 2026-12-08 |
+| C2 | Race: Saulo votes with Max's voice, then Zet votes through Saulo's relay on the same quest | Zet refused: the flag is shared from the first DA-signed link | pass 2026-12-08 |
 | C3 | Cap: a vote above the cap, exactly at the cap, a relay with a lower cap | above refused, at passes, the relay's lower cap holds | pass 2026-12-08 |
 | C4 | Domain: a quest-scoped delegation on another quest; a relay narrowed to one quest used elsewhere; a forged relay widening the domain | all refused (`OutOfDomain` or the enforcer's error) | pass 2026-12-08 |
 | C5 | Window: delegated vote before start + 3 days, at the first and the last second, after end - 1 day; own vote outside the window | outside refused (`OutsideDelegationWindow`), boundaries as the contract defines; own vote passes | pass 2026-12-08 (before, inside, after); the exact-second boundaries cannot be hit live and are not proven on 13579 |
@@ -48,12 +48,12 @@ The fork suites run on an anvil fork of 13579 with throwaway wallets. The core l
 | # | Scenario | Expected | 13579 |
 |---|---|---|---|
 | D1 | The middle relay of B1 is revoked | below it refused, above it passes | pass 2026-12-08 |
-| D2 | Max disables his manager link ("revoke everything") | every chain through it refused, Max's own vote by the DM refused, the wallet fallback still votes | pass 2026-12-08 |
+| D2 | Max disables his manager link ("revoke everything") | every chain through it refused, Max's own vote by the DA refused, the wallet fallback still votes | pass 2026-12-08 |
 | D3 | Saulo disables his manager link | every voice naming it stops: `DelegateLinkDisabled` (ADR 0039) | pass 2026-12-08 |
 | D4 | Saulo not set up when Max delegates (delegate link zero); Saulo sets up later and votes | passes; the follow then re-signs with Saulo's link | pass 2026-12-08 |
 | D5 | Lost key, a relay below a re-signed delegation | relay still votes (same hash, ADR 0054) | pass 2026-12-08 |
 | D6 | Thief: a copied key signs Max → Pirate; Max recovers and ticks only Saulo | Pirate's delegation stays void; Saulo's re-signed passes (ADR 0057) | pass 2026-12-08; again with the tick list read by `listSignedByThroughManager` (R5, `contracts/SECURITY_REVIEW.md` "Remaining checks on 13579") |
-| D7 | Taken over: the stolen key removes Max's wallet; Max disables the link and moves to DM v2; delegators follow | the thief votes nothing through the old link; delegations to Max follow to v2 and vote | pass 2026-12-08 |
+| D7 | Taken over: the stolen key removes Max's wallet; Max disables the link and moves to DA v2; delegators follow | the thief votes nothing through the old link; delegations to Max follow to v2 and vote | pass 2026-12-08 |
 | D8 | Two live manager links | `activeManager` ambiguous; setup blocked; the follow acts on nothing | pass 2026-12-08 |
 
 ## E. Forgeries and reading
@@ -62,5 +62,5 @@ The fork suites run on an anvil fork of 13579 with throwaway wallets. The core l
 |---|---|---|---|
 | E1 | A relay signed by a key that is not a signer; a manager link whose delegator is not the VA; terms naming another wallet; non-canonical address words; `ANY_DELEGATE` | refused on chain or by `verifyManagerChain`, with the named fault | pass 2026-12-08 |
 | E2 | The owner withdraws a position a delegate cast | passes from the wallet; the VA cannot withdraw | pass 2026-12-08 |
-| E3 | Publication: a v1 payload, a delegate not a DM of `to`, a relay whose parent is not published, a re-signed delegation republished under the same hash | refused, refused, `parent-missing`, the valid row wins | pass 2026-12-08 |
-| E4 | Attribution across DM versions, an unknown DM, an own vote and delegated votes in one transaction | delegate wallet, DM address, own kept out of delegated | pass 2026-12-08 |
+| E3 | Publication: a v1 payload, a delegate not a DA of `to`, a relay whose parent is not published, a re-signed delegation republished under the same hash | refused, refused, `parent-missing`, the valid row wins | pass 2026-12-08 |
+| E4 | Attribution across DA versions, an unknown DA, an own vote and delegated votes in one transaction | delegate wallet, DA address, own kept out of delegated | pass 2026-12-08 |

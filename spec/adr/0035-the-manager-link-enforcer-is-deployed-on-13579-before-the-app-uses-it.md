@@ -2,13 +2,13 @@
 
 **Status:** Accepted (user, 2026-12-08)
 **Date:** 2026-12-08
-**Amends:** `spec/plan/delegation-manager.md` "Steps" (step 6 moves ahead of steps 4 and 5 for the contract)
+**Amends:** `spec/plan/delegation-account.md` "Steps" (step 6 moves ahead of steps 4 and 5 for the contract)
 **Details:** `apps/quest/deployments/13579.json`, `contracts/SECURITY_REVIEW.md` ("Testnet deployment and stress test")
 
 ## Context
 
 The plan put the redeployment of `QuestVoteEnforcer` on 13579 in step 6, after the services and
-the UI. Once the enforcer passed its unit tests, the fork suite of the delegation manager and
+the UI. Once the enforcer passed its unit tests, the fork suite of the delegation account and
 `contract-reviewer` (2026-12-08), the user asked to deploy it on 13579 at once and to stress the
 chain with the ten test wallets on existing quests: delegation chains, revocations and every
 attack path, on the real network rather than a fork.
@@ -21,8 +21,8 @@ attack path, on the real network rather than a fork.
   `trust-testing-account1` through OWS. The 13579 manifest points at it; the previous deployment
   `0xc57A…a16D` is retired with the delegations signed against it (ADR 0031).
 - **The chain is stress-tested by scripts, not by the app.** The ten test wallets are onboarded on
-  the delegation manager by script (voting account, `DEPOSIT` approval, budget, DM with a throwaway
-  browser key, the key's gas float, the manager link) with a test-only DM salt; the app's setup
+  the delegation account by script (voting account, `DEPOSIT` approval, budget, DA with a throwaway
+  browser key, the key's gas float, the manager link) with a test-only DA salt; the app's setup
   comes with step 4.
 - **Step 6 keeps the rest.** The predicate atoms, `scripts/e2e-testnet.ts` against the app's
   services, and the final Blockscout check stay in step 6.
@@ -37,5 +37,5 @@ attack path, on the real network rather than a fork.
 - The app on 13579 now reads an enforcer its current code does not drive: the voting-account flow
   of `dev` signs 96-byte delegations from the voting account, which still pass, but nothing in the
   app builds a manager link until step 4.
-- The DMs the stress test deployed use the test salt. If step 4 fixes another salt, the app derives
-  other DM addresses and these test DMs are left unused.
+- The DAs the stress test deployed use the test salt. If step 4 fixes another salt, the app derives
+  other DA addresses and these test DAs are left unused.

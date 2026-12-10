@@ -28,4 +28,4 @@ setup started by a first vote does, and which cap per quest the setup signs into
 ## Consequences
 
 - Until the cap is decided, a fresh wallet's setup ends with the key added and no manager link:
-  own votes go from the wallet ("no manager link") and nobody can delegate through its manager.
+  own votes go from the wallet ("no manager link") and nobody can delegate through its delegation account.

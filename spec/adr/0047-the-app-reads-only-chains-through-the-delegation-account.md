@@ -1,12 +1,12 @@
-# 0047 — The app reads only chains through the delegation manager
+# 0047 — The app reads only chains through the delegation account
 
 **Status:** Accepted (user, 2026-12-08)
 **Date:** 2026-12-08
-**Details:** `spec/plan/delegation-manager.md` ("Chains"); ADRs 0033, 0039
+**Details:** `spec/plan/delegation-account.md` ("Chains"); ADRs 0033, 0039
 
 ## Context
 
-Before the delegation manager, delegations went from the voting account to the delegate's wallet
+Before the delegation account, delegations went from the voting account to the delegate's wallet
 with 96-byte terms. The app's readers, planners and verifier could keep a path for them beside the
 new chains `[relay…, delegation, managerLink]`. The user confirmed on 2026-12-08 that the old
 format never reached production: only testnet delegations use it.

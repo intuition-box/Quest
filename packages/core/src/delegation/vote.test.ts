@@ -397,7 +397,7 @@ describe("buildVotesCall: one chain per voice the delegate carries (ADRs 0005, 0
   });
 });
 
-describe('buildVotesCall: the delegation manager redeems (spec/plan/delegation-manager.md "Chains", ADRs 0033, 0039)', () => {
+describe('buildVotesCall: the delegation account redeems (spec/plan/delegation-account.md "Chains", ADRs 0033, 0039)', () => {
   // Placeholders, never real ids.
   const CONFIG: QuestVoteEnforcerConfig = {
     chainId: 13579,
@@ -426,7 +426,7 @@ describe('buildVotesCall: the delegation manager redeems (spec/plan/delegation-m
   const ROOT: Hex = `0x${"ff".repeat(32)}`;
 
   const at = (n: string): Address => getAddress(`0x${n.repeat(20)}`);
-  // A owns the voice; B carries and relays; C redeems. Each has a voting account and a DM.
+  // A owns the voice; B carries and relays; C redeems. Each has a voting account and a DA.
   const [A, VA_A, DM_A, DM_B, C, VA_C, DM_C] = [
     "aa",
     "a1",
@@ -553,7 +553,7 @@ describe('buildVotesCall: the delegation manager redeems (spec/plan/delegation-m
       endsOn,
     });
 
-  it("own vote: the manager link alone, redeemed by the DM it names, crediting the wallet", () => {
+  it("own vote: the manager link alone, redeemed by the DA it names, crediting the wallet", () => {
     const call = buildVotesCall(
       plan([
         { chain: [mlA], wallet: A, deposits: deposits(parseEther("0.1")) },
@@ -594,7 +594,7 @@ describe('buildVotesCall: the delegation manager redeems (spec/plan/delegation-m
     expect(isOwnVote([aToC], DM_C, CONFIG)).toBe(false);
   });
 
-  it("delegated vote: [delegation, managerLink], redeemed by the delegate’s DM, args on both links", () => {
+  it("delegated vote: [delegation, managerLink], redeemed by the delegate’s DA, args on both links", () => {
     const call = buildVotesCall(
       plan([
         {
@@ -684,7 +684,7 @@ describe('buildVotesCall: the delegation manager redeems (spec/plan/delegation-m
     ).toThrow(/once/);
   });
 
-  it("refuses chains whose leaves name different DMs", () => {
+  it("refuses chains whose leaves name different DAs", () => {
     expect(() =>
       buildVotesCall(
         plan([
@@ -695,7 +695,7 @@ describe('buildVotesCall: the delegation manager redeems (spec/plan/delegation-m
     ).toThrow(/same account/);
   });
 
-  it("its data is the DM’s user-operation callData too: DeleGatorCore.redeemDelegations has the same selector", () => {
+  it("its data is the DA’s user-operation callData too: DeleGatorCore.redeemDelegations has the same selector", () => {
     const call = buildVotesCall(
       plan([{ chain: [aToC, mlA], wallet: A, deposits: deposits(1n) }]),
     );

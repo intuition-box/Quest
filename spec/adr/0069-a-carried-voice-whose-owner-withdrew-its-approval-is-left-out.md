@@ -13,7 +13,7 @@ approvals with no getter; reading one means scanning `ApprovalTypeUpdated` logs 
 
 ## Decision
 
-- `planDelegateVote` simulates the planned redemption from the delegate's DM (`eth_call`, as the
+- `planDelegateVote` simulates the planned redemption from the delegate's DA (`eth_call`, as the
   cast does) when its client can `call`.
 - On `MultiVault_SenderNotApproved`, each cast voice is simulated alone; every voice refused that
   way is left out with the reason `not-approved`, and the rest is planned again and cast in one

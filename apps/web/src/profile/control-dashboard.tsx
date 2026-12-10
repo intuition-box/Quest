@@ -47,8 +47,8 @@ const Explorer = ({ address }: { address: Address }) => (
 /**
  * The top of the profile (ADR 0080, spec/plan/profile-dashboard.md): the
  * wallet's accounts as cards, and who controls whom. The wallet owns the
- * voting account and signs for the delegation manager; the browser keys sign
- * for the delegation manager; the voting account delegates to it through the
+ * voting account and signs for the delegation account; the browser keys sign
+ * for the delegation account; the voting account delegates to it through the
  * manager link. Each card holds its object's settings, one card open at a time.
  */
 export function ControlDashboard({
@@ -134,7 +134,7 @@ export function ControlDashboard({
               : undefined
           }
           state="live"
-          note="Your wallet (EOA): it owns your voting account and signs for your delegation manager."
+          note="Your wallet (EOA): it owns your voting account and signs for your delegation account."
           open={open === "wallet"}
           onToggle={toggle("wallet")}
         >
@@ -166,7 +166,7 @@ export function ControlDashboard({
           note={
             browserState === "attention"
               ? "No working key in this browser: add it to vote and delegate from here."
-              : "The keys that sign for your delegation manager without a wallet popup, one per browser."
+              : "The keys that sign for your delegation account without a wallet popup, one per browser."
           }
           figures={
             manager && (
@@ -354,13 +354,13 @@ export function ControlDashboard({
             ── delegate ──▶
           </span>
           <span className="md:sr-only">
-            The voting account delegates to the delegation manager through your
+            The voting account delegates to the delegation account through your
             manager link.
           </span>
         </div>
 
         <AccountCard
-          title="Delegation manager"
+          title="Delegation account"
           emphasis={emphasis("manager")}
           onPoint={point("manager")}
           badge={manager ? `Multisig ${policyOf(facts)}` : undefined}
@@ -369,7 +369,7 @@ export function ControlDashboard({
           loading={loading}
           note={
             managerState === "attention"
-              ? "Your wallet no longer signs for this manager: a browser key removed it. Revoke everything, then set up again."
+              ? "Your wallet no longer signs for this delegation account: a browser key removed it. Revoke everything, then set up again."
               : "Signs your delegations and relays, and casts your own votes, under the link from your voting account."
           }
           figures={
@@ -420,7 +420,7 @@ export function ControlDashboard({
                     <span className="font-mono">{keyCount}</span> browser{" "}
                     {keyCount === 1 ? "key" : "keys"}
                   </Detail>
-                  {/* the manager is a MultiSigDeleGator of threshold 1: any one signer suffices (ADR 0032) */}
+                  {/* the delegation account is a MultiSigDeleGator of threshold 1: any one signer suffices (ADR 0032) */}
                   <Detail label="Policy">
                     Multisig,{" "}
                     <span className="font-mono">{policyOf(facts)}</span>: one

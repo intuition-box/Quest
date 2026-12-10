@@ -1,8 +1,8 @@
 import {
-  deriveDelegationManager,
+  deriveDelegationAccount,
   multiSigDeleGatorAbi,
-  type DelegationManager,
-} from "@intuition-box/core/delegation/delegation-manager";
+  type DelegationAccount,
+} from "@intuition-box/core/delegation/delegation-account";
 import { buildDelegation } from "@intuition-box/core/delegation/delegations";
 import { loadQuestVoteEnforcer } from "@intuition-box/core/delegation/deployments";
 import { FRAMEWORK } from "@intuition-box/core/delegation/framework";
@@ -98,12 +98,12 @@ const OTHER_DEVICE = privateKeyToAccount(
   "0x92db14e403b83dfe3df233f83dfa3a0d7096f21ca9b0d6d6b8d88b2b4ec1564e",
 ).address;
 
-let manager: DelegationManager;
+let manager: DelegationAccount;
 let link: SignedDelegation;
 let published: SignedDelegation;
 let fetchBodies: unknown[];
 
-/** The chain, as the security actions move it: a transfer credits its receiver, the DM's `handleOps` swaps its keys. */
+/** The chain, as the security actions move it: a transfer credits its receiver, the DA's `handleOps` swaps its keys. */
 function simulateChain(tx: Sent, _by: "wallet" | "key", from: Address) {
   const value = tx.value ?? 0n;
   if (value > 0n)
@@ -151,7 +151,7 @@ function failKeyTransfers() {
 beforeEach(async () => {
   resetNet(OWNER.address);
   net.onSend = simulateChain;
-  manager = await deriveDelegationManager(CHAIN, OWNER.address, 1);
+  manager = await deriveDelegationAccount(CHAIN, OWNER.address, 1);
   const va = (await deriveVotingAccount(CHAIN, OWNER.address)).address;
   net.owners[va] = OWNER.address;
   net.owners[manager.address] = OWNER.address;
@@ -170,7 +170,7 @@ beforeEach(async () => {
   await saveManagerKey(CHAIN, OWNER.address, OLD_KEY, memoryKeyStorage());
 
   // a delegation the old key signed, published by the wallet
-  const delegateManager = await deriveDelegationManager(
+  const delegateManager = await deriveDelegationAccount(
     CHAIN,
     DELEGATE.address,
     1,
@@ -239,7 +239,7 @@ const loaded = async () => {
 };
 
 describe("useManagerSecurity: keys, revoke everything, recovery (ADRs 0051, 0055, 0057, 0070)", () => {
-  it("lists the manager’s browser keys, this browser’s marked, and reports a healthy linked manager", async () => {
+  it("lists the delegation account’s browser keys, this browser’s marked, and reports a healthy linked manager", async () => {
     const { result } = await loaded();
     expect(result.current.data?.recovery.kind).toBe("healthy");
     expect(result.current.data?.revocable).toBe(true);
@@ -285,7 +285,7 @@ describe("useManagerSecurity: keys, revoke everything, recovery (ADRs 0051, 0055
       cap: parseEther("1"),
       quest: null,
       recent: true,
-      // the old key still signs for the manager: nothing is void until it is removed (ADR 0094)
+      // the old key still signs for the delegation account: nothing is void until it is removed (ADR 0094)
       void: false,
       signer: OLD_KEY.address,
     });

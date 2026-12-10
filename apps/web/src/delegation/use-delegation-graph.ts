@@ -32,7 +32,7 @@ export type DelegationGraphData =
   | { kind: "predicate-missing" };
 
 /**
- * Every live delegation and relay published on the graph through the delegation managers (`delegationLinksThroughManager`, ADR 0047),
+ * Every live delegation and relay published on the graph through the delegation accounts (`delegationLinksThroughManager`, ADR 0047),
  * with the label of each domain. Read without a wallet. Not verified link by
  * link: the page shows who points at whom, a vote checks each chain again.
  */

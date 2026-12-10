@@ -17,7 +17,7 @@ import {
  * holds the other side of the term (0x332c26cd), `MultiVault_RedeemerNotApproved`
  * when the voting account, approved for deposits only, tries to redeem (0x25d56e62),
  * `MultiVault_DepositBelowMinimumDeposit` when a line is under the vault's
- * minimum deposit (0xe219a6cd, ADR 0026). A delegation manager (a v1.3.0
+ * minimum deposit (0xe219a6cd, ADR 0026). A delegation account (a v1.3.0
  * MultiSigDeleGator) reverts `NotASigner` on a key it does not hold; the
  * EntryPoint v0.7 refuses a user operation with `FailedOp`, or
  * `FailedOpWithRevert` when the account's validation reverted, each reason
@@ -178,7 +178,7 @@ const CUSTOM: Record<string, (args: readonly unknown[]) => string> = {
     `The enforcer lists at most ${String(max)} admins at deployment, not ${String(count)}.`,
   AdminUnchanged: ([admin, listed]) =>
     `${String(admin)} is already ${listed ? "listed" : "not listed"}.`,
-  // DelegationManager, voting account, MultiVault
+  // DelegationAccount, voting account, MultiVault
   CannotUseADisabledDelegation: () => "This delegation was revoked.",
   AlreadyDisabled: () => "This delegation is already revoked.",
   InvalidDelegate: () => "This delegation was given to another wallet.",
@@ -194,9 +194,9 @@ const CUSTOM: Record<string, (args: readonly unknown[]) => string> = {
   ManagerLinkNotFromVotingAccount: ([delegator, votingAccount]) =>
     `A manager link is signed by the wallet’s voting account, ${String(votingAccount)}, not by ${String(delegator)}.`,
   DelegateLinkDisabled: () =>
-    "The delegate revoked the delegation manager this delegation names: it must be signed again for the delegate’s new one.",
-  // Delegation manager (MultiSigDeleGator) and EntryPoint
-  NotASigner: () => "This key is not a signer of the delegation manager.",
+    "The delegate revoked the delegation account this delegation names: it must be signed again for the delegate’s new one.",
+  // Delegation account (MultiSigDeleGator) and EntryPoint
+  NotASigner: () => "This key is not a signer of the delegation account.",
   MultiVault_SenderNotApproved: () =>
     "The voting account is not approved on the MultiVault: its owner approves it, then retry.",
   MultiVault_SlippageExceeded: () =>

@@ -14,7 +14,7 @@ before 2026-12-10.
 
 ## Decision
 
-- Own votes run on "Implement a feedback" now (test wallets 3 to 8, through their DMs).
+- Own votes run on "Implement a feedback" now (test wallets 3 to 8, through their DAs).
 - Delegated and relayed votes are proven before 2026-12-10 on the test quests Y and Z, whose
   windows are open, and replayed on "Implement a feedback" once its window opens
   (`--delegated=IMPL:<entry>` with a fresh state).

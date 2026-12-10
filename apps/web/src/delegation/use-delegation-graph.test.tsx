@@ -46,8 +46,8 @@ const config = deployment.config;
 
 beforeEach(() => resetNet(undefined));
 
-describe("useDelegationGraph: the Delegations page reads the manager model (ADR 0047)", () => {
-  it("draws a delegation signed through the delegation managers, wallet to wallet", async () => {
+describe("useDelegationGraph: the Delegations page reads the delegation account model (ADR 0047)", () => {
+  it("draws a delegation signed through the delegation accounts, wallet to wallet", async () => {
     await publishDelegation(config, OWNER, DELEGATE.address);
     const { result } = renderHook(() => useDelegationGraph(), {
       wrapper: wrapper(),

@@ -13,7 +13,7 @@ import {
   readSides,
   type CounterStake,
 } from "./counter-stake";
-import { readManagerState, type DelegationManager } from "./delegation-manager";
+import { readManagerState, type DelegationAccount } from "./delegation-account";
 import { keyAccount } from "./manager-key";
 import { loadManagerKey, type KeyStorage } from "./manager-key-store";
 import { delegateLinkOf, isManagerLinkLive } from "./manager-link";
@@ -34,8 +34,8 @@ import {
 } from "./vote";
 
 /**
- * The owner's own vote (spec/plan/delegation-manager.md "Vote", ADR 0033):
- * the browser key has the owner's delegation manager (DM) redeem the manager
+ * The owner's own vote (spec/plan/delegation-account.md "Vote", ADR 0033):
+ * the browser key has the owner's delegation account (DA) redeem the delegation account
  * link alone, and the voting account (VA) deposits for the wallet. No popup,
  * paid from the budget, no window and no cap. With no usable key the plan
  * says why and the app votes from the wallet directly, as before (spec
@@ -49,17 +49,17 @@ export type OwnVoteEntry = {
   amount: bigint;
 };
 
-/** Why the DM cannot cast this vote, so the wallet casts it. */
+/** Why the DA cannot cast this vote, so the wallet casts it. */
 export type WalletReason =
   /** The wallet has never signed a manager link (not onboarded). */
   | "no-manager-link"
   /** Its manager link was disabled ("revoke everything") and no new one signed. */
   | "link-disabled"
-  /** Two live manager links: no DM is picked until the tie rule is settled (step 4 plan, Q4). */
+  /** Two live manager links: no DA is picked until the tie rule is settled (step 4 plan, Q4). */
   | "ambiguous-manager-link"
   /** This browser keeps no key for the wallet (new device, cleared storage). */
   | "no-key"
-  /** The key this browser keeps does not sign for the DM (removed, replaced, or the DM is not deployed). */
+  /** The key this browser keeps does not sign for the DA (removed, replaced, or the DA is not deployed). */
   | "key-not-signer"
   /** The key holds too little TRUST to pay the user operation's gas. */
   | "float-low"
@@ -81,11 +81,11 @@ export type OwnLines =
   | (Lines & { kind: "lines" })
   | { kind: "blocked"; blocked: BlockedEntry[] };
 
-/** The owner's DM, its manager link and the browser key that signs for it, or why the wallet votes instead. */
+/** The owner's DA, its manager link and the browser key that signs for it, or why the wallet votes instead. */
 export type ManagerAccess =
   | {
       kind: "manager";
-      manager: DelegationManager;
+      manager: DelegationAccount;
       link: SignedDelegation;
       key: LocalAccount;
     }
@@ -98,9 +98,9 @@ export type OwnVotePlan =
   | (Lines & {
       kind: "manager";
       call: RedeemCall;
-      manager: DelegationManager;
+      manager: DelegationAccount;
       link: SignedDelegation;
-      /** The browser key: it signs the DM's user operation and pays its gas. */
+      /** The browser key: it signs the DA's user operation and pays its gas. */
       key: LocalAccount;
       /** The VA's balance before this vote. */
       budget: bigint;
@@ -143,7 +143,7 @@ export type OwnVoteInput = {
 
 /**
  * Plans the owner's vote: `blocked` when a line cannot be cast on any path,
- * else `manager` when the DM can cast it, else `wallet` with the first reason
+ * else `manager` when the DA can cast it, else `wallet` with the first reason
  * it cannot. Every outcome but `blocked` carries the deposits, so the
  * fallback votes the same lines from the wallet.
  */
@@ -195,9 +195,9 @@ export async function planOwnVote(
 }
 
 /**
- * The wallet's active DM, its manager link and this browser's key for it, or
- * the first reason the DM cannot cast: the manager link (missing, disabled,
- * ambiguous), then the key (none kept, or not a signer of the DM).
+ * The wallet's active DA, its manager link and this browser's key for it, or
+ * the first reason the DA cannot cast: the manager link (missing, disabled,
+ * ambiguous), then the key (none kept, or not a signer of the DA).
  */
 export async function resolveManagerAccess(
   ctx: OwnVoteContext,
@@ -231,7 +231,7 @@ export async function resolveManagerAccess(
 }
 
 /**
- * Casts a `manager` plan: simulated from the DM, then the DM's user operation
+ * Casts a `manager` plan: simulated from the DA, then the DA's user operation
  * the key signs and `submitter` (the key, `keySubmitter`) sends. A refused
  * simulation returns its decoded reason and sends nothing.
  */

@@ -33,7 +33,7 @@ vi.mock("@/components/account-picker", () => ({
 
 const WALLET: Address = "0x00000000000000000000000000000000000000e0";
 const VA: Address = "0x00000000000000000000000000000000000000a1";
-const DM: Address = "0x00000000000000000000000000000000000000d1";
+const DA: Address = "0x00000000000000000000000000000000000000d1";
 const KEY: Address = "0x00000000000000000000000000000000000000c1";
 const OTHER: Address = "0x00000000000000000000000000000000000000c2";
 const h = (n: string): Hex => `0x${n.repeat(64)}`;
@@ -64,8 +64,8 @@ const securityHook = (kind: string) =>
     data: {
       recovery:
         kind === "not-set-up"
-          ? { kind, manager: { address: DM } }
-          : { kind, manager: { address: DM, wallet: WALLET }, key: KEY },
+          ? { kind, manager: { address: DA } }
+          : { kind, manager: { address: DA, wallet: WALLET }, key: KEY },
       keys:
         kind === "not-set-up"
           ? []
@@ -154,19 +154,19 @@ describe("ControlDashboard: who controls what, one card per account (ADR 0080)",
       "Browser account",
       "Agent account",
       "Voting account",
-      "Delegation manager",
+      "Delegation account",
     ])
       expect(card(title)).toBeTruthy();
     expect(
       screen.getByText(
-        /Your wallet owns the voting account and signs for the delegation manager/,
+        /Your wallet owns the voting account and signs for the delegation account/,
       ),
     ).toBeTruthy();
     expect(
       within(card("Voting account")).getByText(/^35 t?TRUST$/),
     ).toBeTruthy();
     expect(
-      within(card("Delegation manager")).getByText(
+      within(card("Delegation account")).getByText(
         (_, el) =>
           el?.tagName === "P" &&
           el.textContent === "2 passed on · 1 you cast yourself",
@@ -214,8 +214,8 @@ describe("ControlDashboard: who controls what, one card per account (ADR 0080)",
       }),
     ).toBeTruthy();
     fireEvent.click(
-      within(card("Delegation manager")).getByRole("button", {
-        name: "Manage Delegation manager",
+      within(card("Delegation account")).getByRole("button", {
+        name: "Manage Delegation account",
       }),
     );
     expect(
@@ -228,7 +228,7 @@ describe("ControlDashboard: who controls what, one card per account (ADR 0080)",
   it("draws the accounts not created yet as not set up", () => {
     render_({ ready: false, recovery: "not-set-up" });
     expect(
-      within(card("Delegation manager")).getAllByText("Not set up").length,
+      within(card("Delegation account")).getAllByText("Not set up").length,
     ).toBeGreaterThan(0);
     expect(
       within(card("Voting account")).getByText(/Not set up yet/),
@@ -277,34 +277,34 @@ describe("ControlDashboard: who controls what, one card per account (ADR 0080)",
     );
   });
 
-  it("flags a delegation manager the wallet no longer signs for", () => {
+  it("flags a delegation account the wallet no longer signs for", () => {
     render_({ recovery: "taken-over" });
     expect(
-      within(card("Delegation manager")).getByText(
-        /Your wallet no longer signs for this manager/,
+      within(card("Delegation account")).getByText(
+        /Your wallet no longer signs for this delegation account/,
       ),
     ).toBeTruthy();
   });
 });
 
 describe("ControlDashboard: every modal reads the same way (ADR 0087)", () => {
-  it("lists the delegation manager’s address, signers and threshold under Details", () => {
+  it("lists the delegation account’s address, signers and threshold under Details", () => {
     render_();
-    const dialog = manage("Delegation manager");
+    const dialog = manage("Delegation account");
     expect(
       section(dialog, "Details")
-        .getByRole("link", { name: new RegExp(DM) })
+        .getByRole("link", { name: new RegExp(DA) })
         .getAttribute("href"),
-    ).toMatch(new RegExp(`/address/${DM}$`));
+    ).toMatch(new RegExp(`/address/${DA}$`));
     expect(detail(dialog, "Signers")).toBe("your wallet · 2 browser keys");
     expect(detail(dialog, "Policy")).toBe(
       "Multisig, 1 of 3: one signature is enough, from any signer.",
     );
   });
 
-  it("puts “Revoke everything” in the delegation manager’s danger zone", () => {
+  it("puts “Revoke everything” in the delegation account’s danger zone", () => {
     render_();
-    const dialog = manage("Delegation manager");
+    const dialog = manage("Delegation account");
     expect(
       section(dialog, "Danger zone").getByRole("button", {
         name: "Revoke everything",
@@ -314,7 +314,7 @@ describe("ControlDashboard: every modal reads the same way (ADR 0087)", () => {
 
   it("links to “My delegates” and “Voices I carry” under Go to, closing the modal", () => {
     render_();
-    let dialog = manage("Delegation manager");
+    let dialog = manage("Delegation account");
     const delegates = section(dialog, "Go to").getByRole("link", {
       name: "My delegates",
     });
@@ -323,7 +323,7 @@ describe("ControlDashboard: every modal reads the same way (ADR 0087)", () => {
     );
     fireEvent.click(delegates);
     expect(screen.queryByRole("dialog")).toBeNull();
-    dialog = manage("Delegation manager");
+    dialog = manage("Delegation account");
     const voices = section(dialog, "Go to").getByRole("link", {
       name: "Voices I carry",
     });
@@ -401,7 +401,7 @@ describe("ControlDashboard: while the accounts are read", () => {
     for (const title of [
       "Browser account",
       "Voting account",
-      "Delegation manager",
+      "Delegation account",
     ]) {
       const region = card(title);
       expect(region.getAttribute("aria-busy")).toBe("true");
@@ -439,13 +439,13 @@ describe("ControlDashboard: the control band follows the pointer (ADR 0097)", ()
     expect(emphasis("Voting account")).toBe("focus");
     expect(emphasis("zet.box")).toBe("related");
     expect(emphasis("Browser account")).toBe("dim");
-    expect(emphasis("Delegation manager")).toBe("dim");
+    expect(emphasis("Delegation account")).toBe("dim");
     expect(screen.getByText(/Only your wallet controls it/)).toBeTruthy();
   });
 
-  it("lights every account that signs for the delegation manager, and says what they can do", () => {
+  it("lights every account that signs for the delegation account, and says what they can do", () => {
     render_();
-    point(card("Delegation manager"), true);
+    point(card("Delegation account"), true);
     expect(emphasis("zet.box")).toBe("related");
     expect(emphasis("Browser account")).toBe("related");
     expect(emphasis("Agent account")).toBe("dim");
@@ -470,12 +470,12 @@ describe("ControlDashboard: the control band follows the pointer (ADR 0097)", ()
         name: "Manage Browser account",
       }),
     );
-    expect(emphasis("Delegation manager")).toBe("related");
+    expect(emphasis("Delegation account")).toBe("related");
   });
 
-  it("does not light the wallet for a manager it was removed from", () => {
+  it("does not light the wallet for a delegation account it was removed from", () => {
     render_({ recovery: "taken-over" });
-    point(card("Delegation manager"), true);
+    point(card("Delegation account"), true);
     expect(emphasis("zet.box")).toBe("dim");
     expect(emphasis("Browser account")).toBe("related");
   });

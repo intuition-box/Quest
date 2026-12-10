@@ -300,7 +300,7 @@ describe("QuestVoteEnforcer terms of every layout (ADRs 0033, 0039)", () => {
     });
   });
 
-  it("a manager link names a manager: the enforcer reverts ZeroAddress on a zero one", () => {
+  it("a manager link names a delegation account: the enforcer reverts ZeroAddress on a zero one", () => {
     expect(() =>
       encodeManagerLinkTerms({ ...base, manager: zeroAddress }),
     ).toThrow();
@@ -333,7 +333,7 @@ describe("QuestVoteEnforcer terms of every layout (ADRs 0033, 0039)", () => {
     });
   });
 
-  it("linked terms may name a manager (a manager link with the check) or a zero link (no check)", () => {
+  it("linked terms may name a delegation account (a manager link with the check) or a zero link (no check)", () => {
     const withManager = encodeLinkedTerms({
       ...base,
       manager: MANAGER,
@@ -592,7 +592,7 @@ describe("readUsedFlags: the use flags of delegations on a quest (ADR 0004)", ()
   const H1: Hex = `0x${"01".repeat(32)}`;
   const H2: Hex = `0x${"02".repeat(32)}`;
 
-  it("reads isUsed(DelegationManager, hash, quest) on the enforcer for each hash", async () => {
+  it("reads isUsed(DelegationAccount, hash, quest) on the enforcer for each hash", async () => {
     const calls: unknown[][] = [];
     const client = {
       readContract: async ({

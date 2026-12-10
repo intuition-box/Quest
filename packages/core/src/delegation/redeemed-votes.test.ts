@@ -86,8 +86,8 @@ describe("readRedeemedTxHashes: the transactions a wallet redeemed (ADR 0023)", 
   });
 });
 
-describe('readRedeemedTxHashes through the delegation manager (plan "Reading and attribution")', () => {
-  it("asks for the logs whose redeemer is any of the wallet’s DMs, never its wallet or browser key", async () => {
+describe('readRedeemedTxHashes through the delegation account (plan "Reading and attribution")', () => {
+  it("asks for the logs whose redeemer is any of the wallet’s DAs, never its wallet or browser key", async () => {
     const WALLET: Address = "0x0478C3b20204AB3ab93241dFF3a04fA178Ae0F74";
     const managers = await deriveManagers(13579, [WALLET]);
     const { client, calls } = fakeClient([{ transactionHash: TX }]);
@@ -99,7 +99,7 @@ describe('readRedeemedTxHashes through the delegation manager (plan "Reading and
     expect(calls[0].args).toEqual({ redeemer: managers.map((m) => m.manager) });
     expect(calls[0].args.redeemer).toContain(
       "0x9FC89E5804E90d7441150485919A6001657fA9d4",
-    ); // its DM v1 on 13579
+    ); // its DA v1 on 13579
   });
 });
 

@@ -10,7 +10,7 @@
 
 Between the two rows of account cards, one sentence said who controls what for all five accounts
 at once. The user asked for it to be more visual and to react to the account looked at: the voting
-account lights only the wallet; the delegation manager lights every account with access to it, and
+account lights only the wallet; the delegation account lights every account with access to it, and
 the text explains the permission.
 
 ## Decision
@@ -20,15 +20,15 @@ the text explains the permission.
 - The band shows the subject's name, one chip per controlling account with its verb ("Your wallet
   owns", "2 browser keys sign"), and what that control allows. A chip for what is not in place is
   dashed ("Agent later").
-- Voting account: the wallet only. Delegation manager: the wallet and the browser keys; the text
+- Voting account: the wallet only. Delegation account: the wallet and the browser keys; the text
   says one signature is enough, what a signer can do, and that through the voting account's link
-  the manager can only stake on votes, not withdraw. The arrow from the voting account lights too.
-- The delegation manager is named for what it is: a multisig, with its policy as "1 of N" (N =
+  the delegation account can only stake on votes, not withdraw. The arrow from the voting account lights too.
+- The delegation account is named for what it is: a multisig, with its policy as "1 of N" (N =
   the wallet and the browser keys that sign; the threshold is always one, ADR 0032). The policy is
   a tag on its card, a chip in the band and a line of its settings; the band explains it: any one
   signer acts alone, which is why a browser votes without a popup.
 - Wallet, browser account, agent: the direction is reversed, they light what they control.
-- A manager the wallet was removed from does not light the wallet.
+- A delegation account the wallet was removed from does not light the wallet.
 - With no subject the band keeps the general sentence and says to point at an account.
 - The band has a fixed height on wide screens: the cards under it do not move as the text changes.
 

@@ -10,7 +10,7 @@ The recovery form (ADRs 0051, 0055, 0057, 0070, 0081, 0083, 0085) shows in the b
 modal (ADR 0087) and in the vote page's setup dialog when this browser holds no working key. Seen
 on screen, the user found it confusing:
 
-- "This browser's key was removed from your delegation manager" reads as if something had just
+- "This browser's key was removed from your delegation account" reads as if something had just
   happened, when the state may be old.
 - "Recovery" and "Recover" do not say what the action does: it adds this browser as a signer.
 - "Keys to remove" lists the user's other browser keys, most often valid ones, and invites

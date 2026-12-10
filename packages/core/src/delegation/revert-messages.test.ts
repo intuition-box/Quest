@@ -201,11 +201,11 @@ describe("revertMessage: every revert a vote or a revocation meets has a cause t
       `A manager link is signed by the wallet’s voting account, ${WALLET}, not by ${OTHER}.`,
     );
     expect(revertMessage(enforcerError("DelegateLinkDisabled", [HASH]))).toBe(
-      "The delegate revoked the delegation manager this delegation names: it must be signed again for the delegate’s new one.",
+      "The delegate revoked the delegation account this delegation names: it must be signed again for the delegate’s new one.",
     );
   });
 
-  it("names a smart-account signature refused and a key that is not a signer of the delegation manager", () => {
+  it("names a smart-account signature refused and a key that is not a signer of the delegation account", () => {
     const bare = (sig: string, name: string) =>
       // one argument-less error, named by its own signature
       encodeErrorResult({ abi: parseAbi([sig]), errorName: name } as Parameters<
@@ -217,7 +217,7 @@ describe("revertMessage: every revert a vote or a revocation meets has a cause t
       ),
     ).toBe("A delegation in this chain has an invalid signature.");
     expect(revertMessage(bare("error NotASigner()", "NotASigner"))).toBe(
-      "This key is not a signer of the delegation manager.",
+      "This key is not a signer of the delegation account.",
     );
   });
 

@@ -29,11 +29,11 @@ import { describe, expect, it, vi } from "vitest";
 import type { ManagerLinkReader } from "./active-manager";
 import {
   addSignerCallData,
-  deriveDelegationManager,
+  deriveDelegationAccount,
   multiSigDeleGatorAbi,
   removeSignerCallData,
   replaceSignerCallData,
-} from "./delegation-manager";
+} from "./delegation-account";
 import { buildDelegation, buildRelay, expiryOf } from "./delegations";
 import { FRAMEWORK } from "./framework";
 import {
@@ -134,7 +134,7 @@ type ChainState = {
   balances?: [Address, bigint][];
   /** Unix seconds of the latest block. */
   now?: bigint;
-  /** The DM's signer events, as `getLogs` decodes them; a rejection when the RPC refuses the range. */
+  /** The DA's signer events, as `getLogs` decodes them; a rejection when the RPC refuses the range. */
   signerLogs?:
     | {
         eventName: "AddedSigner" | "ReplacedSigner";
@@ -148,7 +148,7 @@ const has = (list: Address[] | undefined, addr: Address) =>
   (list ?? []).some((a) => isAddressEqual(a, addr));
 
 /**
- * The DMs at the network boundary: `isValidSignature` answers as a threshold-1
+ * The DAs at the network boundary: `isValidSignature` answers as a threshold-1
  * MultiSigDeleGator does, recovering the raw digest's signer against its signers.
  */
 function clientOf(chain: ChainState) {
@@ -211,7 +211,7 @@ const readerOf = (links: SignedDelegation[]): ManagerLinkReader => ({
   managerLinksOf: vi.fn(async () => links),
 });
 
-const dmOf = () => deriveDelegationManager(CHAIN, OWNER, 1);
+const dmOf = () => deriveDelegationAccount(CHAIN, OWNER, 1);
 
 async function signedLink(salt: Hex = "0x01"): Promise<SignedDelegation> {
   const link = await buildManagerLink({
@@ -252,7 +252,7 @@ async function detect(
 }
 
 describe("detectRecovery", () => {
-  it("is healthy when the stored key signs for the DM", async () => {
+  it("is healthy when the stored key signs for the DA", async () => {
     const dm = await dmOf();
     expect(
       await detect(
@@ -273,7 +273,7 @@ describe("detectRecovery", () => {
     ).toEqual({ kind: "no-key", manager: dm });
   });
 
-  it("finds a stored key the DM does not count a signer", async () => {
+  it("finds a stored key the DA does not count a signer", async () => {
     const dm = await dmOf();
     expect(
       await detect({ code: [dm.address], signers: [OWNER] }, { key: OLD_KEY }),
@@ -318,7 +318,7 @@ describe("detectRecovery", () => {
     });
   });
 
-  it("reports a DM whose wallet is no longer a signer as taken over", async () => {
+  it("reports a DA whose wallet is no longer a signer as taken over", async () => {
     const dm = await dmOf();
     expect(
       await detect(
@@ -331,7 +331,7 @@ describe("detectRecovery", () => {
     });
   });
 
-  it("leaves a wallet with no live manager link, or no DM, to the setup", async () => {
+  it("leaves a wallet with no live manager link, or no DA, to the setup", async () => {
     const dm = await dmOf();
     expect(
       await detect({ code: [dm.address], signers: [OWNER] }, { links: [] }),
@@ -339,7 +339,7 @@ describe("detectRecovery", () => {
     expect(await detect({}, {})).toEqual({ kind: "not-set-up", manager: dm });
   });
 
-  it("picks no DM between two live manager links", async () => {
+  it("picks no DA between two live manager links", async () => {
     const dm = await dmOf();
     const links = [await signedLink("0x01"), await signedLink("0x02")];
     expect(
@@ -377,7 +377,7 @@ function batchOf(callData: Hex) {
 }
 
 describe("listManagerKeys", () => {
-  it("lists the DM’s signers less the wallet, this browser’s key marked", async () => {
+  it("lists the DA’s signers less the wallet, this browser’s key marked", async () => {
     const dm = await dmOf();
     const { client, getLogs } = clientOf({
       signers: [OWNER, OLD_KEY.address, OTHER_KEY.address],
@@ -449,7 +449,7 @@ describe("planKeyReplacement", () => {
     expect(planKeyReplacement(notSigner, NEW_KEY.address)).toEqual(added);
   });
 
-  it("replaces the one picked key in a batch of one call to the DM itself", async () => {
+  it("replaces the one picked key in a batch of one call to the DA itself", async () => {
     const dm = await dmOf();
     const plan = planKeyReplacement(await noKeyState(), NEW_KEY.address, [
       OLD_KEY.address,
@@ -510,7 +510,7 @@ describe("planKeyReplacement", () => {
     ).toThrow(/twice/);
   });
 
-  it("is the DM’s own user operation, with no initCode, its call gas growing with each removal", async () => {
+  it("is the DA’s own user operation, with no initCode, its call gas growing with each removal", async () => {
     const dm = await dmOf();
     const { client } = clientOf({});
     const one = planKeyReplacement(await noKeyState(), NEW_KEY.address);
@@ -632,7 +632,7 @@ describe("recoverKey", () => {
       planKeyReplacement(await noKeyState(), NEW_KEY.address, [OLD_KEY.address])
         .callData,
     );
-    // the wallet signs on the MultiSigDeleGator domain of the DM
+    // the wallet signs on the MultiSigDeleGator domain of the DA
     const expected = await signUserOpWithWallet(
       walletClient,
       { ...op, signature: "0x" },
@@ -714,7 +714,7 @@ describe("recoverKey", () => {
     expect(await prepareNewKey(CHAIN, OWNER, keys)).toEqual(key);
   });
 
-  it("refuses a picked key the DM does not hold, before the wallet signs", async () => {
+  it("refuses a picked key the DA does not hold, before the wallet signs", async () => {
     const { result, sent } = await recover({ remove: [OTHER_KEY.address] });
     expect(result).toMatchObject({ ok: false, reason: "not-a-signer" });
     expect(sent).toHaveLength(0);
@@ -742,7 +742,7 @@ const healthyState = async (): Promise<HealthyState> => ({
 });
 
 describe("planKeyRemoval (ADR 0081)", () => {
-  it("removes one lost key with a direct removeSigner, several in one batch to the DM itself", async () => {
+  it("removes one lost key with a direct removeSigner, several in one batch to the DA itself", async () => {
     const dm = await dmOf();
     expect(planKeyRemoval(await healthyState(), [OLD_KEY.address])).toEqual({
       kind: "remove",
@@ -824,7 +824,7 @@ describe("removeLostKeys (ADR 0081)", () => {
     expect(op.signature).toBe(expected.signature);
   });
 
-  it("refuses a key the DM does not hold, or a key short of gas, before the wallet signs", async () => {
+  it("refuses a key the DA does not hold, or a key short of gas, before the wallet signs", async () => {
     expect(
       (await removeLost({ remove: [OTHER_KEY.address] })).result,
     ).toMatchObject({ ok: false, reason: "not-a-signer" });
@@ -1050,12 +1050,12 @@ describe("returnKeyGas (ADR 0085)", () => {
   });
 });
 
-/** A delegation from the owner's DM, signed by `key` (the old browser key). */
+/** A delegation from the owner's DA, signed by `key` (the old browser key). */
 async function dmDelegation(
   key: ManagerKey,
   { expiresAt }: { expiresAt?: bigint } = {},
 ): Promise<SignedDelegation> {
-  const delegateDm = await deriveDelegationManager(CHAIN, DELEGATE, 1);
+  const delegateDm = await deriveDelegationAccount(CHAIN, DELEGATE, 1);
   const delegation = buildDelegation({
     config: CONFIG,
     managerLink: await signedLink(),
@@ -1068,15 +1068,15 @@ async function dmDelegation(
   return signDelegationWithKey(key, delegation, CHAIN);
 }
 
-/** A relay the owner's DM gives of a voice another DM delegated to it. */
+/** A relay the owner's DA gives of a voice another DA delegated to it. */
 async function dmRelay(key: ManagerKey): Promise<SignedDelegation> {
   const dm = await dmOf();
   const parent = {
     ...(await dmDelegation(createManagerKey())),
     delegate: dm.address,
-    delegator: (await deriveDelegationManager(CHAIN, DELEGATE, 1)).address,
+    delegator: (await deriveDelegationAccount(CHAIN, DELEGATE, 1)).address,
   };
-  const nextDm = await deriveDelegationManager(
+  const nextDm = await deriveDelegationAccount(
     CHAIN,
     "0x00000000000000000000000000000000000000aa",
     1,
@@ -1199,7 +1199,7 @@ describe("the manager link is kept", () => {
     }
   });
 
-  it("sends one transaction, to the EntryPoint, whose operation only changes the DM’s signers", async () => {
+  it("sends one transaction, to the EntryPoint, whose operation only changes the DA’s signers", async () => {
     const link = await signedLink();
     expect((await delegateLinkOf(CONFIG, OWNER, link)).ok).toBe(true);
     const { sent } = await recover();

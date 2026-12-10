@@ -40,7 +40,7 @@ import type { SignedDelegation } from "./signing";
  * (spec/plan/quest-delegation.md "Delegations", ADRs 0004, 0014): the chains
  * a wallet can carry, what a wallet published, and the edges the cycle
  * warning walks. Nothing published is trusted before `verifyChain` (wallet
- * model) or `verifyManagerChain` (chains through the delegation manager).
+ * model) or `verifyManagerChain` (chains through the delegation account).
  */
 
 /** What every read here needs: the indexer, chain reads, the chain's enforcer and the predicate. */
@@ -59,7 +59,7 @@ export type PublishedContext = {
    * The `has delegation manager` predicate's term_id (the manifest's
    * `predicates.hasDelegationManagerId`): manager links are published as
    * `(wallet, has delegation manager, L)` (ADR 0053). Without it no manager
-   * link is read, so no chain through the delegation manager rebuilds.
+   * link is read, so no chain through the delegation account rebuilds.
    */
   managerPredicateId?: Hex | null;
 };
@@ -518,7 +518,7 @@ export async function delegationEdges(
 }
 
 /*
- * Readers of chains through the delegation manager (spec/plan/delegation-manager.md
+ * Readers of chains through the delegation account (spec/plan/delegation-account.md
  * "Reading and attribution", "Ontology"; ADRs 0041, 0047): version-2 payloads
  * only, every triple naming a wallet, every result keyed by wallet.
  */
@@ -536,7 +536,7 @@ export type ManagerPublishedDelegation =
       from: Address;
       /** The delegate's wallet, the triple's object. */
       delegate: Address;
-      /** The delegate's DM the delegation names: the redeemer. */
+      /** The delegate's DA the delegation names: the redeemer. */
       delegateManager: Address;
       owner: Address;
       /** Leaf to root, the owner's manager link last, as `redeemDelegations` takes it. */
@@ -764,8 +764,8 @@ export async function listPublishedThroughManager(
 /**
  * Every live delegation and relay, wallet to wallet, newest first: readable,
  * for this chain, published by its signer or the Quest publisher, passing
- * `checkManagerPublication` (the delegate a DM of the named wallet, the
- * delegator DM's signature) and not disabled. Chains are not rebuilt: this
+ * `checkManagerPublication` (the delegate a DA of the named wallet, the
+ * delegator DA's signature) and not disabled. Chains are not rebuilt: this
  * says who points at whom, it does not carry a vote. Reads every publication, page by page.
  */
 export async function delegationLinksThroughManager(
@@ -927,7 +927,7 @@ async function managerLinksPublished(
 /**
  * The `ManagerLinkReader` `activeManager` takes (ADR 0036): the manager links
  * published for a wallet under `has delegation manager` (ADR 0053), each
- * naming one of its DMs. `activeManager` checks the wallet's signature and
+ * naming one of its DAs. `activeManager` checks the wallet's signature and
  * that the link is live.
  */
 export function managerLinkReader(ctx: PublishedContext): ManagerLinkReader {
@@ -949,7 +949,7 @@ export type SignedPublication = {
 
 /**
  * What `wallet` published, delegations and relays, newest first, without
- * checking the signatures: after a lost or copied key the delegator DM no
+ * checking the signatures: after a lost or copied key the delegator DA no
  * longer accepts them, so `listPublishedThroughManager` reports them as
  * faults and drops their contents. The recovery lists these for the user to
  * tick (ADR 0057) and `planResign` checks each on chain. Only rows whose

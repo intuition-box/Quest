@@ -9,7 +9,7 @@ import type { QuestVoteEnforcerConfig } from "./quest-vote-enforcer";
  * reverts the whole `redeemDelegations` with it. Planners read the receiver's
  * shares on the opposite side first and leave such a line out with this
  * reason, instead of building a doomed execution (ADR 0013;
- * spec/plan/delegation-manager.md, step 4 carried items).
+ * spec/plan/delegation-account.md, step 4 carried items).
  */
 
 /** A line left out because its receiver already holds the other side of the entry. */

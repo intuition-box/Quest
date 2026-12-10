@@ -42,10 +42,10 @@ import { deriveVotingAccount, type WalletCall } from "./voting-account";
  * and every chain holding that delegation is refused from then on. A disabled
  * hash is never re-enabled: this module only disables.
  *
- * With the delegation manager (spec/plan/delegation-manager.md "Delegate,
+ * With the delegation account (spec/plan/delegation-account.md "Delegate,
  * relay, revoke"), both revocations are user operations calling
  * `DeleGatorCore.disableDelegation` on the delegator account:
- * - `revokeDelegation`: a DM disables a delegation or relay it signed; the
+ * - `revokeDelegation`: a DA disables a delegation or relay it signed; the
  *   browser key signs and sends, no popup.
  * - `revokeManagerLink` ("revoke everything"): the voting account disables
  *   its manager link; the wallet signs and sends. Every chain through the link
@@ -53,7 +53,7 @@ import { deriveVotingAccount, type WalletCall } from "./voting-account";
  *
  * `buildRevokeRelayCall` and `buildRevocationUserOp` serve the pre-manager
  * model (spec/plan/quest-delegation.md, ADRs 0004, 0012) until the hooks
- * switch to the delegation manager.
+ * switch to the delegation account.
  */
 
 const managerAbi = parseAbi([
@@ -83,7 +83,7 @@ const disableCalldata = (delegation: Delegation): Hex =>
 function assertDelegator(delegation: Delegation, delegator: Address): void {
   if (!isAddressEqual(delegation.delegator, delegator)) {
     throw new Error(
-      `${delegator} is not the delegator of this delegation: the manager would revert InvalidDelegator`,
+      `${delegator} is not the delegator of this delegation: the delegation account would revert InvalidDelegator`,
     );
   }
 }
@@ -100,7 +100,7 @@ const accountDisableCalldata = (delegation: Delegation): Hex =>
   });
 
 /**
- * Simulates the manager's disable from `delegator`, then has `sign` sign the
+ * Simulates the delegation account's disable from `delegator`, then has `sign` sign the
  * account's user operation and `submitter` send it. A refusal comes back with
  * its reason, before anything is signed when the simulation catches it.
  */
@@ -135,7 +135,7 @@ async function disableByUserOp(
 }
 
 /**
- * A delegation manager revokes a delegation or relay it signed: its user
+ * A delegation account revokes a delegation or relay it signed: its user
  * operation calls `disableDelegation(delegation)`, the browser key signing.
  * Only that voice stops, with the relays below it.
  * @returns the operation's outcome and `handleOps` hash, or the preflight's refusal.
@@ -251,7 +251,7 @@ export function buildRevokeRelayCall({
 /**
  * The unsigned user operation by which `votingAccount` disables
  * `delegations`: one batch execution of `disableDelegation` calls on the
- * DelegationManager, at the account's EntryPoint nonce (key 0), with zero
+ * DelegationAccount, at the account's EntryPoint nonce (key 0), with zero
  * fees. A batch reverts whole, so every delegation must be the account's own
  * and listed once; `preflightRevocation` catches those already disabled.
  */

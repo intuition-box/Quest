@@ -18,23 +18,23 @@ import { describe, expect, it, vi } from "vitest";
 import {
   addSignerCallData,
   buildDeployManagerCall,
-  deriveDelegationManager,
+  deriveDelegationAccount,
   managerSalt,
   multiSigDeleGatorAbi,
   readManagerState,
   removeSignerCallData,
   replaceSignerCallData,
-} from "./delegation-manager";
+} from "./delegation-account";
 import { FRAMEWORK } from "./framework";
 import { deriveVotingAccount } from "./voting-account";
 
 const CHAIN = 13579;
 const KEY: Address = "0x5555555555555555555555555555555555555555";
 const OTHER_KEY: Address = "0x6666666666666666666666666666666666666666";
-const DM: Address = "0x7777777777777777777777777777777777777777";
+const DA: Address = "0x7777777777777777777777777777777777777777";
 
 /**
- * DMs the stress test deployed on 13579 under the ADR 0036 salts; `eth_getCode`
+ * DAs the stress test deployed on 13579 under the ADR 0036 salts; `eth_getCode`
  * shows the ERC1967Proxy at both, 2026-12-08.
  */
 const PINNED = [
@@ -75,11 +75,11 @@ describe("managerSalt", () => {
   );
 });
 
-describe("deriveDelegationManager", () => {
+describe("deriveDelegationAccount", () => {
   it.each(PINNED)(
     "gives $wallet v$version the address deployed on 13579",
     async ({ wallet, version, address }) => {
-      const dm = await deriveDelegationManager(CHAIN, wallet, version);
+      const dm = await deriveDelegationAccount(CHAIN, wallet, version);
       expect(dm.address).toBe(address);
       expect(dm.wallet).toBe(wallet);
       expect(dm.version).toBe(version);
@@ -87,32 +87,32 @@ describe("deriveDelegationManager", () => {
     },
   );
 
-  it("defaults to v1, the DM anyone can delegate to before its owner onboards", async () => {
-    const dm = await deriveDelegationManager(CHAIN, PINNED[0].wallet);
+  it("defaults to v1, the DA anyone can delegate to before its owner onboards", async () => {
+    const dm = await deriveDelegationAccount(CHAIN, PINNED[0].wallet);
     expect(dm.version).toBe(1);
     expect(dm.address).toBe(PINNED[0].address);
   });
 
   it("moves each new version to a new address", async () => {
-    const v1 = await deriveDelegationManager(CHAIN, PINNED[0].wallet, 1);
-    const v2 = await deriveDelegationManager(CHAIN, PINNED[0].wallet, 2);
+    const v1 = await deriveDelegationAccount(CHAIN, PINNED[0].wallet, 1);
+    const v2 = await deriveDelegationAccount(CHAIN, PINNED[0].wallet, 2);
     expect(v2.address).not.toBe(v1.address);
   });
 
   it("is the same address on mainnet 1155: the framework is CREATE2-deployed", async () => {
-    const dm = await deriveDelegationManager(1155, PINNED[0].wallet, 1);
+    const dm = await deriveDelegationAccount(1155, PINNED[0].wallet, 1);
     expect(dm.address).toBe(PINNED[0].address);
   });
 
   it("refuses version 0", async () => {
     await expect(
-      deriveDelegationManager(CHAIN, PINNED[0].wallet, 0),
+      deriveDelegationAccount(CHAIN, PINNED[0].wallet, 0),
     ).rejects.toThrow(/version/);
   });
 
   it("builds the reference init code: ERC1967Proxy to MultiSigDeleGatorImpl, initialize([wallet], 1)", async () => {
     const { wallet } = PINNED[0];
-    const dm = await deriveDelegationManager(CHAIN, wallet, 1);
+    const dm = await deriveDelegationAccount(CHAIN, wallet, 1);
     // The voting account's init code starts with the same proxy creation code.
     const va = await deriveVotingAccount(CHAIN, wallet);
     const vaInitCode = decodeFunctionData({
@@ -147,7 +147,7 @@ describe("deriveDelegationManager", () => {
 
 describe("buildDeployManagerCall", () => {
   it("is SimpleFactory.deploy(initCode, salt), sent by the wallet", async () => {
-    const dm = await deriveDelegationManager(CHAIN, PINNED[1].wallet, 2);
+    const dm = await deriveDelegationAccount(CHAIN, PINNED[1].wallet, 2);
     const call = buildDeployManagerCall(dm);
     expect(call.to).toBe(FRAMEWORK.simpleFactory);
     expect(call.value).toBe(0n);
@@ -160,7 +160,7 @@ describe("buildDeployManagerCall", () => {
   });
 });
 
-describe("signer calldata (the DM user operation calls itself, onlyEntryPointOrSelf)", () => {
+describe("signer calldata (the DA user operation calls itself, onlyEntryPointOrSelf)", () => {
   it("adds a signer", () => {
     const decoded = decodeFunctionData({
       abi: multiSigDeleGatorAbi,
@@ -209,10 +209,10 @@ describe("readManagerState", () => {
     };
   }
 
-  it("reports an undeployed DM without reading its signers", async () => {
+  it("reports an undeployed DA without reading its signers", async () => {
     const client = mockClient(undefined, []);
     const state = await readManagerState(client as unknown as PublicClient, {
-      dm: DM,
+      dm: DA,
       wallet: WALLET,
       key: KEY,
     }); // only getCode and readContract are reached
@@ -224,10 +224,10 @@ describe("readManagerState", () => {
     expect(client.readContract).not.toHaveBeenCalled();
   });
 
-  it("reads isSigner for the wallet and the key on a deployed DM", async () => {
+  it("reads isSigner for the wallet and the key on a deployed DA", async () => {
     const client = mockClient("0x6080", [WALLET, KEY]);
     const state = await readManagerState(client as unknown as PublicClient, {
-      dm: DM,
+      dm: DA,
       wallet: WALLET,
       key: KEY,
     }); // only getCode and readContract are reached
@@ -236,10 +236,10 @@ describe("readManagerState", () => {
       walletIsSigner: true,
       keyIsSigner: true,
     });
-    expect(client.getCode).toHaveBeenCalledWith({ address: DM });
+    expect(client.getCode).toHaveBeenCalledWith({ address: DA });
     expect(client.readContract).toHaveBeenCalledWith(
       expect.objectContaining({
-        address: DM,
+        address: DA,
         functionName: "isSigner",
         args: [KEY],
       }),
@@ -249,7 +249,7 @@ describe("readManagerState", () => {
   it("shows a wallet a stolen key removed", async () => {
     const client = mockClient("0x6080", [KEY]);
     const state = await readManagerState(client as unknown as PublicClient, {
-      dm: DM,
+      dm: DA,
       wallet: WALLET,
       key: KEY,
     }); // only getCode and readContract are reached
@@ -263,7 +263,7 @@ describe("readManagerState", () => {
   it("reports no key signer when no key is given, with one read", async () => {
     const client = mockClient("0x6080", [WALLET]);
     const state = await readManagerState(client as unknown as PublicClient, {
-      dm: DM,
+      dm: DA,
       wallet: WALLET,
     }); // only getCode and readContract are reached
     expect(state).toEqual({

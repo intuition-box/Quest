@@ -42,7 +42,7 @@ import {
 
 /**
  * The "Security" section of the voting account card (ADRs 0051, 0055, 0057,
- * 0060, 0070): the browser keys of the wallet's delegation manager, "revoke
+ * 0060, 0070): the browser keys of the wallet's delegation account, "revoke
  * everything", and the recovery when this browser lost its key: the wallet
  * adds a new key (removing the keys the user picks) and the new key re-signs
  * the delegations the user ticks.
@@ -60,7 +60,7 @@ export type ResignCandidate = {
   publishedAt: string;
   /** Published in the days just before the recovery: unticked, "check it" (ADR 0057). */
   recent: boolean;
-  /** The manager no longer accepts its signature: the key that signed it was removed. */
+  /** The delegation account no longer accepts its signature: the key that signed it was removed. */
   void: boolean;
   /** The key that signed it; removing that key voids it. Null when it cannot be told. */
   signer: Address | null;
@@ -73,9 +73,9 @@ export type KeyWithGas = ListedKey & { gas: bigint | null };
 export type SecurityView = {
   recovery: RecoveryState;
   /**
-   * The manager's browser keys, this device's marked, each with its gas: a
+   * The delegation account's browser keys, this device's marked, each with its gas: a
    * key's gas only comes back from the browser that holds it, so the amount
-   * says whether that is worth doing. Empty while the manager is not deployed.
+   * says whether that is worth doing. Empty while the delegation account is not deployed.
    */
   keys: KeyWithGas[];
   /** A live manager link, or several: "revoke everything" has something to revoke. */
@@ -197,7 +197,7 @@ export function useManagerSecurity() {
   }, [ready, deployment, managerLinks, walletSubmitter, keys, refresh]);
 
   /**
-   * The manager's live delegations a key change can void, for the user to tick
+   * The delegation account's live delegations a key change can void, for the user to tick
    * (ADR 0057), newest first: those it no longer accepts (`void`), and, from a
    * browser with no working key, those it still accepts, each with the key
    * that signed it: they need a new signature only if that key is removed in
@@ -353,7 +353,7 @@ export function useManagerSecurity() {
 
   /**
    * The recovery (ADRs 0051, 0054, 0055, 0057): the wallet sends the new
-   * key its gas (one popup) and signs the manager's operation that adds it and
+   * key its gas (one popup) and signs the delegation account's operation that adds it and
    * removes the picked keys (one popup); the new key submits it, then re-signs
    * the ticked delegations, same hash, with no popup, and the publisher shares
    * them. A recovery interrupted after the key was added only promotes it.
@@ -429,7 +429,7 @@ export function useManagerSecurity() {
 
   /**
    * "Declare lost" (ADR 0081): from a browser that keeps its key, the wallet
-   * signs the manager's operation removing the picked keys (one popup) and this
+   * signs the delegation account's operation removing the picked keys (one popup) and this
    * browser's key submits it. What they signed is void from then on;
    * `resignCandidates` lists it and `resign` re-signs the ticked.
    */
@@ -468,7 +468,7 @@ export function useManagerSecurity() {
   );
 
   /**
-   * "Remove this browser's key" (ADR 0083): the wallet signs the manager's
+   * "Remove this browser's key" (ADR 0083): the wallet signs the delegation account's
    * operation removing it, the key submits it, sends its gas back to the
    * wallet and is forgotten; this browser then shows the recovery.
    */

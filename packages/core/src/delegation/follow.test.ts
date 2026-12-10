@@ -24,9 +24,9 @@ import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  deriveDelegationManager,
-  type DelegationManager,
-} from "./delegation-manager";
+  deriveDelegationAccount,
+  type DelegationAccount,
+} from "./delegation-account";
 import {
   buildDelegation,
   buildRelay,
@@ -106,7 +106,7 @@ const walletOf = (account: PrivateKeyAccount) =>
   });
 
 const dm = (wallet: Address, version: number) =>
-  deriveDelegationManager(CHAIN, wallet, version);
+  deriveDelegationAccount(CHAIN, wallet, version);
 const ownerDm = await dm(OWNER.address, 1);
 const delegateV1 = await dm(DELEGATE.address, 1);
 const delegateV2 = await dm(DELEGATE.address, 2);
@@ -115,7 +115,7 @@ const giverDm = await dm(GIVER.address, 1);
 /** A manager link of `account`'s wallet to `manager`, signed by the wallet. */
 async function linkOf(
   account: PrivateKeyAccount,
-  manager: DelegationManager,
+  manager: DelegationAccount,
   salt: Hex = "0x01",
 ): Promise<SignedDelegation> {
   const unsigned = await buildManagerLink({
@@ -141,7 +141,7 @@ const ownerLink = await linkOf(OWNER, ownerDm);
 const delegateLinkV1 = await linkOf(DELEGATE, delegateV1);
 const delegateLinkV2 = await linkOf(DELEGATE, delegateV2, "0x02");
 
-/** The owner's delegation to the delegate's DM v1, naming its v1 link, with an expiry. */
+/** The owner's delegation to the delegate's DA v1, naming its v1 link, with an expiry. */
 const toV1 = await signDelegationWithKey(
   KEY,
   buildDelegation({
@@ -156,7 +156,7 @@ const toV1 = await signDelegationWithKey(
   CHAIN,
 );
 
-/** A voice the giver's DM gave the owner's DM, and the owner's relay of it to the delegate's DM v1. */
+/** A voice the giver's DA gave the owner's DA, and the owner's relay of it to the delegate's DA v1. */
 const giverLink = await linkOf(GIVER, giverDm);
 const fromGiver = buildDelegation({
   config: CONFIG,
@@ -319,7 +319,7 @@ const mine = (
 });
 
 describe("planFollow", () => {
-  it("is up-to-date when the delegate’s active DM and link are the ones the delegation names", async () => {
+  it("is up-to-date when the delegate’s active DA and link are the ones the delegation names", async () => {
     const plan = await planFollow(
       ctxOf({ [DELEGATE.address]: [delegateLinkV1] }),
       [mine(toV1)],
@@ -327,7 +327,7 @@ describe("planFollow", () => {
     expect(plan).toEqual([{ kind: "up-to-date", delegation: toV1 }]);
   });
 
-  it("follows a delegate that moved to DM v2: same terms, the new DM and link, a fresh salt", async () => {
+  it("follows a delegate that moved to DA v2: same terms, the new DA and link, a fresh salt", async () => {
     const [item] = await planFollow(
       ctxOf(moved, chainOf({ disabled: movedDisabled })),
       [mine(toV1)],
@@ -367,7 +367,7 @@ describe("planFollow", () => {
     expect(expiryOf(item.next)).toBeNull();
   });
 
-  it("follows when the delegate re-linked the same DM: the old link is dead (ADR 0039)", async () => {
+  it("follows when the delegate re-linked the same DA: the old link is dead (ADR 0039)", async () => {
     const relinked = await linkOf(DELEGATE, delegateV1, "0x03");
     const ctx = ctxOf(
       { [DELEGATE.address]: [delegateLinkV1, relinked] },
@@ -382,7 +382,7 @@ describe("planFollow", () => {
     );
   });
 
-  it("does nothing on an ambiguous active DM, and says so", async () => {
+  it("does nothing on an ambiguous active DA, and says so", async () => {
     const [item] = await planFollow(ctxOf(moved), [mine(toV1)]);
     expect(item).toEqual({ kind: "ambiguous", delegation: toV1 });
   });
@@ -424,7 +424,7 @@ describe("planFollow", () => {
     );
   });
 
-  it("reports an unknown wallet when the delegate’s wallet is not known or does not own the delegate DM", async () => {
+  it("reports an unknown wallet when the delegate’s wallet is not known or does not own the delegate DA", async () => {
     const ctx = ctxOf(moved);
     expect(
       (await planFollow(ctx, [mine(toV1, { delegateWallet: null })]))[0],
@@ -490,7 +490,7 @@ describe("runFollow", () => {
 
     expect(outcome.kind).toBe("followed");
     if (outcome.kind !== "followed" || plan[0].kind !== "follow") return;
-    // the revoke went first: the DM's user operation disabling the old delegation
+    // the revoke went first: the DA's user operation disabling the old delegation
     expect(send).toHaveBeenCalledTimes(1);
     const op = opOf(send.mock.calls[0]![0].data);
     expect(op.sender).toBe(ownerDm.address);

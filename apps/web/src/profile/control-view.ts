@@ -18,25 +18,25 @@ export type ControlView = {
   text: string;
   /** The accounts lit along with the focused one. */
   related: AccountId[];
-  /** Whether the voting account's delegation to the manager is lit. */
+  /** Whether the voting account's delegation to the delegation account is lit. */
   link: boolean;
 };
 
 export type ControlFacts = {
-  /** The delegation manager exists. */
+  /** The delegation account exists. */
   manager: boolean;
-  /** The wallet was removed from the manager's signers by a browser key. */
+  /** The wallet was removed from the delegation account's signers by a browser key. */
   takenOver: boolean;
-  /** The manager's browser keys. */
+  /** The delegation account's browser keys. */
   keys: number;
 };
 
-/** The manager's signers: its browser keys, and the wallet unless it was removed. */
+/** The delegation account's signers: its browser keys, and the wallet unless it was removed. */
 export const signerCount = ({ takenOver, keys }: ControlFacts) =>
   keys + (takenOver ? 0 : 1);
 
 /**
- * The manager's signing policy, "1 of 3": it is a multisig whose threshold
+ * The delegation account's signing policy, "1 of 3": it is a multisig whose threshold
  * is one (ADR 0032), so any one of its signers is enough.
  */
 export const policyOf = (facts: ControlFacts) =>
@@ -85,7 +85,7 @@ export function controlView(
       return {
         title: "Control",
         chips: [],
-        text: "Your wallet owns the voting account and signs for the delegation manager. Each browser key signs for the delegation manager too. Point at an account to see who controls it.",
+        text: "Your wallet owns the voting account and signs for the delegation account. Each browser key signs for the delegation account too. Point at an account to see who controls it.",
         related: [],
         link: false,
       };
@@ -93,14 +93,14 @@ export function controlView(
       return {
         title: "Voting account",
         chips: [wallet("owns")],
-        text: "Only your wallet controls it. It funds it, withdraws from it, and can cut its link to the delegation manager at any time. No browser key can take anything out.",
+        text: "Only your wallet controls it. It funds it, withdraws from it, and can cut its link to the delegation account at any time. No browser key can take anything out.",
         related: ["wallet"],
         link: false,
       };
     case "manager":
       if (!manager)
         return {
-          title: "Delegation manager",
+          title: "Delegation account",
           chips: [wallet("will sign", false), { ...browser, live: false }],
           text: "Not created yet. Once set up, your wallet and this browser’s key sign for it: delegations, relays and your own votes.",
           related: ["wallet", "browser"],
@@ -108,14 +108,14 @@ export function controlView(
         };
       if (takenOver)
         return {
-          title: "Delegation manager",
+          title: "Delegation account",
           chips: [policy, wallet("removed", false), browser],
           text: `A multisig that needs 1 signature out of its ${signers.toString()} ${signers === 1 ? "signer" : "signers"}. Your wallet is no longer one of them: a browser key removed it. Your wallet still owns the voting account and can cut the link by revoking everything.`,
           related: ["browser"],
           link: true,
         };
       return {
-        title: "Delegation manager",
+        title: "Delegation account",
         chips: [policy, wallet("signs"), browser, agent],
         text: `A multisig that needs 1 signature out of its ${signers.toString()} signers: your wallet or any browser key acts alone, which is why this browser votes without a popup. Each signer can sign delegations and relays, cast your votes, and add or remove a signer. Through the voting account’s link it can only stake on votes: it cannot withdraw.`,
         related: ["wallet", "browser"],
@@ -133,12 +133,12 @@ export function controlView(
           },
           {
             account: "manager",
-            label: "Delegation manager",
+            label: "Delegation account",
             verb: takenOver ? "removed" : "signed for",
             live: manager && !takenOver,
           },
         ],
-        text: "It owns the voting account: only it withdraws and revokes everything. It also signs for the delegation manager, with a popup each time.",
+        text: "It owns the voting account: only it withdraws and revokes everything. It also signs for the delegation account, with a popup each time.",
         related: takenOver ? ["voting"] : ["voting", "manager"],
         link: false,
       };
@@ -148,12 +148,12 @@ export function controlView(
         chips: [
           {
             account: "manager",
-            label: "Delegation manager",
+            label: "Delegation account",
             verb: "signed for",
             live: manager && keys > 0,
           },
         ],
-        text: "Its keys sign for the delegation manager without a wallet popup: delegations, relays and your votes. They have no hold on the voting account itself: they cannot withdraw.",
+        text: "Its keys sign for the delegation account without a wallet popup: delegations, relays and your votes. They have no hold on the voting account itself: they cannot withdraw.",
         related: ["manager"],
         link: false,
       };
@@ -163,12 +163,12 @@ export function controlView(
         chips: [
           {
             account: "manager",
-            label: "Delegation manager",
+            label: "Delegation account",
             verb: "later",
             live: false,
           },
         ],
-        text: "Not available yet. An agent will sign for the delegation manager under the rules you set.",
+        text: "Not available yet. An agent will sign for the delegation account under the rules you set.",
         related: ["manager"],
         link: false,
       };

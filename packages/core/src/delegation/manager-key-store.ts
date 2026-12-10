@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { ManagerKey } from "./manager-key";
 
 /**
- * Where this browser keeps its manager key (ADR 0032): one entry per chain and
+ * Where this browser keeps its delegation account key (ADR 0032): one entry per chain and
  * wallet, a JSON string behind a `KeyStorage`. The browser stores it in
  * IndexedDB; tests pass a storage of their own. The private key is stored in
  * the clear: see the trade-off in `manager-key.ts`.
@@ -158,7 +158,7 @@ export function loadPendingManagerKey(
 }
 
 /**
- * Makes the pending `key` the key in use, once the DM counts it a signer, and
+ * Makes the pending `key` the key in use, once the DA counts it a signer, and
  * empties the slot. `key` must be the pending one: a promotion never writes a
  * key the recovery did not set aside.
  */

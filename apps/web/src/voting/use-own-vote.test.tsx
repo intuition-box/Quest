@@ -1,5 +1,5 @@
 import { createAndKeepManagerKey } from "@intuition-box/core/delegation/account-setup";
-import { deriveDelegationManager } from "@intuition-box/core/delegation/delegation-manager";
+import { deriveDelegationAccount } from "@intuition-box/core/delegation/delegation-account";
 import { loadQuestVoteEnforcer } from "@intuition-box/core/delegation/deployments";
 import { FRAMEWORK } from "@intuition-box/core/delegation/framework";
 import {
@@ -73,10 +73,10 @@ let va: Address;
 let dm: Address;
 let key: Address;
 
-/** The wallet set up: voting account with a budget, DM with the key, the manager link kept in this browser. */
+/** The wallet set up: voting account with a budget, DA with the key, the manager link kept in this browser. */
 async function setUp() {
   va = (await deriveVotingAccount(CHAIN, OWNER.address)).address;
-  const manager = await deriveDelegationManager(CHAIN, OWNER.address, 1);
+  const manager = await deriveDelegationAccount(CHAIN, OWNER.address, 1);
   dm = manager.address;
   key = (
     await createAndKeepManagerKey(CHAIN, OWNER.address, memoryKeyStorage())
