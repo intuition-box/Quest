@@ -51,17 +51,17 @@ body {
   background: rgb(141 241 201 / 0.3);
 }
 
-/* Hero glow, as on intuition.box (mint tone). */
+/* Hero glow, as on intuition.box: the brand mint over Wave's indigo. */
 @utility bg-hero-glow-mint {
   background-image:
     radial-gradient(
-      rgb(141 241 201 / 0.15),
-      rgb(141 241 201 / 0.04) 30%,
+      color-mix(in srgb, var(--accent) 15%, transparent),
+      color-mix(in srgb, var(--accent) 4%, transparent) 30%,
       transparent 50%
     ),
     radial-gradient(
-      rgb(94 106 210 / 0.08),
-      rgb(94 106 210 / 0.02) 30%,
+      color-mix(in srgb, var(--wave-indigo-500) 8%, transparent),
+      color-mix(in srgb, var(--wave-indigo-500) 2%, transparent) 30%,
       transparent 50%
     );
   background-repeat: no-repeat;
