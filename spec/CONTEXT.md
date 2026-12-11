@@ -63,6 +63,12 @@ delegates; it deposits in the wallet's name, so positions and identity stay on t
 cannot withdraw them. Owners vote directly from the wallet (ADR 0012).
 _Avoid_: smart wallet, agent wallet, session account.
 
+**Delegation account**: the multisig a wallet owns beside its voting account, which the wallet and
+its browser keys sign for; it signs the wallet's delegations and relays, and casts its votes under
+a link from the voting account (ADRs 0032, 0098). The framework's `DelegationManager` is another
+contract.
+_Avoid_: delegation manager, DM.
+
 **Self-delegation**: retired by ADR 0012. It was the delegation from a voting account to its own
 wallet through which the wallet voted (ADR 0003); owners now vote directly.
 
@@ -74,8 +80,8 @@ _Avoid_: proxy, mandate.
 graph, at its cost, and holds a position on each claim while it is live (ADR 0027).
 _Avoid_: relayer (a different, later idea), attester (fine in prose).
 
-**Browser key**: a P-256 key a browser keeps, registered as a second signer of the voting
-account; it signs delegations and revocations with no wallet popup (ADR 0028).
+**Browser key**: a P-256 key a browser keeps, registered as a signer of the wallet's delegation
+account; it signs delegations and revocations with no wallet popup (ADRs 0028, 0032).
 _Avoid_: session key, embedded wallet.
 
 **Relay**: a delegation a delegate signs with its wallet to pass on a voice it carries.
