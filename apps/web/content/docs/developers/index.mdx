@@ -14,12 +14,12 @@ Quest is a React Router 8 app on React 19, rendered on the server, in a small bu
 
 ## Prerequisites
 
-| You need                                                          | What for                                                                                                          |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| You need                                                          | What for                                                                                                                                      |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | **bun 1.3.13**                                                    | Installing the packages, the scripts. The root `package.json` pins it in `packageManager`, and the Dockerfile installs with the same version. |
-| **Node 26.7.0**                                                   | Running the app and its tools (React Router, Vitest, TypeScript). `.nvmrc` pins it, and the Dockerfile serves with the same version. |
-| **A browser wallet** (MetaMask, Rabby or another injected wallet) | Signing. Reading pages needs no wallet.                                                                           |
-| **Foundry** (`forge`, `anvil`)                                    | Only the contracts and the fork tests. See [Contracts](/docs/developers/contracts).                               |
+| **Node 26.7.0**                                                   | Running the app and its tools (React Router, Vitest, TypeScript). `.nvmrc` pins it, and the Dockerfile serves with the same version.          |
+| **A browser wallet** (MetaMask, Rabby or another injected wallet) | Signing. Reading pages needs no wallet.                                                                                                       |
+| **Foundry** (`forge`, `anvil`)                                    | Only the contracts and the fork tests. See [Contracts](/docs/developers/contracts).                                                           |
 
 <Callout type="info">
   In development the app talks to the Intuition testnet. Nothing you do locally
@@ -67,8 +67,8 @@ The app is served at `http://localhost:8080`. The root script runs `react-router
 </Steps>
 
 <Callout type="warn">
-  `apps/web/.env` is ignored by git. Never commit it, and never put a secret
-  in a variable that starts with `VITE_`: those are compiled into the browser
+  `apps/web/.env` is ignored by git. Never commit it, and never put a secret in
+  a variable that starts with `VITE_`: those are compiled into the browser
   bundle.
 </Callout>
 

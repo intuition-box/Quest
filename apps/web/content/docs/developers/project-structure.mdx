@@ -41,15 +41,15 @@ The repository root is a bun workspace: the app, and the two packages it is buil
   <File name="package.json" />
 </Files>
 
-| Path                         | What it holds                                                                                                                                                                                 |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`                   | The app: React 19 on React Router 8, rendered on the server, wagmi and RainbowKit for wallets, Wave UI on Tailwind CSS 4 for the interface. The `Dockerfile` builds and serves it.             |
+| Path                         | What it holds                                                                                                                                                                                                    |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`                   | The app: React 19 on React Router 8, rendered on the server, wagmi and RainbowKit for wallets, Wave UI on Tailwind CSS 4 for the interface. The `Dockerfile` builds and serves it.                               |
 | `packages/core`              | The DAO's rules, with no React: quests, delegation, and the Intuition reads and writes they need. Also the testnet scripts, and the deployments by chain id. They run the same in tests, scripts and the server. |
-| `packages/ui`                | intuition.box's components on Wave UI: the brand on Wave UI's tokens (`theme.css`), the brand marks, and the components several modules show, such as `ModalLayout` and `AccountAvatar`.     |
-| `contracts`                  | The Foundry project of `QuestVoteEnforcer`. Not a bun workspace. See [Contracts](/docs/developers/contracts).                                                                                 |
-| `patches`                    | A patch on Wave UI that bun applies at install. Redo or drop it with each Wave UI upgrade.                                                                                                    |
-| `spec`                       | The glossary, plans, brainstorms, decision records and research. See [Specs and decisions](/docs/developers/specs-and-decisions).                                                            |
-| `Dockerfile`, `.env.example` | The production image and the environment variables. See [Deployment](/docs/developers/deployment) and [Environment](/docs/developers/environment).                                             |
+| `packages/ui`                | intuition.box's components on Wave UI: the brand on Wave UI's tokens (`theme.css`), the brand marks, and the components several modules show, such as `ModalLayout` and `AccountAvatar`.                         |
+| `contracts`                  | The Foundry project of `QuestVoteEnforcer`. Not a bun workspace. See [Contracts](/docs/developers/contracts).                                                                                                    |
+| `patches`                    | A patch on Wave UI that bun applies at install. Redo or drop it with each Wave UI upgrade.                                                                                                                       |
+| `spec`                       | The glossary, plans, brainstorms, decision records and research. See [Specs and decisions](/docs/developers/specs-and-decisions).                                                                                |
+| `Dockerfile`, `.env.example` | The production image and the environment variables. See [Deployment](/docs/developers/deployment) and [Environment](/docs/developers/environment).                                                               |
 
 <Callout type="info">
   The packages are imported as source, one file at a time: there is no build
@@ -60,13 +60,13 @@ The repository root is a bun workspace: the app, and the two packages it is buil
 
 Paths are relative to `apps/web`.
 
-| Path                                                    | What it holds                                                                                          |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `src/`                                                  | The application (next section).                                                                        |
-| `content/docs/`                                         | These documentation pages. See [Writing docs](/docs/developers/writing-docs).                          |
-| `public/`                                               | Static files: the icons, the social image, the `brand` folder.                                         |
-| `react-router.config.ts`                                | React Router's configuration: the app lives in `src`, and every page is rendered on the server.         |
-| `vite.config.ts`, `vitest.config.ts`, `vitest.setup.ts` | Build and test configuration. Vite also compiles the documentation's MDX, through `fumadocsMdx()`.     |
+| Path                                                    | What it holds                                                                                      |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `src/`                                                  | The application (next section).                                                                    |
+| `content/docs/`                                         | These documentation pages. See [Writing docs](/docs/developers/writing-docs).                      |
+| `public/`                                               | Static files: the icons, the social image, the `brand` folder.                                     |
+| `react-router.config.ts`                                | React Router's configuration: the app lives in `src`, and every page is rendered on the server.    |
+| `vite.config.ts`, `vitest.config.ts`, `vitest.setup.ts` | Build and test configuration. Vite also compiles the documentation's MDX, through `fumadocsMdx()`. |
 
 ## Inside `src/`
 
@@ -95,25 +95,25 @@ Paths are relative to `apps/web`.
   </Folder>
 </Files>
 
-| Path                                                                                                    | What belongs there                                                                                                             |
-| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `routes.ts`                                                                                             | Every URL, one line and a comment each.                                                                                        |
-| `routes/`                                                                                               | One thin module per page: its loader, action, meta and the page. `routes/resources/` holds the JSON endpoints, `routes/actions/` the form actions. |
-| `quests/`, `voting/`, `delegation/`, `members/`, `profile/`, `onboarding/`, `activity/`, `docs/`, `home/` | One folder per module, with its components, its hooks and its server code.                                                    |
-| `intuition/`                                                                                            | The app's side of Intuition: the queries, the MultiVault hooks, the indexer client, pinning.                                    |
-| `components/`                                                                                           | The shell (the sidebar, the wallet button, the error page), and the controls several modules share (the account picker, the forms). |
-| `lib/`                                                                                                  | The app's plumbing: the session, the environment, wagmi, the logger, the constants.                                             |
-| `test/`                                                                                                 | The module mocks that the hook tests share.                                                                                    |
-| `root.tsx`, `globals.css`                                                                               | The document around every page, and the stylesheet.                                                                            |
+| Path                                                                                                      | What belongs there                                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `routes.ts`                                                                                               | Every URL, one line and a comment each.                                                                                                            |
+| `routes/`                                                                                                 | One thin module per page: its loader, action, meta and the page. `routes/resources/` holds the JSON endpoints, `routes/actions/` the form actions. |
+| `quests/`, `voting/`, `delegation/`, `members/`, `profile/`, `onboarding/`, `activity/`, `docs/`, `home/` | One folder per module, with its components, its hooks and its server code.                                                                         |
+| `intuition/`                                                                                              | The app's side of Intuition: the queries, the MultiVault hooks, the indexer client, pinning.                                                       |
+| `components/`                                                                                             | The shell (the sidebar, the wallet button, the error page), and the controls several modules share (the account picker, the forms).                |
+| `lib/`                                                                                                    | The app's plumbing: the session, the environment, wagmi, the logger, the constants.                                                                |
+| `test/`                                                                                                   | The module mocks that the hook tests share.                                                                                                        |
+| `root.tsx`, `globals.css`                                                                                 | The document around every page, and the stylesheet.                                                                                                |
 
 ## Where a file goes
 
-| Rule                           | In practice                                                                                                                                                                               |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **With its subject**           | A file lives in the module that owns its subject, and other modules import it from there. Controls several modules share go to `components/`, plumbing to `lib/`.                          |
-| **Rules have no React**        | A rule with no React goes to `packages/core`, which never imports React, wagmi or the app. A component several modules show goes to `packages/ui` once it needs nothing from the app.     |
-| **Secrets stay on the server** | A server-only file ends in `.server.ts`, and the browser reaches it through a route in `routes/resources/`. A browser-only file ends in `.client.ts`: the server sees it as empty.         |
-| **Addresses and ids**          | A wallet is known by its address, an atom or a triple by its term id, in every key, lookup and link. Names are only for people to read.                                                   |
+| Rule                           | In practice                                                                                                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **With its subject**           | A file lives in the module that owns its subject, and other modules import it from there. Controls several modules share go to `components/`, plumbing to `lib/`.                     |
+| **Rules have no React**        | A rule with no React goes to `packages/core`, which never imports React, wagmi or the app. A component several modules show goes to `packages/ui` once it needs nothing from the app. |
+| **Secrets stay on the server** | A server-only file ends in `.server.ts`, and the browser reaches it through a route in `routes/resources/`. A browser-only file ends in `.client.ts`: the server sees it as empty.    |
+| **Addresses and ids**          | A wallet is known by its address, an atom or a triple by its term id, in every key, lookup and link. Names are only for people to read.                                               |
 
 ## Tests sit next to the code
 
@@ -123,11 +123,11 @@ A test file is named `name.test.ts` or `name.test.tsx` and sits beside the file 
 
 Inside the app, `@/` points to `apps/web/src`: `apps/web/tsconfig.json` declares it, and Vite reads the same paths. Packages are imported one file at a time, by the file that defines the thing:
 
-| Import                                      | The file                                   |
-| ------------------------------------------- | ------------------------------------------ |
-| `@/delegation/use-delegation-budget`        | `apps/web/src/delegation/use-delegation-budget.ts` |
-| `@intuition-box/core/quests/schedule`       | `packages/core/src/quests/schedule.ts`     |
-| `@intuition-box/ui/modal-layout`            | `packages/ui/src/modal-layout.tsx`         |
-| `@waveso/ui/button`                         | Wave UI's button                           |
+| Import                                | The file                                           |
+| ------------------------------------- | -------------------------------------------------- |
+| `@/delegation/use-delegation-budget`  | `apps/web/src/delegation/use-delegation-budget.ts` |
+| `@intuition-box/core/quests/schedule` | `packages/core/src/quests/schedule.ts`             |
+| `@intuition-box/ui/modal-layout`      | `packages/ui/src/modal-layout.tsx`                 |
+| `@waveso/ui/button`                   | Wave UI's button                                   |
 
 Sources: `CLAUDE.md`, `package.json`, `apps/web/tsconfig.json`, `apps/web/vite.config.ts`, `apps/web/react-router.config.ts`, `apps/web/src/routes.ts`, `packages/core/package.json`, `packages/ui/package.json`.

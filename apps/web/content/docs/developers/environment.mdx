@@ -5,9 +5,9 @@ description: Every environment variable the app, the scripts, the tests and the 
 
 The list is in `.env.example` at the repository root. This page gives names and purposes only: values never belong in the repository.
 
-| Where      | How to set the variables                                                        |
-| ---------- | ------------------------------------------------------------------------------- |
-| Local work | Copy `.env.example` to `apps/web/.env`.                                         |
+| Where      | How to set the variables                                                      |
+| ---------- | ----------------------------------------------------------------------------- |
+| Local work | Copy `.env.example` to `apps/web/.env`.                                       |
 | Production | Set them in the hosting platform. The `VITE_` ones are build variables there. |
 
 ## Public or secret
@@ -38,11 +38,11 @@ The server checks its variables with the zod schema in `apps/web/src/lib/env.ser
 
 ## Build-time variables (browser)
 
-| Name                | Visibility | What it is for                                                                                                                   | Read in                                                                       |
-| ------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `VITE_DEPLOY_ENV`   | Public     | Picks the Intuition network: `production` means mainnet (1155), anything else means testnet (13579).                             | `packages/core/src/intuition/network.ts`, `apps/web/src/lib/constants.ts`     |
-| `VITE_QUEST_ADMINS` | Public     | Comma-separated wallet addresses of the quest admins. Without it, no quest can be scheduled and every quest shows as a proposal. | `apps/web/src/lib/constants.ts`, and the testnet and resolution scripts       |
-| `VITE_IPFS_GATEWAY` | Public     | Optional. Host name of the IPFS gateway used to show `ipfs://` images. The code has a default.                                   | `apps/web/src/quests/use-quests.ts`                                           |
+| Name                | Visibility | What it is for                                                                                                                   | Read in                                                                   |
+| ------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `VITE_DEPLOY_ENV`   | Public     | Picks the Intuition network: `production` means mainnet (1155), anything else means testnet (13579).                             | `packages/core/src/intuition/network.ts`, `apps/web/src/lib/constants.ts` |
+| `VITE_QUEST_ADMINS` | Public     | Comma-separated wallet addresses of the quest admins. Without it, no quest can be scheduled and every quest shows as a proposal. | `apps/web/src/lib/constants.ts`, and the testnet and resolution scripts   |
+| `VITE_IPFS_GATEWAY` | Public     | Optional. Host name of the IPFS gateway used to show `ipfs://` images. The code has a default.                                   | `apps/web/src/quests/use-quests.ts`                                       |
 
 ## Run-time variables (server)
 
@@ -66,12 +66,12 @@ The server checks its variables with the zod schema in `apps/web/src/lib/env.ser
 
 ## Variables for scripts and tests
 
-| Name                           | Visibility | What it is for                                                                      | Read in                                                         |
-| ------------------------------ | ---------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `OWS_PREFIX`                   | Not secret | The name prefix of the local OWS test wallets. Defaults to `trust-testing-account`. | the testnet scripts in `packages/core/scripts`                  |
-| `FORK_RPC_URL`                 | Not secret | The URL of a local anvil fork. The fork tests are skipped without it.               | `*.fork.test.ts` in `packages/core/src/delegation`              |
-| `FORK_GAS_REPORT`              | Not secret | Optional. A file path where some fork tests write the gas they measured, as JSON.   | `*.fork.test.ts` in `packages/core/src/delegation`              |
-| `QUEST_VOTE_ENFORCER_ARTIFACT` | Not secret | Optional. The path to another build of the enforcer for `delegation.fork.test.ts`.  | `packages/core/src/delegation/delegation.fork.test.ts`          |
+| Name                           | Visibility | What it is for                                                                      | Read in                                                |
+| ------------------------------ | ---------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `OWS_PREFIX`                   | Not secret | The name prefix of the local OWS test wallets. Defaults to `trust-testing-account`. | the testnet scripts in `packages/core/scripts`         |
+| `FORK_RPC_URL`                 | Not secret | The URL of a local anvil fork. The fork tests are skipped without it.               | `*.fork.test.ts` in `packages/core/src/delegation`     |
+| `FORK_GAS_REPORT`              | Not secret | Optional. A file path where some fork tests write the gas they measured, as JSON.   | `*.fork.test.ts` in `packages/core/src/delegation`     |
+| `QUEST_VOTE_ENFORCER_ARTIFACT` | Not secret | Optional. The path to another build of the enforcer for `delegation.fork.test.ts`.  | `packages/core/src/delegation/delegation.fork.test.ts` |
 
 ## Variables for the contracts
 

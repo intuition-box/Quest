@@ -127,9 +127,9 @@ These work in every page with no import. They are registered in `apps/web/src/do
 
 <Callout type="info">
   `Facts`, `Compare` and the four animated visuals are defined in
-  `apps/web/src/docs/visuals.tsx`. Each animated one plays by
-  itself, pauses under the pointer, can be stepped by hand, and stands still
-  when motion is not wanted.
+  `apps/web/src/docs/visuals.tsx`. Each animated one plays by itself, pauses
+  under the pointer, can be stepped by hand, and stands still when motion is not
+  wanted.
 </Callout>
 
 <Tabs items={['Facts', 'Compare', 'Callout', 'Cards']}>
@@ -220,13 +220,13 @@ You do not need this to write a page, only to change how the docs work.
 <Accordions>
 <Accordion title="The pieces and their files">
 
-| Piece                | File                                                                                                                                                                               |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Where the content is | `apps/web/src/docs/source.ts` declares the `content/docs` folder with `defineDocs`, and builds the page tree with `/docs` as the base URL.                                          |
-| Compilation          | The `fumadocsMdx()` Vite plugin in `apps/web/vite.config.ts` compiles the MDX when the app builds.                                                                                |
-| The route            | `apps/web/src/routes/docs-page.tsx` renders every page in Fumadocs' layout, with the sidebar and the table of contents, on the server like the rest of the app.                     |
-| Search               | `apps/web/src/routes/resources/docs-search.ts` serves `/api/docs-search`.                                                                                                          |
-| Components           | `apps/web/src/docs/mdx-components.tsx` registers Fumadocs' components and the app's diagrams, which live in `visuals.tsx` and `delegation-flow-doc.tsx` beside it.               |
+| Piece                | File                                                                                                                                                                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Where the content is | `apps/web/src/docs/source.ts` declares the `content/docs` folder with `defineDocs`, and builds the page tree with `/docs` as the base URL.                                                                                               |
+| Compilation          | The `fumadocsMdx()` Vite plugin in `apps/web/vite.config.ts` compiles the MDX when the app builds.                                                                                                                                       |
+| The route            | `apps/web/src/routes/docs-page.tsx` renders every page in Fumadocs' layout, with the sidebar and the table of contents, on the server like the rest of the app.                                                                          |
+| Search               | `apps/web/src/routes/resources/docs-search.ts` serves `/api/docs-search`.                                                                                                                                                                |
+| Components           | `apps/web/src/docs/mdx-components.tsx` registers Fumadocs' components and the app's diagrams, which live in `visuals.tsx` and `delegation-flow-doc.tsx` beside it.                                                                       |
 | Styles               | `apps/web/src/docs/docs.css` is a second Tailwind build that scans only Fumadocs' classes, linked on `/docs` only. It puts Fumadocs' colors on Wave UI's tokens, so the docs follow Paper and Graphite with the system, as the app does. |
 
 The docs sit outside the app's shell, and the old page at `/app/docs` redirects to `/docs`.
