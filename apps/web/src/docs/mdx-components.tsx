@@ -8,6 +8,7 @@ import type { MDXComponents } from "mdx/types";
 import { DelegationFlowDoc } from "./delegation-flow-doc";
 import {
   AccountChain,
+  AgentChain,
   Compare,
   Expansion,
   Fact,
@@ -52,6 +53,7 @@ export const mdxComponents = {
   ReputationCycle,
   Expansion,
   AccountChain,
+  AgentChain,
   Compare,
   Side,
 } satisfies MDXComponents;
