@@ -42,6 +42,13 @@ Everything is a claim on [Intuition](https://intuition.systems), with one predic
 Test data: `cd packages/core && bun --env-file=../../apps/web/.env scripts/seed-testnet.ts` seeds testnet
 from ten OWS wallets (see the script header).
 
+Recommended setup for the test wallets: give each one **its own mnemonic** (`ows wallet create --name
+trust-testing-account4`), so that its name alone selects its key. If you derive them from one shared
+mnemonic instead, OWS signs at HD index 0 by default and every wallet signs as account 1 unless the
+index is passed (`--index 3` for account 4). In that case keep nothing of value and no identity you
+care about at index 0, and check the recovered signer before any transaction is sent (see "Test
+wallets" in `CLAUDE.md`).
+
 The labels live in `packages/core/src/quests/constants.ts`, the reads and writes in
 `apps/web/src/quests/ontology.ts`.
 

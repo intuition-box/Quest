@@ -71,6 +71,22 @@ bun run build
   13579 first, through `packages/core/scripts` and the OWS test wallets.
 - A UI change is checked 375 px wide and on desktop, in both themes, and with the keyboard alone.
 
+## Test wallets (OWS)
+
+The testnet wallets `trust-testing-account1` … `10` can share one mnemonic. OWS signs at HD index 0
+unless told otherwise, so **the wallet name alone does not choose the key**: without an index, every
+one of them signs as account 1.
+
+- Pass the index every time: account N is `--index N-1` on the CLI, or the `index` argument of the
+  SDK. Read it from the wallet's EVM derivation path as `packages/core/scripts/seed-testnet.ts` does,
+  do not guess it.
+- Never use `ows sign send-tx` for a wallet you have not checked. Sign without broadcasting
+  (`ows sign tx`), recover the signer from the signed transaction, compare it with the address you
+  mean, and only then send it.
+- A "nonce too low" naming another address than the one you meant is this mistake, not a node
+  problem: stop and fix the index.
+- Prefer the scripts in `packages/core/scripts`, which pass each wallet's own index.
+
 ## Structure
 
 ```
