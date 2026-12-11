@@ -67,7 +67,7 @@ app's tools (React Router, Vitest, TypeScript) run on Node, and the testnet scri
 
 ```sh
 bun install
-cp .env.example apps/web/.env     # then fill it in (NODE_ENV=development, DEPLOY_ENV=development for testnet)
+cp .env.example apps/web/.env     # then fill it in (NODE_ENV=development, VITE_DEPLOY_ENV=development for testnet)
 bun dev                           # http://localhost:8080
 ```
 
