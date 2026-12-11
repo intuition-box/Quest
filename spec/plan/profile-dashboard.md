@@ -18,15 +18,15 @@ above a "control" band; voting account, "delegate", delegation account below).
         │  │                 │                       ┆
   ──────┴──┴──── control ────┴───────────────────────┴───────
         ▼                    ▼
-  Voting account ──delegate──▶ Delegation manager
+  Voting account ──delegate──▶ Delegation account
 ```
 
-- Wallet → voting account: owner. Wallet → delegation manager: signer. Browser account →
-  delegation manager: signer (one or more keys). Agent → delegation manager: dashed, not built.
-- Voting account → delegation manager: the manager link ("delegate").
-- The diagram stops at the delegation manager: the delegates are listed in its card.
+- Wallet → voting account: owner. Wallet → delegation account: signer. Browser account →
+  delegation account: signer (one or more keys). Agent → delegation account: dashed, not built.
+- Voting account → delegation account: the manager link ("delegate").
+- The diagram stops at the delegation account: the delegates are listed in its card.
 - On a narrow screen the cards stack in the same order: wallet, browser account, agent, voting
-  account, delegation manager.
+  account, delegation account.
 
 ## Cards
 
@@ -40,16 +40,16 @@ be undone.
 |---|---|---|
 | Wallet | its name, its address | Details: name, address (explorer link); no setting |
 | Voting account | TRUST held, casts covered, low-budget warning | Details: address, budget, per quest, casts left; "Top up"; "Withdraw" |
-| Delegation manager | delegations given, voices "N passed on · M you cast yourself", its address | Details: address, signers, threshold "1 of N"; "Go to" "My delegates" and "Voices I carry"; Danger zone: revoke everything |
-| Browser account | this browser's key (present or missing), its gas | "Add this browser" (the recovery, ADR 0088) first when this browser has no working key: one-sentence alert, the other keys behind "Also remove a key", the re-sign list only when something is to re-sign; Details: this browser's key, its gas, keys; "Top up" the key's gas; "Browser keys": every key of the manager, this browser's marked, "Declare lost" on another device's key (ADR 0081); Danger zone: "Remove this browser's key" (ADR 0083) |
+| Delegation account | delegations given, voices "N passed on · M you cast yourself", its address | Details: address, signers, threshold "1 of N"; "Go to" "My delegates" and "Voices I carry"; Danger zone: revoke everything |
+| Browser account | this browser's key (present or missing), its gas | "Add this browser" (the recovery, ADR 0088) first when this browser has no working key: one-sentence alert, the other keys behind "Also remove a key", the re-sign list only when something is to re-sign; Details: this browser's key, its gas, keys; "Top up" the key's gas; "Browser keys": every key of the delegation account, this browser's marked, "Declare lost" on another device's key (ADR 0081); Danger zone: "Remove this browser's key" (ADR 0083) |
 | Agent account | greyed, "Add" disabled | none; "Coming soon" on hover and focus |
 
 - "N passed on · M you cast yourself": of the voices the wallet carries, N have a live relay to its
   delegates and M do not. Keeping a voice and casting it yourself is a choice, not a fault: the
   figure is neutral.
-- "Revoke everything" sits on the delegation manager card: it cuts the manager link, the
+- "Revoke everything" sits on the delegation account card: it cuts the manager link, the
   "delegate" arrow. Its copy says when to use it (the wallet no longer knows who controls the
-  manager); a stolen browser key is answered by "Declare lost".
+  delegation account); a stolen browser key is answered by "Declare lost".
 
 ## A wallet not set up
 
@@ -60,7 +60,7 @@ the accounts not yet created drawn dashed, "Not set up"; each card fills as its 
 ## Done when
 
 - The cards and arrows render for a set-up wallet, a wallet not set up, a browser with no key and a
-  manager that was taken over, each with a component test.
+  delegation account that was taken over, each with a component test.
 - Every action of the former "Voting account" and "Security" sections is reachable from a card.
 - "Declare lost" removes another device's key and offers the re-signing (ADR 0081), with a service
   test, then a testnet check on two devices.

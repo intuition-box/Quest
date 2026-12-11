@@ -1,0 +1,154 @@
+---
+title: Testing
+description: The Vitest setup, where tests live, how to run one file, the fork tests, and the conventions the tests follow.
+---
+
+## Run the tests
+
+<Tabs items={['Everything', 'One file', 'Fork tests', 'Contracts']}>
+<Tab value="Everything">
+
+Once, from the app folder. There is no `test` script at the repository root.
+
+```bash
+cd apps/quest && bun run test
+```
+
+</Tab>
+<Tab value="One file">
+
+Pass a part of the file's name.
+
+```bash
+cd apps/quest && bunx vitest run schedule.test
+```
+
+</Tab>
+<Tab value="Fork tests">
+
+They need a local anvil fork and `FORK_RPC_URL`: see [Fork tests](#fork-tests) below.
+
+</Tab>
+<Tab value="Contracts">
+
+The Solidity tests run with Foundry, separately. See [Contracts](/docs/developers/contracts).
+
+</Tab>
+</Tabs>
+
+## Setup
+
+The app's tests run with Vitest 2. The configuration is `apps/quest/vitest.config.ts`.
+
+| Setting                           | Effect                                                                                                   |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `globals: true`                   | `describe`, `it` and `expect` exist without an import. Most test files import them from `vitest` anyway. |
+| `environment: 'jsdom'`            | Component and hook tests have a DOM.                                                                     |
+| `setupFiles: './vitest.setup.ts'` | Unmounts rendered components after each test.                                                            |
+| The `vite-tsconfig-paths` plugin  | The `@lib/...` and `@consts/...` aliases work as in the app.                                             |
+
+<Callout type="info">
+  A test that must run under Node starts with the comment `//
+  @vitest-environment node`. The fork tests do.
+</Callout>
+
+## Where tests live
+
+| Where                  | What                                                                                                                                                                                                                                                      |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Next to the code**   | `schedule.ts` is tested by `schedule.test.ts` in the same folder. Most tests are in `app/lib/delegation`, `app/lib/quest`, `app/lib/hooks` and `app/components`.                                                                                          |
+| **`apps/quest/tests`** | What spans several modules. `profile-rpc-load.test.tsx` counts the RPC requests one profile page load sends. `delegation-harness.tsx` and `manager-world.ts` are the shared fakes: a fake chain, a fake indexer, mocks for wagmi and the MultiVault hook. |
+| **Server code**        | Tested the same way: `app/.server/publisher.test.ts`, `app/routes/resources+/publish-delegation.test.ts`.                                                                                                                                                 |
+
+## Conventions
+
+| Convention                             | In practice                                                                                                                                                    |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Assert on `textContent` and attributes | Render and query with Testing Library, then assert on plain DOM properties. For attributes, use `getAttribute`.                                                |
+| Mock the edges, not the logic          | Hook tests mock the modules at the edge of the app. The services in between run for real.                                                                      |
+| Pure functions take their dependencies | Services such as `planDateSchedule` or `readAtlasRows` take the client or the GraphQL request as an argument. Their tests pass a fake and need no module mock. |
+| Fix the time zone when dates are shown | A test whose output depends on the time zone sets `process.env.TZ` itself and restores it afterwards, as `QuestCard.test.tsx` does.                            |
+
+```tsx
+expect(screen.getByRole("alert").textContent).toBe(
+  "0x868f…Daf0 still holds an end on Dec 20, 2026: ask them to redeem it.",
+);
+```
+
+<Callout type="warn">
+  Do not write `toBeInTheDocument()`, `toHaveTextContent()` or other jest-dom
+  matchers. The repository's types do not declare them, so they fail the
+  typecheck even though the setup file registers them at run time.
+</Callout>
+
+<Accordions>
+<Accordion title="The modules to mock at the edge">
+
+`wagmi`, `wagmi/actions`, `@lib/intuition/multivault`, `@lib/intuition/graphql`, `@lib/intuition/indexer` and `@lib/utils/ipfs-utils`.
+
+The harness in `tests/delegation-harness.tsx` exports ready-made mocks for each.
+
+</Accordion>
+</Accordions>
+
+## Fork tests
+
+Files named `*.fork.test.ts` run against a local anvil fork of the Intuition testnet.
+
+- They are skipped unless `FORK_RPC_URL` is set, so a plain `bun run test` never needs a chain.
+- They write only to the fork.
+
+<Steps>
+<Step>
+
+### Start a fork in one terminal
+
+```bash
+anvil --fork-url https://testnet.rpc.intuition.systems/http --port 8547
+```
+
+</Step>
+<Step>
+
+### Run one fork suite in another
+
+```bash
+cd apps/quest && FORK_RPC_URL=http://127.0.0.1:8547 bunx vitest run schedule.fork
+```
+
+</Step>
+</Steps>
+
+Each fork file's header gives its exact commands. They differ:
+
+| Difference       | Detail                                                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| More anvil flags | `delegation.fork` and `browser-key.fork` start anvil with `--odyssey` (for the chain's P-256 precompile) and `--gas-limit 30000000`. |
+| A build first    | `delegation.fork` deploys `QuestVoteEnforcer` from the Foundry build output, so run `forge build` in `contracts` first.              |
+| A fresh fork     | Some suites move the fork's clock forward. Give each suite a fresh fork, on the port its header names.                               |
+| Long runs        | Their timeouts range from 10 to 30 minutes.                                                                                          |
+
+## Before you push
+
+<Steps>
+<Step>
+
+### Typecheck
+
+```bash
+bun run typecheck
+```
+
+</Step>
+<Step>
+
+### Run the tests
+
+```bash
+cd apps/quest && bun run test
+```
+
+</Step>
+</Steps>
+
+Sources: `apps/quest/vitest.config.ts`, `apps/quest/vitest.setup.ts`, `apps/quest/package.json`, `apps/quest/tsconfig.json`, the test files under `apps/quest/app` and `apps/quest/tests`, the headers of the `*.fork.test.ts` files.

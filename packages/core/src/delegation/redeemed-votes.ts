@@ -8,8 +8,8 @@ import { FRAMEWORK } from "./framework";
  * wallet (ADR 0020) and keeps no transaction sender, so the delegate's own
  * redemptions come from the chain: the DelegationManager's
  * `RedeemedDelegation`, whose `redeemer` topic is indexed. The redeemer is
- * one of the delegate's DMs, never its wallet nor the browser key that sends
- * the transaction (spec/plan/delegation-manager.md, "Reading and attribution").
+ * one of the delegate's DAs, never its wallet nor the browser key that sends
+ * the transaction (spec/plan/delegation-account.md, "Reading and attribution").
  */
 
 /** Framework v1.3.0 `IDelegationManager.RedeemedDelegation`, written out: the Smart Accounts Kit exports no ABI item for it. */
@@ -22,7 +22,7 @@ export const REDEEMED_DELEGATION = parseAbiItem([
 /**
  * Each transaction in which `redeemer` redeemed a delegation, once and
  * lowercase as the indexer stores hashes. `redeemer` is one address or
- * several, matched as any of them: a wallet's DMs v1..`MANAGER_VERSIONS`
+ * several, matched as any of them: a wallet's DAs v1..`MANAGER_VERSIONS`
  * (`deriveManagers`). One `eth_getLogs` from `fromBlock`, the enforcer's
  * deployment: no redemption of ours predates it (ADR 0019).
  */

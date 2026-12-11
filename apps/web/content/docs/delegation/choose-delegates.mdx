@@ -1,0 +1,130 @@
+---
+title: Choosing delegates
+description: How the onboarding lists people, what each card tells you, and how to search and filter the list.
+---
+
+<Facts>
+  <Fact value="5 to 10" label="delegates recommended" />
+  <Fact value="1" label="is enough to continue" />
+  <Fact value="0" label="signatures, and no cost, to choose" />
+</Facts>
+
+"Choose your delegates" is the second step of the onboarding, the "Get started" page of the app.
+
+<Steps>
+<Step>
+
+### Browse, search, filter
+
+No wallet needed.
+
+</Step>
+<Step>
+
+### Click a card to choose it
+
+Click again to take it out. Your voice is split equally to start: the card shows its share.
+
+</Step>
+<Step>
+
+### Continue
+
+"My delegates" opens on your profile with the people you chose, each one for every quest. There you set [shares and budget](/docs/delegation/shares-and-budget), then [sign](/docs/delegation/setup-and-signatures).
+
+</Step>
+</Steps>
+
+<Callout type="info">
+  Choosing signs nothing and costs nothing. Your choice is kept in your browser
+  until you save it on your profile, and you can change it at any time.
+</Callout>
+
+## How many: 5 to 10
+
+A recommendation, not a limit.
+
+| You chose    | The page shows           | Why                                                                                           |
+| ------------ | ------------------------ | --------------------------------------------------------------------------------------------- |
+| Fewer than 5 | How many more to reach 5 | A silent delegate's share stays unused: it is not given to the others.                        |
+| 5 to 10      | Each one's equal share   | No single person carries all of your voice.                                                   |
+| More than 10 | A warning                | A share under the vault's minimum deposit [is not cast](/docs/delegation/how-delegates-vote). |
+
+When many members pick the same few people, those people carry most of the voices. More names keep more people deciding.
+
+## Who is listed
+
+| Group               | Who they are                                                                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| The people of Atlas | Accounts with at least one Atlas attestation other than a follow. Atlas (atlas.box) is where Intuition.box people attest to each other. |
+| Members             | Accounts approved as members. "Member" badge, green ring.                                                                               |
+| Accounts that voted | Any account that has voted on a quest.                                                                                                  |
+
+Your own wallet is left out. The accounts that the most people trust come first.
+
+## What a card shows
+
+| On the card                                               | Meaning                                                                               |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Name and address                                          | The name on Intuition, or "No name on Intuition"                                      |
+| Trusted by, Collaborated with, Followers, Interacted with | How many accounts attest each                                                         |
+| Skills, Tools                                             | What it is said to have and use. +2: two accounts endorse it. −1: one opposes it.     |
+| Votes on Quest                                            | "Voted on N quests", or "No vote on a quest yet"                                      |
+| Voices carried                                            | "carries N voices", and how many from members. See [chains](/docs/delegation/chains). |
+
+Zero and "None attested" mean nothing was found on Intuition, not that something is wrong.
+
+<Callout type="warn">
+  Anyone can write these claims, and one person can hold several wallets. This
+  is why members are marked in green: an admin approved them.
+</Callout>
+
+<Accordions>
+<Accordion title="Expanding a card">
+
+"Expand" appears on a card with at least one attestation. The card takes the whole row and shows:
+
+- the people behind each count, by name, members in green;
+- who endorses and who opposes each skill and tool;
+- a warning when the account already carries the voices of more than a quarter of the members.
+
+</Accordion>
+<Accordion title="Where the Atlas data comes from">
+
+- Atlas writes the attestations on Intuition. Quest reads both networks, mainnet and testnet, and merges them. An account on both counts once.
+- Atlas also lists attestations not written on Intuition yet, so a count can be lower here than on atlas.box.
+- "A trusts B" counts only when A itself holds a position on it. An account's own position on a claim about itself is not an endorsement.
+
+</Accordion>
+<Accordion title="Order between accounts trusted by the same number">
+
+The people of Atlas (members first), then the remaining members, then the accounts that voted on the most quests.
+
+</Accordion>
+</Accordions>
+
+## Search
+
+The field above the cards filters as you type, by part of a name or of an address.
+
+| You enter                       | The page                                        |
+| ------------------------------- | ----------------------------------------------- |
+| A whole address not on the list | Offers "Add as a delegate"                      |
+| Your own address                | Refuses it: your own vote is already yours      |
+| Something that matches nothing  | Lets you search every Intuition account by name |
+
+## Filters
+
+| Filter                 | An account passes if                               |
+| ---------------------- | -------------------------------------------------- |
+| Social proof, at least | It meets every minimum you set on the four sliders |
+| Skills                 | It has at least one ticked skill                   |
+| Tools                  | It uses at least one ticked tool                   |
+
+A second skill widens the list. A tool as well as a skill narrows it. "Clear" removes every filter.
+
+## Later, on your profile
+
+Each delegate shows "Voted on N of the last 5 quests", which opens to how it split its own stakes on each.
+
+Sources: spec/brainstorm/onboarding.md; spec/brainstorm/delegate-picker-signals.md; ADRs 0013, 0021, 0034; the app (ChooseDelegates.tsx, DelegateCard.tsx, DelegateFilters.tsx, lib/delegation/atlas-signals.ts, delegate-filters.ts, onboarding-choice.ts, voices-carried.ts, hooks/useDelegateCandidates.ts).

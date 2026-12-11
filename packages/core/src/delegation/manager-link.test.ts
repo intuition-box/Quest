@@ -15,7 +15,7 @@ import {
 import { privateKeyToAccount } from "viem/accounts";
 import { describe, expect, it, vi } from "vitest";
 
-import { deriveDelegationManager } from "./delegation-manager";
+import { deriveDelegationAccount } from "./delegation-account";
 import { FRAMEWORK } from "./framework";
 import {
   buildManagerLink,
@@ -85,14 +85,14 @@ async function ownerLink(salt?: Hex): Promise<Delegation> {
     config: CONFIG,
     wallet: OWNER.address,
     capPerQuest: parseEther("1"),
-    manager: await deriveDelegationManager(CHAIN, OWNER.address),
+    manager: await deriveDelegationAccount(CHAIN, OWNER.address),
     salt,
   });
 }
 
 describe("buildManagerLink", () => {
-  it("goes from the wallet’s voting account to its DM, the DM named by the terms (ADR 0033)", async () => {
-    const dm = await deriveDelegationManager(CHAIN, OWNER.address);
+  it("goes from the wallet’s voting account to its DA, the DA named by the terms (ADR 0033)", async () => {
+    const dm = await deriveDelegationAccount(CHAIN, OWNER.address);
     const va = await deriveVotingAccount(CHAIN, OWNER.address);
     const link = await ownerLink();
 
@@ -116,8 +116,8 @@ describe("buildManagerLink", () => {
     expect(terms?.kind === "manager-link" && terms.manager).toBe(link.delegate);
   });
 
-  it("names a DM of a later version the same way (ADR 0036)", async () => {
-    const v2 = await deriveDelegationManager(CHAIN, OWNER.address, 2);
+  it("names a DA of a later version the same way (ADR 0036)", async () => {
+    const v2 = await deriveDelegationAccount(CHAIN, OWNER.address, 2);
     const link = await buildManagerLink({
       config: CONFIG,
       wallet: OWNER.address,
@@ -134,7 +134,7 @@ describe("buildManagerLink", () => {
       config: CONFIG,
       wallet: REFERENCE.wallet,
       capPerQuest: REFERENCE.capPerQuest,
-      manager: await deriveDelegationManager(CHAIN, REFERENCE.wallet),
+      manager: await deriveDelegationAccount(CHAIN, REFERENCE.wallet),
       salt: REFERENCE.salt,
     });
     expect(link.delegator).toBe(REFERENCE.votingAccount);
@@ -147,15 +147,15 @@ describe("buildManagerLink", () => {
     expect(a.salt).not.toBe(b.salt);
   });
 
-  it("refuses a DM derived from another wallet", async () => {
+  it("refuses a DA derived from another wallet", async () => {
     await expect(
       buildManagerLink({
         config: CONFIG,
         wallet: OWNER.address,
         capPerQuest: 1n,
-        manager: await deriveDelegationManager(CHAIN, OTHER.address),
+        manager: await deriveDelegationAccount(CHAIN, OTHER.address),
       }),
-    ).rejects.toThrow(/delegation manager/);
+    ).rejects.toThrow(/delegation account/);
   });
 
   it("refuses a zero cap", async () => {
@@ -164,7 +164,7 @@ describe("buildManagerLink", () => {
         config: CONFIG,
         wallet: OWNER.address,
         capPerQuest: 0n,
-        manager: await deriveDelegationManager(CHAIN, OWNER.address),
+        manager: await deriveDelegationAccount(CHAIN, OWNER.address),
       }),
     ).rejects.toThrow(/cap/);
   });
@@ -196,7 +196,7 @@ describe("signManagerLink", () => {
       config: CONFIG,
       wallet: REFERENCE.wallet,
       capPerQuest: REFERENCE.capPerQuest,
-      manager: await deriveDelegationManager(CHAIN, REFERENCE.wallet),
+      manager: await deriveDelegationAccount(CHAIN, REFERENCE.wallet),
       salt: REFERENCE.salt,
     });
     const signer = await recoverTypedDataAddress({
@@ -223,7 +223,7 @@ describe("delegateLinkOf", () => {
 
   it("rejects a link whose delegator is not the wallet’s voting account", async () => {
     const link = await ownerLink();
-    const dm = await deriveDelegationManager(CHAIN, OWNER.address);
+    const dm = await deriveDelegationAccount(CHAIN, OWNER.address);
     const other = await deriveVotingAccount(CHAIN, OTHER.address);
     for (const delegator of [dm.address, other.address]) {
       const result = await delegateLinkOf(CONFIG, OWNER.address, {
@@ -234,9 +234,9 @@ describe("delegateLinkOf", () => {
     }
   });
 
-  it("rejects a link whose delegate is not the manager its terms name", async () => {
+  it("rejects a link whose delegate is not the delegation account its terms name", async () => {
     const link = await ownerLink();
-    const elsewhere = await deriveDelegationManager(CHAIN, OWNER.address, 2);
+    const elsewhere = await deriveDelegationAccount(CHAIN, OWNER.address, 2);
     const result = await delegateLinkOf(CONFIG, OWNER.address, {
       ...link,
       delegate: elsewhere.address,
@@ -305,8 +305,8 @@ describe("isManagerLinkLive", () => {
 });
 
 describe("the move flow never re-enables a manager link", () => {
-  // Carried review item (spec/plan/delegation-manager.md, step 4): a disabled
-  // manager link stays disabled; moving DM signs a new one.
+  // Carried review item (spec/plan/delegation-account.md, step 4): a disabled
+  // manager link stays disabled; moving DA signs a new one.
   const sources = (dir: string): string[] =>
     readdirSync(dir).flatMap((name) => {
       const path = join(dir, name);

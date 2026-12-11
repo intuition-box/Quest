@@ -154,7 +154,7 @@ export function useDelegateVote({
       const reads = await published();
       if (reads.kind === "predicate-missing")
         return { kind: "predicate-missing" };
-      // the voices published to the wallet through the delegation manager (payload version 2, ADR 0047)
+      // the voices published to the wallet through the delegation account (payload version 2, ADR 0047)
       const carried = (
         await findCarriedThroughManager(reads.ctx, wallet)
       ).flatMap((p) =>
@@ -286,9 +286,9 @@ export function useDelegateVote({
   });
 
   /**
-   * One `redeemDelegations` for every usable voice, run by the wallet's DM:
+   * One `redeemDelegations` for every usable voice, run by the wallet's DA:
    * this browser's key signs the user operation and sends it, no popup
-   * (spec/plan/delegation-manager.md "Votes"). Simulated first: a revert
+   * (spec/plan/delegation-account.md "Votes"). Simulated first: a revert
    * names its cause. A key short of gas sends nothing and says so.
    */
   const cast = useCallback(async () => {

@@ -125,7 +125,7 @@ export function AccountCard({
   emphasis?: CardEmphasis;
   /** The pointer or the focus entered (true) or left (false) the card. */
   onPoint?: (on: boolean) => void;
-  /** A short tag after the title: the manager's signing policy. */
+  /** A short tag after the title: the delegation account's signing policy. */
   badge?: ReactNode;
 }) {
   const titleId = useId();

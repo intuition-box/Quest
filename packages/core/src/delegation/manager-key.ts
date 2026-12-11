@@ -10,19 +10,19 @@ import {
 import { delegationTypedData, type SignedDelegation } from "./signing";
 
 /**
- * The browser key of the delegation manager (ADR 0032, spec/plan/delegation-manager.md
+ * The browser key of the delegation account (ADR 0032, spec/plan/delegation-account.md
  * "Accounts"): a random secp256k1 key per browser, a signer of the wallet's
  * `MultiSigDeleGator`, and an EOA holding a small gas float to submit the
- * manager's user operations itself.
+ * delegation account's user operations itself.
  *
  * Trade-off: the key is extractable, a plain private key kept in IndexedDB,
  * unlike ADR 0028's non-extractable P-256 key. ADR 0032 accepts it: the
- * manager holds no funds and has no power over the voting account, the float
+ * delegation account holds no funds and has no power over the voting account, the float
  * is small, and the wallet removes a copied key (`removeSigner`).
  */
 
 export type ManagerKey = {
-  /** The key's EOA: the signer the manager registers, and the account paying its gas. */
+  /** The key's EOA: the signer the delegation account registers, and the account paying its gas. */
   address: Address;
   privateKey: Hex;
 };
@@ -41,7 +41,7 @@ export function keyAccount(
 }
 
 /**
- * A delegation the manager gives, signed by the key. The `MultiSigDeleGator`
+ * A delegation the delegation account gives, signed by the key. The `MultiSigDeleGator`
  * checks ERC-1271 by `ECDSA.recover` over the hash it is given, the
  * DelegationManager's EIP-712 digest, so the key signs that digest raw (65
  * bytes, no EIP-191 prefix), not the typed data through a wallet.

@@ -36,7 +36,7 @@ import {
 import type { RedeemCall } from "./vote";
 
 const CHAIN_ID = 13579;
-const DM: Address = "0x9FC89E5804E90d7441150485919A6001657fA9d4";
+const DA: Address = "0x9FC89E5804E90d7441150485919A6001657fA9d4";
 const KEY = privateKeyToAccount(generatePrivateKey());
 const DIGEST: Hex = `0x${"ab".repeat(32)}`;
 const LINK: Hex = `0x${"d1".repeat(32)}`;
@@ -44,7 +44,7 @@ const CALL: RedeemCall = {
   to: FRAMEWORK.delegationManager,
   value: 0n,
   data: "0x1234abcd",
-  redeemer: DM,
+  redeemer: DA,
   callGasLimit: 1_500_000n,
 };
 
@@ -61,7 +61,7 @@ const disabledDelegation = encodeErrorResult({
 /**
  * The chain at the network boundary: the simulated call (reverting with
  * `revert` when given, `'empty'` for a revert with no data, as viem reports
- * the node's `execution reverted` with data `0x`), the DM's reads and the
+ * the node's `execution reverted` with data `0x`), the DA's reads and the
  * voting accounts' balances.
  */
 function chain(revert?: Hex | "empty", balances: Record<Address, bigint> = {}) {
@@ -151,12 +151,12 @@ function operationEvent(op: PackedUserOp, success: boolean): Log {
   return { address: FRAMEWORK.entryPoint, topics, data } as unknown as Log;
 }
 
-describe("simulateRedemption: the DelegationManager call as the DM makes it", () => {
-  it("calls redeemDelegations on the DelegationManager with the DM as caller", async () => {
+describe("simulateRedemption: the DelegationManager call as the DA makes it", () => {
+  it("calls redeemDelegations on the DelegationManager with the DA as caller", async () => {
     const { client, call } = chain();
     expect(await simulateRedemption(client, CALL)).toEqual({ ok: true });
     expect(call).toHaveBeenCalledWith({
-      account: DM,
+      account: DA,
       to: FRAMEWORK.delegationManager,
       data: CALL.data,
       value: 0n,
@@ -169,7 +169,7 @@ describe("simulateRedemption: the DelegationManager call as the DM makes it", ()
       ok: false,
       reason: `DelegateLinkDisabled(${LINK})`,
       message:
-        "The delegate revoked the delegation manager this delegation names: it must be signed again for the delegate’s new one.",
+        "The delegate revoked the delegation account this delegation names: it must be signed again for the delegate’s new one.",
     });
   });
 
@@ -192,7 +192,7 @@ const redeemAbi = parseAbi([
 /** A redemption of one chain per root voting account, each execution sending `value` to the vault. */
 function votesCall(voices: { root: Address; value: bigint }[]): RedeemCall {
   const link = (delegator: Address) => ({
-    delegate: DM,
+    delegate: DA,
     delegator,
     authority: `0x${"ff".repeat(32)}` as Hex,
     caveats: [],
@@ -279,7 +279,7 @@ describe("redeemThroughManager: simulated, then a user operation the browser key
     expect(readContract).not.toHaveBeenCalled();
   });
 
-  it("runs the redemption as the DM’s user operation: sender the DM, callData the redemption, call gas from the plan", async () => {
+  it("runs the redemption as the DA’s user operation: sender the DA, callData the redemption, call gas from the plan", async () => {
     const { client } = chain();
     const { submitter: s, send } = submitter((op) => [
       operationEvent(op, true),
@@ -306,7 +306,7 @@ describe("redeemThroughManager: simulated, then a user operation the browser key
     ]; // handleOps(ops, beneficiary)
     expect(beneficiary).toBe(KEY.address);
     expect([ops[0].sender, ops[0].nonce, ops[0].callData]).toEqual([
-      DM,
+      DA,
       3n,
       CALL.data,
     ]);

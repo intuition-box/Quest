@@ -38,8 +38,8 @@ import { deriveVotingAccount } from "./voting-account";
  * the manager link's voting account, the delegate links), plus what only the
  * app knows (every link carries the caveat set the app signs, ADR 0012).
  * A chain runs leaf to root `[relay…, delegation, manager link]`; an own vote
- * is the manager link alone, redeemed by the DM it names (spec
- * plan/delegation-manager.md "Chains", ADRs 0033, 0039). A published
+ * is the manager link alone, redeemed by the DA it names (spec
+ * plan/delegation-account.md "Chains", ADRs 0033, 0039). A published
  * delegation is never trusted unverified. Verdicts are values; a failed
  * network read rejects. `verifyChain` and `checkChainShape` keep the wallet
  * model for today's hooks until step 5 (ADR 0047).
@@ -58,11 +58,11 @@ export type ChainFault =
   | { kind: "non-canonical-terms"; index: number }
   /** A link names another owner's wallet than the root's. */
   | { kind: "mixed-owners"; index: number }
-  /** The manager link's delegate is not the DM its terms name. */
+  /** The manager link's delegate is not the DA its terms name. */
   | { kind: "delegate-not-manager"; delegate: Address; manager: Address }
   /** The manager link's domain is not the collection (spec "Chains"). */
   | { kind: "manager-link-domain"; domainId: Hex }
-  /** A delegation to the owner itself (its wallet, or its DM): not a delegation, the owner votes its own voice (ADR 0012). */
+  /** A delegation to the owner itself (its wallet, or its DA): not a delegation, the owner votes its own voice (ADR 0012). */
   | { kind: "self-delegation" }
   /** The root's delegator is not the voting account of its wallet; on a manager link the enforcer reverts `ManagerLinkNotFromVotingAccount`. */
   | { kind: "root-not-voting-account"; delegator: Address; expected: Address }
@@ -163,7 +163,7 @@ export function checkChainShape(
 /**
  * Whether the DelegationManager will accept a link's signature: by ECDSA when
  * the delegator has no code (a wallet), by ERC-1271 `isValidSignature` over
- * the typed-data hash otherwise (a voting account or a DM). A revert is a refusal.
+ * the typed-data hash otherwise (a voting account or a DA). A revert is a refusal.
  * The code and the ERC-1271 answer are read together, one round trip: the
  * answer of a code-less delegator is ignored.
  */
@@ -182,7 +182,7 @@ async function checkSignature(
         functionName: "isValidSignature",
         args: [hashTypedData(typedData), delegation.signature],
       })
-      // a voting account that reverts on the signature refuses it, as the manager would; a wallet has no answer
+      // a voting account that reverts on the signature refuses it, as the delegation account would; a wallet has no answer
       .catch(() => null),
   ]);
   if (!code || code === "0x") {
@@ -306,9 +306,9 @@ function linkTerms(
 
 /**
  * The chain's shape, from the delegations alone: the leaf names the redeeming
- * DM, each link stands on its parent (authority, delegator = parent's
+ * DA, each link stands on its parent (authority, delegator = parent's
  * delegate), the root is a manager link on `ROOT_AUTHORITY` whose delegate is
- * the DM it names and whose domain is the collection, and every link carries
+ * the DA it names and whose domain is the collection, and every link carries
  * the Quest caveat set naming one owner.
  */
 export function checkManagerChainShape(
@@ -381,7 +381,7 @@ function delegateLinkOfLink(link: Delegation): Hex | null {
  * The full check of a chain before redeeming it: shape; the manager link
  * comes from the voting account of the wallet its terms name, as the enforcer
  * recomputes it (with the shape, exactly what `delegateLinkOf` accepts);
- * every signature; no link disabled on the DelegationManager; and no
+ * every signature; no link disabled on the DelegationAccount; and no
  * delegate link a link names disabled (ADR 0039).
  */
 export async function verifyManagerChain(

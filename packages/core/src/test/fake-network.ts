@@ -21,9 +21,9 @@ import { entryPoint07Abi } from "viem/account-abstraction";
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 
 import {
-  deriveDelegationManager,
-  type DelegationManager,
-} from "../delegation/delegation-manager";
+  deriveDelegationAccount,
+  type DelegationAccount,
+} from "../delegation/delegation-account";
 import { buildDelegation, buildRelay } from "../delegation/delegations";
 import { FRAMEWORK } from "../delegation/framework";
 import {
@@ -135,7 +135,7 @@ export const net = {
   block: 1_800_000_000n,
   /** This browser's IndexedDB: the key store's records, by id. */
   stored: new Map<string, string>(),
-  /** Delegation manager → its signers, for `isSigner` and `getSigners`. */
+  /** Delegation account → its signers, for `isSigner` and `getSigners`. */
   signers: {} as Record<Address, Address[]>,
   /** Manager-link rows on the indexer: `(wallet, has delegation manager, L)` triples. */
   managerLinkRows: [] as Array<{ creator: Address; description: string }>,
@@ -146,7 +146,7 @@ export const net = {
   /** Who sent each transaction, in order: the wallet or the key. */
   senders: [] as Array<"wallet" | "key">,
   maxFeePerGas: 1n,
-  /** The wallets onboarded on the delegation manager, by wallet: their DM, key and manager link. */
+  /** The wallets onboarded on the delegation account, by wallet: their DA, key and manager link. */
   members: {} as Record<Address, Member>,
   /** Called on every transaction sent: a test moves its faked chain here. */
   onSend: undefined as
@@ -335,7 +335,7 @@ export const fakeClient = {
         const signer = await recoverAddress({ hash, signature }).catch(
           () => null,
         );
-        // a DM answers for any of its signers, a voting account for its owner
+        // a DA answers for any of its signers, a voting account for its owner
         const signers =
           net.signers[getAddress(r.address)] ??
           [ownerOf(r.address)].filter((a): a is Address => !!a);
@@ -518,19 +518,19 @@ export async function publishWalletRelay(
   return relay;
 }
 
-/** A wallet onboarded on the delegation manager (spec/plan/delegation-manager.md "Setup"). */
+/** A wallet onboarded on the delegation account (spec/plan/delegation-account.md "Setup"). */
 export type Member = {
   wallet: Address;
   key: ManagerKey;
   votingAccount: Address;
-  manager: DelegationManager;
+  manager: DelegationAccount;
   link: SignedDelegation;
   delegateLink: DelegateLink;
 };
 
 /**
- * Onboards `account` as the setup leaves it: its voting account and DM
- * deployed, the DM's signers the wallet and its browser key (kept in this
+ * Onboards `account` as the setup leaves it: its voting account and DA
+ * deployed, the DA's signers the wallet and its browser key (kept in this
  * browser's store), its manager link signed and published. Once per test.
  */
 export async function onboard(
@@ -546,7 +546,7 @@ export async function onboard(
     address: privateKeyToAccount(privateKey).address,
     privateKey,
   };
-  const manager = await deriveDelegationManager(CHAIN, account.address, 1);
+  const manager = await deriveDelegationAccount(CHAIN, account.address, 1);
   const votingAccount = (await deriveVotingAccount(CHAIN, account.address))
     .address;
   net.owners[votingAccount] = account.address;
@@ -590,7 +590,7 @@ export async function onboard(
   return member;
 }
 
-/** The DM and link a voice to `wallet` names: its own once onboarded, else its first DM and no link (ADR 0039). */
+/** The DA and link a voice to `wallet` names: its own once onboarded, else its first DA and no link (ADR 0039). */
 async function delegateSide(
   config: QuestVoteEnforcerConfig,
   wallet: Address,
@@ -598,7 +598,7 @@ async function delegateSide(
   const account = ACCOUNTS.find((a) => isAddressEqual(a.address, wallet));
   if (!account)
     return {
-      manager: (await deriveDelegationManager(CHAIN, wallet, 1)).address,
+      manager: (await deriveDelegationAccount(CHAIN, wallet, 1)).address,
       delegateLink: null,
     };
   const member = await onboard(config, account);
@@ -627,7 +627,7 @@ function publishRow(
   });
 }
 
-/** A delegation from `owner`'s DM to `delegate`'s, signed by `owner`'s browser key and published as the app does. */
+/** A delegation from `owner`'s DA to `delegate`'s, signed by `owner`'s browser key and published as the app does. */
 export async function publishDelegation(
   config: QuestVoteEnforcerConfig,
   owner: PrivateKeyAccount,
@@ -657,7 +657,7 @@ export async function publishDelegation(
   return delegation;
 }
 
-/** A relay of `parent` from `carrier`'s DM to `next`'s, signed by the carrier's browser key and published. */
+/** A relay of `parent` from `carrier`'s DA to `next`'s, signed by the carrier's browser key and published. */
 export async function publishRelay(
   config: QuestVoteEnforcerConfig,
   carrier: PrivateKeyAccount,

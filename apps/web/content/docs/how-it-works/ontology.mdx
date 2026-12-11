@@ -1,0 +1,229 @@
+---
+title: Quests on the Intuition graph
+description: The atoms, predicates and triples that make up a quest, its entries, its dates and its members.
+---
+
+<Facts>
+  <Fact
+    value="0"
+    label="data of its own: a quest, its entries, dates, reward and members are claims on the graph"
+  />
+  <Fact
+    value="1"
+    label="predicate, best of, for both levels: entry to quest, quest to collection"
+  />
+  <Fact value="3" label="winners share the reward, picked by members' votes" />
+</Facts>
+
+This page lists the claims, who creates each one and whose stake makes it count.
+
+## Atoms, triples and stakes in short
+
+| Term                        | Meaning                                                                                                                                                   |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Atom**                    | One thing on the graph: a quest, an entry, an account, a label such as `best of`. Its on-chain data is usually an `ipfs://` address of a pinned document. |
+| **Triple**                  | A claim made of three atoms: subject, predicate, object.                                                                                                  |
+| **Vault and counter-vault** | Each triple has both. Depositing TRUST in the vault stakes **FOR** the claim; depositing in the counter-vault (the counter-triple) stakes **AGAINST** it. |
+| **Position**                | A deposit gives shares; the depositor's shares are its position.                                                                                          |
+
+In Quest, staking FOR or AGAINST an entry's claim is the vote.
+
+## The claims
+
+| Claim                                        | Who creates it                     | What makes it count               | Meaning                                                                                                                     |
+| -------------------------------------------- | ---------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `(quest, best of, Intuition.box Quest)`      | Anyone                             | Existing                          | The quest belongs to the collection. Until an admin schedules it, it is a proposal; staking FOR or AGAINST ranks proposals. |
+| `(entry, best of, quest)`                    | Anyone, during the quest's session | Existing                          | An entry to the quest. Stakes FOR and AGAINST on this claim are the votes.                                                  |
+| `(quest, starts_on, <unix time>)`            | An admin                           | A listed admin holds shares on it | The quest's start.                                                                                                          |
+| `(quest, ends_on, <unix time>)`              | An admin                           | A listed admin holds shares on it | The quest's end, its last second.                                                                                           |
+| `(quest, total cash prize, <amount ticker>)` | An admin                           | An admin created it               | The reward, for example `250 USDC`.                                                                                         |
+| `(account, is member of, intuition.box)`     | Anyone                             | An admin holds a FOR stake on it  | The account is a member: its votes pick the winners.                                                                        |
+
+## The atoms
+
+| Atom                                                  | Form                                                           | Notes                                                                                         |
+| ----------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Quest                                                 | A pinned schema.org Thing with `name`, `description` and `url` | The `url` is the external brief (a GitHub issue, a Discord post, a document).                 |
+| Entry                                                 | A pinned schema.org Thing with `name`, `description` and `url` | The `url` is the deliverable (a pull request, a video, an article).                           |
+| `Intuition.box Quest`                                 | A pinned Thing                                                 | The collection: the object of every quest claim, and the widest domain a delegation can have. |
+| `best of`, `starts_on`, `ends_on`, `total cash prize` | Pinned Things                                                  | The predicates.                                                                               |
+| Start and end times                                   | Plain text, the unix time in seconds                           | The one exception to pinning; see below.                                                      |
+| Account                                               | Its data is the checksummed address                            | The subject of a membership claim, and the object of a published delegation.                  |
+
+The app resolves atoms by label at run time. The four atoms the enforcer contract needs are fixed in the contract at deployment, and their ids are recorded in the deployment manifest. On Intuition testnet:
+
+| Label                 | Term id                                                              |
+| --------------------- | -------------------------------------------------------------------- |
+| `Intuition.box Quest` | `0xae2a10b4b578a90f843ca9b13ec2d6ee5471e0d67d9290852717e60ecab68659` |
+| `best of`             | `0xda00c8b305eda3350956f78c2d14b6cd7d794cadac6d2bb23d4d425abf002313` |
+| `starts_on`           | `0x2cb1ffb607e726d6e4b375acc63c114b6b9f84d8eae1a2da64cfa6d5de308d5c` |
+| `ends_on`             | `0xe8fc2097d0de4dbc436cd0a1a3e89e9e7da875cf9d86c99a5ced86b15f5477d6` |
+
+## Proposals and scheduled quests
+
+<Tabs items={['Proposal', 'Scheduled quest']}>
+<Tab value="Proposal">
+
+- Its claim `(quest, best of, Intuition.box Quest)` exists and no admin has scheduled it.
+- Any connected wallet can propose one.
+- Anyone can stake on proposals to rank them.
+
+</Tab>
+<Tab value="Scheduled quest">
+
+- An admin holds shares on its `starts_on` and `ends_on` claims.
+- Its **session** is the period between the two instants; votes on it count during the session.
+- A quest lasts one week.
+
+</Tab>
+</Tabs>
+
+An **admin** is a wallet listed in the app's `VITE_QUEST_ADMINS` setting and in the `QuestVoteEnforcer` contract. Anyone can create a competing `starts_on` or `ends_on` triple for any quest; it changes nothing, because only a triple an admin holds shares on is read.
+
+## Dates are timestamp atoms
+
+The object of a schedule claim is an atom whose data is the unix time in seconds, as plain decimal text. A quest that starts on a day whose midnight UTC is `1765152000` and ends seven days later, one second before midnight:
+
+```text
+(quest, starts_on, "1765152000")
+(quest, ends_on,   "1765756799")
+```
+
+| Claim       | Instant                                                           |
+| ----------- | ----------------------------------------------------------------- |
+| `starts_on` | 00:00:00 UTC of the start day                                     |
+| `ends_on`   | 23:59:59 UTC of the end day, the last whole second of the session |
+
+- The contract accepts 1 to 12 characters, each a digit `0` to `9`, and refuses anything else.
+- The app writes the canonical form only (no leading zeros), so one instant has one atom and one schedule triple.
+- The app shows these dates as UTC days, so every reader sees the days the admin picked. The Intuition explorer shows these atoms as bare numbers.
+- The enforcer compares these timestamps with the block's timestamp, never with the block number: Intuition is an Arbitrum Nitro chain, where the block number is the parent chain's height.
+
+<Accordions>
+<Accordion title="Why plain text">
+
+Every other atom in Quest is a pinned document, so its on-chain data is an `ipfs://` address. A contract cannot read IPFS, and `QuestVoteEnforcer` has to know a quest's start and end to decide whether a delegate may vote. The date itself must be on chain in a form a contract can parse cheaply; a decimal number is the simplest such form.
+
+| Alternative                            | Rejected because                         |
+| -------------------------------------- | ---------------------------------------- |
+| An ISO date such as `2026-12-08`       | It needs a date library in Solidity      |
+| JSON                                   | Impractical to parse on chain            |
+| A separate registry contract for dates | It would take the schedule off the graph |
+
+</Accordion>
+<Accordion title="Why UTC">
+
+A timestamp is one instant for everyone, so the two calendar days an admin picks have to map to exact instants. Using an admin's local midnight would make the instants depend on who scheduled.
+
+</Accordion>
+</Accordions>
+
+### Scheduling stakes, and rescheduling withdraws
+
+Creating a triple at its bare cost leaves the creator with no shares, and a schedule claim counts only while an admin holds shares on it. So scheduling does three things:
+
+<Steps>
+<Step>
+
+### Create
+
+The missing timestamp atoms and schedule triples.
+
+</Step>
+<Step>
+
+### Deposit
+
+The MultiVault's minimum deposit, FOR, on each of the two schedule triples the admin does not hold yet.
+
+</Step>
+<Step>
+
+### Withdraw
+
+The admin's shares from the quest's earlier `starts_on` and `ends_on` triples, so that only one schedule stays held.
+
+</Step>
+</Steps>
+
+Only the acting admin's own shares are withdrawn. If another admin still holds a later schedule, that one stays in force: the app and the contract take the latest instant an admin holds. The scheduling screen names the admins concerned so the acting admin can ask them to withdraw.
+
+<Callout type="info">
+  Quests scheduled before timestamp atoms existed keep their older dates, pinned
+  as `YYYY-MM-DD`. The app still reads them, as whole days in the reader's time
+  zone. They are not eligible for delegated votes and the resolution script
+  refuses them, because nothing on chain can read their dates.
+</Callout>
+
+## The delegation window
+
+| Who       | When they vote                                                                                                                    |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Owners    | During the whole session                                                                                                          |
+| Delegates | From the start plus 3 days to the end minus 1 day: from 00:00:00 UTC on the fourth day to 23:59:59 UTC on the day before the last |
+
+The two offsets are fixed in the contract and are the same on testnet and mainnet. See [Delegations and the enforcer](/docs/how-it-works/delegations).
+
+## Members
+
+<Compare>
+<Side title="Member" tone="good">
+
+- An admin holds a FOR stake on its claim `(account, is member of, intuition.box)`.
+- Only members' votes pick the winners.
+- Every member weighs the same.
+
+</Side>
+<Side title="Participant" tone="plain">
+
+- Everyone else.
+- Their votes are real stakes and are shown.
+- They do not enter the result.
+
+</Side>
+</Compare>
+
+- Anyone can create a membership claim and stake FOR on it, for themselves or for someone else.
+- The app accepts both wordings found on the graph: `is member of` or `is a member of`, and `intuition.box` or `Intuition Box`.
+
+## How votes become a result
+
+A wallet's **voice** on a quest is everything it staked FOR and AGAINST that quest's entries. Each voice weighs 1 whatever the amounts.
+
+<Steps>
+<Step>
+
+### Normalise
+
+Each member's stakes on the quest are normalised so they sum to 1.
+
+</Step>
+<Step>
+
+### Score
+
+An entry's score is the sum, over members, of the member's FOR share minus its AGAINST share on that entry, floored at 0.
+
+</Step>
+<Step>
+
+### Split
+
+The top 3 entries share the reward in proportion to their scores.
+
+</Step>
+</Steps>
+
+The split between winners is not stored on the graph. It is computed from the positions, live in the app and at a fixed block by the resolution script. See [Results](/docs/how-it-works/resolution).
+
+## Claims that delegation adds
+
+All described in [Publication](/docs/how-it-works/publication):
+
+| Claim                                                   | Meaning                                                  |
+| ------------------------------------------------------- | -------------------------------------------------------- |
+| `(signed delegation, delegates to, delegate's wallet)`  | A signed delegation or relay, addressed to its delegate. |
+| `(wallet, has delegation manager, signed manager link)` | The wallet's delegation account, with the proof.         |
+| `(wallet, has voting account, voting account)`          | The wallet's voting account.                             |
+
+Sources: `spec/plan/quest-ontology.md`; `spec/CONTEXT.md`; ADRs 0002, 0008, 0009, 0010, 0011, 0075; `apps/quest/app/consts/general.ts`; `apps/quest/app/lib/quest/ontology.ts`, `schedule.ts`, `membership.ts`, `members.ts`, `score-standings.ts`; `apps/quest/deployments/13579.json`.

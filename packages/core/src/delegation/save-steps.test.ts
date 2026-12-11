@@ -132,7 +132,7 @@ describe("saveSteps", () => {
     ]);
   });
 
-  it("through the delegation manager, asks no wallet popup but the sharing: the browser key signs and sends every step (step 5)", () => {
+  it("through the delegation account, asks no wallet popup but the sharing: the browser key signs and sends every step (step 5)", () => {
     const plan = {
       revoke: [{ delegate: zet, domainId: every, cap: 2n }],
       sign: [{ delegate: saulo, domainId: quest5, cap: 1n }],

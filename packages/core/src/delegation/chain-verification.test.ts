@@ -27,7 +27,7 @@ import {
   verifyChain,
   verifyManagerChain,
 } from "./chain-verification";
-import { deriveDelegationManager } from "./delegation-manager";
+import { deriveDelegationAccount } from "./delegation-account";
 import { buildDelegation, buildRelay, expiryCaveat } from "./delegations";
 import { FRAMEWORK } from "./framework";
 import { buildManagerLink, signManagerLink } from "./manager-link";
@@ -79,7 +79,7 @@ const walletOf = (account: typeof A) =>
 const ERC1271_MAGIC = "0x1626ba7e";
 
 /**
- * Chain reads at the network boundary: deployed accounts (voting accounts, DMs) answer
+ * Chain reads at the network boundary: deployed accounts (voting accounts, DAs) answer
  * ERC-1271 like a HybridDeleGator (their EOA owner's ECDSA signature over the
  * typed-data hash); the DelegationManager knows the disabled hashes.
  */
@@ -364,7 +364,7 @@ describe("verifyChain", () => {
     });
   });
 
-  it("refuses a delegation whose voting account is not deployed: the manager would check ECDSA against it", async () => {
+  it("refuses a delegation whose voting account is not deployed: the delegation account would check ECDSA against it", async () => {
     expect(await verify([aToB], chainReads({ owners: {} }), B.address)).toEqual(
       { ok: false, fault: { kind: "bad-signature", index: 0 } },
     );
@@ -394,7 +394,7 @@ describe("verifyChain", () => {
   });
 });
 
-// The chains of the delegation manager (spec/plan/delegation-manager.md "Chains"): leaf to root
+// The chains of the delegation account (spec/plan/delegation-account.md "Chains"): leaf to root
 // [relay…, delegation, manager link]. KEY_A and KEY_B are A's and B's browser keys, throwaway.
 const KEY_A = privateKeyToAccount(
   "0x47e179ec197488593b187f80a00eb0da91f1b9d0b13f8733639f19c30a34926a",
@@ -430,11 +430,11 @@ let dmBToC: SignedDelegation;
 let dmReads: PublicClient;
 
 beforeAll(async () => {
-  const managerA = await deriveDelegationManager(CHAIN, A.address);
-  const managerB = await deriveDelegationManager(CHAIN, B.address);
+  const managerA = await deriveDelegationAccount(CHAIN, A.address);
+  const managerB = await deriveDelegationAccount(CHAIN, B.address);
   DM_A = managerA.address;
   DM_B = managerB.address;
-  DM_C = (await deriveDelegationManager(CHAIN, C.address)).address;
+  DM_C = (await deriveDelegationAccount(CHAIN, C.address)).address;
 
   linkA = await signManagerLink(
     walletOf(A),
@@ -456,7 +456,7 @@ beforeAll(async () => {
     }),
     CHAIN,
   );
-  // A's DM delegates to B's DM, naming B's live manager link; signed by A's browser key.
+  // A's DA delegates to B's DA, naming B's live manager link; signed by A's browser key.
   dmAToB = await signDelegation(
     walletOf(KEY_A),
     {
@@ -508,7 +508,7 @@ describe('checkManagerChainShape (spec "Chains", ADRs 0033, 0039)', () => {
   const shape = (chain: Delegation[], redeemer: Address) =>
     checkManagerChainShape(chain, { redeemer, config: CONFIG });
 
-  it("accepts an own vote: the manager link alone, redeemed by the DM it names", () => {
+  it("accepts an own vote: the manager link alone, redeemed by the DA it names", () => {
     expect(shape([linkA], DM_A)).toEqual({
       ok: true,
       owner: A.address,
@@ -536,7 +536,7 @@ describe('checkManagerChainShape (spec "Chains", ADRs 0033, 0039)', () => {
     expect(shape([], DM_A)).toEqual({ ok: false, fault: { kind: "empty" } });
   });
 
-  it("refuses a chain whose leaf is not delegated to the redeeming DM", () => {
+  it("refuses a chain whose leaf is not delegated to the redeeming DA", () => {
     expect(shape([dmAToB, linkA], DM_C)).toEqual({
       ok: false,
       fault: { kind: "not-the-redeemer", delegate: DM_B, redeemer: DM_C },
@@ -612,7 +612,7 @@ describe('checkManagerChainShape (spec "Chains", ADRs 0033, 0039)', () => {
     }
   });
 
-  it("refuses a manager link whose delegate is not the DM its terms name", () => {
+  it("refuses a manager link whose delegate is not the DA its terms name", () => {
     expect(shape([{ ...linkA, delegate: DM_B }], DM_B)).toEqual({
       ok: false,
       fault: { kind: "delegate-not-manager", delegate: DM_B, manager: DM_A },
@@ -668,7 +668,7 @@ describe('checkManagerChainShape (spec "Chains", ADRs 0033, 0039)', () => {
           }),
         },
       ],
-      // a manager named: the enforcer would take it for a manager link
+      // a delegation account named: the enforcer would take it for a manager link
       [
         linkedCaveat({
           wallet: A.address,
@@ -688,7 +688,7 @@ describe('checkManagerChainShape (spec "Chains", ADRs 0033, 0039)', () => {
   });
 
   it("refuses terms whose address words are not canonical: Solidity’s abi.decode reverts on them", () => {
-    // the wallet word of a manager link, the wallet word of a delegation, the manager word of each
+    // the wallet word of a manager link, the wallet word of a delegation, the delegation account word of each
     expect(shape([dirtyWord(linkA, 0)], DM_A)).toEqual({
       ok: false,
       fault: { kind: "non-canonical-terms", index: 0 },
@@ -726,7 +726,7 @@ describe('checkManagerChainShape (spec "Chains", ADRs 0033, 0039)', () => {
     });
   });
 
-  it("refuses a delegation from the owner’s DM to itself or to the owner’s wallet: the owner votes its own voice", () => {
+  it("refuses a delegation from the owner’s DA to itself or to the owner’s wallet: the owner votes its own voice", () => {
     expect(shape([{ ...dmAToB, delegate: DM_A }, linkA], DM_A)).toEqual({
       ok: false,
       fault: { kind: "self-delegation" },
@@ -760,7 +760,7 @@ describe("verifyManagerChain", () => {
     });
   });
 
-  it("accepts a signed, live relay to a DM that has not onboarded (zero delegate link)", async () => {
+  it("accepts a signed, live relay to a DA that has not onboarded (zero delegate link)", async () => {
     expect(await verify([dmBToC, dmAToB, linkA], DM_C)).toEqual({
       ok: true,
       owner: A.address,
@@ -787,7 +787,7 @@ describe("verifyManagerChain", () => {
     });
   });
 
-  it("refuses a delegation its DM does not accept (ERC-1271): signed by another key", async () => {
+  it("refuses a delegation its DA does not accept (ERC-1271): signed by another key", async () => {
     const resigned = await signDelegation(walletOf(KEY_B), dmAToB, CHAIN);
     expect(await verify([resigned, linkA], DM_B)).toEqual({
       ok: false,
@@ -795,7 +795,7 @@ describe("verifyManagerChain", () => {
     });
   });
 
-  it("refuses a delegation whose DM is not deployed: the manager would check ECDSA against it", async () => {
+  it("refuses a delegation whose DA is not deployed: the delegation account would check ECDSA against it", async () => {
     const noDmA = chainReads({
       owners: { [VA_A]: A.address, [DM_B]: KEY_B.address },
     });

@@ -101,7 +101,7 @@ export function useDelegationEnv() {
   /** Where log scans start: the enforcer's deployment block; null where it is not deployed. */
   const scanFrom =
     deployment.kind === "deployed" ? deployment.deployBlock : null;
-  /** Where this browser keeps its manager key and its signed manager link (ADRs 0032, 0071). */
+  /** Where this browser keeps its delegation account key and its signed manager link (ADRs 0032, 0071). */
   const keys = useMemo(() => indexedDbKeyStorage(), []);
 
   /** The reads of what was published on the graph, or why there are none. */

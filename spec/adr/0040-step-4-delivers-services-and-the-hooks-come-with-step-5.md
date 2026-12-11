@@ -2,13 +2,13 @@
 
 **Status:** Accepted (user, 2026-12-08)
 **Date:** 2026-12-08
-**Details:** `spec/plan/delegation-manager.md` ("Steps")
+**Details:** `spec/plan/delegation-account.md` ("Steps")
 
 ## Context
 
-Step 4 of the delegation-manager plan builds the services (`apps/quest/app/lib/delegation/`,
+Step 4 of the delegation-account plan builds the services (`apps/quest/app/lib/delegation/`,
 `lib/quest/`). The hooks in `apps/quest/app/lib/hooks/` connect them to the screens. They could
-switch to the delegation manager in step 4, before any screen uses them, or with the screens in
+switch to the delegation account in step 4, before any screen uses them, or with the screens in
 step 5.
 
 ## Decision

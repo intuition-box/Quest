@@ -26,9 +26,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import { multivaultV2Abi } from "../intuition/abi";
 import {
-  deriveDelegationManager,
-  type DelegationManager,
-} from "./delegation-manager";
+  deriveDelegationAccount,
+  type DelegationAccount,
+} from "./delegation-account";
 import { FRAMEWORK } from "./framework";
 import { saveManagerKey, type KeyStorage } from "./manager-key-store";
 import {
@@ -120,7 +120,7 @@ const walletClient = createWalletClient({
 });
 
 async function managerLink(
-  manager: DelegationManager,
+  manager: DelegationAccount,
   salt: Hex = "0x01",
 ): Promise<SignedDelegation> {
   const unsigned = await buildManagerLink({
@@ -157,7 +157,7 @@ type World = {
 
 /** The chain at the network boundary, as the planner and the cast read it. */
 async function world(w: World = {}) {
-  const dm = await deriveDelegationManager(CHAIN, OWNER, 1);
+  const dm = await deriveDelegationAccount(CHAIN, OWNER, 1);
   const va = await deriveVotingAccount(CHAIN, OWNER);
   const links = w.links ?? [await managerLink(dm)];
   const storage = memoryStorage();
@@ -275,12 +275,12 @@ const redeemAbi = parseAbi([
   "function redeemDelegations(bytes[] permissionContexts, bytes32[] modes, bytes[] executionCallDatas)",
 ]);
 
-describe("planOwnVote: the DM casts the owner’s vote", () => {
-  it("redeems the manager link alone, from the DM, depositing for the wallet", async () => {
+describe("planOwnVote: the DA casts the owner’s vote", () => {
+  it("redeems the manager link alone, from the DA, depositing for the wallet", async () => {
     const { ctx, dm, links } = await world();
     const result = await plan(ctx);
     if (result.kind !== "manager")
-      throw new Error(`expected a manager plan, got ${result.kind}`);
+      throw new Error(`expected a delegation account plan, got ${result.kind}`);
     expect(result.call.to).toBe(FRAMEWORK.delegationManager);
     expect(result.call.redeemer).toBe(dm.address);
     expect(result.key.address).toBe(BROWSER);
@@ -337,7 +337,7 @@ describe("planOwnVote: the wallet votes, and the plan says why", () => {
   });
 
   it("link-disabled: its only manager link was revoked", async () => {
-    const dm = await deriveDelegationManager(CHAIN, OWNER, 1);
+    const dm = await deriveDelegationAccount(CHAIN, OWNER, 1);
     const link = await managerLink(dm);
     const { ctx } = await world({
       links: [link],
@@ -349,8 +349,8 @@ describe("planOwnVote: the wallet votes, and the plan says why", () => {
     });
   });
 
-  it("ambiguous-manager-link: two live links, no DM picked", async () => {
-    const dm = await deriveDelegationManager(CHAIN, OWNER, 1);
+  it("ambiguous-manager-link: two live links, no DA picked", async () => {
+    const dm = await deriveDelegationAccount(CHAIN, OWNER, 1);
     const { ctx } = await world({
       links: [await managerLink(dm, "0x01"), await managerLink(dm, "0x02")],
     });
@@ -365,7 +365,7 @@ describe("planOwnVote: the wallet votes, and the plan says why", () => {
     expect(await plan(ctx)).toMatchObject({ kind: "wallet", reason: "no-key" });
   });
 
-  it("key-not-signer: the kept key was removed from the DM", async () => {
+  it("key-not-signer: the kept key was removed from the DA", async () => {
     const { ctx } = await world({ signers: [OWNER] });
     expect(await plan(ctx)).toMatchObject({
       kind: "wallet",
@@ -373,7 +373,7 @@ describe("planOwnVote: the wallet votes, and the plan says why", () => {
     });
   });
 
-  it("key-not-signer: the DM is not deployed", async () => {
+  it("key-not-signer: the DA is not deployed", async () => {
     const { ctx } = await world({ deployed: false });
     expect(await plan(ctx)).toMatchObject({
       kind: "wallet",
@@ -498,12 +498,12 @@ function submitter() {
 
 const managerPlan = (p: OwnVotePlan) => {
   if (p.kind !== "manager")
-    throw new Error(`expected a manager plan, got ${p.kind}`);
+    throw new Error(`expected a delegation account plan, got ${p.kind}`);
   return p;
 };
 
 describe("castOwnVote", () => {
-  it("simulates from the DM, then sends the DM’s user operation through the key", async () => {
+  it("simulates from the DA, then sends the DA’s user operation through the key", async () => {
     const { ctx, client, call, dm } = await world();
     const p = managerPlan(await plan(ctx));
     const { submitter: s, send } = submitter();

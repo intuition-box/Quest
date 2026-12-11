@@ -1,0 +1,152 @@
+---
+title: Setup and signatures
+description: What the one-time setup creates, what your wallet signs, and what your browser key signs afterwards with no popup.
+---
+
+<Facts>
+  <Fact value="4" label="wallet popups, once, starting from nothing" />
+  <Fact value="0" label="popups to save delegates, revoke one, vote or cast" />
+  <Fact value="1 TRUST" label="key gas, pre-filled" />
+</Facts>
+
+<Compare>
+<Side title="Without the setup" tone="plain">
+
+- Vote from your wallet
+
+</Side>
+<Side title="With the setup" tone="good">
+
+- Name delegates
+- Cast voices that others gave you
+- Vote without a popup
+
+</Side>
+</Compare>
+
+For how the pieces work inside, see [how it works](/docs/how-it-works).
+
+## What is created
+
+| Piece              | What it is                                                                                                                | Holds                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Voting account     | A smart account your wallet owns, approved for deposits only, in your wallet's name                                       | Your budget                     |
+| Delegation account | A second smart account tied to your wallet. Delegations are signed in its name. No power over the voting account's funds. | Nothing                         |
+| Browser key        | A key created and kept in your browser. It signs for your delegation account, in place of wallet popups.                  | A little TRUST for network fees |
+
+- Both addresses follow from your wallet's address: someone can name you as a delegate before you set anything up.
+- Your wallet stays in charge: it owns the voting account and remains a signer of the delegation account.
+
+<Callout type="warn">
+  The browser key belongs to one browser. Another browser or device needs its
+  own key, added by your wallet. Clearing the site's data loses the key: see
+  [revoke and recover](/docs/delegation/revoke-and-recover).
+</Callout>
+
+## Running the setup
+
+In the "Voting account" card of your profile: the third step of the onboarding, "Budget and signature".
+
+<Steps>
+<Step>
+
+### Type the budget
+
+The TRUST your delegates, and your own popup-free votes, may stake with.
+
+</Step>
+<Step>
+
+### Check the key gas
+
+The TRUST the browser key pays its network fees with. Pre-filled with 1.
+
+</Step>
+<Step>
+
+### Press "Set up" and confirm each popup
+
+The card says how many popups to expect and who acts at each step.
+
+</Step>
+</Steps>
+
+<SetupSteps />
+
+- Last, the **Quest publisher** shares the link on Intuition, with no popup. It is the app's own wallet: it writes signed delegations on Intuition, at its cost, so that delegates find them. It cannot sign anything for you.
+- Stopped halfway? Run it again: steps already done are skipped.
+
+<Callout type="info">
+  Your budget passes through the browser key for a few seconds before it reaches
+  the voting account. If that transfer fails, the next run shows the step again:
+  the budget stays on your key or your voting account.
+</Callout>
+
+## Who signs what afterwards
+
+<Compare>
+<Side title="Browser key: no popup" tone="good">
+
+- Save your delegates and pass on the voices you carry
+- Revoke one delegate
+- Vote for yourself
+- Cast the voices you carry
+
+</Side>
+<Side title="Wallet: popups" tone="plain">
+
+- Top up the budget: one
+- Top up the key's gas: one
+- Revoke everything: one
+- Withdraw the budget: two
+- Recover a lost browser key: two
+- Withdraw or move a vote: the voting account cannot withdraw
+
+</Side>
+</Compare>
+
+Before a save, "Show each step and what you sign" lists every delegation with its rules: which quests, deposits only, the cap per quest, the window, and that every stake is credited to your wallet.
+
+<Callout type="info">
+  If the Quest publisher is unavailable, your wallet publishes each new
+  delegation itself, in up to two transactions per delegation. The editor counts
+  them before you start.
+</Callout>
+
+## When your wallet signs a vote after all
+
+| Case                                           | What happens                                                                     |
+| ---------------------------------------------- | -------------------------------------------------------------------------------- |
+| The browser key is low on gas                  | The vote is not sent. Top up the key (one popup), then vote again with no popup. |
+| The voting account holds less than the vote    | Your wallet signs the vote                                                       |
+| Not set up, or you revoked everything          | Your wallet signs the vote                                                       |
+| No key in this browser, or its key was removed | Your wallet signs the vote                                                       |
+
+A vote your wallet signs is staked from your wallet directly, not from the budget.
+
+## What the browser key can and cannot do
+
+This is also what someone could do with a copy of it. See [limits and risks](/docs/delegation/limits-and-risks).
+
+<Compare>
+<Side title="It can" tone="warn">
+
+- Sign and revoke delegations in your name
+- Stake your budget on quest entries, for or against
+- Spend its own gas balance
+- Act on the delegation account as a full signer
+
+</Side>
+<Side title="It cannot" tone="good">
+
+- Withdraw any position: only your wallet withdraws
+- Take the budget out of the voting account
+- Stake on anything other than quest entries
+- Touch the voting account's settings or its owner
+
+</Side>
+</Compare>
+
+The "Security" section of the "Voting account" card lists this browser's key and the keys of your other devices.
+
+Sources: spec/plan/delegation-account.md; spec/plan/voting-account.md; ADRs 0012, 0027, 0032, 0033, 0042, 0045, 0056, 0065, 0070, 0072, 0073; the app (VotingAccountSetup.tsx, ManagerSecurity.tsx, MyDelegates.tsx, StakeDistribution.tsx, hooks/useOwnVote.ts, lib/delegation/account-setup.ts, routes/app+/onboarding.tsx).

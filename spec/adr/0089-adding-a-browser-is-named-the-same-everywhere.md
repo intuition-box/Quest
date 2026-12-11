@@ -13,7 +13,7 @@ any more, so these texts pointed to an action the user cannot find.
 
 ## Decision
 
-- The success line reads "Added: this browser's key signs for your delegation manager. Vote and
+- The success line reads "Added: this browser's key signs for your delegation account. Vote and
   delegate from here."
 - The confirmation of "Remove this browser's key" ends with "This browser then needs to be added
   again to vote and delegate." (no mention of the wallet).

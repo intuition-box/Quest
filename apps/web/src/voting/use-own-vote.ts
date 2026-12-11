@@ -39,7 +39,7 @@ import { DEFAULT_SLIPPAGE_BPS } from "@/intuition/multivault";
 import { QUEST_ADMINS } from "@/lib/constants";
 
 /**
- * The owner's vote through its delegation manager (spec/plan/delegation-manager.md
+ * The owner's vote through its delegation account (spec/plan/delegation-account.md
  * "Vote", ADRs 0033, 0052, 0059, 0061, 0070, 0072): the browser key casts it
  * with no popup. When the wallet carries voices on the quest and its
  * delegation window is open, the same operation casts them (the carrier

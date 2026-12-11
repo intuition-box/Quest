@@ -9,19 +9,19 @@
 
 ## Context
 
-A delegation carries the signature of one browser key, and the delegation manager accepts it as
+A delegation carries the signature of one browser key, and the delegation account accepts it as
 long as that key is one of its signers. Adding a key removes none, so it voids nothing.
 
-"Add this browser" still listed every delegation the manager had signed under "Delegations to
+"Add this browser" still listed every delegation the delegation account had signed under "Delegations to
 re-sign", the older ones ticked. The list dates from the recovery of a lost key (ADRs 0051, 0057),
 where the old key is removed. The user met it on a preview deployment: a new web address has its
 own storage, so the browser held no key, the key of the main address still signed, and the form
 asked to re-sign delegations that were all valid. Nothing was re-signed in the end, because the
-re-sign step skips what the manager still accepts, but the screen said otherwise.
+re-sign step skips what the delegation account still accepts, but the screen said otherwise.
 
 ## Decision
 
-- The form lists a delegation only when it needs a new signature: the manager already refuses its
+- The form lists a delegation only when it needs a new signature: the delegation account already refuses its
   signature, or the key that signed it is ticked under "Also remove a key".
 - `resignCandidates` gives each candidate `void` (refused now) and `signer` (the key recovered from
   its signature). From a browser with a working key it returns only the void ones, as before.

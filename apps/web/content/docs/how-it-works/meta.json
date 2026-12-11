@@ -1,0 +1,16 @@
+{
+  "title": "How it works",
+  "pages": [
+    "index",
+    "ontology",
+    "voting-account",
+    "delegation-account",
+    "delegations",
+    "publication",
+    "a-delegated-vote",
+    "resolution",
+    "security",
+    "deployments",
+    "decisions"
+  ]
+}

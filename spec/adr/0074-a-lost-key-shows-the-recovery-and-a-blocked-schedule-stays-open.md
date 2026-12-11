@@ -7,10 +7,10 @@
 
 ## Context
 
-Two user flows of step 5 (spec/plan/delegation-manager.md) were built with a default and brought
+Two user flows of step 5 (spec/plan/delegation-account.md) were built with a default and brought
 to the user:
 
-1. This browser no longer holds the key of a delegation manager that is set up (storage
+1. This browser no longer holds the key of a delegation account that is set up (storage
    cleared, another browser). The setup sequence could offer to create a new key, or the card
    could send the user to the recovery (ADR 0057).
 2. An admin schedules a quest while another admin still holds a later schedule on chain
@@ -40,6 +40,6 @@ to the user:
 
 ## Consequences
 
-- The setup sequence does not offer a new key to a manager whose key this browser lost; the
+- The setup sequence does not offer a new key to a delegation account whose key this browser lost; the
   recovery does.
 - The schedule screen closes on its own only when no later schedule remains.

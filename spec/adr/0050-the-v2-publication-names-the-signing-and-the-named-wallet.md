@@ -8,8 +8,8 @@
 ## Context
 
 ADR 0041 moves the published payload to version 2 and names the delegate's wallet as the triple's
-object. With delegation managers, a relay's delegator is the carrier's DM, so the signed delegation
-no longer names the carrier's wallet, and the delegate is a DM, not the wallet the triple names.
+object. With delegation accounts, a relay's delegator is the carrier's DA, so the signed delegation
+no longer names the carrier's wallet, and the delegate is a DA, not the wallet the triple names.
 Readers key cycles, edges and relay parents by wallet.
 
 ## Decision
@@ -20,13 +20,13 @@ The v2 payload is `{ chainId, kind, from, to, delegation }`:
 - `from`: the wallet that signs (the owner for a delegation or a manager link, the carrier for a
   relay).
 - `to`: the wallet the triple names.
-- Readers accept a publication only when the delegator is a DM of `from` and accepts the signature
-  (ERC-1271 read on chain), and the delegate is a DM of `to` (versions 1 to 5, ADR 0044); for a
+- Readers accept a publication only when the delegator is a DA of `from` and accepts the signature
+  (ERC-1271 read on chain), and the delegate is a DA of `to` (versions 1 to 5, ADR 0044); for a
   delegation, `from` is the owner the terms name. A v1 payload is unreadable (ADR 0047).
 
 ## Alternatives considered
 
-- **Derive the wallets from the DMs at read time**: a DM maps to a wallet only by trying candidate
+- **Derive the wallets from the DAs at read time**: a DA maps to a wallet only by trying candidate
   wallets, which a reader of the graph does not have.
 
 ## Consequences

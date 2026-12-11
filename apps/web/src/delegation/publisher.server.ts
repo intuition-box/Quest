@@ -394,7 +394,7 @@ export async function publishDelegation(
 export type PublishRefusal =
   /** Not a version-2 Quest payload; a version-1 payload included (ADR 0047). */
   | { kind: "unreadable" }
-  /** The account asking is not a signer of the delegator DM, nor the wallet for its manager link (plan, "Reading and attribution"). */
+  /** The account asking is not a signer of the delegator DA, nor the wallet for its manager link (plan, "Reading and attribution"). */
   | { kind: "not-a-signer"; account: Address }
   /** The payload says what the signed delegation is not (`checkManagerPublication`). */
   | { kind: "publication"; fault: ManagerPublicationFault }
@@ -423,10 +423,10 @@ const PUBLICATION_FAULT_TEXT: Record<ManagerPublicationFault["kind"], string> =
     "manager-link": "it is not a valid manager link for this wallet",
     "not-the-owner": "it does not name its owner’s wallet",
     "delegate-not-a-manager":
-      "its delegate is not a delegation manager of the wallet it names",
+      "its delegate is not a delegation account of the wallet it names",
     "delegator-not-a-manager":
-      "its delegator is not a delegation manager of the wallet that signs",
-    "bad-signature": "its signature is not accepted by the delegation manager",
+      "its delegator is not a delegation account of the wallet that signs",
+    "bad-signature": "its signature is not accepted by the delegation account",
   };
 
 function refusalText(refusal: PublishRefusal): string {
@@ -434,7 +434,7 @@ function refusalText(refusal: PublishRefusal): string {
     case "unreadable":
       return "Not published: it is not a Quest delegation of the current format.";
     case "not-a-signer":
-      return "Only a signer of the delegation manager that signed it can ask for its publication.";
+      return "Only a signer of the delegation account that signed it can ask for its publication.";
     case "publication":
       return `Not published: ${PUBLICATION_FAULT_TEXT[refusal.fault.kind]}.`;
     case "parent-missing":
@@ -529,15 +529,15 @@ async function sendAccountLinks(
 }
 
 /**
- * Publishes a link of a chain through the delegation manager (payload version
+ * Publishes a link of a chain through the delegation account (payload version
  * 2, ADRs 0041, 0050, 0053). `requester` is the connected wallet (the cookie,
  * as for version 1): it must sign for the publication's delegator
- * (`signsForDelegator`: a signer of the delegator DM, the wallet itself for
+ * (`signsForDelegator`: a signer of the delegator DA, the wallet itself for
  * its manager link). The publication is checked and its chain rebuilt and
  * verified on chain (`checkPublicationThroughManager`), then pinned and
  * written with the publisher's wallet: a delegation or relay as
  * `(L, delegates to, to)`, a manager link as `(wallet, has delegation
- * manager, L)` with the wallet's account links. A refusal is a typed value;
+ * account, L)` with the wallet's account links. A refusal is a typed value;
  * the publisher being unavailable throws `PublisherError`.
  */
 export async function publishThroughManager(

@@ -14,8 +14,8 @@ import {
   addSignerCallData,
   buildDeployManagerCall,
   readManagerState,
-  type DelegationManager,
-} from "./delegation-manager";
+  type DelegationAccount,
+} from "./delegation-account";
 import { FRAMEWORK } from "./framework";
 import { createManagerKey, type ManagerKey } from "./manager-key";
 import {
@@ -42,8 +42,8 @@ import {
 } from "./voting-account";
 
 /**
- * The one-time setup (spec/plan/delegation-manager.md "Setup"): the voting
- * account (deploy, approve DEPOSIT, fund the budget), the delegation manager
+ * The one-time setup (spec/plan/delegation-account.md "Setup"): the voting
+ * account (deploy, approve DEPOSIT, fund the budget), the delegation account
  * (deploy, `addSigner(browser key)` signed by the wallet), the key's gas
  * float, the manager link. It runs as one guided sequence at the first action
  * (ADR 0042); `readSetupState` says which parts are done and `planSetup` lists
@@ -56,9 +56,9 @@ import {
 
 export type SetupContext = {
   config: QuestVoteEnforcerConfig;
-  /** Code, balances, the approval logs, the manager's signers, the link's signature and liveness. */
+  /** Code, balances, the approval logs, the delegation account's signers, the link's signature and liveness. */
   client: PublicClient;
-  /** Where this browser keeps its manager key. */
+  /** Where this browser keeps its delegation account key. */
   keys: KeyStorage;
   /** The wallet's published manager links, as `activeManager` reads them. */
   links: ManagerLinkReader;
@@ -69,8 +69,8 @@ export type SetupContext = {
 export type SetupState = {
   wallet: Address;
   votingAccount: Address;
-  /** The DM the live manager link names, DM v1 when there is none (ADR 0036). */
-  manager: DelegationManager;
+  /** The DA the live manager link names, DA v1 when there is none (ADR 0036). */
+  manager: DelegationAccount;
   votingAccountDeployed: boolean;
   /** The wallet's latest approval of its voting account is DEPOSIT only (ADR 0012). */
   depositApproved: boolean;
@@ -81,7 +81,7 @@ export type SetupState = {
   key: Address | null;
   keyIsManagerSigner: boolean;
   keyFloat: bigint;
-  /** `ambiguous`: two or more distinct live links, no DM picked (`activeManager`). */
+  /** `ambiguous`: two or more distinct live links, no DA picked (`activeManager`). */
   managerLink: "live" | "missing" | "ambiguous";
 };
 
@@ -99,7 +99,7 @@ export async function readSetupState(
     ),
     loadManagerKey(chainId, wallet, ctx.keys),
   ]);
-  // an ambiguous result picks no DM: the state reads the first link’s, and the plan stops before any step
+  // an ambiguous result picks no DA: the state reads the first link’s, and the plan stops before any step
   const manager =
     active.kind === "ambiguous" ? active.links[0].manager : active.manager;
   const [account, managerState, keyFloat] = await Promise.all([
@@ -156,7 +156,7 @@ export type SetupPlanStep =
   | { id: "forward-budget"; signer: "key" }
   /** The key is generated and kept in this browser. */
   | { id: "create-key"; signer: "key" }
-  /** The wallet signs the DM's `addSigner(key)` user operation; with `withInitCode`, the operation also deploys the DM. */
+  /** The wallet signs the DA's `addSigner(key)` user operation; with `withInitCode`, the operation also deploys the DA. */
   | { id: "sign-add-signer"; signer: "wallet-signature"; withInitCode: boolean }
   /** The signed operation goes to `handleOps`, sent by the wallet or, once it holds its float, by the key. */
   | { id: "submit-add-signer"; signer: "wallet-tx" | "key" }
@@ -169,7 +169,7 @@ export type SetupPlan =
   | {
       kind: "blocked";
       reason:
-        /** The DM exists and the wallet is no longer its signer: a key took it over (manager recovery, ADR 0036). */
+        /** The DA exists and the wallet is no longer its signer: a key took it over (manager recovery, ADR 0036). */
         | "manager-taken-over"
         /** Two or more live manager links: the tie rule is open (step 4 plan, Q4). */
         | "ambiguous-manager-link";
@@ -179,7 +179,7 @@ export type SetupPlan =
 export type SetupOptions = {
   /** The float is sent before `addSigner`, and the key submits the wallet-signed `addSigner` operation. */
   floatFirst: boolean;
-  /** The `addSigner` operation carries the DM's initCode, in place of a SimpleFactory deploy transaction. */
+  /** The `addSigner` operation carries the DA's initCode, in place of a SimpleFactory deploy transaction. */
   deployByInitCode: boolean;
   /** The key, paid its float first, sends the voting account's SimpleFactory deployment (ADR 0065). */
   keyDeploysVotingAccount?: boolean;
@@ -442,14 +442,14 @@ export async function createAndKeepManagerKey(
 /** Call gas of `addSigner`, as run on 13579 (step 4 stress test). */
 const ADD_SIGNER_CALL_GAS = 300_000n;
 /**
- * Verification gas when the EntryPoint first deploys the DM (proxy creation
+ * Verification gas when the EntryPoint first deploys the DA (proxy creation
  * and `initialize`) then validates: a margin to be measured on the fork (ADR
  * 0045). The operation asks no fee, so the margin costs nothing.
  */
 const DEPLOY_VERIFICATION_GAS = 1_000_000n;
 
 /**
- * The DM's unsigned `addSigner(key)` operation. With `withInitCode` it carries
+ * The DA's unsigned `addSigner(key)` operation. With `withInitCode` it carries
  * the EntryPoint v0.7 initCode: the SimpleFactory's address then its
  * `deploy(initCode, salt)` calldata, the same deployment `buildDeployManagerCall`
  * sends.
@@ -463,7 +463,7 @@ export async function buildAddSignerUserOp(
     withInitCode,
   }: {
     chainId: number;
-    manager: DelegationManager;
+    manager: DelegationAccount;
     key: Address;
     withInitCode: boolean;
   },
@@ -485,7 +485,7 @@ export async function buildAddSignerUserOp(
   });
 }
 
-/** The wallet, the DM's first signer, signs the `addSigner` operation (EIP-712 on the MultiSigDeleGator domain). */
+/** The wallet, the DA's first signer, signs the `addSigner` operation (EIP-712 on the MultiSigDeleGator domain). */
 export function signAddSignerUserOp(
   wallet: WalletClient<Transport, Chain | undefined, Account>,
   op: PackedUserOp,

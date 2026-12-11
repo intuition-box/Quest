@@ -12,7 +12,7 @@ import {
   type WalletClient,
 } from "viem";
 
-import type { DelegationManager } from "./delegation-manager";
+import type { DelegationAccount } from "./delegation-account";
 import { FRAMEWORK } from "./framework";
 import {
   decodeEnforcerTerms,
@@ -23,11 +23,11 @@ import { freshSalt, signDelegation, type SignedDelegation } from "./signing";
 import { deriveVotingAccount } from "./voting-account";
 
 /**
- * The manager link (spec/plan/delegation-manager.md "Chains", ADR 0033): the
- * wallet's voting account to its delegation manager, signed once by the wallet
+ * The manager link (spec/plan/delegation-account.md "Chains", ADR 0033): the
+ * wallet's voting account to its delegation account, signed once by the wallet
  * through the voting account (ERC-1271). Its one caveat is `QuestVoteEnforcer`
  * with 128-byte terms naming the wallet, the domain, the owner's total per
- * quest and the DM, which is also the link's delegate. This module is the only
+ * quest and the DA, which is also the link's delegate. This module is the only
  * place a manager link is built; its hash is the `authority` of the owner's
  * delegations and the `delegateLink` of delegations to this owner (ADR 0039).
  */
@@ -46,7 +46,7 @@ export type DelegateLinkResult =
         | "wrong-wallet"
         /** Its delegator is not the wallet's voting account: the enforcer reverts `ManagerLinkNotFromVotingAccount`. */
         | "not-from-voting-account"
-        /** Its delegate is not the DM its terms name. */
+        /** Its delegate is not the DA its terms name. */
         | "delegate-not-manager";
     };
 
@@ -54,7 +54,7 @@ const delegationManagerAbi = parseAbi([
   "function disabledDelegations(bytes32 hash) view returns (bool)",
 ]);
 
-/** The unsigned manager link of `wallet` to its DM `manager` (any version, ADR 0036); its domain is the collection (spec "Chains"). */
+/** The unsigned manager link of `wallet` to its DA `manager` (any version, ADR 0036); its domain is the collection (spec "Chains"). */
 export async function buildManagerLink({
   config,
   wallet,
@@ -66,14 +66,14 @@ export async function buildManagerLink({
   wallet: Address;
   /** The owner's total per quest, in wei: it bounds each delegated execution through the link (ADR 0033). */
   capPerQuest: bigint;
-  /** The wallet's DM, derived by `deriveDelegationManager`. */
-  manager: DelegationManager;
+  /** The wallet's DA, derived by `deriveDelegationAccount`. */
+  manager: DelegationAccount;
   /** Fresh by default: `disableDelegation` blacklists a hash forever. */
   salt?: Hex;
 }): Promise<Delegation> {
   if (!isAddressEqual(manager.wallet, wallet))
     throw new Error(
-      `The delegation manager ${manager.address} is not ${wallet}'s`,
+      `The delegation account ${manager.address} is not ${wallet}'s`,
     );
   if (capPerQuest <= 0n)
     throw new Error("A manager link’s cap per quest is above zero");
@@ -99,7 +99,7 @@ export async function buildManagerLink({
   };
 }
 
-/** The link's EIP-712 hash on the DelegationManager; the signature is not part of it. */
+/** The link's EIP-712 hash on the DelegationAccount; the signature is not part of it. */
 export function managerLinkHash(link: Delegation): Hex {
   return getDelegationHashOffchain(link);
 }
@@ -160,7 +160,7 @@ export async function delegateLinkOf(
   return { ok: true, delegateLink: managerLinkHash(link) as DelegateLink }; // checked above: the hash of a full manager link
 }
 
-/** Whether the DelegationManager has not disabled the manager link `hash` (ADR 0036: the live link names the active DM). */
+/** Whether the DelegationManager has not disabled the manager link `hash` (ADR 0036: the live link names the active DA). */
 export async function isManagerLinkLive(
   client: Pick<PublicClient, "readContract">,
   hash: Hex,

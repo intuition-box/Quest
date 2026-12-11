@@ -43,7 +43,7 @@ export function votingEnvironment(chainId: number): SmartAccountsEnvironment {
 export const FRAMEWORK: {
   delegationManager: Address;
   hybridDeleGatorImpl: Address;
-  /** The delegation manager's implementation (ADR 0032). */
+  /** The delegation account's implementation (ADR 0032). */
   multiSigDeleGatorImpl: Address;
   simpleFactory: Address;
   entryPoint: Address;

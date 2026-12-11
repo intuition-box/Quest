@@ -47,7 +47,7 @@ an attestor's stake, so a created triple alone extends nothing.
   every delegation signed against the old address signed again (the enforcer address is part of
   each signed caveat).
 - **The redeploy is deferred** (user, 2026-12-08): it happens once, with the enforcer change of
-  the delegation-manager rework, so testnet delegations migrate once instead of twice. Until then
+  the delegation-account rework, so testnet delegations migrate once instead of twice. Until then
   `0xc57Aa2D55c7633BbE3A7AA8596754AF122fda16D` on 13579 keeps the escape; it holds test TRUST
   only. Nothing is deployed on 1155.
 - Gas of an accepted vote is unchanged (both accepted cases returned before the triple read);

@@ -133,10 +133,10 @@ export function liveRelaysOf(
 }
 
 /**
- * The voices published to `wallet` through the delegation manager (ADRs 0041,
+ * The voices published to `wallet` through the delegation account (ADRs 0041,
  * 0047) that verify and have not expired at `now` (unix seconds), its own
  * voice excluded; keyed by wallet: `from` is the wallet that handed it on,
- * `chain` every wallet of its chain (no DM). The cap is the lowest of the
+ * `chain` every wallet of its chain (no DA). The cap is the lowest of the
  * chain, the owner's manager link included; the budget is what the owner's
  * voting account holds now.
  */
@@ -186,7 +186,7 @@ export async function readCarriedVoicesThroughManager(
   }));
 }
 
-/** The relays `wallet` signed through its DM, each live and verified, the next delegate named by its wallet. */
+/** The relays `wallet` signed through its DA, each live and verified, the next delegate named by its wallet. */
 export function liveRelaysThroughManager(
   published: readonly ManagerPublishedDelegation[],
   wallet: Address,

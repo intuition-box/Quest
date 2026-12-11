@@ -26,7 +26,7 @@ describe("listSignedByThroughManager: what a wallet signed, whatever its signatu
     bToC = await world.relay(b, aToB, c);
   });
 
-  // no member's DM answers ERC-1271 here: every signature reads as void, as after a lost key
+  // no member's DA answers ERC-1271 here: every signature reads as void, as after a lost key
   const ctx = (
     rows: world.Row[],
     publisher: Address | null = null,

@@ -18,7 +18,7 @@ import { multivaultV2Abi } from "../intuition/abi";
 import { MANAGER_VERSIONS } from "../quests/resolution";
 import type { GraphqlRequest } from "../quests/schedule";
 import * as world from "../test/manager-world";
-import { deriveDelegationManager } from "./delegation-manager";
+import { deriveDelegationAccount } from "./delegation-account";
 import { buildDelegation, buildRelay } from "./delegations";
 import { signDelegationWithKey } from "./manager-key";
 import {
@@ -395,7 +395,7 @@ describe("preparePublication", () => {
   });
 });
 
-describe("payload version 2: chains through the delegation manager (ADRs 0041, 0047)", () => {
+describe("payload version 2: chains through the delegation account (ADRs 0041, 0047)", () => {
   let a: world.Member;
   let b: world.Member;
   let c: world.Member;
@@ -507,14 +507,14 @@ describe("payload version 2: chains through the delegation manager (ADRs 0041, 0
       ).toEqual({ ok: true });
     });
 
-    it("accepts a delegate named by a DM of a later version (v1..MANAGER_VERSIONS)", async () => {
-      const v3 = await deriveDelegationManager(CHAIN, b.wallet, 3);
+    it("accepts a delegate named by a DA of a later version (v1..MANAGER_VERSIONS)", async () => {
+      const v3 = await deriveDelegationAccount(CHAIN, b.wallet, 3);
       const moved = { ...b, manager: v3 };
       const toV3 = await world.delegate(a, moved);
       expect(await check(world.publication("delegation", a, b, toV3))).toEqual({
         ok: true,
       });
-      const v6 = await deriveDelegationManager(
+      const v6 = await deriveDelegationAccount(
         CHAIN,
         b.wallet,
         MANAGER_VERSIONS + 1,
@@ -532,7 +532,7 @@ describe("payload version 2: chains through the delegation manager (ADRs 0041, 0
       });
     });
 
-    it("refuses a delegate that is not a DM of the wallet the triple names", async () => {
+    it("refuses a delegate that is not a DA of the wallet the triple names", async () => {
       expect(await check(world.publication("delegation", a, c, aToB))).toEqual({
         ok: false,
         fault: {
@@ -543,7 +543,7 @@ describe("payload version 2: chains through the delegation manager (ADRs 0041, 0
       });
     });
 
-    it("refuses a delegator that is not a DM of the signing wallet, or a delegation whose terms name another owner", async () => {
+    it("refuses a delegator that is not a DA of the signing wallet, or a delegation whose terms name another owner", async () => {
       expect(await check(world.publication("relay", c, c, bToC))).toEqual({
         ok: false,
         fault: {
@@ -563,12 +563,12 @@ describe("payload version 2: chains through the delegation manager (ADRs 0041, 0
       });
     });
 
-    it("refuses a bad signature: not by a signer of the delegator DM", async () => {
+    it("refuses a bad signature: not by a signer of the delegator DA", async () => {
       const forged = await signDelegationWithKey(c.key, aToB, CHAIN);
       expect(
         await check(world.publication("delegation", a, b, forged)),
       ).toEqual({ ok: false, fault: { kind: "bad-signature" } });
-      // an undeployed delegator DM answers nothing: a refusal
+      // an undeployed delegator DA answers nothing: a refusal
       expect(
         await check(world.publication("delegation", a, b, aToB), [b, c]),
       ).toEqual({ ok: false, fault: { kind: "bad-signature" } });
@@ -600,7 +600,7 @@ describe("payload version 2: chains through the delegation manager (ADRs 0041, 0
   });
 
   describe("signsForDelegator: what the publisher asks of the account that asks to publish", () => {
-    it("is true for a signer of the delegator DM (the wallet or its browser key), false for anyone else", async () => {
+    it("is true for a signer of the delegator DA (the wallet or its browser key), false for anyone else", async () => {
       const { client } = world.chainReads([a, b, c]);
       const p = world.publication("delegation", a, b, aToB);
       expect(await signsForDelegator(client, p, a.key.address)).toBe(true);
@@ -608,7 +608,7 @@ describe("payload version 2: chains through the delegation manager (ADRs 0041, 0
       expect(await signsForDelegator(client, p, b.key.address)).toBe(false);
     });
 
-    it("is the wallet itself for a manager link, and false where the DM does not exist", async () => {
+    it("is the wallet itself for a manager link, and false where the DA does not exist", async () => {
       const { client } = world.chainReads([b, c]);
       const link = world.publication("manager-link", a, a, a.link);
       expect(await signsForDelegator(client, link, a.wallet)).toBe(true);
@@ -624,7 +624,7 @@ describe("payload version 2: chains through the delegation manager (ADRs 0041, 0
   });
 
   describe("prepareManagerPublication", () => {
-    it("names the delegate’s wallet as the triple’s object, not its DM (ADR 0041)", async () => {
+    it("names the delegate’s wallet as the triple’s object, not its DA (ADR 0041)", async () => {
       const { client } = vaultReads();
       const p = world.publication("delegation", a, b, aToB);
       const plan = await prepareManagerPublication({
@@ -722,11 +722,11 @@ describe("payload version 2: chains through the delegation manager (ADRs 0041, 0
     });
   });
 
-  describe("account links: (wallet, has voting account, VA); the DM is named by the manager link (ADR 0053)", () => {
+  describe("account links: (wallet, has voting account, VA); the DA is named by the manager link (ADR 0053)", () => {
     const HAS_VA: Hex = `0x${"a1".repeat(32)}`;
     const HAS_DM: Hex = `0x${"a2".repeat(32)}`;
 
-    it("builds the voting-account triple when the manifest names its predicate, never a DM triple", () => {
+    it("builds the voting-account triple when the manifest names its predicate, never a DA triple", () => {
       expect(
         accountLinkTriples({
           predicates: {

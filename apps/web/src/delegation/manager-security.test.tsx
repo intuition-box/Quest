@@ -34,7 +34,7 @@ vi.mock("@/lib/use-auth", () => ({
   useAuth: () => ({ authenticated: true, login: () => {} }),
 }));
 
-const DM: Address = "0xd0d0000000000000000000000000000000000001";
+const DA: Address = "0xd0d0000000000000000000000000000000000001";
 const LOST: Address = "0xa0a0000000000000000000000000000000000002";
 const B: Address = "0xb0b0000000000000000000000000000000000003";
 const C: Address = "0xc0c0000000000000000000000000000000000004";
@@ -43,7 +43,7 @@ const candidate = (
   hash: Hex,
   delegate: Address,
   recent: boolean,
-  // by default what a removed key signed: the manager refuses it already
+  // by default what a removed key signed: the delegation account refuses it already
   state: Pick<ResignCandidate, "void" | "signer"> = {
     void: true,
     signer: LOST,
@@ -72,7 +72,7 @@ const securityHook = (
     data: {
       recovery: {
         kind: "no-key",
-        manager: { address: DM, wallet: DM, version: 1 },
+        manager: { address: DA, wallet: DA, version: 1 },
       },
       keys: [
         {
@@ -221,7 +221,7 @@ describe("ManagerSecurity: the recovery’s tick list (ADR 0057)", () => {
       });
     });
 
-    it("still lists a delegation the manager already refuses", async () => {
+    it("still lists a delegation the delegation account already refuses", async () => {
       const mixed = [
         candidate(OLD, B, false, { void: true, signer: null }),
         candidate(NEW, C, false, valid),
@@ -293,7 +293,7 @@ describe("BrowserKeys: declare another device’s key lost (ADR 0081)", () => {
         ...hook.data,
         recovery: {
           kind: "healthy",
-          manager: { address: DM, wallet: DM, version: 1 },
+          manager: { address: DA, wallet: DA, version: 1 },
           key: C,
         },
         keys: [
@@ -393,7 +393,7 @@ describe("BrowserKeys: declare another device’s key lost (ADR 0081)", () => {
               ...hook.data,
               recovery: {
                 kind: "key-not-signer",
-                manager: { address: DM, wallet: DM, version: 1 },
+                manager: { address: DA, wallet: DA, version: 1 },
               },
               keys: [
                 {
@@ -432,7 +432,7 @@ describe("BrowserKeys: declare another device’s key lost (ADR 0081)", () => {
         ...hook.data,
         recovery: {
           kind: "no-key",
-          manager: { address: DM, wallet: DM, version: 1 },
+          manager: { address: DA, wallet: DA, version: 1 },
         },
         keys: [
           {
@@ -537,7 +537,7 @@ describe("ManagerSecurity: adding this browser reads short (ADR 0088)", () => {
       ...(resignCandidates && { resignCandidates }),
       data: {
         ...hook.data,
-        recovery: { kind, manager: { address: DM, wallet: DM, version: 1 } },
+        recovery: { kind, manager: { address: DA, wallet: DA, version: 1 } },
       },
     } as typeof hook; // the same hook, in another recovery state
   };

@@ -1,0 +1,119 @@
+---
+title: Questions and answers
+description: Short answers to the questions a newcomer asks about Quest, with links to the pages that explain each one.
+---
+
+## Taking part
+
+<Accordions>
+<Accordion title="What is a quest?">
+
+A weekly assignment with a brief and a cash reward. People submit entries, everyone can vote, and the three entries the members rank highest share the reward. See [What Quest is](/docs/guide).
+
+</Accordion>
+<Accordion title="Do I need to be a member to take part?">
+
+No. Anyone with a wallet can submit an entry, vote on entries and propose a quest. Being a member changes one thing: only members' votes pick the winners. See [Members, participants and admins](/docs/guide/members).
+
+</Accordion>
+<Accordion title="What do I need to start?">
+
+A wallet and a little TRUST, the token of the Intuition network (tTRUST on the test network). You can read every page without a wallet; voting, submitting and proposing ask you to connect one.
+
+</Accordion>
+<Accordion title="How much is the reward, and who pays it?">
+
+- The rule is $250 per quest, shared between three winners. The admin who schedules a quest sets the exact amount.
+- The app does not pay it: after the end the members meet and the funds are sent outside the app.
+
+See [How winners are decided](/docs/guide/results).
+
+</Accordion>
+</Accordions>
+
+## Voting
+
+<Accordions>
+<Accordion title="If I stake more TRUST, does my vote count more?">
+
+No. All your stakes on one quest make one voice, and a voice weighs 1 whatever the amounts. What matters is how you spread your stake between the entries. See [Voting on entries](/docs/guide/voting).
+
+</Accordion>
+<Accordion title="I am not a member. Is my vote useless?">
+
+It does not pick the winners, but it is recorded and visible. The "Global" perspective of a quest's Vote tab shows everyone's stakes, and the specification plans a community signal built from every wallet's voice. See [How winners are decided](/docs/guide/results).
+
+</Accordion>
+<Accordion title="Can I vote against an entry?">
+
+Yes. A stake AGAINST subtracts that share of your voice from the entry's score. You cannot hold FOR and AGAINST on the same entry at once: to switch side, the app withdraws the old stake first.
+
+</Accordion>
+<Accordion title="Can I change my mind?">
+
+Yes, as often as you like until the end of the session. Move the sliders and press "Update vote", or withdraw one position with "Redeem now". See [Voting on entries](/docs/guide/voting).
+
+</Accordion>
+<Accordion title="Do I get my TRUST back?">
+
+You can withdraw your stakes at any time, during the session and after it. The amount can differ from what you put in: a position follows the share price of the claim, and the withdrawal dialog states its maximum "before exit fees".
+
+</Accordion>
+<Accordion title="Why does the app ask me to set up an account before my first vote?">
+
+The setup creates a voting account that holds a budget, and a key in your browser that sends your votes without a wallet popup. Every vote still lands on your wallet. Closing the setup sends nothing. See [Delegation](/docs/delegation).
+
+</Accordion>
+</Accordions>
+
+## The week
+
+<Accordions>
+<Accordion title="When can I vote, and when does voting close?">
+
+| Who       | When (UTC)                                                                              |
+| --------- | --------------------------------------------------------------------------------------- |
+| You       | From the quest's start, 00:00:00 on its first day, to its end, 23:59:59 on its last day |
+| Delegates | Only from three days after the start until one day before the end                       |
+
+The last day is for owners only. See [How a week runs](/docs/guide/a-week).
+
+</Accordion>
+<Accordion title="Until when can I submit an entry?">
+
+While the quest's status is Live, until the end of its last day in UTC. Before the start, the quest's page shows a countdown. See [Submitting an entry](/docs/guide/entries).
+
+</Accordion>
+<Accordion title="What happens if I stake after the quest has ended?">
+
+It does not count. The result is read at a snapshot, the last block at or before the end second, and later changes are ignored. You can still withdraw what you staked.
+
+</Accordion>
+</Accordions>
+
+## Quests, members and delegates
+
+<Accordions>
+<Accordion title="Who chooses the next quest?">
+
+Anyone can propose a quest, and anyone can stake FOR or AGAINST a proposal. An admin then schedules a proposal by giving it dates and a reward. See [Proposing a quest](/docs/guide/proposals).
+
+</Accordion>
+<Accordion title="How do I become a member?">
+
+Someone nominates your account on the Members page, or you nominate yourself, and an approver stakes FOR on your membership claim. For now a small group of long-term contributors approves members; the page describes this as an interim rule. See [Members, participants and admins](/docs/guide/members).
+
+</Accordion>
+<Accordion title="What is a delegate, and do I need one?">
+
+A wallet you allow to vote for you on a quest, within a budget you set, during the delegation window. You can always vote yourself, and you can change or withdraw what a delegate cast. See [Delegation](/docs/delegation).
+
+</Accordion>
+<Accordion title='A line in the feed says someone "cast 2 voices". What does it mean?'>
+
+A delegate voted for two owners in one transaction. Each of those votes is the owner's vote, on the owner's wallet; the feed names the delegate who cast it. See [The Activity feed and your History](/docs/guide/activity).
+
+</Accordion>
+</Accordions>
+
+Sources: the other pages of this guide, spec/CONTEXT.md, README.md, ADR 0007, ADR 0010, ADR 0024, ADR 0076.

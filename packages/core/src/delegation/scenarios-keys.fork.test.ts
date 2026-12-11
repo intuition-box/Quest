@@ -3,9 +3,9 @@ import { getDelegationHashOffchain } from "@metamask/smart-accounts-kit/utils";
 // @vitest-environment node
 /**
  * Fork scenarios D (revocations and keys) and E (forgeries and reading) of
- * spec/plan/delegation-manager-scenarios.md, run against the step 4 services
+ * spec/plan/delegation-account-scenarios.md, run against the step 4 services
  * on an anvil fork of Intuition testnet 13579: the deployed `QuestVoteEnforcer`
- * (`deployments/13579.json`), the real MultiVault, DelegationManager,
+ * (`deployments/13579.json`), the real MultiVault, DelegationAccount,
  * EntryPoint, HybridDeleGator and MultiSigDeleGator. ADRs 0036-0039, 0051,
  * 0054, 0055 and 0057 for D; ADRs 0041, 0044 and 0047 for E.
  *
@@ -70,10 +70,10 @@ import { planDelegateVote, type CarriedChain } from "./delegate-vote";
 import { readRedemptions, signalCast } from "./delegated-votes";
 import {
   buildDeployManagerCall,
-  deriveDelegationManager,
+  deriveDelegationAccount,
   removeSignerCallData,
-  type DelegationManager,
-} from "./delegation-manager";
+  type DelegationAccount,
+} from "./delegation-account";
 import {
   readDelegationWindow,
   type DelegationWindow,
@@ -189,14 +189,14 @@ type Wallet = ReturnType<
   >
 >;
 
-/** A user once set up: its wallet, browser key, DM and signed manager link. */
+/** A user once set up: its wallet, browser key, DA and signed manager link. */
 type Party = {
   name: string;
   address: Address;
   wallet: Wallet;
   votingAccount: Address;
   key: ManagerKey;
-  manager: DelegationManager;
+  manager: DelegationAccount;
   link: SignedDelegation;
 };
 
@@ -240,7 +240,7 @@ const flatten = (frame: Frame): Frame[] => [
 ];
 
 describe.skipIf(!RPC)(
-  "delegation manager scenarios D and E on a 13579 fork",
+  "delegation account scenarios D and E on a 13579 fork",
   { timeout: 1_800_000 },
   () => {
     let client: PublicClient;
@@ -477,7 +477,7 @@ describe.skipIf(!RPC)(
       return result.delegateLink;
     };
 
-    /** `from`'s DM delegates its voice on the collection to `to`'s active DM and link, signed by `from`'s key. */
+    /** `from`'s DA delegates its voice on the collection to `to`'s active DA and link, signed by `from`'s key. */
     const delegate = async (
       from: Party,
       to: Party,
@@ -495,7 +495,7 @@ describe.skipIf(!RPC)(
         CHAIN,
       );
 
-    /** `carrier`'s DM relays `parent` to `next`'s DM, signed by the carrier's key. */
+    /** `carrier`'s DA relays `parent` to `next`'s DA, signed by the carrier's key. */
     const relay = async (
       carrier: Party,
       parent: SignedDelegation,
@@ -531,7 +531,7 @@ describe.skipIf(!RPC)(
         carried,
       });
 
-    /** The delegate (its key, its DM as the chain's leaf) votes `owner`'s voice: planned, landed, credited to the owner. */
+    /** The delegate (its key, its DA as the chain's leaf) votes `owner`'s voice: planned, landed, credited to the owner. */
     const voteCarried = async (
       delegateWallet: Address,
       key: ManagerKey,
@@ -583,7 +583,7 @@ describe.skipIf(!RPC)(
         },
       });
 
-    /** `key` has its DM (the chain's leaf delegate) try `chain`: the decoded refusal of the simulation, nothing sent. */
+    /** `key` has its DA (the chain's leaf delegate) try `chain`: the decoded refusal of the simulation, nothing sent. */
     const tryCarried = async (
       key: ManagerKey,
       owner: Address,
@@ -597,7 +597,7 @@ describe.skipIf(!RPC)(
         submitter: keyOf(key),
       });
 
-    /** The owner's own vote through its manager link alone, redeemed by the DM it names (no window, ADR 0033). */
+    /** The owner's own vote through its manager link alone, redeemed by the DA it names (no window, ADR 0033). */
     const ownCall = async (
       owner: Address,
       link: Delegation,
@@ -666,7 +666,7 @@ describe.skipIf(!RPC)(
       oldKey: ManagerKey;
       newKey: ManagerKey;
     };
-    let d7: { m: Party; a: Party; v2: DelegationManager; voteHash: Hex };
+    let d7: { m: Party; a: Party; v2: DelegationAccount; voteHash: Hex };
     let e: { m: Party; s: Party; z: Party; mToS: SignedDelegation };
 
     beforeAll(async () => {
@@ -781,7 +781,7 @@ describe.skipIf(!RPC)(
       );
     });
 
-    it("D2: Max disables his manager link: every chain through it refused, his own vote by the DM refused, the wallet still votes", async () => {
+    it("D2: Max disables his manager link: every chain through it refused, his own vote by the DA refused, the wallet still votes", async () => {
       const [m, s] = [await setUp("Max"), await setUp("Saulo")];
       const mToS = await delegate(m, s);
       const quest = QUESTS.E2E;
@@ -912,7 +912,7 @@ describe.skipIf(!RPC)(
       const m = await setUp("Max");
       const sWallet = await freshWallet();
       const sAddress = sWallet.account.address;
-      const sManager = await deriveDelegationManager(CHAIN, sAddress, 1);
+      const sManager = await deriveDelegationAccount(CHAIN, sAddress, 1);
       // no manager link published for Saulo: the app signs delegateLink = 0 (ADR 0039)
       expect(
         (await activeManager({ config, client, links }, sAddress)).kind,
@@ -1129,14 +1129,14 @@ describe.skipIf(!RPC)(
       );
     });
 
-    it("D7: the stolen key removes Max’s wallet; Max disables the link and moves to DM v2; the thief votes nothing, delegations follow to v2 and vote", async () => {
+    it("D7: the stolen key removes Max’s wallet; Max disables the link and moves to DA v2; the thief votes nothing, delegations follow to v2 and vote", async () => {
       const [m, a] = [await setUp("Max"), await setUp("Ana")];
       const aToM = await delegate(a, m);
       const mLink = await linkOf(m);
       const quest = QUESTS.E2E;
       const thief = m.key;
 
-      // the thief's key takes the DM over: one operation removing the wallet from its signers
+      // the thief's key takes the DA over: one operation removing the wallet from its signers
       const takeOver = await buildUserOp(client, {
         chainId: CHAIN,
         sender: m.manager.address,
@@ -1189,8 +1189,8 @@ describe.skipIf(!RPC)(
       expect(await shares(m.address, quest.entryA)).toBe(before);
       expect(await shares(a.address, quest.entryA)).toBe(aBefore);
 
-      // DM v2: deployed by the wallet, a new key added, a new link signed and published (ADR 0036)
-      const v2 = await deriveDelegationManager(CHAIN, m.address, 2);
+      // DA v2: deployed by the wallet, a new key added, a new link signed and published (ADR 0036)
+      const v2 = await deriveDelegationAccount(CHAIN, m.address, 2);
       await send(m.wallet, buildDeployManagerCall(v2));
       const newKey = createManagerKey();
       await send(m.wallet, { to: newKey.address, value: AMOUNTS.float });
@@ -1262,8 +1262,8 @@ describe.skipIf(!RPC)(
     it("D8: two live manager links: activeManager ambiguous, the setup blocked, the follow acts on nothing", async () => {
       const [m, a] = [await setUp("Max"), await setUp("Ana")];
       const aToM = await delegate(a, m);
-      // a second live link, to DM v2, the first never disabled
-      const v2 = await deriveDelegationManager(CHAIN, m.address, 2);
+      // a second live link, to DA v2, the first never disabled
+      const v2 = await deriveDelegationAccount(CHAIN, m.address, 2);
       publish(
         m.address,
         await signManagerLink(
@@ -1346,7 +1346,7 @@ describe.skipIf(!RPC)(
         delegateLink: await linkOf(z),
       });
 
-      // a relay signed by a key that is not a signer of Saulo's DM
+      // a relay signed by a key that is not a signer of Saulo's DA
       const stranger = await signDelegationWithKey(
         createManagerKey(),
         honest,
@@ -1455,7 +1455,7 @@ describe.skipIf(!RPC)(
         ok: false,
         fault: { kind: "any-delegate", index: 0 },
       });
-      // on chain any DM may redeem it: the enforcer reads no registry (ADR 0037), the refusal is the app's and the publisher's
+      // on chain any DA may redeem it: the enforcer reads no registry (ADR 0037), the refusal is the app's and the publisher's
       const openCall = {
         ...(await forcedCall(m.address, [open, m.link], quest)),
         redeemer: s.manager.address,
@@ -1510,7 +1510,7 @@ describe.skipIf(!RPC)(
       );
     });
 
-    it("E3: publication: a v1 payload, a delegate not a DM of `to`, a relay with no published parent, a re-signed delegation republished under its hash", async () => {
+    it("E3: publication: a v1 payload, a delegate not a DA of `to`, a relay with no published parent, a re-signed delegation republished under its hash", async () => {
       const { m, s, z, old, resigned, relay: sToZ, oldKey, newKey } = d5;
       const atomIds = new Map<string, Hex>();
       for (const wallet of [m.address, s.address, z.address]) {
@@ -1576,7 +1576,7 @@ describe.skipIf(!RPC)(
         await findCarriedThroughManager(ctxOf([link, v1Row]), s.address),
       ).toMatchObject([{ usable: false, fault: { kind: "unreadable" } }]);
 
-      // a delegate that is not a DM of the wallet `to` names
+      // a delegate that is not a DA of the wallet `to` names
       const misnamed = pub("delegation", m, z, resigned);
       const notAManager = {
         kind: "delegate-not-a-manager",
@@ -1654,8 +1654,8 @@ describe.skipIf(!RPC)(
       ]);
     });
 
-    it("E4: attribution across DM versions, an unknown DM, an own vote and delegated votes in one transaction", async () => {
-      // across versions: Max's DM v2 cast Ana's voice (D7), credited to Max's wallet
+    it("E4: attribution across DA versions, an unknown DA, an own vote and delegated votes in one transaction", async () => {
+      // across versions: Max's DA v2 cast Ana's voice (D7), credited to Max's wallet
       const { m: m7, a: a7, v2, voteHash } = d7;
       const [redemption] = (await readRedemptions(client, [voteHash]))[
         voteHash.toLowerCase()
@@ -1682,7 +1682,7 @@ describe.skipIf(!RPC)(
           c.delegate,
         ]),
       ).toEqual([[a7.address, m7.address]]);
-      // an unknown DM: no candidate wallet owns it, the DM's own address is credited (ADR 0044)
+      // an unknown DA: no candidate wallet owns it, the DA's own address is credited (ADR 0044)
       const unknown = await deriveManagers(CHAIN, [a7.address]);
       expect(signalCast(signal, [redemption], unknown)).toEqual({
         kind: "delegated",
@@ -1695,7 +1695,7 @@ describe.skipIf(!RPC)(
         ]),
       ).toEqual([[a7.address, v2.address]]);
 
-      // Saulo's own vote and Max's voice in one redemption by Saulo's DM
+      // Saulo's own vote and Max's voice in one redemption by Saulo's DA
       const { m, s, mToS } = e;
       const quest = QUESTS.Y;
       const call = buildVotesCall({

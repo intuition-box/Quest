@@ -26,7 +26,7 @@ function memoryStorage(): KeyStorage & { entries: Map<string, string> } {
 
 const wallet: Address = "0x0478C3b2C1Bd8a4bD1A1D0C7a7a0b0C0a0B00F74";
 
-describe("the manager key store", () => {
+describe("the delegation account key store", () => {
   it("returns null when this browser keeps no key", async () => {
     expect(await loadManagerKey(13579, wallet, memoryStorage())).toBeNull();
   });

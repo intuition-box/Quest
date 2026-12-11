@@ -67,7 +67,7 @@ export const needsRecovery = (security: SecurityHook) => {
   );
 };
 
-/** "Revoke everything" (ADR 0039), the delegation manager's danger zone (ADR 0087): says what stops before the one wallet popup. */
+/** "Revoke everything" (ADR 0039), the delegation account's danger zone (ADR 0087): says what stops before the one wallet popup. */
 function RevokeEverythingButton({
   security,
   onRevoked,
@@ -86,11 +86,12 @@ function RevokeEverythingButton({
     <DangerZone
       explanation={
         <>
-          Cuts the link from your voting account to this manager: every
-          delegation you gave and the voices entrusted to you stop, and
+          Cuts the link from your voting account to this delegation account:
+          every delegation you gave and the voices entrusted to you stop, and
           delegating again takes a new setup. Use it when you no longer know who
-          controls this manager; a lost or stolen browser key is answered by
-          “Declare lost”. Your wallet signs, then sends the transaction.
+          controls this delegation account; a lost or stolen browser key is
+          answered by “Declare lost”. Your wallet signs, then sends the
+          transaction.
         </>
       }
     >
@@ -170,7 +171,7 @@ function ResignList({
         </p>
       ) : candidates.length === 0 ? (
         <p className="text-sm text-white/50">
-          No published delegation from this delegation manager: nothing to
+          No published delegation from this delegation account: nothing to
           re-sign.
         </p>
       ) : (
@@ -305,7 +306,7 @@ function Recovery({
 
   const otherKeys = security.data?.keys.filter((k) => !k.thisDevice) ?? [];
   // Adding a key voids nothing: a delegation needs a new signature only when
-  // the manager already refuses its own, or when its key is removed here (ADR 0094).
+  // the delegation account already refuses its own, or when its key is removed here (ADR 0094).
   const removed = new Set([...remove].map((key) => key.toLowerCase()));
   const toResign =
     candidates?.filter(
@@ -448,7 +449,7 @@ function Recovery({
   );
 }
 
-/** "Revoke everything" on the delegation manager card (ADRs 0039, 0080); the confirmation outlives the link. */
+/** "Revoke everything" on the delegation account card (ADRs 0039, 0080); the confirmation outlives the link. */
 export function RevokeEverything({ security }: { security: SecurityHook }) {
   const [revoked, setRevoked] = useState(false);
   if (revoked && !security.data?.revocable) {
@@ -555,7 +556,7 @@ function DeclareLost({
   return phase === "asking" ? (
     <div className="mt-2 space-y-2">
       <p className="text-sm text-white/60">
-        Remove this key from your delegation manager? What it signed stops
+        Remove this key from your delegation account? What it signed stops
         counting; you then pick what to re-sign. Your wallet signs the removal;
         this browser’s key pays the gas.
       </p>
@@ -667,7 +668,7 @@ function RemoveOwnKey({
   return (
     <div className="space-y-2">
       <p className="text-sm text-white/60">
-        Remove this browser’s key from your delegation manager? What it signed
+        Remove this browser’s key from your delegation account? What it signed
         stops counting; another device’s key can re-sign it. Your wallet signs
         the removal, the key pays its gas and sends the rest back to your
         wallet. This browser then needs to be added again to vote and delegate.
@@ -704,7 +705,7 @@ function RemoveOwnKey({
 /**
  * The browser account's modal below its note (ADRs 0080, 0081, 0087): the
  * recovery first when this browser holds no working key, then what the card
- * gives (its details and top-up), every key of the delegation manager with
+ * gives (its details and top-up), every key of the delegation account with
  * this browser's marked and "Declare lost" on another device's while this
  * browser holds a working key, and "Remove this browser's key" in the danger
  * zone.
@@ -724,7 +725,7 @@ export function BrowserKeys({
     return (
       <>
         <p role="alert" className="text-sm text-ib-red">
-          Your delegation manager couldn’t be read:{" "}
+          Your delegation account couldn’t be read:{" "}
           {error.message.replace(/\.+$/, "")}. Refresh the page to retry.
         </p>
         {children}
@@ -737,7 +738,7 @@ export function BrowserKeys({
     <>
       {recovered ? (
         <p role="status" className="text-sm text-ib-brand">
-          Added: this browser’s key signs for your delegation manager. Vote and
+          Added: this browser’s key signs for your delegation account. Vote and
           delegate from here.
         </p>
       ) : (
@@ -799,7 +800,7 @@ export function BrowserKeys({
       )}
       {!recovered &&
         (ownStarted || (healthy && data.keys.some((k) => k.thisDevice))) && (
-          <DangerZone explanation="Takes this browser’s key off your delegation manager and sends its gas back to your wallet.">
+          <DangerZone explanation="Takes this browser’s key off your delegation account and sends its gas back to your wallet.">
             <RemoveOwnKey security={security} onOpen={setOwnStarted} />
           </DangerZone>
         )}

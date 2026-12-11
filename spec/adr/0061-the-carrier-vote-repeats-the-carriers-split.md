@@ -17,7 +17,7 @@ three cases the ADR did not settle.
 - **An own part short on budget does not hold back the carried voices**: the operation carries them
   alone and the wallet votes the own lines, as the own vote's fallback does. A blocked own part
   (ADR 0052) is handled the same way.
-- **A float too low for the combined operation sends nothing through the DM**; the app shows the
+- **A float too low for the combined operation sends nothing through the DA**; the app shows the
   amount needed and held, as for any key operation.
 
 ## Consequences

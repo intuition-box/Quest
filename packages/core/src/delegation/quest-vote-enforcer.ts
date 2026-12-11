@@ -48,7 +48,7 @@ export type QuestVoteEnforcerConfig = {
   endsOnId: Hex;
 };
 
-/** Term ids of `has voting account` and `has delegation manager` (spec/plan/delegation-manager.md, Ontology). */
+/** Term ids of `has voting account` and `has delegation manager` (spec/plan/delegation-account.md, Ontology). */
 export type AccountPredicates = {
   hasVotingAccountId: Hex | null;
   hasDelegationManagerId: Hex | null;
@@ -96,7 +96,7 @@ const enforcerManifestSchema = z.object({
   endsOnId: termId,
   deployBlock: z.number().int().nonnegative(),
   publisher: nonZeroAddress.optional(),
-  /** The `has voting account` and `has delegation manager` predicates (spec/plan/delegation-manager.md, Ontology), once created. */
+  /** The `has voting account` and `has delegation manager` predicates (spec/plan/delegation-account.md, Ontology), once created. */
   hasVotingAccountId: termId.optional(),
   hasDelegationManagerId: termId.optional(),
 });
@@ -160,7 +160,7 @@ export type QuestVoteTerms = {
   capPerQuest: bigint;
 };
 
-/** A manager link's terms: the owner's delegation manager added (ADR 0033). */
+/** A manager link's terms: the owner's delegation account added (ADR 0033). */
 export type ManagerLinkTerms = QuestVoteTerms & { manager: Address };
 
 /**
@@ -209,7 +209,7 @@ export function encodeManagerLinkTerms({
   manager,
 }: ManagerLinkTerms): Hex {
   if (isAddressEqual(manager, zeroAddress))
-    throw new Error("A manager link names the owner’s delegation manager");
+    throw new Error("A manager link names the owner’s delegation account");
   return encodeAbiParameters(MANAGER_TERMS_ABI, [
     wallet,
     domainId,

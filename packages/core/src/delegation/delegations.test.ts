@@ -17,7 +17,7 @@ import {
 } from "viem";
 import { describe, expect, it } from "vitest";
 
-import { deriveDelegationManager } from "./delegation-manager";
+import { deriveDelegationAccount } from "./delegation-account";
 import {
   buildDelegation,
   buildRelay,
@@ -65,9 +65,9 @@ const A = getAddress("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
 const B = getAddress("0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
 const C = getAddress("0xcccccccccccccccccccccccccccccccccccccccc");
 
-const dmA = await deriveDelegationManager(CHAIN, A);
-const dmB = await deriveDelegationManager(CHAIN, B);
-const dmC = await deriveDelegationManager(CHAIN, C);
+const dmA = await deriveDelegationAccount(CHAIN, A);
+const dmB = await deriveDelegationAccount(CHAIN, B);
+const dmC = await deriveDelegationAccount(CHAIN, C);
 const vaA = (await deriveVotingAccount(CHAIN, A)).address;
 const linkOf = (wallet: Address, manager: typeof dmA) =>
   buildManagerLink({ config: CONFIG, wallet, capPerQuest: TWO, manager });
@@ -112,8 +112,8 @@ const relay = (
     ...over,
   });
 
-describe('buildDelegation: the owner’s delegation manager to the delegate’s (spec "Chains", ADR 0039)', () => {
-  it("goes from the owner’s DM to the delegate’s DM, the owner’s manager link as authority, unsigned", () => {
+describe('buildDelegation: the owner’s delegation account to the delegate’s (spec "Chains", ADR 0039)', () => {
+  it("goes from the owner’s DA to the delegate’s DA, the owner’s manager link as authority, unsigned", () => {
     const d = delegation();
     expect([d.delegator, d.delegate, d.authority, d.signature]).toEqual([
       dmA.address,
@@ -189,7 +189,7 @@ describe('buildDelegation: the owner’s delegation manager to the delegate’s 
   it.each<[string, Partial<Parameters<typeof buildDelegation>[0]>]>([
     ["ANY_DELEGATE", { delegateManager: ANY_BENEFICIARY as Address }], // the SDK types it as a plain string
     ["the zero address", { delegateManager: zeroAddress }],
-    ["the owner’s own DM", { delegateManager: dmA.address }],
+    ["the owner’s own DA", { delegateManager: dmA.address }],
     ["the owner’s own wallet", { delegateManager: A }],
     ["the owner’s own voting account", { delegateManager: vaA }],
     ["a zero cap", { capPerQuest: 0n }],
@@ -221,8 +221,8 @@ describe('buildDelegation: the owner’s delegation manager to the delegate’s 
   });
 });
 
-describe("buildRelay: a carrier’s DM passes a voice on to the next DM (ADR 0004)", () => {
-  it("goes from the carrier’s DM to the next DM, its parent’s hash as authority", () => {
+describe("buildRelay: a carrier’s DA passes a voice on to the next DA (ADR 0004)", () => {
+  it("goes from the carrier’s DA to the next DA, its parent’s hash as authority", () => {
     const parent = delegation();
     const r = relay(parent);
     expect([r.delegator, r.delegate, r.authority, r.signature]).toEqual([
@@ -233,7 +233,7 @@ describe("buildRelay: a carrier’s DM passes a voice on to the next DM (ADR 000
     ]);
   });
 
-  it("keeps the owner’s wallet, the parent’s domain and cap by default, and names the next DM’s link", () => {
+  it("keeps the owner’s wallet, the parent’s domain and cap by default, and names the next DA’s link", () => {
     const r = relay(delegation());
     expect(r.caveats[0].terms.length).toBe(2 + 2 * LINKED_TERMS_LENGTH);
     expect(delegationTerms(r, CONFIG)).toEqual({
@@ -364,7 +364,7 @@ describe("delegationTerms", () => {
     });
   });
 
-  it("reads no delegation terms from a manager link, or from 160-byte terms naming a manager", () => {
+  it("reads no delegation terms from a manager link, or from 160-byte terms naming a delegation account", () => {
     expect(delegationTerms(linkA, CONFIG)).toBeNull();
     const terms = encodeLinkedTerms({
       wallet: A,
@@ -395,7 +395,7 @@ describe("delegationTerms", () => {
   });
 });
 
-describe("the wallet-model overloads, kept until the hooks move to the delegation manager", () => {
+describe("the wallet-model overloads, kept until the hooks move to the delegation account", () => {
   const legacy = () =>
     buildDelegation({
       config: CONFIG,
@@ -432,7 +432,7 @@ describe("the wallet-model overloads, kept until the hooks move to the delegatio
     ).toThrow();
   });
 
-  it("relays wallet to wallet with 96-byte terms, narrowing as the DM relay does, never a self-delegation", () => {
+  it("relays wallet to wallet with 96-byte terms, narrowing as the DA relay does, never a self-delegation", () => {
     const r = buildRelay({
       config: CONFIG,
       parent: legacy(),
