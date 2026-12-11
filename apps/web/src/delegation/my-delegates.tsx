@@ -61,6 +61,7 @@ import { useProtocolConfig } from "@/intuition/multivault";
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 import { useReorder } from "@/lib/use-reorder";
 import { useAccountNames } from "@/members/use-account-names";
+import { DelegatesSkeleton } from "@/profile/profile-skeleton";
 import {
   OpStepBlock,
   PendingOperationsPanel,
@@ -155,7 +156,7 @@ type StepContext = {
   publisher: boolean;
 };
 
-/** Every delegation, relay and revocation is signed by this browser's key for the delegation manager (step 5). */
+/** Every delegation, relay and revocation is signed by this browser's key for the delegation account (step 5). */
 const SIGNED_HOW = "signed by this browser’s key, no popup";
 
 const BY_PUBLISHER =
@@ -251,7 +252,7 @@ function stepView(step: SaveStep, ctx: StepContext): OpStep {
             key: "create",
             title: `Create the revocation · ${SIGNED_HOW}`,
             summary:
-              "An operation of your delegation manager per delegation, each disabling it (DelegationManager disableDelegation).",
+              "An operation of your delegation account per delegation, each disabling it (DelegationManager disableDelegation).",
             status: "queued",
           },
           {
@@ -272,7 +273,7 @@ function stepView(step: SaveStep, ctx: StepContext): OpStep {
           {
             key: "create",
             title: `Create the delegation · ${SIGNED_HOW}`,
-            summary: `Your delegation manager → ${who(step.delegate)}’s: permission to vote with your voting account’s TRUST, under these rules.`,
+            summary: `Your delegation account → ${who(step.delegate)}’s: permission to vote with your voting account’s TRUST, under these rules.`,
             lines: rules(step, ctx),
             status: "queued",
           },
@@ -287,7 +288,7 @@ function stepView(step: SaveStep, ctx: StepContext): OpStep {
           {
             key: "create",
             title: `Create the revocation · ${SIGNED_HOW}`,
-            summary: `Your delegation manager revokes the relay it signed: ${who(step.delegate)} can no longer vote with ${who(step.owner)}’s voice.`,
+            summary: `Your delegation account revokes the relay it signed: ${who(step.delegate)} can no longer vote with ${who(step.owner)}’s voice.`,
             lines: [
               line(
                 "Quests",
@@ -322,7 +323,7 @@ function stepView(step: SaveStep, ctx: StepContext): OpStep {
           {
             key: "create",
             title: `Create the relay · ${SIGNED_HOW}`,
-            summary: `Your delegation manager → ${who(step.delegate)}’s: passes on the delegation ${who(step.owner)} gave you, under the same rules and within its cap.`,
+            summary: `Your delegation account → ${who(step.delegate)}’s: passes on the delegation ${who(step.owner)} gave you, under the same rules and within its cap.`,
             lines: rules(step, ctx).map((l) =>
               l.label === "Credited to"
                 ? line("Credited to", `${who(step.owner)}’s wallet, always`)
@@ -751,8 +752,7 @@ export function MyDelegates({
     12,
   );
 
-  if (!data)
-    return <p className="text-sm text-muted">Loading your delegates…</p>;
+  if (!data) return <DelegatesSkeleton />;
   if (data.kind === "predicate-missing") {
     return (
       <p
@@ -1237,7 +1237,7 @@ export function MyDelegates({
         <p className="max-w-prose text-xs leading-relaxed text-subtle">
           A signed delegation cannot be modified. Saving a changed share or
           quest revokes the old delegation and signs a new one. This browser’s
-          key signs and revokes for your delegation manager, with no popup;
+          key signs and revokes for your delegation account, with no popup;
           revoking spends a little of its gas.
           {publisher
             ? " The Quest publisher then publishes each new delegation on Intuition, at its cost, where your delegate finds it."

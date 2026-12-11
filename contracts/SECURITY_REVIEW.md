@@ -497,7 +497,7 @@ each stop the chains they should and no others.
 
 **Reviewer:** contract-reviewer agent. Scope: `src/QuestVoteEnforcer.sol` (the manager link, own
 votes, `votingAccountOf`), `test/QuestVoteEnforcer.t.sol` and `test/fork/DelegationManager.fork.t.sol`,
-against `spec/plan/delegation-manager.md` and ADRs 0031-0034.
+against `spec/plan/delegation-account.md` and ADRs 0031-0034.
 
 ### Runs
 
@@ -673,7 +673,7 @@ passed. Coverage of `src/QuestVoteEnforcer.sol`: 134/134 lines, 192/192 statemen
 **Reviewer:** contract-reviewer agent. Scope: `src/QuestVoteEnforcer.sol` (160-byte terms,
 `getTermsInfo`, the `DelegateLinkDisabled` check in `beforeHook`), `test/QuestVoteEnforcer.t.sol`
 and `test/fork/DelegationManager.fork.t.sol`, against ADR 0039 with ADRs 0032-0038 and
-`spec/plan/delegation-manager.md`. Framework read: `DelegationManager.disableDelegation` and
+`spec/plan/delegation-account.md`. Framework read: `DelegationManager.disableDelegation` and
 `enableDelegation` (v1.3.0) are both `onlyDeleGator(_delegation.delegator)`.
 
 ### Runs
@@ -887,7 +887,7 @@ The budget sat on the browser key for blocks 9664859 to 9664862 (ADR 0065's acce
 
 ## Scenarios on 13579 (2026-12-08, `apps/quest/scripts/scenarios-testnet.ts`)
 
-The 30 scenarios of `spec/plan/delegation-manager-scenarios.md` (A1-E4) ran live on Intuition
+The 30 scenarios of `spec/plan/delegation-account-scenarios.md` (A1-E4) ran live on Intuition
 testnet 13579, not a fork, through the services of `apps/quest/app/lib/delegation/`. Wallets
 2-10 (OWS, HD index = account - 1) signed through OWS; browser keys are throwaway testnet keys
 kept outside the repo. Quests: E2E, Y and Z (delegation windows open), IMPL (before the window),

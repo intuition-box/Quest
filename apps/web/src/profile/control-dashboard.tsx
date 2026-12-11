@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 
 import { LOW_BALANCE_CASTS } from "@intuition-box/core/delegation/delegate-split";
 import { countPassedOn } from "@intuition-box/core/delegation/voices-passed-on";
@@ -21,12 +22,27 @@ import { needsRecovery } from "@/delegation/use-manager-security";
 import type { useManagerSecurity } from "@/delegation/use-manager-security";
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from "@/lib/constants";
 
-import { AccountCard, Figure, type CardState } from "./account-card";
+import {
+  AccountCard,
+  Figure,
+  type CardEmphasis,
+  type CardState,
+} from "./account-card";
+import { ControlBand, Wire } from "./control-band";
+import { controlView, policyOf, type AccountId } from "./control-view";
+import {
+  MultiVaultCard,
+  MultiVaultPermissionDialog,
+  type VaultPermission,
+} from "./multivault-permission";
 
 /** The voting account card's element id: the header's low-balance badge links here. */
 export const VOTING_ACCOUNT_ID = "voting-account";
 
-type CardId = "wallet" | "browser" | "voting" | "manager";
+type CardId = "wallet" | "browser" | "voting" | "manager" | "multivault";
+
+/** How long the band keeps its subject after the pointer left: the time to cross from a card to the band. */
+const POINT_GRACE_MS = 250;
 
 /** The account on the explorer, its full address in mono. */
 const Explorer = ({ address }: { address: Address }) => (
@@ -40,16 +56,11 @@ const Explorer = ({ address }: { address: Address }) => (
   </a>
 );
 
-/** A vertical connector between the cards and the control band. */
-const Down = () => (
-  <span aria-hidden className="mx-auto block h-5 w-px bg-line" />
-);
-
 /**
  * The top of the profile (ADR 0080, spec/plan/profile-dashboard.md): the
  * wallet's accounts as cards, and who controls whom. The wallet owns the
- * voting account and signs for the delegation manager; the browser keys sign
- * for the delegation manager; the voting account delegates to it through the
+ * voting account and signs for the delegation account; the browser keys sign
+ * for the delegation account; the voting account delegates to it through the
  * manager link. Each card holds its object's settings, one card open at a time.
  */
 export function ControlDashboard({
@@ -74,7 +85,29 @@ export function ControlDashboard({
 }) {
   const [open, setOpen] = useState<CardId | null>(null);
   const toggle = (id: CardId) => () => setOpen((o) => (o === id ? null : id));
+  // the account under the pointer or the focus: the band explains it, its controllers light up
+  const [pointed, setPointed] = useState<AccountId | null>(null);
+  // leaving is delayed: the band holds a control (the MultiVault's "Manage") the pointer has to reach
+  const leaving = useRef<number | undefined>(undefined);
+  const stay = () => window.clearTimeout(leaving.current);
+  const leave = (clear: (current: AccountId | null) => AccountId | null) => {
+    stay();
+    leaving.current = window.setTimeout(
+      () => setPointed(clear),
+      POINT_GRACE_MS,
+    );
+  };
+  useEffect(() => stay, []);
+  const point = (id: AccountId) => (on: boolean) => {
+    if (on) {
+      stay();
+      setPointed(id);
+    } else leave((current) => (current === id ? null : current));
+  };
+  const pointBand = (on: boolean) => (on ? stay() : leave(() => null));
 
+  // until both are read a card cannot say "not set up": it holds its place instead
+  const loading = setup.status.kind === "loading" || security.isLoading;
   const read = setup.status.kind === "read" ? setup.status.setup : null;
   const state = read?.state ?? null;
   const ready = read?.ready ?? false;
@@ -85,6 +118,15 @@ export function ControlDashboard({
       : null;
   const keyCount = security.data?.keys.length ?? 0;
   const voices = given ? countPassedOn(given.voices, given.relays) : null;
+  // what the wallet lets the voting account do on the MultiVault (ADR 0100)
+  const permission: VaultPermission = !state
+    ? null
+    : state.depositApproved
+      ? "deposit-only"
+      : "none";
+  // deployed, then its approval taken back: it exists, and its deposits are refused
+  const approvalRemoved =
+    !!state && state.votingAccountDeployed && !state.depositApproved;
 
   const browserState: CardState = !manager
     ? "not-set-up"
@@ -98,11 +140,30 @@ export function ControlDashboard({
         ? "live"
         : "not-set-up";
 
+  const facts = {
+    manager: !!manager,
+    takenOver: recovery?.kind === "taken-over",
+    keys: keyCount,
+  };
+  const view = controlView(pointed, facts);
+  const emphasis = (id: AccountId): CardEmphasis | undefined =>
+    pointed === null
+      ? undefined
+      : pointed === id
+        ? "focus"
+        : view.related.includes(id)
+          ? "related"
+          : "dim";
+  const lit = (id: AccountId) =>
+    pointed !== null && (pointed === id || view.related.includes(id));
+
   return (
     <div aria-label="Your accounts" role="group" className="space-y-0">
       <div className="grid gap-4 md:grid-cols-3">
         <AccountCard
           title={walletName}
+          emphasis={emphasis("wallet")}
+          onPoint={point("wallet")}
           account={wallet}
           subtitle={
             walletName === shortAddress(wallet)
@@ -110,7 +171,7 @@ export function ControlDashboard({
               : undefined
           }
           state="live"
-          note="Your wallet (EOA): it owns your voting account and signs for your delegation manager."
+          note="Your wallet (EOA): it owns your voting account and signs for your delegation account."
           open={open === "wallet"}
           onToggle={toggle("wallet")}
         >
@@ -130,16 +191,19 @@ export function ControlDashboard({
 
         <AccountCard
           title="Browser account"
+          emphasis={emphasis("browser")}
+          onPoint={point("browser")}
           account={state?.key ?? undefined}
           subtitle={
             browserState === "attention" ? "No key in this browser" : undefined
           }
           state={browserState}
+          loading={loading}
           noteInModal={browserState !== "attention"}
           note={
             browserState === "attention"
               ? "No working key in this browser: add it to vote and delegate from here."
-              : "The keys that sign for your delegation manager without a wallet popup, one per browser."
+              : "The keys that sign for your delegation account without a wallet popup, one per browser."
           }
           figures={
             manager && (
@@ -197,6 +261,8 @@ export function ControlDashboard({
 
         <AccountCard
           title="Agent account"
+          emphasis={emphasis("agent")}
+          onPoint={point("agent")}
           subtitle="Coming soon"
           subtitleId="agent-coming-soon"
           state="coming-soon"
@@ -217,33 +283,57 @@ export function ControlDashboard({
       </div>
 
       <div className="hidden grid-cols-3 md:grid" aria-hidden>
-        <Down />
-        <Down />
-        <span />
+        <Wire lit={lit("wallet")} />
+        <Wire lit={lit("browser")} />
+        <Wire lit={lit("agent")} dashed />
       </div>
-      <p className="my-4 rounded-lg border border-dashed border-line px-4 py-2.5 text-center text-xs leading-relaxed text-muted md:my-0">
-        <span className="font-medium text-contrast">Control</span> · Your wallet
-        owns the voting account and signs for the delegation manager. Each
-        browser key signs for the delegation manager too. An agent account will,
-        later.
-      </p>
+      <ControlBand
+        view={view}
+        onPoint={pointBand}
+        aside={
+          pointed === "voting" && !loading && state?.votingAccountDeployed ? (
+            <MultiVaultCard
+              permission={permission}
+              onManage={() => setOpen("multivault")}
+            />
+          ) : undefined
+        }
+      />
+      <MultiVaultPermissionDialog
+        open={open === "multivault"}
+        onClose={() => setOpen(null)}
+        permission={permission}
+        votingAccount={state?.votingAccount}
+        setAllowed={setup.setDepositApproval}
+      />
       <div className="hidden grid-cols-2 md:grid" aria-hidden>
-        <Down />
-        <Down />
+        <Wire lit={lit("voting")} />
+        <Wire lit={lit("manager")} />
       </div>
 
       <div className="grid items-stretch gap-4 md:grid-cols-[1fr_auto_1fr]">
         <AccountCard
           id={VOTING_ACCOUNT_ID}
           title="Voting account"
+          emphasis={emphasis("voting")}
+          onPoint={point("voting")}
           account={state?.votingAccount}
-          state={ready ? (budget?.low ? "attention" : "live") : "not-set-up"}
+          state={
+            approvalRemoved || (ready && budget?.low)
+              ? "attention"
+              : ready
+                ? "live"
+                : "not-set-up"
+          }
+          loading={loading}
           note={
-            !ready
-              ? "Not set up yet: the setup above creates it. It will hold the TRUST your delegates vote with."
-              : budget?.low
-                ? `Covers fewer than ${LOW_BALANCE_CASTS.toString()} casts at ${fmtTrust(budget.totalPerQuest)} per quest: top it up so your delegates keep voting for you.`
-                : "Holds the TRUST your votes and your delegates’ votes use. Every vote lands on your wallet."
+            approvalRemoved && !loading
+              ? "Your wallet no longer lets it deposit on the MultiVault: your delegates cannot vote for you. Allow deposits again under “MultiVault permission”."
+              : !ready && !loading
+                ? "Not set up yet: the setup above creates it. It will hold the TRUST your delegates vote with."
+                : budget?.low
+                  ? `Covers fewer than ${LOW_BALANCE_CASTS.toString()} casts at ${fmtTrust(budget.totalPerQuest)} per quest: top it up so your delegates keep voting for you.`
+                  : "Holds the TRUST your votes and your delegates’ votes use. Every vote lands on your wallet."
           }
           figures={
             ready &&
@@ -290,6 +380,20 @@ export function ControlDashboard({
                   </Detail>
                 </DetailList>
               </ModalSection>
+              <ModalSection title="MultiVault permission">
+                <p className="text-sm text-muted">
+                  {permission === "none"
+                    ? "Your wallet does not let this account deposit on the MultiVault."
+                    : "Your wallet lets this account deposit on the MultiVault in its name, never withdraw."}
+                </p>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  onClick={() => setOpen("multivault")}
+                >
+                  Manage the permission <ArrowRight aria-hidden />
+                </Button>
+              </ModalSection>
               <ModalSection title="Top up">
                 <p className="text-sm text-muted">One wallet popup.</p>
                 <AmountForm
@@ -321,23 +425,29 @@ export function ControlDashboard({
           )}
         </AccountCard>
 
-        <div className="flex items-center justify-center text-xs text-muted">
+        <div
+          className={`flex items-center justify-center text-xs motion-color ${view.link ? "text-primary" : "text-muted"}`}
+        >
           <span aria-hidden className="hidden md:inline">
             ── delegate ──▶
           </span>
           <span className="md:sr-only">
-            The voting account delegates to the delegation manager through your
+            The voting account delegates to the delegation account through your
             manager link.
           </span>
         </div>
 
         <AccountCard
-          title="Delegation manager"
+          title="Delegation account"
+          emphasis={emphasis("manager")}
+          onPoint={point("manager")}
+          badge={manager ? `Multisig ${policyOf(facts)}` : undefined}
           account={manager ?? undefined}
           state={managerState}
+          loading={loading}
           note={
             managerState === "attention"
-              ? "Your wallet no longer signs for this manager: a browser key removed it. Revoke everything, then set up again."
+              ? "Your wallet no longer signs for this delegation account: a browser key removed it. Revoke everything, then set up again."
               : "Signs your delegations and relays, and casts your own votes, under the link from your voting account."
           }
           figures={
@@ -384,20 +494,23 @@ export function ControlDashboard({
                     <Explorer address={manager} />
                   </Detail>
                   <Detail label="Signers">
-                    your wallet · <span className="font-mono">{keyCount}</span>{" "}
-                    browser {keyCount === 1 ? "key" : "keys"}
+                    {facts.takenOver ? "" : "your wallet · "}
+                    <span className="font-mono">{keyCount}</span> browser{" "}
+                    {keyCount === 1 ? "key" : "keys"}
                   </Detail>
-                  {/* the manager is a MultiSigDeleGator of threshold 1: any one signer suffices (ADR 0032) */}
-                  <Detail label="Threshold" mono>
-                    1 of {keyCount + 1}
+                  {/* the delegation account is a MultiSigDeleGator of threshold 1: any one signer suffices (ADR 0032) */}
+                  <Detail label="Policy">
+                    Multisig,{" "}
+                    <span className="font-mono">{policyOf(facts)}</span>: one
+                    signature is enough, from any signer.
                   </Detail>
                 </DetailList>
               </ModalSection>
               <ModalSection title="Go to">
-                {/* the anchors are on the page behind the modal: it closes as the page scrolls there */}
+                {/* each has its own tab: the modal closes as the page goes there */}
                 <div className="flex flex-wrap gap-2">
-                  <a
-                    href="#my-delegates-title"
+                  <Link
+                    to="?tab=delegates#my-delegates-title"
                     className={buttonVariants({
                       variant: "outline",
                       size: "xs",
@@ -405,9 +518,9 @@ export function ControlDashboard({
                     onClick={() => setOpen(null)}
                   >
                     My delegates <ArrowRight aria-hidden />
-                  </a>
-                  <a
-                    href="#voices-title"
+                  </Link>
+                  <Link
+                    to="?tab=voices#voices-title"
                     className={buttonVariants({
                       variant: "outline",
                       size: "xs",
@@ -415,7 +528,7 @@ export function ControlDashboard({
                     onClick={() => setOpen(null)}
                   >
                     Voices I carry <ArrowRight aria-hidden />
-                  </a>
+                  </Link>
                 </div>
               </ModalSection>
               <RevokeEverything security={security} />

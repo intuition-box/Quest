@@ -63,7 +63,7 @@ const NAV: NavItem[] = [
   { to: "/app/members", label: "Members", icon: Users },
   { to: "/app/delegations", label: "Delegations", icon: Link2 },
   { to: "/app/onboarding", label: "Get started", icon: Rocket },
-  { to: "/app/docs", label: "Docs", icon: BookOpen },
+  { to: "/docs", label: "Docs", icon: BookOpen }, // laid out by Fumadocs, outside this shell
   { to: "/app/profile", label: "Profile", icon: CircleUserRound },
   { to: "/app/vote-list", label: "All claims", icon: ListChecks },
   { to: "/app/propose", label: "Propose a quest", icon: CirclePlus },

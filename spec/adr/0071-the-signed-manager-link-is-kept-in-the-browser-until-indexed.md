@@ -6,14 +6,14 @@
 
 ## Context
 
-Readers find a wallet's delegation manager through its published manager link (ADR 0053). The
+Readers find a wallet's delegation account through its published manager link (ADR 0053). The
 indexer serves a publication seconds after it lands, or never when publishing fails. Read only
 from the indexer, a setup interrupted after the wallet signed the link would ask for the
 signature again, and the owner's first vote without popup would wait on the indexer.
 
 ## Decision
 
-- The signed manager link is kept in this browser's IndexedDB, beside the manager key, with a
+- The signed manager link is kept in this browser's IndexedDB, beside the delegation account key, with a
   flag saying whether its publication went through. It is stored as the v2 payload a
   publication pins (`encodeManagerPublication`), so one codec reads both.
 - The app's `ManagerLinkReader` returns the published links plus the kept one when the indexer

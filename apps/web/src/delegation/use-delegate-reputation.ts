@@ -34,7 +34,7 @@ import {
  * it on the Intuition graph (trust, Governance skill).
  *
  * Two reads, neither polled: every live link published through the
- * delegation managers once (what the Delegations page draws), and one request per Intuition network for the delegates
+ * delegation accounts once (what the Delegations page draws), and one request per Intuition network for the delegates
  * shown. Each fails on its own: a missing signal never hides the other.
  */
 

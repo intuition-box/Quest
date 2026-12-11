@@ -11,7 +11,7 @@ import { useMyDelegations } from "./use-my-delegations";
  * (spec/plan/voting-account.md "Budget", "Decided" 4): the total per quest
  * (the sum of the live delegations' caps), the casts the balance covers at
  * that total, and whether it covers fewer than three. The budget is the one
- * the setup reads (spec/plan/delegation-manager.md "Setup"). Null until both
+ * the setup reads (spec/plan/delegation-account.md "Setup"). Null until both
  * are read.
  */
 export type DelegationBudget = {

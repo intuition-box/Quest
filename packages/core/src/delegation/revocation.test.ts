@@ -192,7 +192,7 @@ describe("buildRevokeRelayCall", () => {
     expect(args[0]).toEqual(struct(bToC));
   });
 
-  it("refuses a delegation the wallet did not sign as delegator: the manager would revert InvalidDelegator", () => {
+  it("refuses a delegation the wallet did not sign as delegator: the delegation account would revert InvalidDelegator", () => {
     expect(() =>
       buildRevokeRelayCall({ carrierWallet: C.address, relay: bToC }),
     ).toThrow(/not the delegator/);
@@ -377,7 +377,7 @@ describe("buildHandleOpsCall", () => {
 });
 
 describe("preflightRevocation", () => {
-  it("simulates each disableDelegation from the delegator, as the manager will see it", async () => {
+  it("simulates each disableDelegation from the delegator, as the delegation account will see it", async () => {
     const call = vi.fn<() => Promise<{ data: Hex }>>(async () => ({
       data: "0x" as Hex,
     }));
@@ -501,16 +501,16 @@ describe("accountOpOutcome: whether an account operation landed", () => {
   });
 });
 
-// ---- Revocations by user operation (spec/plan/delegation-manager.md "Delegate, relay, revoke") ----
+// ---- Revocations by user operation (spec/plan/delegation-account.md "Delegate, relay, revoke") ----
 
-/** `DeleGatorCore.disableDelegation`: what a DM or a VA runs through the EntryPoint. */
+/** `DeleGatorCore.disableDelegation`: what a DA or a VA runs through the EntryPoint. */
 const coreAbi = parseAbi([
   "struct Caveat { address enforcer; bytes terms; bytes args; }",
   "struct Delegation { address delegate; address delegator; bytes32 authority; Caveat[] caveats; uint256 salt; bytes signature; }",
   "function disableDelegation(Delegation delegation)",
 ]);
 const DIGEST: Hex = `0x${"ab".repeat(32)}`;
-// Placeholder DM addresses: offline signing only, never on chain.
+// Placeholder DA addresses: offline signing only, never on chain.
 const DM_A: Address = "0x9FC89E5804E90d7441150485919A6001657fA9d4";
 const DM_B: Address = "0x46235a2Fe2c8c3E4414aDBDe0d5Cf161c624f76f";
 
@@ -633,12 +633,12 @@ const ENABLE = toFunctionSelector(
   "enableDelegation((address,address,bytes32,(address,bytes,bytes)[],uint256,bytes))",
 );
 
-describe("revokeDelegation: a DM disables its delegation or relay, the browser key signing", () => {
+describe("revokeDelegation: a DA disables its delegation or relay, the browser key signing", () => {
   const key = privateKeyToAccount(
     "0x8b3a350cf5c34c9194ca85829a2df0ec3153be0318b5e2d3348e872092edffba",
   );
 
-  it("sends the DM’s user operation calling disableDelegation(delegation), signed by the key, submitted by the key", async () => {
+  it("sends the DA’s user operation calling disableDelegation(delegation), signed by the key, submitted by the key", async () => {
     const { client, call } = chain();
     const { submitter: sub, send } = submitter(key.address);
     const result = await revokeDelegation(client, {
@@ -666,7 +666,7 @@ describe("revokeDelegation: a DM disables its delegation or relay, the browser k
     expect(
       await recoverAddress({ hash: DIGEST, signature: op.signature }),
     ).toBe(key.address);
-    // the preflight simulated the manager's disable from the DM first
+    // the preflight simulated the delegation account's disable from the DA first
     const [request] = call.mock.calls[0] as unknown as [
       { account: Address; to: Address; data: Hex },
     ]; // the eth_call request
@@ -719,7 +719,7 @@ describe("revokeDelegation: a DM disables its delegation or relay, the browser k
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("refuses a delegation the DM is not the delegator of, before any read", async () => {
+  it("refuses a delegation the DA is not the delegator of, before any read", async () => {
     const { client, readContract, call } = chain();
     const { submitter: sub } = submitter(key.address);
     await expect(

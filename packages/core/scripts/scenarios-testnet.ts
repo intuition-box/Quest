@@ -1,5 +1,5 @@
 /**
- * The delegation manager scenarios (spec/plan/delegation-manager-scenarios.md,
+ * The delegation account scenarios (spec/plan/delegation-account-scenarios.md,
  * A1-E4) run on Intuition TESTNET 13579 with real transactions, through the
  * step 4 services in `src/delegation/`, as the fork suites
  * (`scenarios-loop`, `scenarios-rules`, `scenarios-keys`) run them on a fork.
@@ -24,11 +24,11 @@
  * to hold no position on the entry's other side (ADR 0013); C8's refusal is
  * the only deposit on an other side tried, and it lands nothing.
  *
- * Wallets: 3 Max, 4 Saulo (DM v2), 5 Zet in A, C and E; 6 the depth chain's
+ * Wallets: 3 Max, 4 Saulo (DA v2), 5 Zet in A, C and E; 6 the depth chain's
  * owner, 7, 8, 3, 4, 5 its delegates (B1, D1); 9 disables its manager link
  * (D2, D3) and is left unlinked; 10 is the delegate not set up (D4), then
  * holds two live links (D8, the second disabled after); 2 is taken over on
- * DM v2 and moves to DM v3 (D7); 7 and 6 replace their keys (D5, D6).
+ * DA v2 and moves to DA v3 (D7); 7 and 6 replace their keys (D5, D6).
  *
  * The R steps prove on 13579 the paths the step 5 hooks call: wallet 3
  * withdraws its MultiVault approval of its voting account (R1, ADR 0069);
@@ -100,11 +100,11 @@ import {
 import { readRedemptions, signalCast } from "../src/delegation/delegated-votes";
 import {
   buildDeployManagerCall,
-  deriveDelegationManager,
+  deriveDelegationAccount,
   readManagerState,
   removeSignerCallData,
-  type DelegationManager,
-} from "../src/delegation/delegation-manager";
+  type DelegationAccount,
+} from "../src/delegation/delegation-account";
 import {
   buildDelegation,
   buildRelay,
@@ -338,14 +338,14 @@ const { state, save, step, assert, note, keys } = run;
 
 // ------------------------------------------------------------------ members
 
-/** A wallet as the scenarios use it: its active DM and the manager link naming it. */
+/** A wallet as the scenarios use it: its active DA and the manager link naming it. */
 type Member = {
   n: number;
   wallet: Address;
   w: Wallet;
   va: Address;
   link: SignedDelegation;
-  manager: DelegationManager;
+  manager: DelegationAccount;
 };
 
 const NUMBERS = [2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
@@ -357,16 +357,16 @@ const wallets = new Map<number, Wallet>(
 const members = new Map<number, Member>();
 const { published, links } = await publishedContext();
 
-/** The DM `link` names, among the wallet's v1..`MANAGER_VERSIONS`. */
+/** The DA `link` names, among the wallet's v1..`MANAGER_VERSIONS`. */
 async function managerNamed(
   wallet: Address,
   link: SignedDelegation,
-): Promise<DelegationManager> {
+): Promise<DelegationAccount> {
   for (let v = 1; v <= MANAGER_VERSIONS; v++) {
-    const dm = await deriveDelegationManager(CHAIN_ID, wallet, v);
+    const dm = await deriveDelegationAccount(CHAIN_ID, wallet, v);
     if (isAddressEqual(dm.address, link.delegate)) return dm;
   }
-  throw new Error(`${link.delegate} is no DM of ${wallet}`);
+  throw new Error(`${link.delegate} is no DA of ${wallet}`);
 }
 
 /**
@@ -383,7 +383,7 @@ function normalized(link: SignedDelegation): SignedDelegation {
   return { ...fixed, hash };
 }
 
-/** Reads each wallet's active link (the indexer's, else the state file's) and DM. */
+/** Reads each wallet's active link (the indexer's, else the state file's) and DA. */
 async function loadMember(n: number): Promise<Member> {
   const w = wallets.get(n);
   if (!w) throw new Error(`No wallet ${n}`);
@@ -409,7 +409,7 @@ const M = (n: number): Member => {
   if (!m) throw new Error(`Wallet ${n} not loaded`);
   return m;
 };
-/** Records a wallet's new manager link (a setup, a move to another DM). */
+/** Records a wallet's new manager link (a setup, a move to another DA). */
 async function relink(n: number, link: SignedDelegation): Promise<Member> {
   state.links[n] = link;
   save();
@@ -494,7 +494,7 @@ const flatten = (frame: Frame): Frame[] => [
   ...(frame.calls ?? []).flatMap(flatten),
 ];
 
-/** The DM's execution in a `handleOps` transaction against the call gas it was given, from a `callTracer` trace. */
+/** The DA's execution in a `handleOps` transaction against the call gas it was given, from a `callTracer` trace. */
 async function gasOf(label: string, hash: Hex): Promise<GasLine> {
   const [tx, receipt] = await Promise.all([
     client.getTransaction({ hash }),
@@ -529,7 +529,7 @@ async function gasOf(label: string, hash: Hex): Promise<GasLine> {
     .reduce((sum, f) => sum + BigInt(f.gasUsed), 0n);
   const callLimit = BigInt(op.accountGasLimits) & ((1n << 128n) - 1n);
   assert(
-    `${label}: the DM's call used ${callUsed} of its ${callLimit} call gas`,
+    `${label}: the DA's call used ${callUsed} of its ${callLimit} call gas`,
     callUsed > 0n && callUsed <= callLimit,
   );
   const line: GasLine = {
@@ -553,7 +553,7 @@ type DelegateOpts = {
   zeroLink?: boolean;
 };
 
-/** `owner`'s DM delegates to `to`'s DM (its live link named, ADR 0039), signed by the owner's key; a fresh salt. */
+/** `owner`'s DA delegates to `to`'s DA (its live link named, ADR 0039), signed by the owner's key; a fresh salt. */
 async function delegate(
   owner: Member,
   to: Member,
@@ -574,7 +574,7 @@ async function delegate(
   );
 }
 
-/** `carrier` passes `parent` on to `next`'s DM, signed by the carrier's key. */
+/** `carrier` passes `parent` on to `next`'s DA, signed by the carrier's key. */
 async function relay(
   carrier: Member,
   parent: SignedDelegation,
@@ -674,7 +674,7 @@ const ownCall = (
     quest: { config, questId: q.id, entryOf: q.entryOf },
   });
 
-/** The DM of `redeemer` runs `call` through `key`: simulated first; a refusal sends nothing. */
+/** The DA of `redeemer` runs `call` through `key`: simulated first; a refusal sends nothing. */
 async function redeem(
   redeemer: Member,
   call: RedeemCall,
@@ -840,7 +840,7 @@ async function expectRefused(
   return result;
 }
 
-/** The owner's own vote through its DM, popup-free (ADR 0033): the transaction hash. */
+/** The owner's own vote through its DA, popup-free (ADR 0033): the transaction hash. */
 async function ownVote(
   label: string,
   m: Member,
@@ -861,11 +861,11 @@ async function ownVote(
     },
   );
   assert(
-    `${label}: the own vote goes through the DM`,
+    `${label}: the own vote goes through the DA`,
     planned.kind === "manager",
     planned.kind === "manager" ? "" : json(planned),
   );
-  if (planned.kind !== "manager") throw new Error("Not through the DM");
+  if (planned.kind !== "manager") throw new Error("Not through the DA");
   const [before, budget] = await Promise.all([
     shares(m.wallet, termId),
     balance(m.va),
@@ -1491,7 +1491,7 @@ async function main(): Promise<void> {
     await loadMember(FRESH);
   for (const m of members.values())
     run.log(
-      `wallet ${m.n} ${m.wallet}: DM ${m.manager.address} v${m.manager.version}, VA ${formatEther(await balance(m.va))}`,
+      `wallet ${m.n} ${m.wallet}: DA ${m.manager.address} v${m.manager.version}, VA ${formatEther(await balance(m.va))}`,
     );
   const { E2E, Y, Z, IMPL, GIVE } = quests;
   const at = (q: Q, i: number) => q.entries[i];
@@ -1949,7 +1949,7 @@ async function main(): Promise<void> {
 
   await step(
     "B5",
-    "cycle: Max → Saulo → Max’s DM is redeemable, lands on Max’s wallet, cycles.ts flags it",
+    "cycle: Max → Saulo → Max’s DA is redeemable, lands on Max’s wallet, cycles.ts flags it",
     async () => {
       const [owner, carrier] = [M(4), M(8)];
       const toSaulo = await delegate(owner, carrier);
@@ -1979,7 +1979,7 @@ async function main(): Promise<void> {
         shares(owner.wallet, at(Y, 1)),
         balance(owner.va),
       ]);
-      const label = "B5 wallet 4’s DM v2 redeems the cycle on Y (3 links)";
+      const label = "B5 wallet 4’s DA v2 redeems the cycle on Y (3 links)";
       const hash = expectOk(
         await redeem(owner, forcedCall(owner.wallet, chain, Y), label),
         label,
@@ -2114,7 +2114,7 @@ async function main(): Promise<void> {
         hashes: [hashOf(sToZ), hashOf(mToS)],
       });
       assert(
-        "the relay is unused, the first DM-signed link is",
+        "the relay is unused, the first DA-signed link is",
         json(flags) === json({ [hashOf(sToZ)]: false, [hashOf(mToS)]: true }),
         json(flags),
       );
@@ -2694,7 +2694,7 @@ async function main(): Promise<void> {
           note(!r.ok && "message" in r ? `message: ${r.message}` : "");
       }
       await expectRefused(
-        "C9 Max’s own DM withdraws through the manager link",
+        "C9 Max’s own DA withdraws through the manager link",
         max,
         max.wallet,
         [max.link],
@@ -2777,7 +2777,7 @@ async function main(): Promise<void> {
 
   await step(
     "D2",
-    "wallet 9 disables its manager link: every chain through it refused, its own vote by the DM refused, the wallet still votes",
+    "wallet 9 disables its manager link: every chain through it refused, its own vote by the DA refused, the wallet still votes",
     async () => {
       const [w9, saulo] = [M(9), M(4)];
       if (
@@ -2842,7 +2842,7 @@ async function main(): Promise<void> {
         json(own),
       );
       await expectRefused(
-        "D2 wallet 9’s DM votes its own anyway",
+        "D2 wallet 9’s DA votes its own anyway",
         w9,
         w9.wallet,
         [w9.link],
@@ -2929,7 +2929,7 @@ async function main(): Promise<void> {
           (await activeManager({ config, client, links }, s.wallet)).kind ===
             "default",
         );
-        const v1 = await deriveDelegationManager(CHAIN_ID, s.wallet, 1);
+        const v1 = await deriveDelegationAccount(CHAIN_ID, s.wallet, 1);
         mToS = keep(
           "D4.mToS",
           await signDelegationWithKey(
@@ -2956,7 +2956,7 @@ async function main(): Promise<void> {
         (await activeManager({ config, client, links }, s.wallet)).kind !==
         "linked"
       ) {
-        // wallet 10 sets up: its DM and key are there; the plan signs and the wallet publishes its link
+        // wallet 10 sets up: its DA and key are there; the plan signs and the wallet publishes its link
         const signed = await setUp(s);
         if (!signed) throw new Error("The setup signed no manager link");
         await publishManagerLink(s, signed);
@@ -3044,7 +3044,7 @@ async function main(): Promise<void> {
       const listed = await listManagerKeys(client, m.manager, {
         fromBlock: deployBlock,
       });
-      note(`wallet 7’s DM keys: ${listed.map((k) => k.address).join(", ")}`);
+      note(`wallet 7’s DA keys: ${listed.map((k) => k.address).join(", ")}`);
       assert(
         "the lost key is listed",
         listed.some((k) => isAddressEqual(k.address, oldKey.address)),
@@ -3204,7 +3204,7 @@ async function main(): Promise<void> {
 
   await step(
     "D7",
-    "wallet 2’s key takes its DM v2 over; it disables the link and moves to DM v3; the thief votes nothing, wallet 8’s delegation follows to v3 and votes",
+    "wallet 2’s key takes its DA v2 over; it disables the link and moves to DA v3; the thief votes nothing, wallet 8’s delegation follows to v3 and votes",
     async () => {
       let m = M(2);
       const ana = M(8);
@@ -3217,7 +3217,7 @@ async function main(): Promise<void> {
           await publishManagerLink(m, m.link);
         const active = await activeManager({ config, client, links }, m.wallet);
         assert(
-          "wallet 2 is linked to DM v2 on the indexer",
+          "wallet 2 is linked to DA v2 on the indexer",
           active.kind === "linked" && active.manager.version === 2,
           active.kind,
         );
@@ -3247,7 +3247,7 @@ async function main(): Promise<void> {
               sign: (op) => signUserOpWithKey(client, keyAccount(thief), op),
               submitter: run.keyOf(
                 thief,
-                "D7 the key removes wallet 2 from its DM v2",
+                "D7 the key removes wallet 2 from its DA v2",
               ),
             }),
             "take over",
@@ -3305,13 +3305,13 @@ async function main(): Promise<void> {
           `DelegateLinkDisabled(${state.facts["D7.v2link"]})`,
           { key: thief },
         );
-        // DM v3: deployed by the wallet, a new key added, a new link signed and published (ADR 0036)
-        const v3 = await deriveDelegationManager(CHAIN_ID, m.wallet, 3);
+        // DA v3: deployed by the wallet, a new key added, a new link signed and published (ADR 0036)
+        const v3 = await deriveDelegationAccount(CHAIN_ID, m.wallet, 3);
         if (!(await client.getCode({ address: v3.address })))
           await run.sendFromWallet(
             m.w,
             buildDeployManagerCall(v3),
-            "D7 wallet 2 deploys DM v3",
+            "D7 wallet 2 deploys DA v3",
           );
         const newKey = createManagerKey();
         await saveManagerKey(CHAIN_ID, m.wallet, newKey, keys);
@@ -3334,7 +3334,7 @@ async function main(): Promise<void> {
           await submitAddSigner({
             chainId: CHAIN_ID,
             op: add,
-            submitter: run.keyOf(newKey, "D7 addSigner(new key) on DM v3"),
+            submitter: run.keyOf(newKey, "D7 addSigner(new key) on DA v3"),
           }),
           "addSigner",
         );
@@ -3357,7 +3357,7 @@ async function main(): Promise<void> {
         await publishManagerLink(m, m.link);
       const active = await activeManager({ config, client, links }, m.wallet);
       assert(
-        "wallet 2’s active manager is DM v3",
+        "wallet 2’s active delegation account is DA v3",
         active.kind === "linked" && active.manager.version === 3,
         active.kind,
       );
@@ -3383,12 +3383,12 @@ async function main(): Promise<void> {
       if (outcome.kind !== "followed")
         throw new Error(`Follow did not run: ${json(outcome)}`);
       assert(
-        "the old delegation is disabled, the new one names DM v3",
+        "the old delegation is disabled, the new one names DA v3",
         (await isDisabled(client, hashOf(aToM))) &&
           isAddressEqual(outcome.signed.delegate, m.manager.address),
       );
       const { hash } = await voteCarried(
-        "D7 wallet 2’s DM v3 votes wallet 8 (followed) on E2E",
+        "D7 wallet 2’s DA v3 votes wallet 8 (followed) on E2E",
         m,
         E2E,
         [{ chain: [outcome.signed, ana.link], owner: ana.wallet }],
@@ -3409,7 +3409,7 @@ async function main(): Promise<void> {
           "linked",
       );
       const aToM = await delegate(ana, m);
-      const v2 = await deriveDelegationManager(CHAIN_ID, m.wallet, 2);
+      const v2 = await deriveDelegationAccount(CHAIN_ID, m.wallet, 2);
       let second = state.delegations["D8.second"];
       if (!second)
         second = keep(
@@ -3509,7 +3509,7 @@ async function main(): Promise<void> {
       }
       const after = await activeManager({ config, client, links }, m.wallet);
       assert(
-        "wallet 10 is linked to DM v1 again",
+        "wallet 10 is linked to DA v1 again",
         after.kind === "linked" && after.manager.version === 1,
         after.kind,
       );
@@ -3532,7 +3532,7 @@ async function main(): Promise<void> {
         nextManager: zet.manager.address,
         delegateLink: await linkOf(zet),
       });
-      // a relay signed by a key that is not a signer of Saulo's DM
+      // a relay signed by a key that is not a signer of Saulo's DA
       const stranger = await signDelegationWithKey(
         createManagerKey(),
         honest,
@@ -3586,7 +3586,7 @@ async function main(): Promise<void> {
           }),
       );
       await expectRefused(
-        "E1 Max’s DM redeems the wallet-signed link",
+        "E1 Max’s DA redeems the wallet-signed link",
         m,
         m.wallet,
         [fromWallet],
@@ -3687,7 +3687,7 @@ async function main(): Promise<void> {
         redeemer: s.manager.address,
       });
       assert(
-        "on chain any DM could redeem it (ADR 0037): simulated only, not sent",
+        "on chain any DA could redeem it (ADR 0037): simulated only, not sent",
         sim.ok,
         sim.ok ? "" : sim.reason,
       );
@@ -3752,7 +3752,7 @@ async function main(): Promise<void> {
 
   await step(
     "E3",
-    "publication: a v1 payload, a delegate not a DM of `to`, a relay with no published parent, a re-signed delegation republished under its hash",
+    "publication: a v1 payload, a delegate not a DA of `to`, a relay with no published parent, a re-signed delegation republished under its hash",
     async () => {
       const [m, s, zet] = [M(7), M(8), M(3)];
       const [old, resigned, sToZ] = [
@@ -3772,7 +3772,7 @@ async function main(): Promise<void> {
         to: to.wallet,
         delegation,
       });
-      // a version-1 payload: unreadable to the manager readers; on the graph a v1 row's object is the DM, so no wallet's reader meets it
+      // a version-1 payload: unreadable to the delegation account readers; on the graph a v1 row's object is the DA, so no wallet's reader meets it
       assert(
         "a v1 payload does not decode (ADR 0047)",
         decodeManagerPublication(
@@ -3780,7 +3780,7 @@ async function main(): Promise<void> {
             .description,
         ) === null,
       );
-      // a delegate that is not a DM of the wallet `to` names
+      // a delegate that is not a DA of the wallet `to` names
       const misnamed = pub("delegation", m, zet, resigned);
       const misCheck = await checkManagerPublication(client, config, misnamed);
       assert(
@@ -3859,7 +3859,7 @@ async function main(): Promise<void> {
         json(oldCheck),
       );
       assert(
-        "the old key no longer signs for the DM, the new one does",
+        "the old key no longer signs for the DA, the new one does",
         !(await signsForDelegator(
           client,
           toS,
@@ -3909,7 +3909,7 @@ async function main(): Promise<void> {
 
   await step(
     "E4",
-    "attribution across DM versions, an unknown DM, an own vote and delegated votes in one transaction",
+    "attribution across DA versions, an unknown DA, an own vote and delegated votes in one transaction",
     async () => {
       const [m2, ana] = [M(2), M(8)];
       const voteHash = state.facts["D7.voteHash"] as Hex | undefined; // a transaction hash written by D7
@@ -3919,7 +3919,7 @@ async function main(): Promise<void> {
         voteHash.toLowerCase()
       ];
       assert(
-        "the redemption: wallet 8’s VA, redeemed by wallet 2’s DM v3",
+        "the redemption: wallet 8’s VA, redeemed by wallet 2’s DA v3",
         isAddressEqual(redemption.rootDelegator, ana.va) &&
           isAddressEqual(redemption.redeemer, m2.manager.address),
         json(redemption),
@@ -3947,7 +3947,7 @@ async function main(): Promise<void> {
         ) === json([[ana.wallet, m2.wallet]]),
       );
       assert(
-        "an unknown DM: credited to the DM itself (ADR 0044)",
+        "an unknown DA: credited to the DA itself (ADR 0044)",
         json(
           signalCast(
             signal,
@@ -3957,14 +3957,14 @@ async function main(): Promise<void> {
         ) === json({ kind: "delegated", delegate: m2.manager.address }),
       );
       assert(
-        "the resolution, unknown DM",
+        "the resolution, unknown DA",
         json(
           await castsIn(E2E, [ana], voteHash, E2E.entries.slice(1), [
             ana.wallet,
           ]),
         ) === json([[ana.wallet, m2.manager.address]]),
       );
-      // Saulo's own vote and Max's voice in one redemption by Saulo's DM
+      // Saulo's own vote and Max's voice in one redemption by Saulo's DA
       const [m, s] = [M(3), M(4)];
       const mToS = await delegate(m, s);
       const term = at(Y, 2);
@@ -4154,7 +4154,7 @@ async function main(): Promise<void> {
         redeemer: saulo.manager.address,
       });
       assert(
-        "wallet 3’s voice passes again (simulated from Saulo’s DM, not sent)",
+        "wallet 3’s voice passes again (simulated from Saulo’s DA, not sent)",
         again.ok,
         again.ok ? "" : again.reason,
       );
@@ -4408,7 +4408,7 @@ async function main(): Promise<void> {
       const lost = await detectRecovery(recoveryCtx, m.wallet);
       if (lost.kind !== "no-key")
         throw new Error(`Not a lost key: ${lost.kind}`);
-      // useManagerSecurity.resignCandidates: what the wallet published, signed by this DM
+      // useManagerSecurity.resignCandidates: what the wallet published, signed by this DA
       const candidates = (
         await listSignedByThroughManager(published, m.wallet)
       ).filter(({ publication }) =>
@@ -4544,7 +4544,7 @@ async function main(): Promise<void> {
       const key = await loadManagerKey(CHAIN_ID, m.wallet, keys);
       const dms: string[] = [];
       for (let v = 1; v <= 3; v++) {
-        const dm = await deriveDelegationManager(CHAIN_ID, m.wallet, v);
+        const dm = await deriveDelegationAccount(CHAIN_ID, m.wallet, v);
         const st = await readManagerState(client, {
           dm: dm.address,
           wallet: m.wallet,

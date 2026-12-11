@@ -1,0 +1,183 @@
+---
+title: Revoke and recover
+description: How to change or revoke delegates, and what to do when a browser key is lost or may have been copied.
+---
+
+Everything here is on your profile: "My delegates", and the "Security" section of the "Voting account" card.
+
+| Situation                                                | Action                                  | Wallet popups                                            |
+| -------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------- |
+| Other shares, amounts or quests                          | Edit "My delegates" and save            | None when the Quest publisher shares the new delegations |
+| One delegate less                                        | "Revoke" on its row                     | None                                                     |
+| Stop everything at once                                  | "Revoke everything"                     | One                                                      |
+| Browser key lost (cleared data, new browser, new device) | "Recover"                               | Two                                                      |
+| Browser key maybe copied                                 | "Revoke everything", then set up again  | One, then the setup                                      |
+| Budget back                                              | "Withdraw" on the "Voting account" card | Two                                                      |
+
+Every case of loss or theft, account by account, with how to test it: [theft and loss scenarios](/docs/delegation/security-scenarios).
+
+## Changing delegates
+
+A signed delegation cannot be modified. For each row you change, saving revokes the old delegation and signs a new one. Untouched rows are left alone.
+
+<Steps>
+<Step>
+
+### Edit "My delegates"
+
+Sliders, total, "Quests", people. A row that will be replaced shows "Saving revokes and re-signs it".
+
+</Step>
+<Step>
+
+### Read the summary above the button
+
+It says what the save asks of your wallet.
+
+</Step>
+<Step>
+
+### Press "Save changes"
+
+Your browser key signs and revokes with no popup. Revoking spends a little of the key's gas.
+
+</Step>
+</Steps>
+
+- **You carry voices:** the same save revokes and signs again their relays, at your new shares. See [chains](/docs/delegation/chains).
+- **A save stops halfway:** nothing is lost. "Retry the remaining steps" runs only what is left.
+
+## Revoking
+
+<Tabs items={['One delegate', 'Everything']}>
+<Tab value="One delegate">
+
+"Revoke" on its row in "My delegates". No popup.
+
+- It can no longer stake for you, on any quest, once the revocation lands.
+- Every relay below it stops too.
+- Your other delegations keep their caps.
+- The delegate is not notified.
+
+Carried voices you had passed on to that delegate keep their relays. They show "Pass on to my delegates" in "Voices I carry": it revokes the outdated relays and signs the missing ones.
+
+</Tab>
+<Tab value="Everything">
+
+"Revoke everything", in the "Security" section. You confirm, then your wallet signs once.
+
+| Stops                                                                            | Does not change                                               |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Every delegation you gave, and every relay below                                 | Your positions stay on your wallet                            |
+| Every voice others entrusted to you, for you and for those you passed them on to | Your budget stays in the voting account until you withdraw it |
+| Votes by your browser key                                                        | Your wallet still signs your own votes                        |
+
+To delegate again, run the setup again and save your delegates.
+
+</Tab>
+</Tabs>
+
+<Callout type="info">
+  Revoking does not undo what was already staked. The positions stay on your
+  wallet until you withdraw or change them.
+</Callout>
+
+<Callout type="warn">
+  "Revoke everything" also cuts the voices other people gave you. They come back
+  only when you set up again and those people's delegations are signed again.
+  Their app doing this on its own is specified but not part of the app's screens
+  yet, so they may have to delegate to you again.
+</Callout>
+
+## A lost browser key
+
+Clearing the site's data, or switching browser or device, loses the key. Nothing is lost for good: your wallet is still a signer of your delegation account. The "Voting account" card shows the recovery instead of the setup, and until then your wallet signs your votes.
+
+<Steps>
+<Step>
+
+### Pick the keys to remove
+
+Tick any key of your other devices you lost or no longer trust: what it signed stops counting. With nothing ticked, the others stay.
+
+</Step>
+<Step>
+
+### Set the new key's gas
+
+Pre-filled with 1 TRUST.
+
+</Step>
+<Step>
+
+### Tick the delegations to sign again
+
+Each delegation and relay is listed with its delegate, quests, cap and date. The ones you leave unticked stay void.
+
+</Step>
+<Step>
+
+### Press "Recover"
+
+Two popups: the new key's gas, then a signature that adds the key and removes the ones you picked. The new key then signs with no popup.
+
+</Step>
+</Steps>
+
+<Callout type="warn">
+  Delegations created shortly before the recovery start unticked: "Created
+  recently: check it". Someone holding a copied key may have signed delegations
+  you never made, and signing everything again would bring them back.
+</Callout>
+
+- The voices others gave you stay in place: those people have nothing to do.
+- A delegation signed again stays the same delegation, so the relays below it stay valid.
+- If a recovery stops after the new key was added, "Finish recovery" completes it with no popup.
+
+## A browser key you suspect was copied
+
+A copied key still works in your browser, so the app cannot tell and offers no recovery by itself.
+
+<Steps>
+<Step>
+
+### "Revoke everything"
+
+The copied key stops at once: it can no longer sign delegations or votes that count.
+
+</Step>
+<Step>
+
+### Check your positions on the open quests
+
+Withdraw any you did not choose. Only your wallet can withdraw.
+
+</Step>
+<Step>
+
+### Set up again, and save your delegates again
+
+</Step>
+</Steps>
+
+A copied key cannot withdraw your positions or take the budget out. See [limits and risks](/docs/delegation/limits-and-risks) for what it can do before you revoke.
+
+<Accordions>
+<Accordion title="If the app says your wallet is no longer a signer">
+
+Someone holding a copy of your key can remove your wallet from your delegation account. The card then tells you to revoke everything, then set up again. Do exactly that.
+
+"Revoke everything" is signed through your voting account, which only your wallet controls, so it still works. After it, nothing signed through the old delegation account counts.
+
+A similar message shows if two links name your wallet at once. Same answer.
+
+</Accordion>
+</Accordions>
+
+## Taking the budget back
+
+"Withdraw" on the "Voting account" card sends all or part of the budget to your wallet, in two popups: a signature, then the transaction that runs it.
+
+It does not revoke your delegations, but a delegate cannot stake for you from an empty voting account.
+
+Sources: spec/plan/delegation-account.md; spec/plan/profile.md; spec/plan/delegation-account-scenarios.md; ADRs 0012, 0016, 0018, 0036, 0038, 0039, 0048, 0051, 0054, 0055, 0057, 0060, 0070, 0074; the app (MyDelegates.tsx, ManagerSecurity.tsx, VotingAccountSetup.tsx, VoicesICarry.tsx, hooks/useOwnVote.ts).

@@ -207,7 +207,7 @@ function chainReads({
               );
             return disabled.has((a[0] as string).toLowerCase());
           case "isUsed":
-            // isUsed(delegation manager, hash, quest), on the enforcer
+            // isUsed(the framework's DelegationManager, hash, quest), on the enforcer
             if (
               address !== CONFIG.enforcer ||
               a[0] !== FRAMEWORK.delegationManager ||
@@ -808,7 +808,7 @@ describe("planDelegateVote: a carried line under the vault’s minimum deposit s
   });
 });
 
-describe('planDelegateVote: chains through delegation managers (spec/plan/delegation-manager.md "Vote", ADRs 0033, 0039)', () => {
+describe('planDelegateVote: chains through delegation accounts (spec/plan/delegation-account.md "Vote", ADRs 0033, 0039)', () => {
   const ROOT: Hex = `0x${"ff".repeat(32)}`;
   const dm = (w: Address): Address =>
     getAddress(`0x${w.slice(4, 6).repeat(19)}02`);
@@ -881,7 +881,7 @@ describe('planDelegateVote: chains through delegation managers (spec/plan/delega
     delegateLink: cLink,
   });
 
-  it("plans [delegation, managerLink] and [relay, delegation, managerLink], redeemed by the delegate’s DM", async () => {
+  it("plans [delegation, managerLink] and [relay, delegation, managerLink], redeemed by the delegate’s DA", async () => {
     const plan = await planDelegateVote(
       chainReads(),
       input({
@@ -1031,7 +1031,7 @@ describe("planDelegateVote: an owner whose approval is withdrawn is left out, th
     abi: parseAbi(["error MultiVault_SenderNotApproved()"]),
     errorName: "MultiVault_SenderNotApproved",
   });
-  /** The chain's reads, and `eth_call` of the DM's redemption: a deposit from `unapproved`'s voting account reverts it whole. */
+  /** The chain's reads, and `eth_call` of the DA's redemption: a deposit from `unapproved`'s voting account reverts it whole. */
   const simulating = (unapproved: Address[], revert: Hex = notApproved) => {
     const reads = chainReads();
     const call = vi.fn<

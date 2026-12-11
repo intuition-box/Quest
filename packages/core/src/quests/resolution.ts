@@ -75,7 +75,7 @@ export async function snapshotBlock(
 
 // ------------------------------------------------------------------ delegated casts
 
-// the DM attribution moved to a service the app's vote readers share (code.md, "Layers")
+// the DA attribution moved to a service the app's vote readers share (code.md, "Layers")
 export {
   MANAGER_VERSIONS,
   deriveManagers,
@@ -85,7 +85,7 @@ export {
 /** A deposit a delegate cast for a member: paid by the member's voting account, credited to the member. */
 export type DelegatedCast = {
   member: Address;
-  /** the wallet behind the DM that redeemed the chain, or the redeemer itself when no known wallet owns it */
+  /** the wallet behind the DA that redeemed the chain, or the redeemer itself when no known wallet owns it */
   delegate: Address;
   txHash: Hex;
   blockNumber: bigint;
@@ -116,15 +116,15 @@ const isOwnManager = (wallet: Address | undefined, member: Address) =>
  * The deposits on the quest's terms that a delegate cast, from three event
  * kinds of one transaction (ADR 0008): the canonical DelegationManager's
  * `RedeemedDelegation` rooted in the member's voting account (names the
- * redeemer), the enforcer's `DelegationUsed` under that manager for the
+ * redeemer), the enforcer's `DelegationUsed` under that delegation account for the
  * member's wallet (anyone can emit one under their own address, so only the
  * canonical manager's counts), and the MultiVault's `Deposited` paid by the
  * voting account for the member.
  *
- * The redeemer is a delegation manager: the delegate credited is the wallet
- * `managers` maps it to. A redemption by the member's own DM is the member's
+ * The redeemer is a delegation account: the delegate credited is the wallet
+ * `managers` maps it to. A redemption by the member's own DA is the member's
  * own vote through the manager link, not a delegated cast
- * (spec/plan/delegation-manager.md, "Reading and attribution").
+ * (spec/plan/delegation-account.md, "Reading and attribution").
  */
 export function matchDelegatedCasts({
   delegationManager,
@@ -137,7 +137,7 @@ export function matchDelegatedCasts({
 }: {
   delegationManager: Address;
   members: ReadonlyArray<{ address: Address; votingAccount: Address }>;
-  /** the known DMs of candidate wallets, from `deriveManagers` */
+  /** the known DAs of candidate wallets, from `deriveManagers` */
   managers: readonly ManagerOf[];
   questTermIds: readonly Hex[];
   redeemed: readonly Redeemed[];

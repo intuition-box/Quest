@@ -2,13 +2,13 @@ import { getDelegationHashOffchain } from "@metamask/smart-accounts-kit/utils";
 import { execSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 /**
- * End-to-end run of the delegation manager services (spec/plan/delegation-manager.md,
+ * End-to-end run of the delegation account services (spec/plan/delegation-account.md,
  * step 4; ADR 0040) on Intuition TESTNET 13579, with real transactions: the
  * wallets are the OWS wallets `${OWS_PREFIX}1..10`, signing only through OWS
  * (`signHash`, at the account's own HD index); the browser keys are throwaway
  * testnet keys made by `createManagerKey`, kept in the state file. Every call
  * is built by the app's services in `src/delegation/`; this script only
- * sends, waits and asserts. It mirrors `delegation-manager.fork.test.ts`.
+ * sends, waits and asserts. It mirrors `delegation-account.fork.test.ts`.
  *
  *   cd packages/core && bun --env-file=<path to apps/web/.env> scripts/e2e-testnet.ts \
  *     --state=<file outside the repo> [--dry-run] [--only=<step ids>]
@@ -16,9 +16,9 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
  *     [--setup-fresh=<n> --own-vote=<quest>:<entry>]
  *
  * `--setup-fresh=<n>` runs only the setup of OWS wallet n with every popup saver
- * (ADRs 0056, 0065), refused unless its voting account and DM v1 have no code,
+ * (ADRs 0056, 0065), refused unless its voting account and DA v1 have no code,
  * counts the wallet popups, reads the voting account's owner, then casts one own
- * vote through the manager on the `--own-vote` quest (steps F1, F2).
+ * vote through the delegation account on the `--own-vote` quest (steps F1, F2).
  *
  * Needs INTUITION_PIN_API_KEY (the manager links' payloads are pinned). The
  * chain, vault and indexer come from the app's network config, the enforcer and
@@ -32,17 +32,17 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
  * read as the enforcer reads it (admin-held `starts_on` / `ends_on`, start + 3
  * days .. end - 1 day). Own votes need no window (ADR 0033). Without a named
  * quest, or outside the window, every vote is an `eth_call` simulation of the
- * DM's redemption on the simulation quest: nothing is deposited, the step
+ * DA's redemption on the simulation quest: nothing is deposited, the step
  * asserts the enforcer's reason and is reported `blocked`.
  *
  * Parties: A, B, C = wallets 3, 4, 5 (A delegates to B, B relays to C);
- * D, E, F = wallets 6, 7, 8 (the lost-key recovery). Wallet 2 (its DM v1 taken
+ * D, E, F = wallets 6, 7, 8 (the lost-key recovery). Wallet 2 (its DA v1 taken
  * over) and wallet 9 (AGAINST on a quest entry) are left out by the stress test's state.
  *
  * Steps (each asserts an on-chain outcome; a failure prints the decoded reason):
  *  1. setup of A..F with every popup saver (ADRs 0056, 0065): the planned popups are the popups opened
  *  2. manager links published (wallet as creator), after the Quest publisher's pure checks;
- *     the indexer's reader makes each DM active
+ *     the indexer's reader makes each DA active
  *  3. each party's own vote through its manager link
  *  4. A -> B delegation, B -> C relay (keys sign); the publisher's checks (the relay of an unpublished
  *     delegation is refused parent-missing); B and C vote; attribution
@@ -50,7 +50,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
  *     (B refused: DelegateLinkDisabled)
  *  6. D -> E, E -> F; D loses its key: replaceSigner + removeSigner; the old signature is void
  *     (InvalidERC1271Signature); the new key re-signs with the same hash; F's relay holds
- *  7. B moves to DM v2 (deployed by the addSigner operation's initCode); A follows: the old
+ *  7. B moves to DA v2 (deployed by the addSigner operation's initCode); A follows: the old
  *     delegation revoked, re-signed to v2, which votes
  *
  * Re-runnable: completed steps and what later steps need are kept in the state file.
@@ -104,10 +104,10 @@ import {
 import { planDelegateVote } from "../src/delegation/delegate-vote";
 import { readRedemptions, signalCast } from "../src/delegation/delegated-votes";
 import {
-  deriveDelegationManager,
+  deriveDelegationAccount,
   readManagerState,
-  type DelegationManager,
-} from "../src/delegation/delegation-manager";
+  type DelegationAccount,
+} from "../src/delegation/delegation-account";
 import {
   readDelegationWindow,
   windowStatus,
@@ -264,7 +264,7 @@ type StepResult = {
   notes: string[];
 };
 
-/** A party once set up: its manager key, DM, signed manager link and its publication's triple. */
+/** A party once set up: its delegation account key, DA, signed manager link and its publication's triple. */
 type PartyState = {
   wallet: Address;
   votingAccount: Address;
@@ -668,8 +668,8 @@ async function delegateLink(p: PartyName): Promise<DelegateLink> {
     throw new Error(`${p}'s link is not a manager link: ${result.reason}`);
   return result.delegateLink;
 }
-const managerOf = async (p: PartyName): Promise<DelegationManager> =>
-  deriveDelegationManager(CHAIN_ID, party(p).wallet, party(p).version);
+const managerOf = async (p: PartyName): Promise<DelegationAccount> =>
+  deriveDelegationAccount(CHAIN_ID, party(p).wallet, party(p).version);
 
 // ------------------------------------------------------------------ quests
 
@@ -1023,7 +1023,7 @@ async function setUp(p: PartyName): Promise<void> {
     key: key.address,
   });
   assert(
-    `${p}: DM ${after.manager.address} v${after.manager.version} deployed, wallet and key its signers`,
+    `${p}: DA ${after.manager.address} v${after.manager.version} deployed, wallet and key its signers`,
     dm.deployed && dm.walletIsSigner && dm.keyIsSigner,
   );
   assert(
@@ -1052,7 +1052,7 @@ async function setUp(p: PartyName): Promise<void> {
 /**
  * Publishes the party's manager link from its own wallet (the creator stands
  * behind it, ADR 0053), after the Quest publisher's checks, then waits for the
- * indexer's reader to serve it and `activeManager` to pick its DM.
+ * indexer's reader to serve it and `activeManager` to pick its DA.
  */
 async function publishLink(p: PartyName): Promise<void> {
   const s = party(p);
@@ -1117,7 +1117,7 @@ async function publishLink(p: PartyName): Promise<void> {
   );
   const active = await activeManager({ config, client, links }, s.wallet);
   assert(
-    `${p}: activeManager reads the published link, DM v${s.version}`,
+    `${p}: activeManager reads the published link, DA v${s.version}`,
     active.kind === "linked" &&
       isAddressEqual(active.manager.address, s.manager),
     active.kind,
@@ -1178,14 +1178,14 @@ async function setUpFresh(n: number): Promise<void> {
   await selfTest([w]);
   const [va, dm] = [
     await deriveVotingAccount(CHAIN_ID, address),
-    await deriveDelegationManager(CHAIN_ID, address, 1),
+    await deriveDelegationAccount(CHAIN_ID, address, 1),
   ];
   const code = async (a: Address) =>
     ((await client.getCode({ address: a })) ?? "0x") !== "0x";
   const kept = state.fresh?.[String(n)];
   if (!kept)
     assert(
-      `wallet ${n}: voting account ${va.address} and DM v1 ${dm.address} have no code`,
+      `wallet ${n}: voting account ${va.address} and DA v1 ${dm.address} have no code`,
       !(await code(va.address)) && !(await code(dm.address)),
     );
   const ctx: SetupContext = {
@@ -1319,7 +1319,7 @@ async function setUpFresh(n: number): Promise<void> {
     key: key.address,
   });
   assert(
-    `wallet ${n}: DM ${after.manager.address} deployed, wallet and key its signers`,
+    `wallet ${n}: DA ${after.manager.address} deployed, wallet and key its signers`,
     managerState.deployed &&
       managerState.walletIsSigner &&
       managerState.keyIsSigner,
@@ -1347,7 +1347,7 @@ async function setUpFresh(n: number): Promise<void> {
   save();
 }
 
-/** One own vote through the fresh wallet's manager, its link read from this browser (not yet published). */
+/** One own vote through the fresh wallet's delegation account, its link read from this browser (not yet published). */
 async function freshOwnVote(): Promise<void> {
   const f = fresh ?? (SETUP_FRESH ? state.fresh?.[SETUP_FRESH] : undefined);
   if (!f)
@@ -1371,7 +1371,7 @@ async function freshOwnVote(): Promise<void> {
     },
   );
   assert(
-    "the own vote goes through the DM",
+    "the own vote goes through the DA",
     plan.kind === "manager",
     plan.kind === "blocked"
       ? json(plan.blocked)
@@ -1444,7 +1444,7 @@ async function main(): Promise<void> {
     );
     await step(
       "F2",
-      `wallet ${n}'s own vote through its manager`,
+      `wallet ${n}'s own vote through its delegation account`,
       freshOwnVote,
     );
     return;
@@ -1459,7 +1459,7 @@ async function main(): Promise<void> {
     );
   }
   for (const p of PARTY_NAMES) {
-    await step(`2${p}`, `${p}'s manager link published, its DM active`, () =>
+    await step(`2${p}`, `${p}'s manager link published, its DA active`, () =>
       publishLink(p),
     );
   }
@@ -1483,7 +1483,7 @@ async function main(): Promise<void> {
         );
         // `blocked` is the counter-stake check: the wallet holds the other side (or the line is below the minimum)
         assert(
-          "the own vote goes through the DM",
+          "the own vote goes through the DA",
           plan.kind === "manager",
           plan.kind === "blocked"
             ? json(plan.blocked)
@@ -1494,7 +1494,7 @@ async function main(): Promise<void> {
         if (plan.kind !== "manager") return;
         const simulated = await simulateRedemption(client, plan.call);
         assert(
-          "the DM’s redemption simulates",
+          "the DA’s redemption simulates",
           simulated.ok,
           simulated.ok ? "" : simulated.reason,
         );
@@ -1551,7 +1551,7 @@ async function main(): Promise<void> {
     async () => {
       const [a, b, c] = [party("A"), party("B"), party("C")];
       const [ka, kb] = [await keyFor("A"), await keyFor("B")];
-      // a pair revoked by an earlier run's steps 5 and 7 is replaced by a fresh one to B's active DM
+      // a pair revoked by an earlier run's steps 5 and 7 is replaced by a fresh one to B's active DA
       const stale =
         state.delegations.aToB &&
         (await isDisabled(
@@ -1605,11 +1605,11 @@ async function main(): Promise<void> {
         delegation: bToC,
       };
       assert(
-        "A’s key signs for A’s DM",
+        "A’s key signs for A’s DA",
         await signsForDelegator(client, toB, keyAccount(ka).address),
       );
       assert(
-        "B’s key signs for B’s DM",
+        "B’s key signs for B’s DA",
         await signsForDelegator(client, toC, keyAccount(kb).address),
       );
       const toBVerdict = await checkPublicationThroughManager(published, toB);
@@ -1775,7 +1775,7 @@ async function main(): Promise<void> {
       }
       const active = await activeManager({ config, client, links }, b.wallet);
       assert(
-        "B’s active manager falls back to the default",
+        "B’s active delegation account falls back to the default",
         active.kind === "default",
         active.kind,
       );
@@ -1835,7 +1835,7 @@ async function main(): Promise<void> {
       const recoveryCtx = { config, client, keys, links };
 
       if (!state.keys[`other:${d.wallet}`]) {
-        // another device's key on D's DM, added by a wallet-signed addSigner
+        // another device's key on D's DA, added by a wallet-signed addSigner
         const kd = await keyFor("D");
         const other = createManagerKey();
         state.keys[`other:${d.wallet}`] = other.address;
@@ -1876,7 +1876,7 @@ async function main(): Promise<void> {
         const listed = await listManagerKeys(client, dm, {
           fromBlock: deployBlock,
         });
-        note(`D’s DM keys: ${listed.map((k) => k.address).join(", ")}`);
+        note(`D’s DA keys: ${listed.map((k) => k.address).join(", ")}`);
         assert(
           "the lost key and the other device’s key are listed",
           [oldKey, otherKey].every((k) =>
@@ -1981,12 +1981,12 @@ async function main(): Promise<void> {
 
   await step(
     "7",
-    "B moves to DM v2 (initCode deploy); A follows: revoked, re-signed to v2, which votes",
+    "B moves to DA v2 (initCode deploy); A follows: revoked, re-signed to v2, which votes",
     async () => {
       const [a, b] = [party("A"), party("B")];
       const kb = await keyFor("B");
       const ka = await keyFor("A");
-      const v2 = await deriveDelegationManager(CHAIN_ID, b.wallet, 2);
+      const v2 = await deriveDelegationAccount(CHAIN_ID, b.wallet, 2);
       if (
         !(
           await readManagerState(client, {
@@ -2007,7 +2007,7 @@ async function main(): Promise<void> {
           await submitAddSigner({
             chainId: CHAIN_ID,
             op: await signAddSignerUserOp(wallets.B, op, CHAIN_ID),
-            submitter: keyOf(kb, "B: DM v2 deployed by initCode + addSigner"),
+            submitter: keyOf(kb, "B: DA v2 deployed by initCode + addSigner"),
           }),
           "addSigner on v2",
         );
@@ -2018,7 +2018,7 @@ async function main(): Promise<void> {
         key: kb.address,
       });
       assert(
-        `B’s DM v2 ${v2.address} deployed, wallet and key its signers`,
+        `B’s DA v2 ${v2.address} deployed, wallet and key its signers`,
         v2State.deployed && v2State.walletIsSigner && v2State.keyIsSigner,
       );
       if (b.version !== 2) {
@@ -2044,7 +2044,7 @@ async function main(): Promise<void> {
       if (!state.parties.B?.linkTriple) await publishLink("B");
       const active = await activeManager({ config, client, links }, b.wallet);
       assert(
-        "B’s active manager is v2",
+        "B’s active delegation account is v2",
         active.kind === "linked" && active.manager.version === 2,
         active.kind,
       );
@@ -2078,7 +2078,7 @@ async function main(): Promise<void> {
         await isDisabled(client, getDelegationHashOffchain(aToB)),
       );
       assert(
-        "the new one names B’s DM v2",
+        "the new one names B’s DA v2",
         isAddressEqual(followed.delegate, v2.address),
       );
       await delegatedVote(

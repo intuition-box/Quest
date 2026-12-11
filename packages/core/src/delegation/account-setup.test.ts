@@ -34,8 +34,8 @@ import type { ManagerLinkReader } from "./active-manager";
 import {
   addSignerCallData,
   buildDeployManagerCall,
-  deriveDelegationManager,
-} from "./delegation-manager";
+  deriveDelegationAccount,
+} from "./delegation-account";
 import { FRAMEWORK } from "./framework";
 import { createManagerKey } from "./manager-key";
 import {
@@ -154,7 +154,7 @@ const readerOf = (links: SignedDelegation[]): ManagerLinkReader => ({
 
 async function addresses() {
   const va = await deriveVotingAccount(CHAIN, OWNER);
-  const dm = await deriveDelegationManager(CHAIN, OWNER, 1);
+  const dm = await deriveDelegationAccount(CHAIN, OWNER, 1);
   return { va: va.address, dm };
 }
 
@@ -339,7 +339,7 @@ describe("planSetup", () => {
     ]);
   });
 
-  it("deploys the manager through the addSigner operation’s initCode (ADR 0045, change 2)", async () => {
+  it("deploys the delegation account through the addSigner operation’s initCode (ADR 0045, change 2)", async () => {
     const plan = planSetup(await freshState(), {
       floatFirst: true,
       deployByInitCode: true,
@@ -368,7 +368,7 @@ describe("planSetup", () => {
     if (plan.kind !== "steps") throw new Error("expected steps");
     expect(plan.steps).toEqual([
       { id: "send-float", signer: "wallet-tx" },
-      // the manager exists already: no initCode
+      // the delegation account exists already: no initCode
       {
         id: "sign-add-signer",
         signer: "wallet-signature",
@@ -407,7 +407,7 @@ describe("planSetup", () => {
     ]);
   });
 
-  it("stops when the wallet no longer signs for its manager: recovery, not setup", async () => {
+  it("stops when the wallet no longer signs for its delegation account: recovery, not setup", async () => {
     const state = await stateOf(
       { ...(await doneChain()), signers: [KEY.address] },
       { key: true },
@@ -791,7 +791,7 @@ describe("buildSetupCall", () => {
     });
   });
 
-  it("deploys the manager through the SimpleFactory", async () => {
+  it("deploys the delegation account through the SimpleFactory", async () => {
     const state = await freshState();
     expect(
       await buildSetupCall(CONFIG, state, "deploy-manager", {
@@ -830,7 +830,7 @@ describe("createAndKeepManagerKey", () => {
 });
 
 describe("the addSigner user operation", () => {
-  it("adds the key on the existing manager, its nonce read from the manager", async () => {
+  it("adds the key on the existing manager, its nonce read from the delegation account", async () => {
     const { dm } = await addresses();
     const { client, readContract } = clientOf({});
     const op = await buildAddSignerUserOp(client, {
@@ -850,7 +850,7 @@ describe("the addSigner user operation", () => {
     );
   });
 
-  it("carries the manager’s initCode: the SimpleFactory, then its deploy calldata", async () => {
+  it("carries the delegation account’s initCode: the SimpleFactory, then its deploy calldata", async () => {
     const { dm } = await addresses();
     const { client, readContract } = clientOf({});
     const op = await buildAddSignerUserOp(client, {

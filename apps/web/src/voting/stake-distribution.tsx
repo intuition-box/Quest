@@ -131,7 +131,7 @@ export const StakeDistribution = ({
   const { depositBatch, redeemBatch, isPending } = useMultivault();
   const { authenticated, login } = useAuth();
   const { data: protocolConfig } = useProtocolConfig();
-  // the own vote through the delegation manager (ADR 0070): its key casts it, the setup first opens at a first vote (ADR 0072)
+  // the own vote through the delegation account (ADR 0070): its key casts it, the setup first opens at a first vote (ADR 0072)
   const { atom: questAtom } = useQuestAtom(questId);
   const ownVote = useOwnVote({
     questId: questId as

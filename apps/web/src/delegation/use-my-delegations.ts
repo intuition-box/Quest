@@ -107,15 +107,15 @@ const REVOCATION_GAS =
   DISABLE_CALL_GAS + VERIFICATION_GAS + PRE_VERIFICATION_GAS;
 
 /**
- * The delegations the connected wallet gives through its delegation manager
- * (spec/plan/profile.md, spec/plan/delegation-manager.md "Chains", ADRs 0015,
+ * The delegations the connected wallet gives through its delegation account
+ * (spec/plan/profile.md, spec/plan/delegation-account.md "Chains", ADRs 0015,
  * 0047): read from what it published on the graph (payload version 2), each
  * verified on chain, revoked ones left out; under each, the relays its
  * delegate published. Saving the edited delegates revokes the removed or
  * changed ones, then signs and publishes each new one; and passes on every
  * voice the wallet carries, one relay per delegate at the same split (ADR
  * 0017). This browser's key signs every delegation and relay and sends every
- * revocation as the DM's user operation, no popup; only publishing may ask
+ * revocation as the DA's user operation, no popup; only publishing may ask
  * the wallet, when the Quest publisher is unavailable (ADR 0027).
  */
 
@@ -241,7 +241,7 @@ async function readGiven(
   return given;
 }
 
-/** The wallet's side of every write: its live manager link and DM, and this browser's key. */
+/** The wallet's side of every write: its live manager link and DA, and this browser's key. */
 type ManagerSide = {
   owner: Address;
   client: PublicClient;
@@ -326,7 +326,7 @@ export function useMyDelegations() {
     };
   }, [ready, deployment, managerLinks, keys]);
 
-  /** The DM a voice to `delegate` names, and its live manager link's hash; none while it has not onboarded (ADR 0039). */
+  /** The DA a voice to `delegate` names, and its live manager link's hash; none while it has not onboarded (ADR 0039). */
   const delegateSide = useCallback(
     async (
       side: ManagerSide,
@@ -371,7 +371,7 @@ export function useMyDelegations() {
     [],
   );
 
-  /** The DM disables one delegation or relay it signed: the key signs and sends the user operation, no popup. */
+  /** The DA disables one delegation or relay it signed: the key signs and sends the user operation, no popup. */
   const revokeOne = useCallback(
     async (
       side: ManagerSide,

@@ -8,12 +8,14 @@ import {
 export default [
   index("routes/app-redirect.ts"), // sends a visit on to the app
   route("login", "routes/login.tsx"), // connect a wallet
+  route("docs/*", "routes/docs-page.tsx"), // the documentation, laid out by Fumadocs
+  route("api/docs-search", "routes/resources/docs-search.ts"), // the documentation's search
 
   route("app", "routes/app-layout.tsx", [
     index("routes/home.tsx"), // this week's quest and the past ones
     route("activity", "routes/activity.tsx"), // every quest's activity, live
     route("delegations", "routes/delegations.tsx"), // who lends their voice to whom
-    route("docs", "routes/docs.tsx"), // how delegated voting works
+    route("docs", "routes/docs-redirect.ts"), // moved to /docs
     route("members", "routes/members.tsx"), // the members, and nominating one
     route("onboarding", "routes/onboarding.tsx"), // get started: pick your delegates
     route("profile", "routes/profile.tsx"), // your accounts, delegates and voices

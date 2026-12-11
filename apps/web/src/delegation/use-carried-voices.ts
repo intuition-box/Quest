@@ -14,7 +14,7 @@ import {
 
 /**
  * The voices the connected wallet carries (spec/plan/profile.md "Decided" 6):
- * every delegation and relay published to it through the delegation manager
+ * every delegation and relay published to it through the delegation account
  * (payload version 2, ADR 0047) that verifies on chain, with its
  * owner, domain, cap per quest and the budget left on the owner's voting
  * account. Receiving needs no signature. A revoked or expired one is not

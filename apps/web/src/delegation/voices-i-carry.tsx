@@ -17,6 +17,7 @@ import { TxError } from "@/components/forms";
 import { useTxAction } from "@/components/use-tx-action";
 import { BLOCK_EXPLORER_URL } from "@/lib/constants";
 import { usePeople } from "@/members/use-people";
+import { VoicesSkeleton } from "@/profile/profile-skeleton";
 
 import { DelegateCard } from "./delegate-card";
 import type { useCarriedVoices } from "./use-carried-voices";
@@ -234,8 +235,7 @@ export function VoicesICarry({
       </p>
     );
   }
-  if (!data)
-    return <p className="text-sm text-muted">Loading the voices you carry…</p>;
+  if (!data) return <VoicesSkeleton />;
   if (data.kind === "predicate-missing" || data.voices.length === 0) {
     return (
       <p className="rounded-lg border border-dashed border-edge px-5 py-6 text-center text-sm text-muted">

@@ -4,6 +4,7 @@ import {
   Links,
   Meta,
   Outlet,
+  useLocation,
   Scripts,
   ScrollRestoration,
 } from "react-router";
@@ -133,6 +134,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
 function AppLayout({ sidebarOpen }: { sidebarOpen: boolean }) {
   const { chain } = useAccount();
   const { switchChain } = useSwitchChain();
+  const { pathname } = useLocation();
 
   useEffect(() => {
     if (chain?.id !== getChainEnvConfig(CURRENT_ENV).chainId && switchChain) {
@@ -141,6 +143,8 @@ function AppLayout({ sidebarOpen }: { sidebarOpen: boolean }) {
       });
     }
   }, [chain, switchChain]);
+  // the documentation has its own layout (Fumadocs): the app's menu and page width step aside
+  if (pathname === "/docs" || pathname.startsWith("/docs/")) return <Outlet />;
   return (
     <RootLayout sidebarOpen={sidebarOpen}>
       <Outlet />

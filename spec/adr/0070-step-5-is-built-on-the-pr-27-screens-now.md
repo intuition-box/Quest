@@ -2,12 +2,12 @@
 
 **Status:** Accepted (user, 2026-12-08)
 **Date:** 2026-12-08
-**Details:** `spec/plan/delegation-manager.md` ("Steps", row 5); ADRs 0034, 0040, 0042, 0047, 0051-0061, 0065
+**Details:** `spec/plan/delegation-account.md` ("Steps", row 5); ADRs 0034, 0040, 0042, 0047, 0051-0061, 0065
 **Supersedes:** ADR 0064 on one point: step 5 no longer waits on Jérémy's answer about PR #32
 
 ## Context
 
-Step 4 delivered the delegation manager's services. Step 5 connects them to the screens. ADR 0064
+Step 4 delivered the delegation account's services. Step 5 connects them to the screens. ADR 0064
 had step 5's scope wait on Jérémy's answer about PR #32, whose UI was to be ported or not. The
 deadline is 2026-12-10 and the screens of PR #27 already sit in the branch: the voting account
 card, "My delegates", "Voices I carry", the vote's operations panel and the carried voices.
@@ -56,4 +56,4 @@ a save that fails halfway re-reads the chain and shows what was done, what is le
 ## Consequences
 
 - The report to Jérémy (ADR 0064) still lays the two designs side by side; step 5's UI is ours.
-- `useVotingAccount` and `useBrowserKey` (ADR 0028) give way to hooks on the delegation manager.
+- `useVotingAccount` and `useBrowserKey` (ADR 0028) give way to hooks on the delegation account.

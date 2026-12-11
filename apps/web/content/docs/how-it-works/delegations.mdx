@@ -1,0 +1,408 @@
+---
+title: Delegations and the enforcer
+description: The structure of a delegation, the chain it belongs to, and every rule the QuestVoteEnforcer contract applies to a vote.
+---
+
+<Facts>
+  <Fact
+    value="1"
+    label="enforcer contract, QuestVoteEnforcer, on every link of every chain"
+  />
+  <Fact value="3" label="kinds of link: manager link, delegation, relay" />
+  <Fact
+    value="160"
+    label="bytes of signed terms on a delegation or relay (128 on a manager link)"
+  />
+  <Fact
+    value="13"
+    label="checks: 8 on every link, 5 more on a delegated vote"
+  />
+</Facts>
+
+A **delegation** is a signed permission: an owner lets a delegate deposit the owner's TRUST on quest entries, for the owner, within limits. It is an ERC-7710 delegation of the MetaMask Delegation Framework v1.3.0. The limits are enforced on chain by `QuestVoteEnforcer` each time the delegation is used; they are not promises of the app.
+
+## The structure of a delegation
+
+```ts
+type Delegation = {
+  delegate: Address; // who may use it: a delegation account
+  delegator: Address; // who gives it: a voting account or a delegation account
+  authority: Hex; // the hash of the link above it, or the root marker
+  caveats: Caveat[]; // the rules: an enforcer contract and its signed terms
+  salt: Hex; // makes the hash unique
+  signature: Hex; // the delegator's signature
+};
+
+type Caveat = {
+  enforcer: Address; // the contract that checks the rule
+  terms: Hex; // signed by the delegator, cannot change
+  args: Hex; // supplied at vote time by whoever redeems, not signed
+};
+```
+
+- **Signed as EIP-712 typed data** for the DelegationManager contract of one chain (domain name `DelegationManager`, version `1`, the chain id, the contract's address). It cannot be replayed on another chain or another contract.
+- **Its hash** covers everything but the signature and the `args`.
+- **Signing costs nothing and touches no chain**: a delegation is a message. It only has an effect when someone redeems it.
+
+## Chains
+
+Delegations link into chains through `authority`.
+
+| Link         | From                           | To                                | Authority                            | Signed by                 |
+| ------------ | ------------------------------ | --------------------------------- | ------------------------------------ | ------------------------- |
+| Manager link | The owner's voting account     | The owner's delegation account    | Root                                 | The owner's wallet, once  |
+| Delegation   | The owner's delegation account | The delegate's delegation account | The hash of the owner's manager link | The owner's browser key   |
+| Relay        | A carrier's delegation account | The next delegation account       | The hash of the link it passes on    | The carrier's browser key |
+
+A **relay** is how a delegate passes on a voice it carries. The voice still belongs to its original owner.
+
+<VoiceFlow />
+
+Leaf to root, the way the contract receives them:
+
+```text
+[manager link]                                  the owner's own vote
+[delegation, manager link]                      a delegate votes for the owner
+[relay, delegation, manager link]               a voice passed on once
+[relay, relay, ..., delegation, manager link]   passed on several times
+```
+
+- The DelegationManager contract runs every caveat of every link, so a relay can narrow what the link above it allows and can never widen it.
+- The deposit is executed by the account at the root: the owner's voting account.
+- Each delegation and relay is one signature; signatures are not batched.
+
+<Accordions>
+<Accordion title="Shapes the app refuses, and loops">
+
+- A delegate is never the framework's "anyone" value, never the zero address, and never the delegator's own wallet, voting account or delegation account.
+- Loops are not blocked on chain and are harmless, since a vote happens only when someone redeems. The app warns before an owner signs one, and when passing voices on it skips a voice that would loop back to a wallet already in its chain.
+
+</Accordion>
+</Accordions>
+
+## The caveats
+
+| Caveat                                             | On                                | Role                                                        |
+| -------------------------------------------------- | --------------------------------- | ----------------------------------------------------------- |
+| `QuestVoteEnforcer`                                | Every link, as its first caveat   | Every rule below                                            |
+| `TimestampEnforcer` (the framework's standard one) | Optionally, a delegation or relay | An expiry: valid while the block time is before `expiresAt` |
+
+The app's verifier accepts these two caveat sets and nothing else. There is no default expiry: a delegation lasts until it is revoked.
+
+<Callout type="info">
+  The delegation services support the expiry and the chain reader honours it.
+  The delegation plan records the expiry input in the app's screens as not
+  built.
+</Callout>
+
+There is one enforcer contract, not two: the manager link uses the same `QuestVoteEnforcer` with a longer form of the terms. A separate contract for the manager link was considered and rejected, to keep every rule in one reviewed place.
+
+### Terms: what is signed
+
+```solidity
+struct Terms {
+    address wallet;        // the owner's wallet: the only receiver allowed
+    bytes32 domainId;      // the collection, or one quest
+    uint256 capPerQuest;   // the most TRUST, in wei, one delegated vote may deposit on a quest
+    address manager;       // on a manager link: the owner's delegation account; zero otherwise
+    bytes32 delegateLink;  // the hash of the delegate's manager link; zero checks nothing
+}
+```
+
+Three encodings, told apart by length. Any other length reverts with `InvalidTermsLength`.
+
+| Length    | Fields                              | Used for                                                                                                             |
+| --------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 96 bytes  | `wallet`, `domainId`, `capPerQuest` | The earlier format, before delegation accounts. The contract still decodes it; the app no longer builds or reads it. |
+| 128 bytes | plus `manager` (non-zero)           | The manager link                                                                                                     |
+| 160 bytes | plus `delegateLink`                 | Delegations and relays (with `manager` zero)                                                                         |
+
+### Args: what the redeemer supplies
+
+```solidity
+struct Args {
+    bytes32 questId;            // the quest voted on
+    bytes32[] entryIds;         // the entry behind each term id of the deposit, in order
+    ScheduleWitness startsOn;   // the start: the timestamp atom's text and an admin holding the claim
+    ScheduleWitness endsOn;     // the end, same form
+}
+
+struct ScheduleWitness {
+    bytes timestamp;            // for example "1765152000"
+    address admin;
+}
+```
+
+A contract cannot search the graph, so the redeemer tells it where to look, and the contract verifies each statement against the MultiVault before trusting it. The args are not signed and are never trusted as given.
+
+## What the enforcer checks
+
+The hook runs once per link, per vote.
+
+### On every link
+
+<Steps>
+<Step>
+
+### Shape
+
+The execution is a single call in the default mode.
+
+</Step>
+<Step>
+
+### Delegate link
+
+If the terms name a `delegateLink` and the DelegationManager reports that hash as disabled, the vote reverts (`DelegateLinkDisabled`).
+
+</Step>
+<Step>
+
+### Target and method
+
+The call targets the MultiVault and is `deposit`, `depositBatch`, `redeem` or `redeemBatch`.
+
+</Step>
+<Step>
+
+### Receiver
+
+The receiver is the wallet named in the terms (`InvalidReceiver`).
+
+</Step>
+<Step>
+
+### Size
+
+The call names 1 to 32 term ids.
+
+</Step>
+<Step>
+
+### Manager link origin
+
+If the terms name a `manager`, the link's delegator must be the voting account of the named wallet, recomputed on chain (`ManagerLinkNotFromVotingAccount`).
+
+</Step>
+<Step>
+
+### Entries
+
+Each term id is `(entry, best of, quest)` or its counter-triple (`NotAQuestEntry`).
+
+</Step>
+<Step>
+
+### Domain
+
+`(quest, best of, collection)` exists, and the link's domain is the collection or the quest itself (`QuestNotInCollection`, `QuestNotInDomain`).
+
+</Step>
+</Steps>
+
+### Then, by who redeems
+
+<Tabs items={['Own vote', 'Delegated vote', 'Owner path']}>
+<Tab value="Own vote">
+
+- **When:** the link is a manager link and the redeemer is the delegation account it names.
+- **Further checks:** deposits only. No window, no cap, no use flag.
+
+</Tab>
+<Tab value="Delegated vote">
+
+- **When:** any other redeemer that is not the wallet.
+- **Further checks:** deposits only, default curve, cap, window, and once per quest (the five checks below).
+
+</Tab>
+<Tab value="Owner path">
+
+- **When:** the redeemer is the wallet itself.
+- **Further checks:** nothing more. Unused: the app builds no chain that reaches it.
+
+</Tab>
+</Tabs>
+
+### On a delegated vote, five more
+
+| #   | Check          | Rule                                                                                                                                                              | Error                                             |
+| --- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| 9   | Deposit only   | `redeem` and `redeemBatch` revert                                                                                                                                 | `DelegateCannotRedeem`                            |
+| 10  | Cap            | The TRUST sent by the call is at most `capPerQuest`                                                                                                               | `CapExceeded`                                     |
+| 11  | Curve          | Every deposit uses the vault's default bonding curve, read live                                                                                                   | `CurveNotDefault`                                 |
+| 12  | Window         | Both schedule claims exist, are positive triples and are held by a listed admin, and `start + 3 days <= now <= end - 1 day`                                       | `OutsideDelegationWindow` and the schedule errors |
+| 13  | Once per quest | On a delegation or relay, the link must not have been used on this quest; it is then marked used and `DelegationUsed` is emitted. A manager link skips this step. | `DelegationAlreadyUsed`                           |
+
+<Compare>
+<Side title="The enforcer checks" tone="good">
+
+- The call: its target (the MultiVault), its terms (entries of one quest), its receiver (the owner's wallet).
+- The link's domain.
+- On a delegated vote: cap, default curve, window, once per quest.
+- That a manager link comes from the wallet's voting account.
+- That the delegate link named is not disabled.
+
+</Side>
+<Side title="The enforcer does not check" tone="warn">
+
+- Whether the owner already voted: an owner and a delegate can both stake on the same quest.
+- Loops between delegations.
+- That the `delegateLink` hash really is the delegate's manager link.
+- A stake on the side opposite to the owner's: that rule is the MultiVault's.
+
+</Side>
+</Compare>
+
+### Fixed parameters
+
+Set when the contract is deployed; they cannot change. The contract is not upgradeable.
+
+<Accordions>
+<Accordion title="The fixed parameters and their values">
+
+| Parameter                    | Meaning                                                         | Value                                        |
+| ---------------------------- | --------------------------------------------------------------- | -------------------------------------------- |
+| `MULTI_VAULT`                | The MultiVault every vote targets and every check reads         | Per network                                  |
+| `COLLECTION_ID`              | The `Intuition.box Quest` atom                                  | Per network                                  |
+| `BEST_OF_ID`                 | The `best of` predicate atom                                    | Per network                                  |
+| `STARTS_ON_ID`, `ENDS_ON_ID` | The schedule predicate atoms                                    | Per network                                  |
+| `DELEGATE_OPENS`             | Seconds after a quest's start before delegates may vote         | 259200 (3 days), on every network            |
+| `DELEGATE_CLOSES`            | Seconds before a quest's end after which delegates may not vote | 86400 (1 day), on every network              |
+| `SIMPLE_FACTORY`             | The factory that deploys voting accounts                        | `0x69Aa2f9fe1572F1B640E1bbc512f5c3a734fc77c` |
+| `HYBRID_DELEGATOR_IMPL`      | The implementation behind every voting account                  | `0x48dBe696A4D990079e039489bA2053B36E8FFEC4` |
+| `VOTING_ACCOUNT_SALT`        | The salt of every voting account                                | `bytes32(0)`                                 |
+| `MAX_TERMS_PER_CALL`         | Most term ids in one vote                                       | 32                                           |
+| `MAX_TIMESTAMP_DIGITS`       | Most digits in a timestamp atom                                 | 12                                           |
+| `MAX_INITIAL_ADMINS`         | Most admins listed at deployment                                | 16                                           |
+
+The per-network values are in [Deployments](/docs/how-it-works/deployments).
+
+</Accordion>
+</Accordions>
+
+The only state that changes after deployment is the list of admins and the use flags:
+
+- the contract's owner lists and delists admins with `setAdmin`;
+- ownership moves in two steps (`Ownable2Step`) and cannot be renounced, so the list can always be maintained;
+- delisting an admin withdraws every schedule that admin holds from the next vote on.
+
+## The rules, one by one
+
+### Domain
+
+| Domain         | Depth | Covers                             |
+| -------------- | ----- | ---------------------------------- |
+| The collection | 0     | Every quest of Intuition.box Quest |
+| One quest      | 1     | That quest only                    |
+
+- The contract compares ids: the domain must be the collection or equal the quest voted on. No other domain passes, whatever triples exist on the graph.
+- A relay keeps its parent's domain or narrows the collection to one quest.
+- A wallet may give several delegations, each with its own domain and cap. Overlapping delegations add up: a collection-wide delegation to one delegate and a one-quest delegation to another both apply on that quest, each within its own cap.
+- There is no opt-out of a collection-wide delegation for one quest; the owner revokes it, or votes and adjusts afterwards.
+
+<Accordions>
+<Accordion title="An earlier domain rule, removed">
+
+An earlier rule also accepted a domain when the triple `(quest, best of, domain)` existed. Anyone can create that triple, so a delegate holding a voice for one quest could vote with it on any quest. The rule was removed before any mainnet deployment.
+
+</Accordion>
+</Accordions>
+
+### Cap per quest
+
+- `capPerQuest` bounds the TRUST one delegated vote deposits on one quest. The delegator chooses and signs it.
+- A relay keeps its parent's cap or lowers it. Every link's caveat runs, so the cap of a chain is the lowest cap among its links.
+- The manager link is signed with the largest possible cap, so it bounds nothing; the budget in the voting account is the real limit. An own vote is not subject to any cap.
+- A delegate who does not vote leaves that cap unused. Nothing is redistributed between delegates.
+
+### Once per quest
+
+A delegation is used by the first vote through it on a quest. The contract keeps one flag per DelegationManager contract, delegation hash and quest, and never clears it.
+
+| Link                                                 | Flag                                                                        | Consequence                                                                                                       |
+| ---------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| The delegation the owner's delegation account signed | One, shared by the delegate and everyone the delegate relayed that voice to | The first of them to vote on a quest uses the voice there; the others are refused                                 |
+| The manager link                                     | None                                                                        | An owner's several delegations do not block one another, and an owner may vote its own voice as often as it wants |
+
+- A relayed voice can thus be cast before the carrier in the middle votes. This is accepted: the window opens three days into the quest, which leaves the carrier time.
+- Nothing on chain checks whether the owner already voted. An owner and a delegate can both stake on the same quest.
+
+### Deposit only
+
+- A delegate can add to the owner's positions and can do nothing else. It cannot withdraw, so it cannot correct its own vote; the owner can.
+- The owner deposits, withdraws and moves stakes at any time from the wallet, including what a delegate placed.
+- Delegated deposits must use the vault's default bonding curve.
+
+### The delegation window
+
+<WeekTimeline />
+
+Delegates may vote from the quest's start plus 3 days to its end minus 1 day, both bounds included. Own votes are not bound by the window.
+
+| Time                          | Owners                   | Delegates                       |
+| ----------------------------- | ------------------------ | ------------------------------- |
+| Start to start + 3 days       | Vote                     | No: entries are still coming in |
+| Start + 3 days to end - 1 day | Vote                     | Vote                            |
+| Last 24 hours                 | Vote and adjust          | No                              |
+| After the end                 | The result is a snapshot | No                              |
+
+- The contract reads the dates from the quest's timestamp atoms.
+- A schedule claim counts only if a listed admin holds shares on it on the default curve, so a quest created by anyone cannot open a window.
+- If an admin holds shares on two `starts_on` claims for one quest, the redeemer may present either; the app avoids this by withdrawing the old schedule when a quest is rescheduled.
+
+### No stake on the side opposite to the owner
+
+The MultiVault refuses a deposit when the receiver already holds the opposite side of the same triple: FOR on an entry while holding AGAINST on it, or the reverse (`MultiVault_HasCounterStake`). Every delegated deposit is credited to the owner, so a delegate cannot stake against a position the owner holds.
+
+This rule is the MultiVault's, not the enforcer's. A refused line would revert the whole vote, so the app handles it before sending:
+
+<Tabs items={['Carried votes', 'Own votes']}>
+<Tab value="Carried votes">
+
+- The planner reads each owner's positions and drops the lines that owner would block.
+- The voice is sized on the whole split first, so the dropped share stays unspent and no other entry gets more than the delegate's percentage.
+- If every line is blocked, that voice is not cast (`holds-other-side`).
+
+</Tab>
+<Tab value="Own votes">
+
+- An own vote with one refused line is not sent at all.
+- The app names the line, for example a FOR position a delegate cast for the owner, and asks the owner to withdraw it first.
+
+</Tab>
+</Tabs>
+
+### The delegate link
+
+Each delegation and relay names, in `delegateLink`, the hash of its delegate's manager link. When that link is disabled, every delegation and relay naming it stops at once. This protects a delegator when a delegate's delegation account is taken over or the delegate revokes everything; see [The delegation account](/docs/how-it-works/delegation-account).
+
+<Callout type="warn">
+  The contract cannot verify that the hash really is the delegate's manager
+  link, so a wrong hash would silently remove the protection. The app computes
+  it in one place, from the delegate's full manager link, after checking that
+  the link comes from the delegate's voting account and names the delegation
+  account the delegation is addressed to.
+</Callout>
+
+## Revocation
+
+Revocation is the framework's own: the delegator calls `disableDelegation`, and every chain containing that delegation is refused from then on.
+
+<Tabs items={['One delegation or relay', 'Revoke everything']}>
+<Tab value="One delegation or relay">
+
+- **Who signs:** the browser key of the delegation account that gave it.
+- **Effect:** that voice stops, with every relay below it. Other voices are untouched.
+
+</Tab>
+<Tab value="Revoke everything">
+
+- **Who signs:** the wallet, through the voting account.
+- **Effect:** the manager link is disabled: every chain rooted at this owner stops, and every voice delegated to this owner stops too.
+
+</Tab>
+</Tabs>
+
+Changing a delegation means revoking it and signing a new one; a signed delegation cannot be edited. A disabled hash stays disabled, which is why each new delegation gets a fresh salt.
+
+Sources: `contracts/src/QuestVoteEnforcer.sol`; `contracts/SECURITY_REVIEW.md`; `spec/plan/quest-delegation.md`; `spec/plan/delegation-account.md` ("Chains", "QuestVoteEnforcer checks"); ADRs 0001, 0004, 0005, 0008, 0012, 0013, 0031, 0033, 0039, 0047, 0052, 0073; `apps/quest/app/lib/delegation/delegations.ts`, `manager-link.ts`, `signing.ts`, `chain-verification.ts`, `counter-stake.ts`, `revocation.ts`, `quest-vote-enforcer.ts`.

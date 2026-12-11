@@ -4,7 +4,7 @@ import { getAddress, type Address } from "viem";
  * How many voices each delegate carries now
  * (spec/brainstorm/delegate-picker-signals.md "Voices carried"): the count a
  * delegator reads before adding one more to a loaded delegate. Built from
- * the live links read through the delegation managers
+ * the live links read through the delegation accounts
  * (`delegationLinksThroughManager`, ADR 0047), wallet to wallet, as the
  * Delegations page is: chains are not rebuilt and signatures are not checked
  * here, this informs a choice and carries no vote.

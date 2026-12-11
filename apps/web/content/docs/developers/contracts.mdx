@@ -1,0 +1,208 @@
+---
+title: Contracts
+description: The Foundry project in contracts/, what QuestVoteEnforcer is, how to build, test and deploy it, and where deployed addresses are recorded.
+---
+
+The `contracts` folder is a Foundry project, separate from the bun workspace: `bun install` installs nothing in it, and the Docker image does not include it.
+
+<Facts>
+  <Fact value="0.8.23" label="solc, pinned, optimizer at 200 runs" />
+  <Fact value="512" label="runs per fuzz test" />
+  <Fact value="128 x 128" label="invariants: runs of calls" />
+</Facts>
+
+## What is in the folder
+
+<Files>
+  <Folder name="contracts" defaultOpen>
+    <Folder name="src" defaultOpen>
+      <File name="QuestVoteEnforcer.sol" />
+      <Folder name="interfaces">
+        <File name="IMultiVault.sol" />
+      </Folder>
+    </Folder>
+    <Folder name="script" defaultOpen>
+      <File name="DeployQuestVoteEnforcer.s.sol" />
+    </Folder>
+    <Folder name="test" defaultOpen>
+      <File name="QuestVoteEnforcer.t.sol" />
+      <File name="QuestVoteEnforcer.invariant.t.sol" />
+      <Folder name="fork" />
+      <Folder name="mocks">
+        <File name="MockMultiVault.sol" />
+      </Folder>
+    </Folder>
+    <File name="SECURITY_REVIEW.md" />
+    <File name="foundry.toml" />
+    <File name="remappings.txt" />
+    <File name="soldeer.lock" />
+    <File name=".env.example" />
+  </Folder>
+</Files>
+
+| Path                                             | What it is                                                                                                      |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `src/QuestVoteEnforcer.sol`                      | The one contract Quest deploys.                                                                                 |
+| `src/interfaces/IMultiVault.sol`                 | The part of the Intuition MultiVault interface the enforcer reads.                                              |
+| `script/DeployQuestVoteEnforcer.s.sol`           | The deployment script.                                                                                          |
+| `test/QuestVoteEnforcer.t.sol`                   | Unit and fuzz tests.                                                                                            |
+| `test/QuestVoteEnforcer.invariant.t.sol`         | Invariant tests.                                                                                                |
+| `test/fork/`                                     | Three suites that run on a fork of the testnet: the enforcer, the deployment script, and the DelegationManager. |
+| `test/mocks/MockMultiVault.sol`                  | The vault used by the unit tests.                                                                               |
+| `SECURITY_REVIEW.md`                             | The security review of the enforcer: threat model, findings, test and coverage results.                         |
+| `foundry.toml`, `remappings.txt`, `soldeer.lock` | Compiler settings and dependencies.                                                                             |
+| `.env.example`                                   | The variables for the fork tests and the deployment.                                                            |
+
+## QuestVoteEnforcer
+
+`QuestVoteEnforcer` is an ERC-7710 caveat enforcer for the MetaMask Delegation Framework. Every Quest delegation carries it: it is what limits a delegate on chain.
+
+<Compare>
+<Side title="A delegate may only" tone="good">
+
+- deposit,
+- on entries of one quest,
+- for the owner's wallet,
+- up to the cap,
+- inside the quest's delegation window,
+- once per delegation and quest.
+
+</Side>
+<Side title="What a developer must know" tone="plain">
+
+- It holds no funds and is not upgradeable. A fix is a new deployment.
+- Its owner (two-step ownership) keeps a list of quest admins with `setAdmin(address, bool)`. A schedule counts for delegates only while a listed admin holds shares on it.
+- Its parameters are fixed at deployment: the MultiVault, four atom ids (the collection, `best of`, `starts_on`, `ends_on`) and the delegation window offsets, 3 days after the start and 1 day before the end.
+
+</Side>
+</Compare>
+
+What the limits mean for participants is in [Delegation](/docs/delegation), and the mechanism is in [How it works](/docs/how-it-works).
+
+<Callout type="info">
+  Everything else the delegation flow uses (the DelegationManager, the
+  EntryPoint, the smart account implementation) is already deployed by the
+  Delegation Framework. Quest deploys none of it.
+</Callout>
+
+## Install, build, test
+
+<Steps>
+<Step>
+
+### Install the dependencies
+
+Once, before the first build. Soldeer fetches the Delegation Framework v1.3.0 and forge-std 1.11.0 into `contracts/dependencies`.
+
+```bash
+cd contracts && forge soldeer install
+```
+
+`remappings.txt` is written by hand. Soldeer does not regenerate it.
+
+</Step>
+<Step>
+
+### Build
+
+```bash
+cd contracts && forge build
+```
+
+The output goes to `contracts/out`. The app's `delegation.fork.test.ts` reads the enforcer's bytecode from there. The solc version is the one the Delegation Framework pins.
+
+</Step>
+<Step>
+
+### Run the unit, fuzz and invariant suites
+
+```bash
+cd contracts && forge test
+```
+
+The fuzz and invariant run counts are set in `foundry.toml`.
+
+</Step>
+</Steps>
+
+## Fork suites
+
+The suites in `test/fork` are skipped unless `INTUITION_TESTNET_RPC` is set. Run them against a local anvil fork, one file at a time.
+
+<Steps>
+<Step>
+
+### Start the fork
+
+```bash
+anvil --fork-url https://testnet.rpc.intuition.systems/http --gas-limit 30000000
+```
+
+</Step>
+<Step>
+
+### Run one fork suite
+
+```bash
+cd contracts && INTUITION_TESTNET_RPC=http://127.0.0.1:8545 forge test --match-path test/fork/QuestVoteEnforcer.fork.t.sol
+```
+
+`INTUITION_FORK_BLOCK` forks at a given block instead of the node's latest.
+
+</Step>
+</Steps>
+
+## Deploy
+
+The deployment script is `script/DeployQuestVoteEnforcer.s.sol`. It reads everything from the environment, listed in `contracts/.env.example`. See [Environment variables](/docs/developers/environment) for each name.
+
+| It reads                                                                                                               | It logs                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| The deployer's key, the expected chain id, the MultiVault address, the four atom ids, the owner and the admin wallets. | The chain id, the enforcer's address, the vault, the owner and the admins. |
+
+<Accordions>
+<Accordion title="The mistakes the script protects against">
+
+- A missing variable stops it before anything is broadcast.
+- It refuses to run if the RPC's chain is not `EXPECTED_CHAIN_ID`.
+- It checks that the MultiVault address holds code and that each of the four ids is a created atom on that vault. No id is invented: read them from the indexer by label and check them on chain.
+- The window offsets are constants of the script, not inputs.
+
+</Accordion>
+</Accordions>
+
+<Callout type="info">
+  The repository does not record the command line used for the deployment.
+  `test/fork/DeployQuestVoteEnforcer.fork.t.sol` is the place to check the
+  script still works before you use it.
+</Callout>
+
+<Callout type="warn">
+  `DEPLOYER_PRIVATE_KEY` is a secret. Keep it in `contracts/.env`, which git
+  ignores, and never commit it.
+</Callout>
+
+## Where deployed addresses are recorded
+
+Each deployment is recorded in a manifest inside the app: `apps/quest/deployments/<chainId>.json`.
+
+- Today there is one, `13579.json`, for the testnet.
+- A chain without a file is read as "not deployed", and the delegation features are off there.
+- The manifest is the single source for the app, the tests and the scripts, and the Docker build ships it with the app.
+- A redeployment is a change to this one file, reviewed like code.
+- The app loads the manifests in `app/lib/delegation/deployments.ts`.
+
+The app validates these fields and refuses a manifest that fails:
+
+| Field                                                | Meaning                                               |
+| ---------------------------------------------------- | ----------------------------------------------------- |
+| `chainId`                                            | Must equal the chain in the file name.                |
+| `multivault`                                         | Must equal the app's MultiVault for that chain.       |
+| `questVoteEnforcer`                                  | The deployed enforcer.                                |
+| `collectionId`, `bestOfId`, `startsOnId`, `endsOnId` | The four atom ids the enforcer pins.                  |
+| `deployBlock`                                        | The block of the deployment. Log scans start there.   |
+| `publisher`                                          | Optional. The Quest publisher's wallet on that chain. |
+
+The file also records the owner, the admins listed at deployment, the deployment transaction, the window offsets in seconds, and the predicate atoms the delegation account uses (`hasVotingAccountId`, `hasDelegationManagerId`).
+
+Sources: `contracts/foundry.toml`, `contracts/remappings.txt`, `contracts/.env.example`, `contracts/src/QuestVoteEnforcer.sol`, `contracts/script/DeployQuestVoteEnforcer.s.sol`, `contracts/SECURITY_REVIEW.md`, `apps/quest/deployments/13579.json`, `apps/quest/app/lib/delegation/deployments.ts`, `quest-vote-enforcer.ts`, `spec/adr/0014`, `spec/adr/0019`.

@@ -14,9 +14,9 @@ import { describe, expect, it, vi } from "vitest";
 import { MANAGER_VERSIONS } from "../quests/resolution";
 import { activeManager, type ManagerLinkReader } from "./active-manager";
 import {
-  deriveDelegationManager,
-  type DelegationManager,
-} from "./delegation-manager";
+  deriveDelegationAccount,
+  type DelegationAccount,
+} from "./delegation-account";
 import { FRAMEWORK } from "./framework";
 import {
   buildManagerLink,
@@ -61,7 +61,7 @@ const walletOf = (account: PrivateKeyAccount) =>
 
 /** The unsigned manager link of `wallet` to `manager`. */
 function unsignedLink(
-  manager: DelegationManager,
+  manager: DelegationAccount,
   { wallet = OWNER, salt = "0x01" as Hex } = {},
 ) {
   return buildManagerLink({
@@ -75,7 +75,7 @@ function unsignedLink(
 
 /** A manager link of `wallet` to `manager`, signed by the wallet, as a reader would return it. */
 async function link(
-  manager: DelegationManager,
+  manager: DelegationAccount,
   { wallet = OWNER, salt = "0x01" as Hex } = {},
 ): Promise<SignedDelegation> {
   const key = wallet === OTHER ? OTHER_KEY : OWNER_KEY;
@@ -116,18 +116,18 @@ const ctxOf = (links: SignedDelegation[], disabled: Hex[] = []) => {
 };
 
 describe("activeManager", () => {
-  it("is DM v1 when the wallet has no manager link (ADR 0036: not onboarded yet)", async () => {
+  it("is DA v1 when the wallet has no manager link (ADR 0036: not onboarded yet)", async () => {
     const { ctx, managerLinksOf } = ctxOf([]);
     const result = await activeManager(ctx, OWNER);
     expect(managerLinksOf).toHaveBeenCalledWith(OWNER);
     expect(result).toEqual({
       kind: "default",
-      manager: await deriveDelegationManager(CHAIN, OWNER, 1),
+      manager: await deriveDelegationAccount(CHAIN, OWNER, 1),
     });
   });
 
-  it("is the DM its one live manager link names, with that link’s delegateLink", async () => {
-    const v1 = await deriveDelegationManager(CHAIN, OWNER, 1);
+  it("is the DA its one live manager link names, with that link’s delegateLink", async () => {
+    const v1 = await deriveDelegationAccount(CHAIN, OWNER, 1);
     const live = await link(v1);
     const { ctx, readContract } = ctxOf([live]);
     const result = await activeManager(ctx, OWNER);
@@ -146,8 +146,8 @@ describe("activeManager", () => {
     );
   });
 
-  it("finds a link to DM v2 and names its version", async () => {
-    const v2 = await deriveDelegationManager(CHAIN, OWNER, 2);
+  it("finds a link to DA v2 and names its version", async () => {
+    const v2 = await deriveDelegationAccount(CHAIN, OWNER, 2);
     const live = await link(v2);
     const result = await activeManager(ctxOf([live]).ctx, OWNER);
     expect(result.kind).toBe("linked");
@@ -156,9 +156,9 @@ describe("activeManager", () => {
     expect(result.manager.version).toBe(2);
   });
 
-  it("ignores a disabled link: the live one names the active DM", async () => {
-    const v1 = await deriveDelegationManager(CHAIN, OWNER, 1);
-    const v2 = await deriveDelegationManager(CHAIN, OWNER, 2);
+  it("ignores a disabled link: the live one names the active DA", async () => {
+    const v1 = await deriveDelegationAccount(CHAIN, OWNER, 1);
+    const v2 = await deriveDelegationAccount(CHAIN, OWNER, 2);
     const old = await link(v1);
     const current = await link(v2);
     const result = await activeManager(
@@ -172,8 +172,8 @@ describe("activeManager", () => {
     });
   });
 
-  it("is DM v1 when the only link is disabled", async () => {
-    const v2 = await deriveDelegationManager(CHAIN, OWNER, 2);
+  it("is DA v1 when the only link is disabled", async () => {
+    const v2 = await deriveDelegationAccount(CHAIN, OWNER, 2);
     const old = await link(v2);
     const result = await activeManager(
       ctxOf([old], [managerLinkHash(old)]).ctx,
@@ -181,20 +181,20 @@ describe("activeManager", () => {
     );
     expect(result).toEqual({
       kind: "default",
-      manager: await deriveDelegationManager(CHAIN, OWNER, 1),
+      manager: await deriveDelegationAccount(CHAIN, OWNER, 1),
     });
   });
 
   it("ignores a forged link not from the wallet’s voting account", async () => {
-    const v2 = await deriveDelegationManager(CHAIN, OWNER, 2);
+    const v2 = await deriveDelegationAccount(CHAIN, OWNER, 2);
     const forged = { ...(await link(v2)), delegator: OTHER };
     const result = await activeManager(ctxOf([forged]).ctx, OWNER);
     expect(result.kind).toBe("default");
   });
 
-  it("ignores an unsigned link naming the wallet’s DM v2 (ADR 0036: only the wallet names its DM)", async () => {
+  it("ignores an unsigned link naming the wallet’s DA v2 (ADR 0036: only the wallet names its DA)", async () => {
     const unsigned = await unsignedLink(
-      await deriveDelegationManager(CHAIN, OWNER, 2),
+      await deriveDelegationAccount(CHAIN, OWNER, 2),
     );
     const { ctx, verify } = ctxOf([
       { ...unsigned, hash: managerLinkHash(unsigned) },
@@ -206,8 +206,8 @@ describe("activeManager", () => {
     );
   });
 
-  it("ignores a link to the wallet’s DM signed by another key", async () => {
-    const v2 = await deriveDelegationManager(CHAIN, OWNER, 2);
+  it("ignores a link to the wallet’s DA signed by another key", async () => {
+    const v2 = await deriveDelegationAccount(CHAIN, OWNER, 2);
     const unsigned = await unsignedLink(v2);
     // OTHER signs the very payload the wallet would sign
     const signature = await OTHER_KEY.signTypedData(
@@ -221,16 +221,16 @@ describe("activeManager", () => {
   });
 
   it("ignores another wallet’s manager link handed in for this wallet", async () => {
-    const theirs = await link(await deriveDelegationManager(CHAIN, OTHER, 1), {
+    const theirs = await link(await deriveDelegationAccount(CHAIN, OTHER, 1), {
       wallet: OTHER,
     });
     const result = await activeManager(ctxOf([theirs]).ctx, OWNER);
     expect(result.kind).toBe("default");
   });
 
-  it("ignores a link to an address that is none of the wallet’s DMs", async () => {
-    const v1 = await deriveDelegationManager(CHAIN, OWNER, 1);
-    const stranger: DelegationManager = {
+  it("ignores a link to an address that is none of the wallet’s DAs", async () => {
+    const v1 = await deriveDelegationAccount(CHAIN, OWNER, 1);
+    const stranger: DelegationAccount = {
       ...v1,
       address: "0x000000000000000000000000000000000000dEaD" as Address,
     };
@@ -241,8 +241,8 @@ describe("activeManager", () => {
     expect(result.kind).toBe("default");
   });
 
-  it(`ignores a link to a DM past v${MANAGER_VERSIONS}, the bound the resolution uses`, async () => {
-    const beyond = await deriveDelegationManager(
+  it(`ignores a link to a DA past v${MANAGER_VERSIONS}, the bound the resolution uses`, async () => {
+    const beyond = await deriveDelegationAccount(
       CHAIN,
       OWNER,
       MANAGER_VERSIONS + 1,
@@ -252,15 +252,15 @@ describe("activeManager", () => {
   });
 
   it("reads the same link published twice as one", async () => {
-    const v1 = await deriveDelegationManager(CHAIN, OWNER, 1);
+    const v1 = await deriveDelegationAccount(CHAIN, OWNER, 1);
     const live = await link(v1);
     const result = await activeManager(ctxOf([live, { ...live }]).ctx, OWNER);
     expect(result).toMatchObject({ kind: "linked", manager: v1 });
   });
 
-  it("is ambiguous when two live links name different DMs: the tie rule is pending", async () => {
-    const a = await link(await deriveDelegationManager(CHAIN, OWNER, 1));
-    const b = await link(await deriveDelegationManager(CHAIN, OWNER, 2));
+  it("is ambiguous when two live links name different DAs: the tie rule is pending", async () => {
+    const a = await link(await deriveDelegationAccount(CHAIN, OWNER, 1));
+    const b = await link(await deriveDelegationAccount(CHAIN, OWNER, 2));
     const result = await activeManager(ctxOf([a, b]).ctx, OWNER);
     expect(result.kind).toBe("ambiguous");
     if (result.kind !== "ambiguous") return;
@@ -272,8 +272,8 @@ describe("activeManager", () => {
     );
   });
 
-  it("is ambiguous when two distinct live links name the same DM: their delegateLinks differ", async () => {
-    const v1 = await deriveDelegationManager(CHAIN, OWNER, 1);
+  it("is ambiguous when two distinct live links name the same DA: their delegateLinks differ", async () => {
+    const v1 = await deriveDelegationAccount(CHAIN, OWNER, 1);
     const a = await link(v1, { salt: "0x01" });
     const b = await link(v1, { salt: "0x02" });
     const result = await activeManager(ctxOf([a, b]).ctx, OWNER);

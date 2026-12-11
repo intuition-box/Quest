@@ -32,7 +32,7 @@ import {
   type CarrierVotePlan,
 } from "./carrier-vote";
 import type { CarriedChain } from "./delegate-vote";
-import { deriveDelegationManager } from "./delegation-manager";
+import { deriveDelegationAccount } from "./delegation-account";
 import type { DelegationWindow } from "./delegation-window";
 import { buildDelegation } from "./delegations";
 import { FRAMEWORK } from "./framework";
@@ -160,7 +160,7 @@ const signer = (account: typeof CARRIER_KEY) =>
 async function managerLinkOf(
   account: typeof CARRIER_KEY,
 ): Promise<SignedDelegation> {
-  const manager = await deriveDelegationManager(CHAIN, account.address, 1);
+  const manager = await deriveDelegationAccount(CHAIN, account.address, 1);
   const unsigned = await buildManagerLink({
     config: CONFIG,
     wallet: account.address,
@@ -194,7 +194,7 @@ type World = {
 
 /** The chain at the network boundary, as the planner and the cast read it. */
 async function world(w: World = {}) {
-  const carrierDm = await deriveDelegationManager(CHAIN, CARRIER, 1);
+  const carrierDm = await deriveDelegationAccount(CHAIN, CARRIER, 1);
   const carrierVa = await deriveVotingAccount(CHAIN, CARRIER);
   const carrierLink = await managerLinkOf(CARRIER_KEY);
   const carried: CarriedChain[] = await Promise.all(
@@ -381,7 +381,7 @@ function executionsOf(data: Hex) {
 
 const managerPlan = (p: CarrierVotePlan) => {
   if (p.kind !== "manager")
-    throw new Error(`expected a manager plan, got ${p.kind}`);
+    throw new Error(`expected a delegation account plan, got ${p.kind}`);
   return p;
 };
 
@@ -526,7 +526,7 @@ describe("planCarrierVote: the carrier’s own voice and the voices it carries i
   });
 });
 
-describe("planCarrierVote: the DM cannot run the vote", () => {
+describe("planCarrierVote: the DA cannot run the vote", () => {
   it("no-key: the own lines go to the wallet, the carried voices are planned and wait", async () => {
     const { ctx, carried } = await world({ keyKept: false });
     const result = await plan(ctx, carried);
@@ -588,7 +588,7 @@ function landed(data: Hex): Log[] {
 }
 
 describe("castCarrierVote", () => {
-  it("simulates the call from the DM, then sends it as the DM’s one user operation", async () => {
+  it("simulates the call from the DA, then sends it as the DA’s one user operation", async () => {
     const { ctx, client, call, carrierDm, carried } = await world();
     const p = managerPlan(await plan(ctx, carried));
     if (!p.call) throw new Error("no call");

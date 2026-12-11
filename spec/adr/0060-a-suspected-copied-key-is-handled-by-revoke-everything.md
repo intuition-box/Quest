@@ -2,7 +2,7 @@
 
 **Status:** Accepted (user, 2026-12-08)
 **Date:** 2026-12-08
-**Details:** ADRs 0051, 0055, 0057; `spec/plan/delegation-manager-scenarios.md` (D6)
+**Details:** ADRs 0051, 0055, 0057; `spec/plan/delegation-account-scenarios.md` (D6)
 
 ## Context
 

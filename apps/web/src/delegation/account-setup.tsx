@@ -55,10 +55,10 @@ const STEP_TITLE: Record<SetupSequenceStepId, string> = {
   "forward-budget": "Move the budget to your voting account",
   "fund-budget": "Fund your delegation budget",
   "approve-deposit": "Approve your voting account for deposits only",
-  "deploy-manager": "Create your delegation manager",
-  "sign-add-signer": "Let this browser’s key sign for your delegation manager",
+  "deploy-manager": "Create your delegation account",
+  "sign-add-signer": "Let this browser’s key sign for your delegation account",
   "submit-add-signer": "Send that change",
-  "sign-manager-link": "Link your voting account to your delegation manager",
+  "sign-manager-link": "Link your voting account to your delegation account",
   "publish-manager-link": "Share the link on Intuition",
 };
 
@@ -219,9 +219,9 @@ function SetupSequence({
 }
 
 /**
- * The setup at the top of the profile (spec/plan/delegation-manager.md
+ * The setup at the top of the profile (spec/plan/delegation-account.md
  * "Setup", ADRs 0042, 0070, 0080): the guided sequence until the voting
- * account and the delegation manager are ready, resumed from chain state. Once
+ * account and the delegation account are ready, resumed from chain state. Once
  * they are, the dashboard's cards hold every setting; a browser that lost its
  * key recovers in the browser account card, not here.
  */
@@ -253,7 +253,7 @@ export function AccountSetup({
     return (
       <p role="alert" className="text-sm text-warning">
         {blocked === "manager-taken-over"
-          ? "Your wallet is no longer a signer of your delegation manager: someone holding a browser key removed it. Revoke everything, then set up again."
+          ? "Your wallet is no longer a signer of your delegation account: someone holding a browser key removed it. Revoke everything, then set up again."
           : "Two live manager links name your wallet. Revoke everything, then set up again."}
       </p>
     );
@@ -270,7 +270,7 @@ export function AccountSetup({
       </h2>
       <p className="mt-1 max-w-prose text-base leading-relaxed text-muted">
         Set up once: a voting account that holds your budget, a delegation
-        manager, and a key in this browser that votes and delegates without a
+        account, and a key in this browser that votes and delegates without a
         wallet popup. The cards below fill as each step lands. Every vote lands
         on your wallet.
       </p>

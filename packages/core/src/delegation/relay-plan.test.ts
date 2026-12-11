@@ -486,7 +486,7 @@ describe('planSave: what saving "My delegates" asks for (ADR 0017)', () => {
   });
 });
 
-describe('relayCost: what "Pass on to my delegates" asks the wallet for (ADR 0018, spec/plan/delegation-manager.md)', () => {
+describe('relayCost: what "Pass on to my delegates" asks the wallet for (ADR 0018, spec/plan/delegation-account.md)', () => {
   const v = voice();
   const changes = {
     revoke: [relay("1", v.hash, ZET, 1n)],

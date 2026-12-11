@@ -1,0 +1,275 @@
+---
+title: Theft and loss scenarios
+description: For each account, what happens when a key is lost, stolen or removed, which button answers it, what stops and what still counts, and how to test it on testnet.
+---
+
+Each scenario says what your profile shows, what you press, what changes on chain, and how far it has been tested. The buttons are on the account cards at the top of your profile: "Manage" opens a card's settings. What each account can do is on the [security model](/docs/how-it-works/security#what-each-key-can-do) page.
+
+| Account            | Scenario                                       | Answer                                             | Chain, on 13579                   | App, in a browser                                           |
+| ------------------ | ---------------------------------------------- | -------------------------------------------------- | --------------------------------- | ----------------------------------------------------------- |
+| Browser key        | This browser lost its key                      | "Recover"                                          | Tested (D5, R5)                   | To test                                                     |
+| Browser key        | A second browser or device                     | "Recover", nothing ticked                          | To test                           | To test                                                     |
+| Browser key        | Another device's key lost or stolen            | "Declare lost"                                     | Tested (key removal, stress test) | To test                                                     |
+| Browser key        | Leaving this browser, or its key may be copied | "Remove this browser's key"                        | To test                           | To test                                                     |
+| Delegation account | A key removed                                  | What the key signed stops; re-sign the ticked ones | Tested (D6, R5)                   | To test                                                     |
+| Delegation account | Every key lost                                 | "Recover", every old key ticked                    | Tested (D6)                       | To test                                                     |
+| Delegation account | Manager link revoked                           | "Revoke everything", then set up again             | Tested (D2, D3)                   | To test                                                     |
+| Delegation account | Taken over: the wallet no longer signs for it  | "Revoke everything"                                | Tested (D7)                       | To test; the move to a new delegation account has no screen |
+| Delegation account | Two live manager links                         | "Revoke everything", then set up again             | Tested (D8)                       | To test                                                     |
+| Wallet             | Lost                                           | Nothing in the app                                 | Not tested                        | Not tested                                                  |
+| Wallet             | Stolen                                         | Nothing in the app                                 | Not tested                        | Not tested                                                  |
+| Voting account     | A key spends the budget                        | "Withdraw", then answer the key                    | Tested (stress test, C7, C9, E2)  | To test                                                     |
+
+<Callout type="info">
+  "Tested" in the chain column means the on-chain effect ran on Intuition
+  testnet 13579 through the app's services, driven by
+  `apps/quest/scripts/scenarios-testnet.ts` or the stress test, with test
+  wallets. The letters are the scenario ids of
+  `spec/plan/delegation-account-scenarios.md`; the transactions are in
+  `contracts/SECURITY_REVIEW.md`. No scenario has a record of a run through the
+  app's screens in a browser: the testnet check of the app read the
+  server-rendered pages only.
+</Callout>
+
+## Browser key
+
+### This browser lost its key
+
+Clearing the site's data, or a browser that deletes it on exit, loses the key. Your wallet is still a signer of your delegation account.
+
+- **You see.** The "Browser account" card reads "No key in this browser". Its settings show the recovery: "This browser holds no key for your delegation account." Until you recover, your own votes go from your wallet.
+- **You do.** "Recover", as described in [revoke and recover](/docs/delegation/revoke-and-recover#a-lost-browser-key). Under "Keys to remove", every key reads "Another device", since this browser holds none: tick the one this browser had.
+- **On chain.** Your wallet sends the new key its gas, then signs one operation of the delegation account: `replaceSigner` for the first key ticked and `removeSigner` for each other, or `addSigner` alone when nothing is ticked. The new key sends that operation and pays its gas. It then signs the ticked delegations again with no popup, under the same hash. The Quest publisher shares them; when it is not available, your wallet publishes each one, with its own popups.
+
+<Compare>
+<Side title="Stops" tone="warn">
+
+- Every delegation and relay a removed key signed that you did not tick.
+
+</Side>
+<Side title="Still counts" tone="good">
+
+- The manager link, so every voice delegated to you.
+- The ticked delegations, and the relays others built below them.
+- What the keys you did not remove signed.
+- Your positions and your budget.
+
+</Side>
+</Compare>
+
+**Test:** steps 4 and 5 of the [test run](#a-test-run-on-two-browsers).
+
+### A second browser or device
+
+A new browser holds no key, so it shows the same recovery as a lost key.
+
+- **You do.** "Recover" with no key ticked.
+- **On chain.** `addSigner` for the new key. The first device's key stays a signer, and what it signed still counts. The list to re-sign shows your published delegations; the ones your delegation account still accepts are skipped, so ticking them changes nothing.
+
+**Status:** no testnet record of a delegation account with two browser keys. **Test:** step 2 of the test run.
+
+### Another device's key lost or stolen
+
+This browser still holds a working key, and another device's key is lost, stolen or no longer trusted.
+
+- **You see.** In the "Browser account" settings, every key of the delegation account, this one marked "This browser", the others "Another device". "Declare lost" sits on each other key; it shows only while this browser's key works.
+- **You do.** "Declare lost", then "Yes, declare it lost". Your wallet signs once; this browser's key sends the operation and pays its gas. When the key's gas is too low, the app asks you to top it up first.
+- **On chain.** `removeSigner` for that key. The wallet and this browser's key are never removed this way.
+- **Then.** "Key … removed: what it signed no longer counts." The list shows only what the removed key signed. Delegations published in the last three days start unticked, marked "Created recently: check it": a thief may have signed them. "Re-sign N ticked" signs the ticked ones with this browser's key, same hash, no popup.
+
+Stops and still counts: as for a lost key above, with this browser's key in place of the new one.
+
+**Status:** a wallet-signed key removal ran in the 13579 stress test: the removed key's delegation failed with `InvalidERC1271Signature`. **Test:** step 3 of the test run.
+
+### Leaving this browser, or its key may be copied
+
+A browser you stop using, such as a shared computer, or a key you think was copied from this browser.
+
+- **You do.** "Remove this browser's key", on the "Browser account" card.
+- **On chain.** Your wallet signs the removal of this browser's key from the delegation account. The key sends that operation and pays its gas, then sends what is left of its gas back to your wallet.
+- **Then.** This browser shows the recovery. What the key signed stops counting. Another browser of yours with a working key signs again the ones you tick; with no other key, "Recover" on any browser does it.
+
+A copy used before the removal lands may already have voted or signed, within the limits on the [security model](/docs/how-it-works/security#a-compromised-browser-key) page. If the copy removes your wallet first, the delegation account is [taken over](#taken-over-the-wallet-no-longer-signs-for-it).
+
+**Status:** no testnet record. **Test:** step 6 of the test run.
+
+## Delegation account
+
+### A key removed
+
+Whichever button removed it ("Recover", "Declare lost" or "Remove this browser's key"), the delegation account checks every signature against its signers at the time of each vote. Every delegation and relay the removed key signed is void at once, with no revocation. Re-signing keeps each delegation's hash, so the relays below a re-signed delegation stay valid.
+
+**Status:** tested on 13579: a copied key's delegation to a thief stayed void while the ticked one was re-signed and voted (D6), and the list to tick was read from the published delegations (R5).
+
+### Every key lost
+
+"Recover" from any browser, with every old key ticked under "Keys to remove". The rest is the [lost key](#this-browser-lost-its-key) scenario.
+
+### Manager link revoked
+
+"Revoke everything" stops everything that passes through your delegation account. Use it when you no longer know who controls it.
+
+- **You see and do.** In the "Delegation account" settings: "Revoke everything", then "Yes, revoke everything". Your wallet signs, then sends the transaction.
+- **On chain.** Your voting account disables the manager link (`disableDelegation`).
+
+<Compare>
+<Side title="Stops" tone="warn">
+
+- Your own votes through the browser key.
+- Every delegation and relay you gave.
+- Every voice delegated to you whose delegation names your manager link (`DelegateLinkDisabled`), and the relays you made of it.
+
+</Side>
+<Side title="Still counts" tone="good">
+
+- Your positions and your budget.
+- Votes your wallet sends itself.
+- A voice delegated to you before you set up: it names no manager link. See the [remaining exposure](/docs/how-it-works/security#how-the-owner-stops-it).
+
+</Side>
+</Compare>
+
+To delegate again, set up again and save your delegates: the setup signs a new manager link. The people who delegated to you sign their delegations again; see [limits and risks](/docs/delegation/limits-and-risks).
+
+**Status:** tested on 13579: chains through the disabled link and the key's own vote refused, the wallet's own vote passed (D2); a delegate's disabled link stopped the voices naming it (D3). **Test:** step 7 of the test run.
+
+### Taken over: the wallet no longer signs for it
+
+A copied browser key removed your wallet from the delegation account's signers. The wallet cannot get it back.
+
+- **You see.** The "Delegation account" card: "Your wallet no longer signs for this delegation account: a browser key removed it. Revoke everything, then set up again." The setup stops with the same advice.
+- **You do.** "Revoke everything". The voting account, which only your wallet controls, disables the manager link: the thief can no longer spend your budget, and every voice delegated to you that names the link stops.
+- **Then.** The design moves you to the next version of your delegation account, with a new browser key and a new manager link ([delegation account](/docs/how-it-works/delegation-account#a-key-that-takes-the-account-over)).
+
+<Callout type="warn">
+  The app has no screen for that move. With no live manager link, the setup
+  reads your first delegation account. If that is the one taken over, the setup
+  stops again on the same message.
+</Callout>
+
+**Status:** tested on 13579 by script: the takeover, the disabled link, the next version deployed with a new key, and a delegator's follow (D7). **Test:** the app cannot remove a wallet from its delegation account, so the takeover itself is produced by D7 of `apps/quest/scripts/scenarios-testnet.ts` on test wallets. See [scripts](/docs/developers/scripts).
+
+### Two live manager links
+
+The setup stops: "Two live manager links name your wallet. Revoke everything, then set up again." "Revoke everything" disables each live link.
+
+**Status:** tested on 13579: the setup blocked, and the follow acted on nothing (D8).
+
+## Wallet
+
+The wallet owns the voting account, is a signer of the delegation account, and holds every position. Nothing in the app replaces it.
+
+<Tabs items={['Lost', 'Stolen']}>
+<Tab value="Lost">
+
+| What                                          | Effect                                                                                                |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Positions                                     | Stay on the wallet. Nobody can withdraw them.                                                         |
+| Budget                                        | Stays in the voting account. Only the wallet takes it out.                                            |
+| Browser key                                   | Keeps working while it is in the browser and has gas: it votes from the budget and signs delegations. |
+| Recovery, "Declare lost", "Revoke everything" | No longer possible: each needs the wallet's signature.                                                |
+
+</Tab>
+<Tab value="Stolen">
+
+The thief acts as the owner.
+
+| What               | Effect                                                                           |
+| ------------------ | -------------------------------------------------------------------------------- |
+| Positions          | Withdrawn.                                                                       |
+| Budget             | Taken out with "Withdraw".                                                       |
+| Delegation account | Keys added or removed. Whoever the thief adds casts the voices delegated to you. |
+| Manager link       | Revoked at will, which stops the voices delegated to you.                        |
+
+The people who delegated to you stop it by revoking their delegation to you.
+
+</Tab>
+</Tabs>
+
+**Status:** not tested. These follow from who controls each account (see the [delegation account](/docs/how-it-works/delegation-account) page); the app has no action for them.
+
+## Voting account
+
+The voting account has one owner, your wallet, and is approved on the MultiVault for deposits only. No browser key is one of its signers.
+
+- **A stolen browser key** can still spend the budget as votes: your own votes have no cap and no window. Every deposit lands on your wallet, and only quest entries are accepted.
+- **You do.** "Withdraw" on the "Voting account" card: a signature, then the transaction. Then answer the key: "Declare lost", "Remove this browser's key" or "Revoke everything".
+- **Still counts.** Every position the key placed stays yours; withdraw or move it from your wallet.
+
+**Status:** tested on 13579: a transfer out, another receiver and a term outside a quest refused (stress test); a withdrawal through the voting account refused (C9); the owner withdrew a delegate's position (E2); the budget withdrawn and restored (C7).
+
+<Callout type="warn">
+  During the setup, the budget passes through the browser key for a few seconds.
+  See [limits and risks](/docs/delegation/limits-and-risks).
+</Callout>
+
+## A test run on two browsers
+
+One wallet, two browsers A and B. The steps run in this order; each one names the scenario it checks.
+
+**Before you start**
+
+- Two browsers or browser profiles, or a computer and a phone, each with the same wallet on Intuition testnet 13579 and some test TRUST.
+- Two other wallets, set up, to act as delegates.
+- For vote checks, a quest whose delegation window is open. Without one, check the signers only.
+- The delegation account's address: "Delegation account" card, "Manage", the explorer link.
+
+Read its signers at any step:
+
+```bash
+cast call <delegation-account> "getSigners()(address[])" --rpc-url https://testnet.rpc.intuition.systems/http
+```
+
+<Steps>
+<Step>
+
+### Set up on A
+
+Run the setup, and in "My delegates" delegate to the two other wallets. The "Browser account" card shows 1 key. Signers: the wallet and key A.
+
+</Step>
+<Step>
+
+### Add B: a second device
+
+Open the profile on B. The "Browser account" card reads "No key in this browser". "Recover" with no key ticked: two wallet popups. Signers: the wallet, key A, key B. Both delegations still count.
+
+</Step>
+<Step>
+
+### Declare A's key lost from B
+
+On B, "Declare lost" on key A, then "Yes, declare it lost": one popup. Signers: the wallet and key B. Leave one delegation ticked, untick the other, "Re-sign 1 ticked". With a window open, the delegate of the ticked one votes with it; the other delegation no longer counts.
+
+</Step>
+<Step>
+
+### A finds its key removed
+
+Reload A. The recovery reads "This browser's key was removed from your delegation account." "Recover" with nothing ticked: A gets a new key.
+
+</Step>
+<Step>
+
+### Clear A's site data
+
+Clear the site's data on A and reload: "This browser holds no key for your delegation account." "Recover", ticking the key A got in step 4. Signers: the wallet, key B and A's new key.
+
+</Step>
+<Step>
+
+### Remove B's key from B
+
+On B, "Remove this browser's key": one popup. Signers: the wallet and A's key. B's remaining gas is back on the wallet, and B shows the recovery.
+
+</Step>
+<Step>
+
+### Revoke everything from A
+
+Last, since it ends every delegation. On A, "Revoke everything", then "Yes, revoke everything". The profile shows the setup again; your own votes go from your wallet until you set up.
+
+</Step>
+</Steps>
+
+Sources: spec/plan/delegation-account.md; spec/plan/delegation-account-scenarios.md; spec/plan/profile-dashboard.md; ADRs 0036, 0037, 0038, 0039, 0048, 0051, 0054, 0055, 0057, 0060, 0074, 0080, 0081, 0082, 0083; `contracts/SECURITY_REVIEW.md` ("Testnet deployment and stress test", "Scenarios on 13579", "Remaining checks on 13579"); the app (`lib/delegation/manager-recovery.ts`, `account-setup.ts`, `active-manager.ts`, `revocation.ts`, `lib/hooks/useManagerSecurity.ts`, `components/profile/ManagerSecurity.tsx`, `ControlDashboard.tsx`, `AccountSetup.tsx`).

@@ -195,7 +195,7 @@ export function planRelayChanges<R extends LiveRelay>({
 
 /**
  * What passing a voice on asks the wallet for: the browser key signs each new
- * relay and revokes the outdated ones (spec/plan/delegation-manager.md); the
+ * relay and revokes the outdated ones (spec/plan/delegation-account.md); the
  * wallet sends up to two transactions to publish each new relay, none when
  * the Quest publisher shares them (ADR 0027).
  */

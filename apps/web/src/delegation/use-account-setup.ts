@@ -40,6 +40,9 @@ import { askPublisher } from "@intuition-box/core/delegation/publisher-client";
 import type { PackedUserOp } from "@intuition-box/core/delegation/user-operation";
 import { preflightCall } from "@intuition-box/core/delegation/vote";
 import {
+  APPROVAL_DEPOSIT,
+  APPROVAL_NONE,
+  buildApproveCall,
   buildFundCall,
   buildWithdrawBudgetUserOp,
   deriveVotingAccount,
@@ -58,9 +61,9 @@ import {
 } from "./use-delegation-env";
 
 /**
- * The one-time setup of the delegation manager (spec/plan/delegation-manager.md
+ * The one-time setup of the delegation account (spec/plan/delegation-account.md
  * "Setup", ADRs 0042, 0065, 0070): the voting account, the browser key and
- * its float, the manager with the key added, the manager link signed and
+ * its float, the delegation account with the key added, the manager link signed and
  * published. Where it stands is read from the chain, this browser's key store
  * and the published links on every load, so a sequence interrupted midway
  * resumes at its first missing step. Each step names who acts: a wallet
@@ -82,7 +85,7 @@ export type AccountSetupView = {
   steps: SetupSequenceStep[];
   /** Wallet popups the steps open (the publisher's share opens none). */
   popups: number;
-  /** Why the sequence cannot run: a manager taken over, or two live links (ADR 0048). */
+  /** Why the sequence cannot run: a delegation account taken over, or two live links (ADR 0048). */
   blocked: Extract<SetupPlan, { kind: "blocked" }>["reason"] | null;
   /** The manager link this browser signed, kept until the indexer serves it (ADR 0071). */
   kept: KeptManagerLink | null;
@@ -290,7 +293,7 @@ export function useAccountSetup() {
       if (plan.kind === "blocked") {
         throw new Error(
           plan.reason === "manager-taken-over"
-            ? "Your wallet is no longer a signer of your delegation manager: use Revoke everything"
+            ? "Your wallet is no longer a signer of your delegation account: use Revoke everything"
             : "Two live manager links name your wallet: revoke everything, then set up again",
         );
       }
@@ -474,6 +477,24 @@ export function useAccountSetup() {
   );
 
   /** Sends `amount` of the budget back to the wallet: the voting account's own operation, the wallet signing (ADR 0012). */
+  /** Gives (true) or takes back (false) the voting account's DEPOSIT approval on the MultiVault: one wallet transaction. */
+  const setDepositApproval = useCallback(
+    async (allowed: boolean) => {
+      const { wallet: owner } = await ready();
+      if (deployment.kind !== "deployed")
+        throw new Error("Delegation is not deployed on this network");
+      await send(
+        buildApproveCall(
+          deployment.config.multivault,
+          (await deriveVotingAccount(DELEGATION_CHAIN_ID, owner)).address,
+          allowed ? APPROVAL_DEPOSIT : APPROVAL_NONE,
+        ),
+      );
+      await refresh();
+    },
+    [ready, send, refresh, deployment],
+  );
+
   const withdraw = useCallback(
     async (amount: bigint) => {
       const view = query.data;
@@ -515,5 +536,5 @@ export function useAccountSetup() {
           ? { kind: "read", setup: query.data }
           : { kind: "loading" };
 
-  return { status, run, topUpKey, fundBudget, withdraw };
+  return { status, run, topUpKey, fundBudget, withdraw, setDepositApproval };
 }

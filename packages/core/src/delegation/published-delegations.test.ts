@@ -172,7 +172,7 @@ const indexer = (rows: Row[]) => {
 
 const ERC1271_MAGIC = "0x1626ba7e";
 
-/** Chain reads at the network boundary: voting accounts answer ERC-1271, the manager knows disabled hashes. */
+/** Chain reads at the network boundary: voting accounts answer ERC-1271, the delegation account knows disabled hashes. */
 const chainReads = ({
   owners,
   disabled = [],
@@ -531,7 +531,7 @@ describe("the Quest publisher (ADR 0027)", () => {
   });
 });
 
-describe("readers of chains through the delegation manager (ADRs 0041, 0047)", () => {
+describe("readers of chains through the delegation account (ADRs 0041, 0047)", () => {
   let a: world.Member;
   let b: world.Member;
   let c: world.Member;
@@ -592,7 +592,7 @@ describe("readers of chains through the delegation manager (ADRs 0041, 0047)", (
       ]);
     });
 
-    it("rebuilds a relay’s chain through its parent and maps each delegate DM back to its wallet", async () => {
+    it("rebuilds a relay’s chain through its parent and maps each delegate DA back to its wallet", async () => {
       const parent = world.row(world.publication("delegation", a, b, aToB), {
         at: T2,
       });
@@ -768,7 +768,7 @@ describe("readers of chains through the delegation manager (ADRs 0041, 0047)", (
   });
 
   describe("delegationLinksThroughManager / delegationEdgesThroughManager", () => {
-    it("draws live edges wallet to wallet, never to a DM; a revoked link or a bad signature draws none", async () => {
+    it("draws live edges wallet to wallet, never to a DA; a revoked link or a bad signature draws none", async () => {
       const rows = [
         ...links(),
         world.row(world.publication("delegation", a, b, aToB), { at: T1 }),
@@ -863,7 +863,7 @@ describe("readers of chains through the delegation manager (ADRs 0041, 0047)", (
       ).toMatchObject([{ usable: false, fault: { kind: "parent-missing" } }]);
     });
 
-    it("feeds activeManager, which picks the wallet’s linked DM", async () => {
+    it("feeds activeManager, which picks the wallet’s linked DA", async () => {
       const ctx = managerCtx([
         world.row(world.publication("manager-link", a, a, a.link)),
       ]);

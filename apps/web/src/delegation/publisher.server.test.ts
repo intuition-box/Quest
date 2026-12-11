@@ -114,7 +114,7 @@ const accountAtom = (wallet: Address) =>
   atomId(stringToHex(getAddress(wallet)));
 
 /**
- * The chain: the world's accounts and DMs, plus the MultiVault's costs, ids
+ * The chain: the world's accounts and DAs, plus the MultiVault's costs, ids
  * and existence, and the publisher's balance and transactions.
  */
 function chain(
@@ -426,7 +426,7 @@ describe("publishThroughManager: a delegation or relay", () => {
     }
   });
 
-  it("refuses an account that does not sign for the delegator DM", async () => {
+  it("refuses an account that does not sign for the delegator DA", async () => {
     setup({ rows: [linkRow(a)] });
     expect(
       await publishThroughManager(
@@ -440,7 +440,7 @@ describe("publishThroughManager: a delegation or relay", () => {
     });
   });
 
-  it("refuses a payload whose delegate is not a DM of the wallet it names", async () => {
+  it("refuses a payload whose delegate is not a DA of the wallet it names", async () => {
     setup({ rows: [linkRow(a)] });
     expect(
       await publishThroughManager(

@@ -27,12 +27,12 @@ import {
 } from "./vote";
 
 /**
- * A DM's redemption, from simulation to receipt (spec/plan/delegation-manager.md,
- * "Chains": the leaf DM calls `redeemDelegations` through a user operation its
+ * A DA's redemption, from simulation to receipt (spec/plan/delegation-account.md,
+ * "Chains": the leaf DA calls `redeemDelegations` through a user operation its
  * browser key signs and submits).
  *
  * The simulation is an `eth_call` of `DelegationManager.redeemDelegations`
- * with the DM as caller, as the step 4 stress test on 13579 ran it
+ * with the DA as caller, as the step 4 stress test on 13579 ran it
  * (`simulateRedeem`, 2026-12-08): every signature and enforcer runs and a
  * revert comes back with its own reason (`DelegateLinkDisabled`,
  * `CannotUseADisabledDelegation`, …). A dry run of `handleOps` would not
@@ -55,7 +55,7 @@ export type BudgetShort = {
 };
 
 /**
- * Simulates the redemption as the DM makes it: nothing is spent, a revert
+ * Simulates the redemption as the DA makes it: nothing is spent, a revert
  * names its cause. A revert with no data is checked against the root voting
  * accounts' balances, the one cause the chain does not name.
  */
@@ -133,8 +133,8 @@ export type RedemptionResult =
   | (((Preflight & { ok: false }) | BudgetShort) & { hash: null });
 
 /**
- * Simulates the redemption, then has the DM run it: a user operation at the
- * DM's nonce, its callData the redemption itself (`RedeemCall`), signed by
+ * Simulates the redemption, then has the DA run it: a user operation at the
+ * DA's nonce, its callData the redemption itself (`RedeemCall`), signed by
  * `key` and sent by `submitter`. A failed simulation returns its reason and
  * sends nothing.
  */

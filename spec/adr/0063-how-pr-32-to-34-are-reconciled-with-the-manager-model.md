@@ -1,4 +1,4 @@
-# 0063 — How PRs #32-#34 are reconciled with the manager model
+# 0063 — How PRs #32-#34 are reconciled with the delegation account model
 
 **Status:** Accepted (user, 2026-12-08; proposed to Jérémy)
 **Date:** 2026-12-08
@@ -16,10 +16,10 @@ an autonomous agent working for Jérémy, not by Jérémy himself (correction to
    the step 5 PR.
 2. **The enforcer bound on the manager link is not negotiable**: with stock enforcers only, a
    stolen browser key can deposit the whole budget on any MultiVault term (PR #32's own fork test).
-3. **The browser key stays an extractable secp256k1 key** (ADR 0036): it submits the manager's
+3. **The browser key stays an extractable secp256k1 key** (ADR 0036): it submits the delegation account's
    user operations and pays its gas, which a non-extractable P-256 key cannot; the copy risk is
    handled by revoke everything (ADR 0060). The tradeoff is explained to Jérémy.
-4. **A delegate's first vote may carry its setup** (deploy the manager, sign the manager link,
+4. **A delegate's first vote may carry its setup** (deploy the delegation account, sign the manager link,
    vote), adopted in step 5 only if it costs no more popups than the separate setup (ADR 0042).
 5. **The manager link is published under `has delegation manager`**, not `delegates to`;
    proposed to Jérémy as an ontology question (ADR 0053).

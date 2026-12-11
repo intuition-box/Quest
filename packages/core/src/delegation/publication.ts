@@ -22,9 +22,9 @@ import { GET_ATOMS_BY_LABEL } from "../intuition/queries";
 import { MANAGER_VERSIONS } from "../quests/resolution";
 import type { GraphqlRequest } from "../quests/schedule";
 import {
-  deriveDelegationManager,
+  deriveDelegationAccount,
   multiSigDeleGatorAbi,
-} from "./delegation-manager";
+} from "./delegation-account";
 import { delegateLinkOf, type DelegateLinkResult } from "./manager-link";
 import {
   decodeEnforcerTerms,
@@ -39,11 +39,11 @@ import type { WalletCall } from "./voting-account";
  * (spec/plan/quest-delegation.md "Delegations", ADRs 0004, 0014): a pinned
  * Thing whose description carries the delegation, linked to the delegate's
  * account atom by `(delegation, <delegates to>, account)`. Payload version 2
- * carries the chains through the delegation manager, the triple naming the
+ * carries the chains through the delegation account, the triple naming the
  * delegate's wallet (ADR 0041); version 1 is the wallet model, unreadable to
  * the version-2 readers (ADR 0047). A manager link is published as `(wallet,
  * has delegation manager, L)` instead (ADR 0053). The account-link triple ties
- * a wallet to its voting account (spec/plan/delegation-manager.md "Ontology").
+ * a wallet to its voting account (spec/plan/delegation-account.md "Ontology").
  */
 
 /** The predicate's label, a placeholder until Jérémy names it (plan, open point 1). */
@@ -69,7 +69,7 @@ export type Publication = { chainId: number; delegation: SignedDelegation };
 
 const PAYLOAD_TYPE = "quest-delegation";
 const PAYLOAD_VERSION = 1;
-/** Chains through the delegation manager (ADRs 0041, 0047): a version-1 payload no longer reads. */
+/** Chains through the delegation account (ADRs 0041, 0047): a version-1 payload no longer reads. */
 const MANAGER_PAYLOAD_VERSION = 2;
 
 const isRelay = (delegation: Delegation) =>
@@ -168,12 +168,12 @@ export function decodePublication(
   };
 }
 
-/** What a version-2 payload carries: a delegation or relay between DMs, or a wallet's manager link (spec/plan/delegation-manager.md "Chains"). */
+/** What a version-2 payload carries: a delegation or relay between DAs, or a wallet's manager link (spec/plan/delegation-account.md "Chains"). */
 export type PublicationKind = "delegation" | "relay" | "manager-link";
 
 /**
- * A published link of a chain through the delegation manager (payload version
- * 2, ADRs 0041, 0047). The signed delegation names DMs; the payload adds what
+ * A published link of a chain through the delegation account (payload version
+ * 2, ADRs 0041, 0047). The signed delegation names DAs; the payload adds what
  * a reader keyed by wallet needs, each checked by `checkManagerPublication`:
  */
 export type ManagerPublication = {
@@ -181,14 +181,14 @@ export type ManagerPublication = {
   kind: PublicationKind;
   /**
    * The wallet that signs it: the owner for a delegation and a manager link,
-   * the carrier for a relay. The delegator is one of its DMs (its voting
+   * the carrier for a relay. The delegator is one of its DAs (its voting
    * account for a manager link). Relays and cycle edges are keyed by it.
    */
   from: Address;
   /**
    * The wallet the triple names as its object (ADR 0041): the delegate's for a
    * delegation or relay, the owner's own for a manager link. The delegate is
-   * one of its DMs v1..`MANAGER_VERSIONS`.
+   * one of its DAs v1..`MANAGER_VERSIONS`.
    */
   to: Address;
   delegation: SignedDelegation;
@@ -204,7 +204,7 @@ const KIND_NAMES: Record<PublicationKind, string> = {
 const kindFitsAuthority = (kind: PublicationKind, delegation: Delegation) =>
   (kind === "manager-link") === !isRelay(delegation);
 
-/** The Thing the app pins for a link of a chain through the delegation manager; `args` and the hash stay out (ADR 0014). */
+/** The Thing the app pins for a link of a chain through the delegation account; `args` and the hash stay out (ADR 0014). */
 export function encodeManagerPublication({
   chainId,
   kind,
@@ -303,21 +303,21 @@ export type ManagerPublicationFault =
     }
   /** A delegation or manager link whose `from` is not the owner its terms name, or a manager link naming another wallet as object. */
   | { kind: "not-the-owner"; from: Address; owner: Address }
-  /** The signed delegate is not one of the DMs v1..`MANAGER_VERSIONS` of the wallet the triple names (ADR 0041). */
+  /** The signed delegate is not one of the DAs v1..`MANAGER_VERSIONS` of the wallet the triple names (ADR 0041). */
   | { kind: "delegate-not-a-manager"; delegate: Address; wallet: Address }
-  /** The delegator is not one of the DMs of the wallet said to sign it. */
+  /** The delegator is not one of the DAs of the wallet said to sign it. */
   | { kind: "delegator-not-a-manager"; delegator: Address; wallet: Address }
-  /** The delegator DM does not accept the signature (ERC-1271), or does not exist yet. */
+  /** The delegator DA does not accept the signature (ERC-1271), or does not exist yet. */
   | { kind: "bad-signature" };
 
 export type ManagerPublicationCheck =
   | { ok: true }
   | { ok: false; fault: ManagerPublicationFault };
 
-/** DMs v1..`MANAGER_VERSIONS` per chain and wallet: a pure CREATE2 computation, kept once asked. */
+/** DAs v1..`MANAGER_VERSIONS` per chain and wallet: a pure CREATE2 computation, kept once asked. */
 const managerAddresses = new Map<string, Promise<Address[]>>();
 
-/** The DM addresses v1..`MANAGER_VERSIONS` of `wallet` (ADR 0044), v1 first. */
+/** The DA addresses v1..`MANAGER_VERSIONS` of `wallet` (ADR 0044), v1 first. */
 export function managerAddressesOf(
   chainId: number,
   wallet: Address,
@@ -327,14 +327,14 @@ export function managerAddressesOf(
   if (known) return known;
   const derived = Promise.all(
     Array.from({ length: MANAGER_VERSIONS }, (_, i) =>
-      deriveDelegationManager(chainId, wallet, i + 1).then((dm) => dm.address),
+      deriveDelegationAccount(chainId, wallet, i + 1).then((dm) => dm.address),
     ),
   );
   managerAddresses.set(key, derived);
   return derived;
 }
 
-/** Whether `account` is one of `wallet`'s DMs v1..`MANAGER_VERSIONS`. */
+/** Whether `account` is one of `wallet`'s DAs v1..`MANAGER_VERSIONS`. */
 export async function isManagerOf(
   chainId: number,
   wallet: Address,
@@ -350,7 +350,7 @@ const erc1271Abi = parseAbi([
 ]);
 const ERC1271_MAGIC = "0x1626ba7e";
 
-/** Whether the delegator (a deployed DM) accepts the delegation's signature, as the DelegationManager asks it (ERC-1271). */
+/** Whether the delegator (a deployed DA) accepts the delegation's signature, as the DelegationManager asks it (ERC-1271). */
 async function delegatorAccepts(
   client: Pick<PublicClient, "readContract">,
   delegation: Delegation,
@@ -366,7 +366,7 @@ async function delegatorAccepts(
         delegation.signature,
       ],
     })
-    // a DM with no code, or one that reverts on the signature, refuses it as the DelegationManager would
+    // a DA with no code, or one that reverts on the signature, refuses it as the DelegationManager would
     .catch(() => null);
   return answer?.toLowerCase() === ERC1271_MAGIC;
 }
@@ -375,9 +375,9 @@ async function delegatorAccepts(
  * Whether a version-2 publication is what it says (ADR 0041), before its
  * chain is rebuilt: for this chain; a manager link `delegateLinkOf` accepts
  * for `from`, naming `from` as object; a delegation or relay with 160-byte
- * terms, whose delegate is a DM of `to`, whose delegator is a DM of `from`
+ * terms, whose delegate is a DA of `to`, whose delegator is a DA of `from`
  * (the owner its terms name, for a delegation), and whose signature the
- * delegator DM accepts. The manager link's signature by the wallet is
+ * delegator DA accepts. The manager link's signature by the wallet is
  * `activeManager`'s and the chain verifier's check.
  */
 export async function checkManagerPublication(
@@ -439,8 +439,8 @@ export async function checkManagerPublication(
 /**
  * Whether `account`, asking the Quest publisher to publish, signs for the
  * publication's delegator (spec "Reading and attribution"): a signer of the
- * delegator DM (the wallet or one of its browser keys) for a delegation or
- * relay, the wallet itself for its manager link. A DM with no code has no
+ * delegator DA (the wallet or one of its browser keys) for a delegation or
+ * relay, the wallet itself for its manager link. A DA with no code has no
  * signer. Check the publication with `checkManagerPublication` as well.
  */
 export async function signsForDelegator(
@@ -539,8 +539,8 @@ export function preparePublication({
 
 /**
  * The transactions that publish a delegation or relay through the delegation
- * manager, as `preparePublication`, the triple's object being the wallet the
- * publication names (`to`), never a DM (ADR 0041). A manager link is
+ * account, as `preparePublication`, the triple's object being the wallet the
+ * publication names (`to`), never a DA (ADR 0041). A manager link is
  * published by `prepareManagerLinkPublication` (ADR 0053).
  */
 export function prepareManagerPublication({
@@ -561,7 +561,7 @@ export function prepareManagerPublication({
 
 /**
  * The transactions that publish a wallet's manager link as `(wallet, has
- * delegation manager, L)`, `L` the atom of its pinned v2 payload (ADR 0053):
+ * delegation account, L)`, `L` the atom of its pinned v2 payload (ADR 0053):
  * `predicateId` is the manifest's `has delegation manager`. Pinned, created
  * and previewed as `preparePublication`.
  */
@@ -691,7 +691,7 @@ async function prepareClaim(
   return { kind: "ready", calls, parts, delegationAtomId, tripleId };
 }
 
-/** A triple tying a wallet to one of its accounts (spec/plan/delegation-manager.md "Ontology"). */
+/** A triple tying a wallet to one of its accounts (spec/plan/delegation-account.md "Ontology"). */
 export type AccountLinkTriple = {
   kind: "voting-account";
   subject: Address;
@@ -701,7 +701,7 @@ export type AccountLinkTriple = {
 
 /**
  * `(wallet, has voting account, VA)`, only when the manifest names its
- * predicate (`deployed.predicates`): the app never invents a term id. The DM
+ * predicate (`deployed.predicates`): the app never invents a term id. The DA
  * is named by the published manager link, `(wallet, has delegation manager,
  * L)`, not by a triple of its own (ADR 0053).
  */

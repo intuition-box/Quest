@@ -4,7 +4,7 @@ import {
 } from "@metamask/smart-accounts-kit/utils";
 // @vitest-environment node
 /**
- * Fork scenarios C1-C9 of spec/plan/delegation-manager-scenarios.md: the
+ * Fork scenarios C1-C9 of spec/plan/delegation-account-scenarios.md: the
  * rules `QuestVoteEnforcer` holds a delegated vote to (the use flag, the cap,
  * the domain, the window, the expiry, the budget, the counter stake, deposits
  * only), run through the step 4 services on an anvil fork of Intuition
@@ -64,7 +64,7 @@ import {
   type SplitLine,
 } from "./delegate-vote";
 import { readRedemptions, signalCast } from "./delegated-votes";
-import type { DelegationManager } from "./delegation-manager";
+import type { DelegationAccount } from "./delegation-account";
 import {
   readDelegationWindow,
   type DelegationWindow,
@@ -155,13 +155,13 @@ type Wallet = ReturnType<
   >
 >;
 
-/** A user once set up: its wallet, browser key, DM and signed manager link. */
+/** A user once set up: its wallet, browser key, DA and signed manager link. */
 type Party = {
   address: Address;
   wallet: Wallet;
   votingAccount: Address;
   key: ManagerKey;
-  manager: DelegationManager;
+  manager: DelegationAccount;
   link: SignedDelegation;
 };
 
@@ -170,7 +170,7 @@ const delegationManagerAbi = parseAbi([
 ]);
 
 describe.skipIf(!RPC)(
-  "delegation manager scenarios C: the enforcer’s rules, on a 13579 fork",
+  "delegation account scenarios C: the enforcer’s rules, on a 13579 fork",
   { timeout: 900_000 },
   () => {
     let client: PublicClient;
@@ -343,7 +343,7 @@ describe.skipIf(!RPC)(
       };
     };
 
-    /** The owner's DM delegates to the delegate's DM. */
+    /** The owner's DA delegates to the delegate's DA. */
     const delegate = async (
       owner: Party,
       to: Party,
@@ -367,7 +367,7 @@ describe.skipIf(!RPC)(
       );
     };
 
-    /** The carrier's DM relays the voice `parent` gives it to the next delegate's DM. */
+    /** The carrier's DA relays the voice `parent` gives it to the next delegate's DA. */
     const relay = async (
       parent: SignedDelegation,
       carrier: Party,
@@ -523,14 +523,14 @@ describe.skipIf(!RPC)(
         entries,
       }));
 
-    /** Max's own vote through his DM, expected to land. */
+    /** Max's own vote through his DA, expected to land. */
     const ownVote = async (quest: Quest, entries: OwnVoteEntry[]) => {
       const own = await planOwnVote(
         { config, client, links, storage: keys },
         await ownEntries(entries, quest),
       );
       if (own.kind !== "manager")
-        throw new Error(`Own vote not through the DM: ${own.kind}`);
+        throw new Error(`Own vote not through the DA: ${own.kind}`);
       const before = await shares(max.address, entries[0].termId);
       const result = await castOwnVote(client, {
         chainId: CHAIN,
@@ -666,7 +666,7 @@ describe.skipIf(!RPC)(
       ]);
       expect(zetPlan.call).toBeNull();
       expect(zetPlan.notCast.map((n) => n.reason)).toEqual(["used"]);
-      // the relay itself is unused: the flag that refuses is the first DM-signed link's, Max → Saulo
+      // the relay itself is unused: the flag that refuses is the first DA-signed link's, Max → Saulo
       const flags = await readUsedFlags(client, {
         config,
         questId: quest.id,
@@ -1160,7 +1160,7 @@ describe.skipIf(!RPC)(
           hash: null,
         });
       }
-      // the owner's own DM through the manager link alone: deposits only too (ADR 0033)
+      // the owner's own DA through the manager link alone: deposits only too (ADR 0033)
       const ownCall = withExecution(
         await forcedCall(quest, [max.link], quest.entryA),
         toRedeem(false),

@@ -30,9 +30,9 @@ import { decodeRevert, revertMessage } from "./revert-messages";
 import type { WalletCall } from "./voting-account";
 
 /**
- * A vote redeemed by a delegation manager (DM): one `redeemDelegations` the
- * DM runs through a user operation its browser key signs and sends
- * (spec/plan/delegation-manager.md, "Chains" and "Vote"; ADRs 0013, 0033).
+ * A vote redeemed by a delegation account (DA): one `redeemDelegations` the
+ * DA runs through a user operation its browser key signs and sends
+ * (spec/plan/delegation-account.md, "Chains" and "Vote"; ADRs 0013, 0033).
  * Chains, leaf to root: an own vote is the owner's manager link alone,
  * `[managerLink]`; a carried vote `[delegation, managerLink]`, or
  * `[relay…, delegation, managerLink]` when relayed.
@@ -78,7 +78,7 @@ function depositExecution(
   });
 }
 
-/** One voice a DM redeems: its chain and the stakes cast for its owner. */
+/** One voice a DA redeems: its chain and the stakes cast for its owner. */
 export type VoiceVote = {
   /** Leaf to root: `[managerLink]` for the owner's own vote, `[A → B, managerLink]` for a delegation, `[B → C relay, A → B, managerLink]` for a relayed one. */
   chain: Delegation[];
@@ -115,15 +115,15 @@ export function linkTerms(
   return caveat ? decodeEnforcerTerms(caveat.terms) : null;
 }
 
-/** Whether a link is a manager link (VA to DM, ADR 0033): it carries no use flag. */
+/** Whether a link is a manager link (VA to DA, ADR 0033): it carries no use flag. */
 export const isManagerLink = (
   link: Delegation,
   config: QuestVoteEnforcerConfig,
 ) => linkTerms(link, config)?.kind === "manager-link";
 
 /**
- * Whether `redeemer` redeeming `chain` is its owner's own vote: the manager
- * link alone, redeemed by the DM its terms name. The enforcer then checks no
+ * Whether `redeemer` redeeming `chain` is its owner's own vote: the delegation account
+ * link alone, redeemed by the DA its terms name. The enforcer then checks no
  * window, no cap and no use flag (ADR 0033); every other chain is a carried,
  * delegated vote, the manager link's cap included.
  */
@@ -238,7 +238,7 @@ function assertCarried(
 }
 
 /**
- * Gas for the DM's call, per chain redeemed: 8 relayed voices, 3 links each,
+ * Gas for the DA's call, per chain redeemed: 8 relayed voices, 3 links each,
  * used 4 072 745 gas in one user operation on 13579 (step 4 stress test,
  * 2026-12-08), an own vote ran under 1 500 000. Set rather than estimated (no
  * bundler); the operation asks no fee, so unused gas costs nothing.
@@ -247,9 +247,9 @@ const REDEEM_BASE_GAS = 500_000n;
 const REDEEM_GAS_PER_CHAIN = 1_000_000n;
 
 /**
- * A DM's redemption. `data` is `redeemDelegations(contexts, modes,
- * executions)`: the DelegationManager call simulated from the DM (`to`), and
- * the DM's user-operation callData as is, since `DeleGatorCore.redeemDelegations`
+ * A DA's redemption. `data` is `redeemDelegations(contexts, modes,
+ * executions)`: the DelegationManager call simulated from the DA (`to`), and
+ * the DA's user-operation callData as is, since `DeleGatorCore.redeemDelegations`
  * (v1.3.0) has the same selector (`ModeCode` is `bytes32`) and forwards it.
  */
 export type RedeemCall = WalletCall & {
@@ -259,9 +259,9 @@ export type RedeemCall = WalletCall & {
 };
 
 /**
- * Builds a DM's vote: one `redeemDelegations`, one chain per voice, each
+ * Builds a DA's vote: one `redeemDelegations`, one chain per voice, each
  * executing on its root voting account and crediting its root wallet. The
- * redeemer is the leaf's delegate of every chain, a DM. A chain that is the
+ * redeemer is the leaf's delegate of every chain, a DA. A chain that is the
  * redeemer's own manager link alone is the owner's own vote (`isOwnVote`):
  * no cap and no use flag apply; every other chain is a carried vote.
  */

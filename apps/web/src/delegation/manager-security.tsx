@@ -50,7 +50,7 @@ const STEP_STATUS = {
   waiting: "to do",
 } as const;
 
-/** "Revoke everything" (ADR 0039), the delegation manager's danger zone (ADR 0087): says what stops before the one wallet popup. */
+/** "Revoke everything" (ADR 0039), the delegation account's danger zone (ADR 0087): says what stops before the one wallet popup. */
 function RevokeEverythingButton({
   security,
   onRevoked,
@@ -69,11 +69,12 @@ function RevokeEverythingButton({
     <DangerZone
       explanation={
         <>
-          Cuts the link from your voting account to this manager: every
-          delegation you gave and the voices entrusted to you stop, and
+          Cuts the link from your voting account to this delegation account:
+          every delegation you gave and the voices entrusted to you stop, and
           delegating again takes a new setup. Use it when you no longer know who
-          controls this manager; a lost or stolen browser key is answered by
-          “Declare lost”. Your wallet signs, then sends the transaction.
+          controls this delegation account; a lost or stolen browser key is
+          answered by “Declare lost”. Your wallet signs, then sends the
+          transaction.
         </>
       }
     >
@@ -149,7 +150,7 @@ function ResignList({
         </p>
       ) : candidates.length === 0 ? (
         <p className="text-sm text-muted">
-          No published delegation from this delegation manager: nothing to
+          No published delegation from this delegation account: nothing to
           re-sign.
         </p>
       ) : (
@@ -202,15 +203,21 @@ function ResignList({
   );
 }
 
-const STEP_TITLE: Record<RecoveryStep, string> = {
-  float: "Send the new key its gas",
-  replace: "Add the new key, remove the ones you picked",
-  resign: "Re-sign the delegations you ticked",
-};
+/** What each step does this time: a step names only what was picked (ADR 0095). */
+const stepTitle = (step: RecoveryStep, removed: number): string =>
+  step === "float"
+    ? "Send the new key its gas"
+    : step === "resign"
+      ? "Re-sign the delegations you ticked"
+      : removed === 0
+        ? "Add the new key"
+        : removed === 1
+          ? "Add the new key, remove the one you picked"
+          : "Add the new key, remove the ones you picked";
 
 /**
  * The recovery, shown as "Add this browser" (ADRs 0051, 0055, 0057, 0088): the
- * keys to remove behind a disclosure, the new key's gas, and what the lost key
+ * keys to remove, none ticked (ADR 0095), the new key's gas, and what a removed key
  * signed, each with its delegate and date; only the ticked ones are re-signed.
  * Recent ones start unticked: a stolen key may have signed them.
  */
@@ -227,9 +234,8 @@ function Recovery({
   const [candidates, setCandidates] = useState<ResignCandidate[] | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
   const [ticked, setTicked] = useState<Set<Hex>>(new Set());
+  // the other keys are valid more often than not: listed, none ticked (ADR 0095)
   const [remove, setRemove] = useState<Set<Address>>(new Set());
-  // the other keys are valid more often than not: kept out of sight until asked for (ADR 0088)
-  const [removing, setRemoving] = useState(false);
   const [float, setFloat] = useState(DEFAULT_FLOAT);
   const [progress, setProgress] = useState<
     Partial<Record<RecoveryStep, "start" | "done">>
@@ -261,12 +267,14 @@ function Recovery({
     if (floatParsed.problem || candidates === null) return;
     setProgress({});
     void run(async () => {
-      // a key ticked then folded away is not removed: only what is shown is sent
       await security.recover(
         {
-          remove: removing ? [...remove] : [],
+          remove: [...remove],
           float: floatParsed.wei,
-          resign: [...ticked],
+          // a delegation no longer listed is not re-signed, ticked or not
+          resign: (toResign ?? [])
+            .filter((c) => ticked.has(c.hash))
+            .map((c) => c.hash),
         },
         candidates,
         (step, phase) => setProgress((prev) => ({ ...prev, [step]: phase })),
@@ -276,9 +284,19 @@ function Recovery({
   };
 
   const otherKeys = security.data?.keys.filter((k) => !k.thisDevice) ?? [];
-  const steps: RecoveryStep[] = pending
-    ? ["resign"]
-    : ["float", "replace", "resign"];
+  // Adding a key voids nothing: a delegation needs a new signature only when
+  // the delegation account already refuses its own, or when its key is removed here (ADR 0094).
+  const removed = new Set([...remove].map((key) => key.toLowerCase()));
+  const toResign =
+    candidates?.filter(
+      (c) => c.void || (c.signer && removed.has(c.signer.toLowerCase())),
+    ) ?? null;
+  // only the steps that will run: nothing ticked, no re-sign step
+  const resigning = (toResign ?? []).some((c) => ticked.has(c.hash));
+  const steps: RecoveryStep[] = [
+    ...(pending ? [] : (["float", "replace"] as const)),
+    ...(resigning ? (["resign"] as const) : []),
+  ];
 
   return (
     <form
@@ -294,71 +312,40 @@ function Recovery({
       </p>
 
       {!pending && otherKeys.length > 0 && (
-        <div className="space-y-2">
-          <button
-            type="button"
-            aria-expanded={removing}
-            aria-controls="recovery-remove"
-            onClick={() => setRemoving((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-full text-sm text-contrast motion-color hover:text-contrast focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-hidden"
-          >
-            <svg
-              aria-hidden
-              viewBox="0 0 12 12"
-              className={`h-3 w-3 transition-transform ${removing ? "rotate-180" : ""}`}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M2.5 4.5 6 8l3.5-3.5" />
-            </svg>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium text-contrast">
             Also remove a key
-          </button>
-          {removing && (
+          </legend>
+          <p className="text-xs text-muted">
+            Tick a key only if you lost it or no longer trust it: what it signed
+            stops counting. Leave it unticked to keep that browser.
+          </p>
+          {otherKeys.map((k) => (
             <div
-              id="recovery-remove"
-              role="group"
-              aria-label="Keys to remove"
-              className="space-y-2"
+              key={k.address}
+              className="flex items-start gap-2 text-sm text-contrast"
             >
-              <p className="text-xs text-muted">
-                Remove a key you lost or no longer trust: what it signed stops
-                counting.
-              </p>
-              {otherKeys.map((k) => (
-                <div
-                  key={k.address}
-                  className="flex items-start gap-2 text-sm text-contrast"
-                >
-                  <Checkbox
-                    id={`remove-${k.address}`}
-                    className="mt-0.5"
-                    checked={remove.has(k.address)}
-                    onCheckedChange={() =>
-                      setRemove((s) => toggleIn(s, k.address))
-                    }
-                  />
-                  <label htmlFor={`remove-${k.address}`}>
-                    <span className="font-mono" title={k.address}>
-                      {shortAddress(k.address)}
-                    </span>
-                    {k.addedAt !== null && (
-                      <span className="text-xs text-muted">
-                        {" "}
-                        · added at block{" "}
-                        <span className="font-mono">
-                          {k.addedAt.toString()}
-                        </span>
-                      </span>
-                    )}
-                  </label>
-                </div>
-              ))}
+              <Checkbox
+                id={`remove-${k.address}`}
+                className="mt-0.5"
+                checked={remove.has(k.address)}
+                onCheckedChange={() => setRemove((s) => toggleIn(s, k.address))}
+              />
+              <label htmlFor={`remove-${k.address}`}>
+                <span className="font-mono" title={k.address}>
+                  {shortAddress(k.address)}
+                </span>
+                {k.addedAt !== null && (
+                  <span className="text-xs text-muted">
+                    {" "}
+                    · added at block{" "}
+                    <span className="font-mono">{k.addedAt.toString()}</span>
+                  </span>
+                )}
+              </label>
             </div>
-          )}
-        </div>
+          ))}
+        </fieldset>
       )}
 
       {!pending && (
@@ -388,17 +375,16 @@ function Recovery({
       )}
 
       {/* nothing to tick, or not read yet: no block at all (ADR 0088) */}
-      {(readError !== null ||
-        (candidates !== null && candidates.length > 0)) && (
+      {(readError !== null || (toResign !== null && toResign.length > 0)) && (
         <ResignList
-          candidates={candidates}
+          candidates={toResign}
           readError={readError}
           ticked={ticked}
           onToggle={(hash) => setTicked((s) => toggleIn(s, hash))}
         />
       )}
 
-      {state.kind !== "idle" && (
+      {state.kind !== "idle" && steps.length > 0 && (
         <ol className="space-y-1 text-sm" aria-live="polite">
           {steps.map((s) => (
             <li
@@ -421,7 +407,7 @@ function Recovery({
               <span className="sr-only">
                 {STEP_STATUS[progress[s] ?? "waiting"]}:{" "}
               </span>
-              {STEP_TITLE[s]}
+              {stepTitle(s, remove.size)}
             </li>
           ))}
         </ol>
@@ -442,7 +428,7 @@ function Recovery({
   );
 }
 
-/** "Revoke everything" on the delegation manager card (ADRs 0039, 0080); the confirmation outlives the link. */
+/** "Revoke everything" on the delegation account card (ADRs 0039, 0080); the confirmation outlives the link. */
 export function RevokeEverything({ security }: { security: SecurityHook }) {
   const [revoked, setRevoked] = useState(false);
   if (revoked && !security.data?.revocable) {
@@ -549,7 +535,7 @@ function DeclareLost({
   return phase === "asking" ? (
     <div className="mt-2 space-y-2">
       <p className="text-sm text-muted">
-        Remove this key from your delegation manager? What it signed stops
+        Remove this key from your delegation account? What it signed stops
         counting; you then pick what to re-sign. Your wallet signs the removal;
         this browser’s key pays the gas.
       </p>
@@ -661,7 +647,7 @@ function RemoveOwnKey({
   return (
     <div className="space-y-2">
       <p className="text-sm text-muted">
-        Remove this browser’s key from your delegation manager? What it signed
+        Remove this browser’s key from your delegation account? What it signed
         stops counting; another device’s key can re-sign it. Your wallet signs
         the removal, the key pays its gas and sends the rest back to your
         wallet. This browser then needs to be added again to vote and delegate.
@@ -698,7 +684,7 @@ function RemoveOwnKey({
 /**
  * The browser account's modal below its note (ADRs 0080, 0081, 0087): the
  * recovery first when this browser holds no working key, then what the card
- * gives (its details and top-up), every key of the delegation manager with
+ * gives (its details and top-up), every key of the delegation account with
  * this browser's marked and "Declare lost" on another device's while this
  * browser holds a working key, and "Remove this browser's key" in the danger
  * zone.
@@ -718,7 +704,7 @@ export function BrowserKeys({
     return (
       <>
         <p role="alert" className="text-sm text-danger">
-          Your delegation manager couldn’t be read:{" "}
+          Your delegation account couldn’t be read:{" "}
           {error.message.replace(/\.+$/, "")}. Refresh the page to retry.
         </p>
         {children}
@@ -731,7 +717,7 @@ export function BrowserKeys({
     <>
       {recovered ? (
         <p role="status" className="text-sm text-primary">
-          Added: this browser’s key signs for your delegation manager. Vote and
+          Added: this browser’s key signs for your delegation account. Vote and
           delegate from here.
         </p>
       ) : (
@@ -767,6 +753,22 @@ export function BrowserKeys({
                     )}
                   </span>
                 </div>
+                {/* a key's gas only comes back from its own browser: the amount says if it is worth it */}
+                <p className="mt-1 text-right text-xs text-muted">
+                  {k.gas === null ? (
+                    "Gas not read"
+                  ) : (
+                    <>
+                      <span className="font-mono text-contrast">
+                        {fmtTrust(k.gas)}
+                      </span>{" "}
+                      of gas
+                      {!k.thisDevice &&
+                        k.gas > 0n &&
+                        ". Only that browser can send it back, by removing its key."}
+                    </>
+                  )}
+                </p>
                 {!k.thisDevice && healthy && (
                   <DeclareLost security={security} address={k.address} />
                 )}
@@ -777,7 +779,7 @@ export function BrowserKeys({
       )}
       {!recovered &&
         (ownStarted || (healthy && data.keys.some((k) => k.thisDevice))) && (
-          <DangerZone explanation="Takes this browser’s key off your delegation manager and sends its gas back to your wallet.">
+          <DangerZone explanation="Takes this browser’s key off your delegation account and sends its gas back to your wallet.">
             <RemoveOwnKey security={security} onOpen={setOwnStarted} />
           </DangerZone>
         )}

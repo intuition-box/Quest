@@ -165,7 +165,7 @@ describe("useDelegateVote: the delegate’s carried voices on a quest (spec/plan
       reason: "empty-balance",
     });
 
-    // this browser's key runs the DM's redemption, paying its gas: no wallet popup
+    // this browser's key runs the DA's redemption, paying its gas: no wallet popup
     net.balances[net.members[DELEGATE.address].key.address] = parseEther("1");
     await act(() => result.current.cast());
     expect(net.sent.map((s) => s.to)).toEqual([FRAMEWORK.entryPoint]);

@@ -1,4 +1,4 @@
-import { deriveDelegationManager } from "@intuition-box/core/delegation/delegation-manager";
+import { deriveDelegationAccount } from "@intuition-box/core/delegation/delegation-account";
 import { FRAMEWORK } from "@intuition-box/core/delegation/framework";
 import { loadManagerKey } from "@intuition-box/core/delegation/manager-key-store";
 import { loadKeptManagerLink } from "@intuition-box/core/delegation/manager-link-store";
@@ -69,7 +69,7 @@ let dm: Address;
 /**
  * The chain, as far as the setup moves it: a value transfer credits its
  * receiver (and a forward leaves the key), the SimpleFactory deploys the
- * voting account, the vault's `approve` logs the approval, the DM's
+ * voting account, the vault's `approve` logs the approval, the DA's
  * `handleOps` deploys it and adds the key.
  */
 function simulateChain(tx: Sent, by: "wallet" | "key", from: Address) {
@@ -112,7 +112,7 @@ const storedKey = async () =>
 beforeEach(async () => {
   resetNet(OWNER.address);
   va = (await deriveVotingAccount(CHAIN, OWNER.address)).address;
-  dm = (await deriveDelegationManager(CHAIN, OWNER.address, 1)).address;
+  dm = (await deriveDelegationAccount(CHAIN, OWNER.address, 1)).address;
   net.onSend = simulateChain;
   vi.stubGlobal(
     "fetch",

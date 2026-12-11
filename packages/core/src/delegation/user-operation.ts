@@ -31,7 +31,7 @@ import type { WalletCall } from "./voting-account";
 
 /**
  * A DeleGator's user operation, signed by any of its signers and sent by any
- * account (spec/plan/delegation-manager.md, "Accounts"). A DeleGator executes
+ * account (spec/plan/delegation-account.md, "Accounts"). A DeleGator executes
  * only for the EntryPoint (`onlyEntryPointOrSelf`); no bundler and no
  * paymaster run on the Intuition chains, so the submitter sends
  * `EntryPoint.handleOps` itself, as its own beneficiary. The operation asks
@@ -308,7 +308,7 @@ export function userOpOutcome(logs: readonly Log[], key: UserOpKey): Preflight {
     : failure("The account’s call reverted");
 }
 
-/** Whoever sends `handleOps` and pays its gas: the manager key, or a wallet. */
+/** Whoever sends `handleOps` and pays its gas: the delegation account key, or a wallet. */
 export type Submitter = {
   address: Address;
   send(

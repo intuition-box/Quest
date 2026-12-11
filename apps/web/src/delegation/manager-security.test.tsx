@@ -15,7 +15,7 @@ vi.mock("@/lib/use-auth", () => ({
   useAuth: () => ({ authenticated: true, login: () => {} }),
 }));
 
-const DM: Address = "0xd0d0000000000000000000000000000000000001";
+const DA: Address = "0xd0d0000000000000000000000000000000000001";
 const LOST: Address = "0xa0a0000000000000000000000000000000000002";
 const B: Address = "0xb0b0000000000000000000000000000000000003";
 const C: Address = "0xc0c0000000000000000000000000000000000004";
@@ -24,6 +24,11 @@ const candidate = (
   hash: Hex,
   delegate: Address,
   recent: boolean,
+  // by default what a removed key signed: the delegation account refuses it already
+  state: Pick<ResignCandidate, "void" | "signer"> = {
+    void: true,
+    signer: LOST,
+  },
 ): ResignCandidate => ({
   hash,
   kind: "delegation",
@@ -32,6 +37,7 @@ const candidate = (
   cap: parseEther("1"),
   publishedAt: "2026-12-05T10:00:00Z",
   recent,
+  ...state,
   // the form passes the publication through untouched: never read here
   publication: {} as ResignCandidate["publication"],
 });
@@ -41,23 +47,28 @@ const NEW: Hex = `0x${"02".repeat(32)}`;
 
 const securityHook = (
   recover = vi.fn<(input: unknown) => Promise<void>>(async () => {}),
+  candidates = [candidate(OLD, B, false), candidate(NEW, C, true)],
 ) =>
   ({
     data: {
       recovery: {
         kind: "no-key",
-        manager: { address: DM, wallet: DM, version: 1 },
+        manager: { address: DA, wallet: DA, version: 1 },
       },
-      keys: [{ address: LOST, thisDevice: false, addedAt: 12n }],
+      keys: [
+        {
+          address: LOST,
+          thisDevice: false,
+          addedAt: 12n,
+          gas: parseEther("0.5"),
+        },
+      ],
       revocable: true,
     },
     isLoading: false,
     error: null,
     revokeEverything: vi.fn<() => void>(),
-    resignCandidates: async () => [
-      candidate(OLD, B, false),
-      candidate(NEW, C, true),
-    ],
+    resignCandidates: async () => candidates,
     recover,
     declareLost: vi.fn<() => Promise<void>>(async () => {}),
     resign: vi.fn<() => Promise<void>>(async () => {}),
@@ -67,20 +78,59 @@ const securityHook = (
     })),
   }) as unknown as Parameters<typeof BrowserKeys>[0]["security"]; // the fields the cards read
 
+describe("BrowserKeys: each key’s gas", () => {
+  const withKeys = (keys: unknown[]) => {
+    const hook = securityHook();
+    return { ...hook, data: { ...hook.data, keys } } as typeof hook;
+  };
+
+  it("shows another device’s gas and says only that browser can send it back", () => {
+    render(<BrowserKeys security={securityHook()} />);
+    const rows = within(screen.getByRole("list", { name: "Browser keys" }));
+    expect(rows.getByText(/^0\.5 /)).toBeTruthy();
+    expect(
+      rows.getByText(
+        /Only that browser can send it back, by removing its key\./,
+      ),
+    ).toBeTruthy();
+  });
+
+  it("gives no such hint for this browser’s key, an empty key or an unread balance", () => {
+    render(
+      <BrowserKeys
+        security={withKeys([
+          {
+            address: LOST,
+            thisDevice: true,
+            addedAt: 12n,
+            gas: parseEther("1"),
+          },
+          { address: B, thisDevice: false, addedAt: 13n, gas: 0n },
+          { address: C, thisDevice: false, addedAt: 14n, gas: null },
+        ])}
+      />,
+    );
+    const rows = within(screen.getByRole("list", { name: "Browser keys" }));
+    expect(rows.queryByText(/Only that browser/)).toBeNull();
+    expect(rows.getByText("Gas not read")).toBeTruthy();
+    expect(rows.getByText(/^1 /)).toBeTruthy();
+    expect(rows.getByText(/^0 /)).toBeTruthy();
+  });
+});
+
 describe("ManagerSecurity: the recovery’s tick list (ADR 0057)", () => {
   it("ticks the older delegations, leaves the recent ones unticked with a warning, and re-signs only the ticked", async () => {
     const recover = vi.fn<(input: unknown) => Promise<void>>(async () => {});
     render(<BrowserKeys security={securityHook(recover)} />);
     await screen.findByText("Created recently: check it");
-    // the two delegations; the key to remove waits behind “Also remove a key”
+    // the key to remove, unticked, then the two delegations
     // Base UI's checkboxes: role="checkbox", their state in aria-checked
     expect(
       screen
         .getAllByRole("checkbox")
         .map((b) => b.getAttribute("aria-checked")),
-    ).toEqual(["true", "false"]);
+    ).toEqual(["false", "true", "false"]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Also remove a key" }));
     const key = screen.getByRole("checkbox", { name: /^0xa0a0/ });
     expect(key.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(key);
@@ -90,6 +140,77 @@ describe("ManagerSecurity: the recovery’s tick list (ADR 0057)", () => {
       remove: [LOST],
       float: parseEther("1"),
       resign: [OLD],
+    });
+  });
+
+  describe("when the other key still signs (ADR 0094)", () => {
+    // what LOST signed is still accepted: adding a browser voids nothing
+    const valid = { void: false, signer: LOST };
+    const stillValid = () => [
+      candidate(OLD, B, false, valid),
+      candidate(NEW, C, true, valid),
+    ];
+    const add = () =>
+      fireEvent.click(screen.getByRole("button", { name: "Add this browser" }));
+
+    it("lists nothing to re-sign and re-signs nothing", async () => {
+      const recover = vi.fn<(input: unknown) => Promise<void>>(async () => {});
+      render(<BrowserKeys security={securityHook(recover, stillValid())} />);
+      await screen.findByRole("group", { name: "Also remove a key" });
+      expect(screen.queryByText("Delegations to re-sign")).toBeNull();
+      add();
+      await waitFor(() => expect(recover).toHaveBeenCalled());
+      expect(recover.mock.calls[0][0]).toEqual({
+        remove: [],
+        float: parseEther("1"),
+        resign: [],
+      });
+    });
+
+    it("lists what a key signed once that key is ticked for removal", async () => {
+      const recover = vi.fn<(input: unknown) => Promise<void>>(async () => {});
+      render(<BrowserKeys security={securityHook(recover, stillValid())} />);
+      const key = await screen.findByRole("checkbox", { name: /^0xa0a0/ });
+      expect(screen.queryByText("Delegations to re-sign")).toBeNull();
+      fireEvent.click(key);
+      expect(screen.getByText("Delegations to re-sign")).toBeTruthy();
+      expect(screen.getByText("Created recently: check it")).toBeTruthy();
+      add();
+      await waitFor(() => expect(recover).toHaveBeenCalled());
+      expect(recover.mock.calls[0][0]).toEqual({
+        remove: [LOST],
+        float: parseEther("1"),
+        resign: [OLD],
+      });
+    });
+
+    it("re-signs nothing when the ticked key is unticked again", async () => {
+      const recover = vi.fn<(input: unknown) => Promise<void>>(async () => {});
+      render(<BrowserKeys security={securityHook(recover, stillValid())} />);
+      const key = await screen.findByRole("checkbox", { name: /^0xa0a0/ });
+      fireEvent.click(key);
+      expect(screen.getByText("Delegations to re-sign")).toBeTruthy();
+      fireEvent.click(key);
+      expect(screen.queryByText("Delegations to re-sign")).toBeNull();
+      add();
+      await waitFor(() => expect(recover).toHaveBeenCalled());
+      expect(recover.mock.calls[0][0]).toEqual({
+        remove: [],
+        float: parseEther("1"),
+        resign: [],
+      });
+    });
+
+    it("still lists a delegation the delegation account already refuses", async () => {
+      const mixed = [
+        candidate(OLD, B, false, { void: true, signer: null }),
+        candidate(NEW, C, false, valid),
+      ];
+      render(<BrowserKeys security={securityHook(undefined, mixed)} />);
+      const list = within(
+        await screen.findByRole("group", { name: "Delegations to re-sign" }),
+      );
+      expect(list.getAllByRole("checkbox")).toHaveLength(1);
     });
   });
 
@@ -152,12 +273,22 @@ describe("BrowserKeys: declare another device’s key lost (ADR 0081)", () => {
         ...hook.data,
         recovery: {
           kind: "healthy",
-          manager: { address: DM, wallet: DM, version: 1 },
+          manager: { address: DA, wallet: DA, version: 1 },
           key: C,
         },
         keys: [
-          { address: C, thisDevice: true, addedAt: 10n },
-          { address: LOST, thisDevice: false, addedAt: 12n },
+          {
+            address: C,
+            thisDevice: true,
+            addedAt: 10n,
+            gas: parseEther("0.5"),
+          },
+          {
+            address: LOST,
+            thisDevice: false,
+            addedAt: 12n,
+            gas: parseEther("0.5"),
+          },
         ],
       },
     } as typeof hook; // the same hook, from a browser that keeps its key
@@ -242,9 +373,16 @@ describe("BrowserKeys: declare another device’s key lost (ADR 0081)", () => {
               ...hook.data,
               recovery: {
                 kind: "key-not-signer",
-                manager: { address: DM, wallet: DM, version: 1 },
+                manager: { address: DA, wallet: DA, version: 1 },
               },
-              keys: [{ address: LOST, thisDevice: false, addedAt: 12n }],
+              keys: [
+                {
+                  address: LOST,
+                  thisDevice: false,
+                  addedAt: 12n,
+                  gas: parseEther("0.5"),
+                },
+              ],
             },
           } as typeof hook
         }
@@ -274,9 +412,16 @@ describe("BrowserKeys: declare another device’s key lost (ADR 0081)", () => {
         ...hook.data,
         recovery: {
           kind: "no-key",
-          manager: { address: DM, wallet: DM, version: 1 },
+          manager: { address: DA, wallet: DA, version: 1 },
         },
-        keys: [{ address: LOST, thisDevice: false, addedAt: 12n }],
+        keys: [
+          {
+            address: LOST,
+            thisDevice: false,
+            addedAt: 12n,
+            gas: parseEther("0.5"),
+          },
+        ],
       },
     } as typeof hook; // the same hook, refreshed
     rerender(<BrowserKeys security={removed} />);
@@ -372,7 +517,7 @@ describe("ManagerSecurity: adding this browser reads short (ADR 0088)", () => {
       ...(resignCandidates && { resignCandidates }),
       data: {
         ...hook.data,
-        recovery: { kind, manager: { address: DM, wallet: DM, version: 1 } },
+        recovery: { kind, manager: { address: DA, wallet: DA, version: 1 } },
       },
     } as typeof hook; // the same hook, in another recovery state
   };
@@ -409,37 +554,77 @@ describe("ManagerSecurity: adding this browser reads short (ADR 0088)", () => {
     ).toBeTruthy();
     expect(screen.queryByText("Your wallet confirms twice.")).toBeNull();
     expect(
+      screen.queryByRole("group", { name: "Also remove a key" }),
+    ).toBeNull();
+  });
+
+  it("lists the other keys under “Also remove a key”, none ticked (ADR 0095)", async () => {
+    render(<BrowserKeys security={inState("no-key")} />);
+    const keys = within(
+      await screen.findByRole("group", { name: "Also remove a key" }),
+    );
+    expect(keys.getByText(/what it signed stops counting/)).toBeTruthy();
+    // Base UI's checkbox: its state in aria-checked
+    expect(
+      keys
+        .getByRole("checkbox", { name: /^0xa0a0/ })
+        .getAttribute("aria-checked"),
+    ).toBe("false");
+    expect(
       screen.queryByRole("button", { name: "Also remove a key" }),
     ).toBeNull();
   });
 
-  it("keeps the other keys behind “Also remove a key”, collapsed until opened", async () => {
-    render(<BrowserKeys security={inState("no-key")} />);
-    await screen.findByText("Created recently: check it");
-    const toggle = screen.getByRole("button", { name: "Also remove a key" });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByText(/what it signed stops counting/)).toBeNull();
-    expect(screen.queryByRole("checkbox", { name: /^0xa0a0/ })).toBeNull();
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByText(/what it signed stops counting/)).toBeTruthy();
-    expect(
-      screen
-        .getByRole("checkbox", { name: /^0xa0a0/ })
-        .getAttribute("aria-checked"),
-    ).toBe("false");
-  });
-
-  it("removes no key ticked then folded away", async () => {
+  it("removes no key ticked then unticked", async () => {
     const recover = vi.fn<(input: unknown) => Promise<void>>(async () => {});
     render(<BrowserKeys security={securityHook(recover)} />);
-    await screen.findByText("Created recently: check it");
-    fireEvent.click(screen.getByRole("button", { name: "Also remove a key" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: /^0xa0a0/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Also remove a key" }));
+    const key = await screen.findByRole("checkbox", { name: /^0xa0a0/ });
+    fireEvent.click(key);
+    fireEvent.click(key);
     fireEvent.click(screen.getByRole("button", { name: "Add this browser" }));
     await waitFor(() => expect(recover).toHaveBeenCalled());
     expect(recover.mock.calls[0][0]).toMatchObject({ remove: [] });
+  });
+
+  describe("the steps name only what was picked (ADR 0095)", () => {
+    // a recovery that never ends: the steps stay on screen
+    const running = () =>
+      vi.fn<(input: unknown) => Promise<void>>(() => new Promise(() => {}));
+    const valid = { void: false, signer: LOST };
+    const steps = () =>
+      screen.getAllByRole("listitem").map((li) => li.textContent ?? "");
+
+    it("adds the key and nothing else when no key is ticked and nothing is to re-sign", async () => {
+      render(
+        <BrowserKeys
+          security={securityHook(running(), [candidate(OLD, B, false, valid)])}
+        />,
+      );
+      await screen.findByRole("group", { name: "Also remove a key" });
+      fireEvent.click(screen.getByRole("button", { name: "Add this browser" }));
+      await waitFor(() =>
+        expect(steps().some((t) => t.endsWith("Add the new key"))).toBe(true),
+      );
+      expect(steps().join("|")).not.toMatch(/remove|Re-sign/);
+    });
+
+    it("names the removal and the re-signing once a key is ticked", async () => {
+      render(
+        <BrowserKeys
+          security={securityHook(running(), [candidate(OLD, B, false, valid)])}
+        />,
+      );
+      fireEvent.click(await screen.findByRole("checkbox", { name: /^0xa0a0/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Add this browser" }));
+      await waitFor(() =>
+        expect(
+          steps().some((t) =>
+            t.endsWith("Add the new key, remove the one you picked"),
+          ),
+        ).toBe(true),
+      );
+      expect(steps().join("|")).toMatch(/Re-sign the delegations you ticked/);
+    });
   });
 
   it("shows no re-sign block when nothing is to re-sign, nor while the list is read", async () => {
