@@ -158,8 +158,14 @@ export function ControlDashboard({
     pointed !== null && (pointed === id || view.related.includes(id));
 
   return (
-    <div aria-label="Your accounts" role="group" className="space-y-0">
-      <div className="grid gap-4 md:grid-cols-3">
+    // the cards go side by side when this column is wide enough, not the
+    // screen, since the sidebar takes part of the screen (the band follows too)
+    <div
+      aria-label="Your accounts"
+      role="group"
+      className="@container/accounts"
+    >
+      <div className="grid gap-4 @3xl/accounts:grid-cols-3">
         <AccountCard
           title={walletName}
           emphasis={emphasis("wallet")}
@@ -282,7 +288,7 @@ export function ControlDashboard({
         />
       </div>
 
-      <div className="hidden grid-cols-3 md:grid" aria-hidden>
+      <div className="hidden grid-cols-3 @3xl/accounts:grid" aria-hidden>
         <Wire lit={lit("wallet")} />
         <Wire lit={lit("browser")} />
         <Wire lit={lit("agent")} dashed />
@@ -306,12 +312,12 @@ export function ControlDashboard({
         votingAccount={state?.votingAccount}
         setAllowed={setup.setDepositApproval}
       />
-      <div className="hidden grid-cols-2 md:grid" aria-hidden>
+      <div className="hidden grid-cols-2 @3xl/accounts:grid" aria-hidden>
         <Wire lit={lit("voting")} />
         <Wire lit={lit("manager")} />
       </div>
 
-      <div className="grid items-stretch gap-4 md:grid-cols-[1fr_auto_1fr]">
+      <div className="grid items-stretch gap-4 @3xl/accounts:grid-cols-[1fr_auto_1fr]">
         <AccountCard
           id={VOTING_ACCOUNT_ID}
           title="Voting account"
@@ -428,10 +434,10 @@ export function ControlDashboard({
         <div
           className={`flex items-center justify-center text-xs motion-color ${view.link ? "text-primary" : "text-muted"}`}
         >
-          <span aria-hidden className="hidden md:inline">
+          <span aria-hidden className="hidden @3xl/accounts:inline">
             ── delegate ──▶
           </span>
-          <span className="md:sr-only">
+          <span className="@3xl/accounts:sr-only">
             The voting account delegates to the delegation account through your
             manager link.
           </span>

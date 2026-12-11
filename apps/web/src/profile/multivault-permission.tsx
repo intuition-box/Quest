@@ -38,7 +38,7 @@ export function MultiVaultCard({
   return (
     <section
       aria-label="MultiVault permission"
-      className={`flex shrink-0 items-center gap-3 rounded-lg border px-3 py-2 text-left md:w-72 ${
+      className={`flex shrink-0 items-center gap-3 rounded-lg border px-3 py-2 text-left @3xl/accounts:w-72 ${
         permission === "none"
           ? "border-warning/40 bg-warning/4"
           : "border-line bg-foundation"

@@ -163,35 +163,39 @@ function SetupSequence({
           return (
             <li
               key={s.id}
-              className={`rounded-lg border p-3 ${icon === "current" ? "border-line" : "border-edge"}`}
+              className={`flex items-baseline gap-2 rounded-lg border p-3 ${icon === "current" ? "border-line" : "border-edge"}`}
             >
-              <div className="flex flex-wrap items-center gap-2">
-                <StepIcon status={icon} />
-                <span className="text-contrast">
-                  {i + 1}. {STEP_TITLE[s.id]}
-                </span>
-                <span className="ml-auto text-xs text-muted">
-                  {ACTOR[s.by]}
-                </span>
+              <StepIcon status={icon} />
+              {/* the mark stays beside the title on a phone; who acts, the
+                  transaction and an error wrap under the title */}
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <span className="text-contrast">
+                    {i + 1}. {STEP_TITLE[s.id]}
+                  </span>
+                  <span className="ml-auto text-xs text-muted">
+                    {ACTOR[s.by]}
+                  </span>
+                </div>
+                {p.phase === "confirming" && (
+                  <a
+                    href={`${BLOCK_EXPLORER_URL}/tx/${p.hash}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-1 inline-block font-mono text-xs text-muted underline hover:text-contrast"
+                  >
+                    tx {p.hash.slice(0, 10)}… ↗
+                  </a>
+                )}
+                {p.phase === "failed" && (
+                  <p
+                    role="alert"
+                    className="mt-1 text-xs break-words text-danger"
+                  >
+                    {p.message}
+                  </p>
+                )}
               </div>
-              {p.phase === "confirming" && (
-                <a
-                  href={`${BLOCK_EXPLORER_URL}/tx/${p.hash}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-1 ml-6 inline-block font-mono text-xs text-muted underline hover:text-contrast"
-                >
-                  tx {p.hash.slice(0, 10)}… ↗
-                </a>
-              )}
-              {p.phase === "failed" && (
-                <p
-                  role="alert"
-                  className="mt-1 ml-6 text-xs break-words text-danger"
-                >
-                  {p.message}
-                </p>
-              )}
             </li>
           );
         })}

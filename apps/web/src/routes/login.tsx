@@ -23,31 +23,29 @@ export default function Login() {
   }, [authenticated, navigate, redirectTo]);
 
   return (
-    <div>
-      <div className="flex h-screen w-full flex-col justify-between p-8">
-        {/* spacer: keeps the sign-in block vertically centered */}
-        <div aria-hidden />
-        <div className="flex flex-col items-center text-center">
-          <Logomark size={40} className="mb-6 text-contrast" />
-          <h1 className="mb-4 text-3xl font-semibold text-contrast">
-            Sign in to Intuition.box Quest
-          </h1>
-          <p className="mb-10 text-muted">
-            Connect your wallet to submit entries and vote.
-          </p>
-          <AuthButton />
-        </div>
-        <div className="flex items-center justify-center gap-1 max-sm:flex-col max-sm:items-center max-sm:gap-2 max-sm:text-center">
-          <p className="text-muted">Have a question or need help?</p>
-          <a
-            href={DISCORD_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="text-contrast underline-offset-4 hover:underline"
-          >
-            Ask on Discord
-          </a>
-        </div>
+    <div className="flex flex-1 flex-col justify-between p-8">
+      {/* spacer: with the footer, keeps the sign-in block in the middle of the screen */}
+      <div aria-hidden />
+      <div className="flex flex-col items-center text-center">
+        <Logomark size={40} className="mb-6 text-contrast" />
+        <h1 className="mb-4 text-3xl font-semibold text-contrast">
+          Sign in to Intuition.box Quest
+        </h1>
+        <p className="mb-10 text-muted">
+          Connect your wallet to submit entries and vote.
+        </p>
+        <AuthButton />
+      </div>
+      <div className="flex items-center justify-center gap-1 max-sm:flex-col max-sm:items-center max-sm:gap-2 max-sm:text-center">
+        <p className="text-muted">Have a question or need help?</p>
+        <a
+          href={DISCORD_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="text-contrast underline-offset-4 hover:underline"
+        >
+          Ask on Discord
+        </a>
       </div>
     </div>
   );

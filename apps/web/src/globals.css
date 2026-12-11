@@ -13,11 +13,13 @@
   }
 }
 
+/* Nothing scrolls the page sideways. `clip`, not `hidden`, because hidden on
+   both would make the body a scroll box of its own inside the page's, which
+   cuts off the bottom of a tall page and stops sticky elements sticking. */
 html,
 body {
-  overflow-x: hidden;
+  overflow-x: clip;
   touch-action: pan-y pinch-zoom;
-  -webkit-overflow-scrolling: touch;
 }
 
 * {

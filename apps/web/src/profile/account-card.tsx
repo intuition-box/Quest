@@ -27,16 +27,14 @@ const FRAME: Record<CardState, string> = {
   "coming-soon": "border-dashed border-edge bg-transparent",
 };
 
-/** One figure of a card closed: the value in mono, its label under it. */
-export function Figure({
-  value,
-  label,
-  tone,
-}: {
+export interface FigureProps {
   value: ReactNode;
   label: string;
   tone?: "warn";
-}) {
+}
+
+/** One figure of a card closed: the value in mono, its label under it. */
+export function Figure({ value, label, tone }: FigureProps) {
   return (
     <div className="min-w-0 rounded-lg border border-edge bg-foundation px-3 py-2">
       <dt className="sr-only">{label}</dt>
@@ -61,31 +59,7 @@ const EMPHASIS: Record<CardEmphasis, string> = {
   dim: "opacity-45",
 };
 
-/**
- * One account of the profile's dashboard (ADRs 0080, 0082), in the
- * onboarding's card style: its name and address and its figures; "Manage"
- * opens its settings in a modal. A card without settings has no "Manage".
- */
-export function AccountCard({
-  id,
-  title,
-  account,
-  subtitle,
-  subtitleId,
-  state,
-  note,
-  noteInModal = true,
-  figures,
-  summary,
-  open,
-  onToggle,
-  children,
-  action,
-  loading = false,
-  emphasis,
-  onPoint,
-  badge,
-}: {
+export interface AccountCardProps {
   id?: string;
   title: string;
   account?: Address;
@@ -121,7 +95,33 @@ export function AccountCard({
   onPoint?: (on: boolean) => void;
   /** A short tag after the title: the delegation account's signing policy. */
   badge?: ReactNode;
-}) {
+}
+
+/**
+ * One account of the profile's dashboard (ADRs 0080, 0082), in the
+ * onboarding's card style: its name and address and its figures; "Manage"
+ * opens its settings in a modal. A card without settings has no "Manage".
+ */
+export function AccountCard({
+  id,
+  title,
+  account,
+  subtitle,
+  subtitleId,
+  state,
+  note,
+  noteInModal = true,
+  figures,
+  summary,
+  open,
+  onToggle,
+  children,
+  action,
+  loading = false,
+  emphasis,
+  onPoint,
+  badge,
+}: AccountCardProps) {
   const titleId = useId();
   const frame = usePoint<HTMLElement>(onPoint);
   return (
@@ -160,7 +160,7 @@ export function AccountCard({
           ) : (
             <p
               id={subtitleId}
-              className={`truncate text-xs text-muted ${subtitle ? "" : "font-mono"}`}
+              className={`truncate text-xs text-muted ${!subtitle && account ? "font-mono" : ""}`}
               title={account}
             >
               {subtitle ?? (account ? shortAddress(account) : "Not set up")}

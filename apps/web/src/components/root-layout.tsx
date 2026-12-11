@@ -102,8 +102,11 @@ export function RootLayout({ children, sidebarOpen }: RootLayoutProps) {
             <AuthButton />
           </div>
         </header>
-        {/* one centered column for every page; min-w-0 lets pages shrink to the screen */}
-        <div className="mx-auto w-full max-w-300 min-w-0 px-4">{children}</div>
+        {/* one centered column for every page, as tall as the page or the
+            screen under the header; min-w-0 lets pages shrink to the screen */}
+        <div className="mx-auto flex w-full max-w-300 min-w-0 flex-1 flex-col px-4">
+          {children}
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );

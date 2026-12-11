@@ -1229,7 +1229,7 @@ export function MyDelegates({
           className={`text-sm ${rows.length > 0 && sum !== 100 ? "text-warning" : "text-muted"}`}
         >
           Shares: <span className="font-mono tabular-nums">{sum} %</span>
-          {rows.length > 0 && sum !== 100 && " — they must add up to 100 %."}
+          {rows.length > 0 && sum !== 100 && ". They must add up to 100 %."}
         </p>
         <p className="max-w-prose text-xs leading-relaxed text-subtle">
           A signed delegation cannot be modified. Saving a changed share or
@@ -1290,8 +1290,14 @@ export function MyDelegates({
         )}
         {!funded && (
           <p role="status" className="text-sm text-warning">
-            Set up and fund your voting account above before you sign a
-            delegation.
+            Set up and fund your voting account on the{" "}
+            <Link
+              to="/app/profile"
+              className="underline underline-offset-4 hover:text-contrast"
+            >
+              Accounts tab
+            </Link>{" "}
+            before you sign a delegation.
           </p>
         )}
         <SubmitButton
