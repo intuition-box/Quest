@@ -8,7 +8,6 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@waveso/ui/card";
 import { Input } from "@waveso/ui/input";
 import { Skeleton } from "@waveso/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@waveso/ui/toggle-group";
-import { ArrowRight, Plus } from "lucide-react";
 
 import { OnboardingBanner } from "@/onboarding/onboarding-banner";
 import { QuestCard } from "@/quests/quest-card";
@@ -142,48 +141,11 @@ export function Home() {
                   <QuestCard quest={quest} />
                 </Link>
               ))}
-              {!search && <ProposeCard />}
             </div>
           )}
         </div>
       </section>
     </div>
-  );
-}
-
-/** Last card of the grid: invites anyone to propose the next quest. */
-function ProposeCard() {
-  return (
-    <Link
-      to="/propose"
-      className="group relative isolate flex min-h-80 flex-col justify-between overflow-hidden rounded-lg border border-dashed border-primary/40 bg-primary/5 p-6 motion-color hover:border-primary/70 hover:bg-primary/10 focus-visible:ring-3 focus-visible:ring-focus/50 focus-visible:outline-hidden md:p-7"
-    >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-24 -right-24 -z-10 size-72 rounded-full bg-accent/20 blur-3xl"
-      />
-      <span className="grid size-14 place-items-center rounded-lg bg-primary text-white shadow-md motion-safe:transition-transform motion-safe:duration-(--duration-sm) motion-safe:ease-(--ease) motion-safe:group-hover:scale-105">
-        <Plus aria-hidden className="size-7" />
-      </span>
-      <div className="mt-10">
-        <h3 className="text-2xl font-semibold tracking-tight text-contrast md:text-3xl">
-          Propose the next quest
-        </h3>
-        <p className="mt-3 max-w-sm text-base leading-relaxed text-muted">
-          From quest 3 on, the community decides. Link a brief, members vote,
-          and the most supported proposal runs next, with $250 for three
-          winners.
-        </p>
-        {/* the whole card is the link: this only looks like its button */}
-        <span className={buttonVariants({ className: "mt-6" })}>
-          Propose a quest
-          <ArrowRight
-            aria-hidden
-            className="motion-safe:transition-transform motion-safe:duration-(--duration-sm) motion-safe:ease-(--ease) motion-safe:group-hover:translate-x-0.5"
-          />
-        </span>
-      </div>
-    </Link>
   );
 }
 
@@ -208,12 +170,6 @@ function Hero() {
           <a href="#quests-title" className={buttonVariants({ size: "lg" })}>
             See the quests
           </a>
-          <Link
-            to="/propose"
-            className={buttonVariants({ size: "lg", variant: "outline" })}
-          >
-            Propose a quest
-          </Link>
         </div>
       </div>
 

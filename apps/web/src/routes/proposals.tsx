@@ -1,7 +1,4 @@
-import { Link } from "react-router";
-
 import { QUEST_COLLECTION } from "@intuition-box/core/quests/constants";
-import { buttonVariants } from "@waveso/ui/button";
 
 import { getUser } from "@/lib/auth.server";
 import { useAtomIdByLabel } from "@/quests/ontology";
@@ -46,24 +43,14 @@ export default function Proposals({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="w-full py-6">
-      <div className="flex flex-col gap-4 @2xl:flex-row @2xl:items-end @2xl:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-contrast">
-            Quest proposals
-          </h1>
-          <p className="mt-2 max-w-prose text-base leading-relaxed text-muted">
-            From the third quest on, the community picks what comes next.
-            Support the proposals you want to see with FOR, push back with
-            AGAINST. The most supported ones get scheduled.
-          </p>
-        </div>
-        <Link
-          to="/propose"
-          className={buttonVariants({ className: "shrink-0" })}
-        >
-          Propose a quest
-        </Link>
-      </div>
+      <h1 className="text-3xl font-semibold tracking-tight text-contrast">
+        Quest proposals
+      </h1>
+      <p className="mt-2 max-w-prose text-base leading-relaxed text-muted">
+        From the third quest on, the community picks what comes next. Support
+        the proposals you want to see with FOR, push back with AGAINST. The most
+        supported ones get scheduled.
+      </p>
 
       <div className="mt-8">
         {isLoading ? (
