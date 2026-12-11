@@ -1,0 +1,103 @@
+---
+title: An agent that acts for you
+description: What a member's agent is in Quest, what it can and cannot do, and the pieces that keep it inside limits only your wallet signs.
+---
+
+<Callout type="warn">
+  Testnet only for now. The agent was run once on the Intuition testnet with a
+  real wallet. Several parts are built but not yet proven on a live network: see
+  [risks and known limits](/docs/agent/risks-and-known-limits).
+</Callout>
+
+An **agent** here is your own coding agent, on your own computer, with the Intuition skill of the DAO. Once set up, it acts as your wallet on Intuition, inside limits you set in your profile.
+
+<Facts>
+  <Fact value="1" label="prompt to copy: the only thing you copy" />
+  <Fact value="0" label="keys of yours the agent ever holds" />
+  <Fact value="30 days" label="how long limits last, pre-filled" />
+</Facts>
+
+## What it can and cannot do
+
+<Compare>
+<Side title="Inside its limits, it can" tone="good">
+
+- Deposit for you: a vote in Quest is a deposit on an entry
+- Withdraw for you, only if you ticked the box
+- Create atoms and claims for you: what proposing a quest or submitting an entry writes
+- All of it as your wallet: positions and identity stay on your wallet
+
+</Side>
+<Side title="It can never" tone="plain">
+
+- Hold or see your wallet's key
+- Send TRUST to itself or to anyone else
+- Call another contract than the MultiVault
+- Credit a deposit or a withdrawal to another wallet than yours
+- Go past a ceiling, or set its own limits
+- Act after its limits end or after you stop it
+
+</Side>
+</Compare>
+
+- You choose one permission or both: "Deposit and withdraw", "Create atoms and claims".
+- Withdrawals are off unless you allow them. They have no cap: with the box ticked, the agent could exit any position of your wallet, back to your wallet.
+- The one payment that can reach the agent is the refill of its network fees, if you chose one at setup: a separate permission, a set amount per period, paid to the agent key only.
+- A cap counts the TRUST the agent sends. It does not choose where: read [what the limits do not cover](/docs/agent/risks-and-known-limits#what-the-limits-do-not-cover).
+
+## The pieces
+
+| Piece                    | What it is                                                                                                | Who signs it, and where                      |
+| ------------------------ | --------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Agent key                | The key of your agent, kept in the agent's own wallet on your computer. It pays the agent's network fees. | Nobody: the agent creates it                 |
+| Agent delegation account | A smart account only your wallet owns. It stands between your wallet and your agent. It holds no funds.   | Nobody: its address follows from your wallet |
+| Ceiling                  | The most your agent could ever do, one per permission. Only your agent key can use it.                    | Your wallet, once, in your terminal          |
+| Agent link               | The limits your agent works under now, one per ceiling. The profile calls them "limits".                  | Your wallet, in your profile                 |
+
+To sign a ceiling, your wallet becomes a smart account with EIP-7702 on the network. It keeps its address, its TRUST and its positions.
+
+## How they nest
+
+<AgentChain />
+
+- **A ceiling names your agent delegation account**, and only your agent key can use it.
+- **An agent link sits under a ceiling** and can only tighten it: deposits only, a lower cap, a shorter time.
+- **Your agent needs both.** With a ceiling and no agent link, it cannot act.
+- **Two caps count.** The ceiling's cap counts everything ever spent under it. An agent link's cap counts what was spent under that link, and a new link starts a new count.
+- **Only your wallet signs either one.** A browser key cannot, the agent cannot, the app cannot.
+
+## Where you see it
+
+In your [profile](/app/profile), tab "Accounts".
+
+| Card                     | Shows                                                              | Appears                     |
+| ------------------------ | ------------------------------------------------------------------ | --------------------------- |
+| Agent                    | The agent key, the limits in force, the days left, stop and remove | Always, with "Add" at first |
+| Agent delegation account | Its address, its owner, the ceilings and what was spent under each | Once an agent is set up     |
+
+Pointing at one card lights the other and your wallet.
+
+## Where to go next
+
+<Cards>
+  <Card title="Set up your agent" href="/docs/agent/set-up" />
+  <Card
+    title="Change limits, stop, remove"
+    href="/docs/agent/change-stop-remove"
+  />
+  <Card
+    title="Your agent as a signer of your delegation account"
+    href="/docs/agent/signer"
+  />
+  <Card
+    title="Risks and known limits"
+    href="/docs/agent/risks-and-known-limits"
+  />
+  <Card
+    title="How it works inside"
+    href="/docs/how-it-works/agent"
+    description="For developers: the data shapes, the enforcers, the hand-over."
+  />
+</Cards>
+
+Sources: `spec/CONTEXT.md`; `spec/plan/agent-account.md`; ADRs 0101, 0102, 0103, 0104; `apps/web/src/profile/agent-account.tsx`, `agent-prompt.ts`, `control-dashboard.tsx`, `control-view.ts`; `packages/core/src/delegation/agent-account.ts`, `agent-permissions.ts`; the skill `intuition-box/dao-agent-skill` (`skills/intuition/reference/delegation.md`, "Quest variant").

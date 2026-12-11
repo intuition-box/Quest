@@ -55,6 +55,7 @@ more, and none was ported.
 |---|---|---|
 | `guide/` | anyone | what Quest is, a week, voting, entries, proposals, results, members, activity, FAQ |
 | `delegation/` | members | liquid voting, choosing delegates, shares and budget, domains, chains, setup, revoking, theft and loss scenarios, limits |
+| `agent/` | members | a member's own agent: what it can do, the setup, changing limits, stopping, the agent signer, risks and known limits |
 | `how-it-works/` | the curious, developers | architecture, ontology, voting account, delegation manager, delegations, publication, a delegated vote, resolution, security, deployments, decisions |
 | `developers/` | developers, admins | running the app, structure, environment, reading and writing the graph, scripts, testing, contracts, admin tasks, deployment, writing docs, specs |
 

@@ -1,0 +1,91 @@
+---
+title: Change limits, stop, remove
+description: How to give your agent new limits, stop it, or remove it, what each costs, and what your agent learns of it.
+---
+
+<Callout type="warn">
+  Changing limits, "Stop the agent" and "Remove the agent" are built and tested
+  in code, but not yet proven with a real wallet on the testnet: right after a
+  wallet's upgrade, the testnet refused that wallet's transactions for a while.
+  See [risks and known
+  limits](/docs/agent/risks-and-known-limits#not-proven-yet).
+</Callout>
+
+All three are in your [profile](/app/profile), tab "Accounts", the "Agent" card, "Manage". None needs a terminal.
+
+<Compare>
+<Side title="Stop the agent" tone="plain">
+
+- Ends the limits in force
+- Keeps the ceilings: set limits again later, from the profile
+- Your wallet signs, then sends one transaction
+
+</Side>
+<Side title="Remove the agent" tone="warn">
+
+- Ends the ceilings, and every limit under them
+- A new agent, or the same one, takes the setup in the terminal again
+- One wallet transaction per permission
+
+</Side>
+</Compare>
+
+## Change the limits
+
+<Steps>
+<Step>
+
+### Type the new limits
+
+Under "Change the limits". The form starts from the limits in force. Under each permission, a line says what was spent under the ceiling and when it ends.
+
+</Step>
+<Step>
+
+### Press "Sign the new limits"
+
+Your wallet first ends the limits in force: one signature, then one transaction. Then it signs the new ones: one signature per permission.
+
+</Step>
+<Step>
+
+### Tell your agent
+
+Tell it you changed its limits. It opens your profile and takes them, with nothing to paste. Or copy the prompt under "Give the limits to your agent" and paste it to your agent.
+
+</Step>
+</Steps>
+
+- **If you cancel halfway**, your agent is left with less, never with both the old limits and the new.
+- **A new cap starts a new count**, under the ceiling's own count.
+- **Limits that reach their last day** end by themselves. The card then shows no permission in force: sign limits again.
+- **Your agent does not learn a change by itself.** Limits you ended are refused on-chain, whatever your agent still holds.
+
+## Raise or renew a ceiling
+
+A ceiling is signed in your terminal, so raising one, or renewing one that ended, goes through your agent and the terminal again, as in the [setup](/docs/agent/set-up). Your agent then opens your profile with the new setup, and you sign limits again.
+
+## Stop the agent
+
+"Stop the agent", then "Yes, stop the agent". Your wallet signs, then sends one transaction. The agent can do nothing as your wallet until you sign limits again.
+
+## Remove the agent
+
+"Remove the agent", then "Yes, remove the agent". Your wallet sends one transaction per permission, and this browser forgets the agent.
+
+<Callout type="info">
+  Removing ends the ceilings your profile knows: "Deposit and withdraw" and
+  "Create atoms and claims". If you gave your agent a refill of its network fees
+  at setup, that permission is apart and the profile does not show it. End it
+  with the skill, in your terminal: ask your agent how to revoke.
+</Callout>
+
+## When the card warns you
+
+| The card says                                                                        | What it means                                                                    | What to do                             |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- | -------------------------------------- |
+| "Your agent has no limits in force: set them for it to act."                         | The limits ended or were stopped                                                 | Sign limits                            |
+| "Your wallet is not a smart account (EIP-7702) … anymore, so your agent cannot act." | The ceilings only count while your wallet is upgraded                            | Run the setup again with your agent    |
+| "Someone else than your wallet can sign for your agent delegation account."          | The account is not owned by your wallet alone, so its limits are not yours alone | Remove the agent, then set it up again |
+
+Sources: `spec/plan/agent-account.md` ("Not done"); ADRs 0101, 0102, 0103, 0104; `apps/web/src/profile/agent-account.tsx`, `use-agent-account.ts`, `control-dashboard.tsx`; `packages/core/src/delegation/agent-account.ts`; the skill `intuition-box/dao-agent-skill` (`skills/intuition/operations/agent-setup-quest.md`, "Changing limits later").
