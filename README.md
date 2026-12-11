@@ -36,7 +36,7 @@ Everything is a claim on [Intuition](https://intuition.systems), with one predic
   Code: `apps/web/src/quests/standings.ts`.
 - Schedule and reward claims count only when a wallet in `VITE_QUEST_ADMINS` made them.
   A quest without one is a proposal.
-- Pages: `/propose` (anyone), `/proposals` (vote on proposals),
+- Pages: the composer (`?new=quest` on any page, anyone), `/proposals` (vote on proposals),
   `/quests/:id` (brief, entry form while live, votes), `/schedule` (admins).
 
 Test data: `cd packages/core && bun --env-file=../../apps/web/.env scripts/seed-testnet.ts` seeds testnet

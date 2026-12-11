@@ -17,7 +17,7 @@ export default [
   route("onboarding", "routes/onboarding.tsx"), // get started: pick your delegates
   route("profile", "routes/profile.tsx"), // your accounts, delegates and voices
   route("proposals", "routes/proposals.tsx"), // quests no admin has scheduled yet
-  route("propose", "routes/propose.tsx"), // propose a quest
+  route("propose", "routes/propose.tsx"), // moved into the composer: on to /?new=quest
   route("schedule", "routes/schedule.tsx"), // admins: schedule a quest
   route("vote-list", "routes/vote-list.tsx"), // every claim, to vote on
 
