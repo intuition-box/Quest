@@ -45,7 +45,7 @@ For how the pieces work inside, see [how it works](/docs/how-it-works).
 
 ## Running the setup
 
-In the "Voting account" card of your profile: the third step of the onboarding, "Budget and signature".
+In the "Setup" card, on the "Accounts" tab of your profile. It is the third step of the onboarding, "Budget and signature".
 
 <Steps>
 <Step>
@@ -97,9 +97,12 @@ The card says how many popups to expect and who acts at each step.
 
 - Top up the budget: one
 - Top up the key's gas: one
-- Revoke everything: one
 - Withdraw the budget: two
-- Recover a lost browser key: two
+- Add this browser (a lost key, a new device): two
+- Declare another device's key lost: one
+- Remove this browser's key: one
+- Revoke everything: two
+- Remove or give back the MultiVault permission: one
 - Withdraw or move a vote: the voting account cannot withdraw
 
 </Side>
@@ -147,6 +150,6 @@ This is also what someone could do with a copy of it. See [limits and risks](/do
 </Side>
 </Compare>
 
-The "Security" section of the "Voting account" card lists this browser's key and the keys of your other devices.
+On the "Browser account" card of your profile, "Manage" lists this browser's key and the keys of your other devices under "Browser keys".
 
-Sources: spec/plan/delegation-account.md; spec/plan/voting-account.md; ADRs 0012, 0027, 0032, 0033, 0042, 0045, 0056, 0065, 0070, 0072, 0073; the app (VotingAccountSetup.tsx, ManagerSecurity.tsx, MyDelegates.tsx, StakeDistribution.tsx, hooks/useOwnVote.ts, lib/delegation/account-setup.ts, routes/app+/onboarding.tsx).
+Sources: `spec/plan/delegation-account.md`; `spec/plan/profile-dashboard.md`; `spec/plan/voting-account.md`; ADRs 0012, 0027, 0032, 0033, 0042, 0045, 0056, 0065, 0070, 0072, 0073, 0080, 0081, 0083, 0088, 0100; `apps/web/src/delegation/account-setup.tsx`, `apps/web/src/delegation/use-account-setup.ts`, `apps/web/src/delegation/manager-security.tsx`, `apps/web/src/delegation/my-delegates.tsx`, `apps/web/src/profile/control-dashboard.tsx`, `apps/web/src/profile/multivault-permission.tsx`, `apps/web/src/voting/stake-distribution.tsx`, `apps/web/src/voting/use-own-vote.ts`, `apps/web/src/routes/onboarding.tsx`; `packages/core/src/delegation/account-setup.ts`, `revocation.ts`.

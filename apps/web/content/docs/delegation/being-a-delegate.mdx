@@ -18,7 +18,7 @@ Anyone can name you as a delegate. With no signature and no acceptance from you,
 
 ## The voices you carry
 
-"Voices I carry", on your profile: one card per wallet that delegates or relays to you.
+The "Voices I carry" tab of your profile: one card per wallet that delegates or relays to you.
 
 | On a card     | Meaning                                                                                  |
 | ------------- | ---------------------------------------------------------------------------------------- |
@@ -127,7 +127,7 @@ Each is listed with its reason. The others are still cast.
 
 ## In the History
 
-A cast for others is one block: the delegate's name, "cast 2 voices in" the quest, the owners, the total and the time. It opens to one line per owner and entry.
+The "History" tab of your profile. A cast for others is one block: the delegate, "cast 2 voices in" the quest, the owners, the total and the time. It opens to one line per owner and entry.
 
 | Filter          | Shows                                                 |
 | --------------- | ----------------------------------------------------- |
@@ -140,9 +140,9 @@ A cast for others is one block: the delegate's name, "cast 2 voices in" the ques
 - "Voted on N quests" counts only the positions on your own wallet, never the voices you cast for others.
 
 <Callout type="warn">
-  "Revoke everything" in your profile's Security section also stops every voice
-  that others gave you, until you set up again. See [revoke and
+  "Revoke everything", in the "Delegation account" settings of your profile,
+  also stops every voice that others gave you, until you set up again. See [revoke and
   recover](/docs/delegation/revoke-and-recover).
 </Callout>
 
-Sources: spec/plan/profile.md; spec/plan/delegate-phase.md; ADRs 0013, 0017, 0018, 0020, 0021, 0023, 0024, 0025, 0026, 0039, 0052, 0059, 0061, 0069, 0070, 0079; the app (VoicesICarry.tsx, CarriedVoices.tsx, StakeDistribution.tsx, ActivityFeed.tsx, hooks/useOwnVote.ts).
+Sources: `spec/plan/profile.md`; `spec/plan/delegate-phase.md`; ADRs 0013, 0017, 0018, 0020, 0021, 0023, 0024, 0025, 0026, 0039, 0052, 0059, 0061, 0069, 0070, 0079, 0096; `apps/web/src/delegation/voices-i-carry.tsx`, `apps/web/src/delegation/carried-voices.tsx`, `apps/web/src/voting/stake-distribution.tsx`, `apps/web/src/voting/use-own-vote.ts`, `apps/web/src/activity/activity-feed.tsx`.

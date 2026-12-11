@@ -9,7 +9,7 @@ description: How the onboarding lists people, what each card tells you, and how 
   <Fact value="0" label="signatures, and no cost, to choose" />
 </Facts>
 
-"Choose your delegates" is the second step of the onboarding, the "Get started" page of the app.
+"Choose your delegates" is the second step of the onboarding, the "Get started" page of the app (`/app/onboarding`).
 
 <Steps>
 <Step>
@@ -30,7 +30,7 @@ Click again to take it out. Your voice is split equally to start: the card shows
 
 ### Continue
 
-"My delegates" opens on your profile with the people you chose, each one for every quest. There you set [shares and budget](/docs/delegation/shares-and-budget), then [sign](/docs/delegation/setup-and-signatures).
+The "My delegates" tab of your profile opens with the people you chose, each one for every quest. There you set [shares and budget](/docs/delegation/shares-and-budget), then [sign](/docs/delegation/setup-and-signatures).
 
 </Step>
 </Steps>
@@ -91,7 +91,7 @@ Zero and "None attested" mean nothing was found on Intuition, not that something
 </Accordion>
 <Accordion title="Where the Atlas data comes from">
 
-- Atlas writes the attestations on Intuition. Quest reads both networks, mainnet and testnet, and merges them. An account on both counts once.
+- Atlas writes the attestations on Intuition. The list of people comes from mainnet. A card's counts read both networks, mainnet and testnet, and merge them. An account on both counts once.
 - Atlas also lists attestations not written on Intuition yet, so a count can be lower here than on atlas.box.
 - "A trusts B" counts only when A itself holds a position on it. An account's own position on a claim about itself is not an endorsement.
 
@@ -121,10 +121,10 @@ The field above the cards filters as you type, by part of a name or of an addres
 | Skills                 | It has at least one ticked skill                   |
 | Tools                  | It uses at least one ticked tool                   |
 
-A second skill widens the list. A tool as well as a skill narrows it. "Clear" removes every filter.
+A second skill widens the list. A tool as well as a skill narrows it. "Clear", followed by the number of filters set, removes them all.
 
 ## Later, on your profile
 
-Each delegate shows "Voted on N of the last 5 quests", which opens to how it split its own stakes on each.
+In "My delegates", each delegate shows "Voted on N of the last 5 quests", which opens to how it split its own stakes on each.
 
-Sources: spec/brainstorm/onboarding.md; spec/brainstorm/delegate-picker-signals.md; ADRs 0013, 0021, 0034; the app (ChooseDelegates.tsx, DelegateCard.tsx, DelegateFilters.tsx, lib/delegation/atlas-signals.ts, delegate-filters.ts, onboarding-choice.ts, voices-carried.ts, hooks/useDelegateCandidates.ts).
+Sources: `spec/brainstorm/onboarding.md`; `spec/brainstorm/delegate-picker-signals.md`; ADRs 0013, 0021, 0034; `apps/web/src/routes/onboarding.tsx`, `apps/web/src/onboarding/choose-delegates.tsx`, `apps/web/src/onboarding/delegate-filters.tsx`, `apps/web/src/delegation/delegate-card.tsx`, `apps/web/src/delegation/delegate-signal.tsx`, `apps/web/src/delegation/use-delegate-candidates.ts`; `packages/core/src/delegation/atlas-signals.ts`, `delegate-filters.ts`, `onboarding-choice.ts`, `voices-carried.ts`.

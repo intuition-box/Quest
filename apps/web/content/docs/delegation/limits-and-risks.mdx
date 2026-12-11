@@ -146,7 +146,7 @@ It is stored in your browser, where a malicious script running in the page could
 </Side>
 </Compare>
 
-The damage is misplaced stakes, not stolen TRUST: you withdraw them from your wallet. "Revoke everything" stops a copied key at once. See [revoke and recover](/docs/delegation/revoke-and-recover).
+The damage is misplaced stakes, not stolen TRUST: you withdraw them from your wallet. Removing the key ("Remove this browser's key", or "Declare lost" from another browser) voids what it signed, and "Revoke everything" stops everything that passes through your delegation account. See [revoke and recover](/docs/delegation/revoke-and-recover).
 
 <Callout type="warn">
   During the setup, the budget passes through the browser key for a few seconds.
@@ -167,4 +167,4 @@ The damage is misplaced stakes, not stolen TRUST: you withdraw them from your wa
 </Tab>
 </Tabs>
 
-Sources: spec/CONTEXT.md; spec/plan/quest-delegation.md; spec/plan/delegation-account.md; spec/plan/delegation-account-scenarios.md; spec/brainstorm/onboarding.md; spec/brainstorm/delegate-picker-signals.md; ADRs 0001, 0004, 0005, 0008, 0012, 0013, 0018, 0021, 0024, 0026, 0031, 0032, 0033, 0038, 0039, 0060, 0065, 0073; the app (HowItWorks.tsx, MyDelegates.tsx, routes/app+/delegations.tsx, deployments/13579.json).
+Sources: spec/CONTEXT.md; spec/plan/quest-delegation.md; spec/plan/delegation-account.md; spec/plan/delegation-account-scenarios.md; spec/brainstorm/onboarding.md; spec/brainstorm/delegate-picker-signals.md; ADRs 0001, 0004, 0005, 0008, 0012, 0013, 0018, 0021, 0024, 0026, 0031, 0032, 0033, 0038, 0039, 0060, 0065, 0073; `contracts/src/QuestVoteEnforcer.sol`; `apps/web/src/onboarding/how-it-works.tsx`, `apps/web/src/delegation/my-delegates.tsx`, `apps/web/src/delegation/manager-security.tsx`, `apps/web/src/routes/delegations.tsx`; `packages/core/deployments/13579.json`.
