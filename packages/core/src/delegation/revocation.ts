@@ -73,7 +73,8 @@ const CALL_GAS_PER_DISABLE = 100_000n;
 /** The call gas every revocation ran with on 13579 (step 4 stress test, S9 to S14). */
 export const DISABLE_CALL_GAS = 300_000n;
 
-const disableCalldata = (delegation: Delegation): Hex =>
+/** `DelegationManager.disableDelegation(delegation)`: only the delegator may send it. */
+export const disableCalldata = (delegation: Delegation): Hex =>
   encodeFunctionData({
     abi: managerAbi,
     functionName: "disableDelegation",

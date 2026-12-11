@@ -47,9 +47,17 @@ export const FRAMEWORK: {
   multiSigDeleGatorImpl: Address;
   simpleFactory: Address;
   entryPoint: Address;
+  /** The code a wallet upgraded with EIP-7702 points to (ADR 0101). */
+  eip7702DeleGatorImpl: Address;
   enforcers: {
     /** A delegation's expiry (ADR 0012). */
     timestamp: Address;
+    /** The agent's permissions (ADR 0102): the contract, the methods, the receiver, the total spent, who redeems. */
+    allowedTargets: Address;
+    allowedMethods: Address;
+    allowedCalldata: Address;
+    nativeTokenTransferAmount: Address;
+    redeemer: Address;
   };
 } = {
   delegationManager: canonical.DelegationManager,
@@ -57,7 +65,14 @@ export const FRAMEWORK: {
   multiSigDeleGatorImpl: canonical.implementations.MultiSigDeleGatorImpl,
   simpleFactory: canonical.SimpleFactory,
   entryPoint: canonical.EntryPoint,
+  eip7702DeleGatorImpl: canonical.implementations.EIP7702StatelessDeleGatorImpl,
   enforcers: {
     timestamp: canonical.caveatEnforcers.TimestampEnforcer,
+    allowedTargets: canonical.caveatEnforcers.AllowedTargetsEnforcer,
+    allowedMethods: canonical.caveatEnforcers.AllowedMethodsEnforcer,
+    allowedCalldata: canonical.caveatEnforcers.AllowedCalldataEnforcer,
+    nativeTokenTransferAmount:
+      canonical.caveatEnforcers.NativeTokenTransferAmountEnforcer,
+    redeemer: canonical.caveatEnforcers.RedeemerEnforcer,
   },
 };

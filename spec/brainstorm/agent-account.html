@@ -1,0 +1,4319 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agent account for Quest</title>
+    <meta
+      name="claude:search"
+      content="An interactive design brief on how an AI agent can act for a member of Quest, the intuition.box voting app. A sticky bar switches between two solutions, full control and scoped control with a publisher, and their numbered sub-options; each opens on its architecture diagram, then quick facts, pros and cons. It also has comparison tables and open questions. An engineering explainer with inline diagrams, in light and dark themes."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* layout: a title strip, a sticky switcher bar, then one view at a time; each view opens on its diagram */
+      :root {
+        --paper: #f4f3ee;
+        --card: #ffffff;
+        --ink: #171b22;
+        --muted: #5d6470;
+        --line: #d6d7d2;
+        --a: #0b7a57;
+        --a-soft: #dcf2e8;
+        --b: #5a46d6;
+        --b-soft: #e8e4fb;
+        --bad: #b3261e;
+        --bad-soft: #fbe7e4;
+        --accent: var(--a);
+        --accent-soft: var(--a-soft);
+        --display:
+          "Bricolage Grotesque", "IBM Plex Sans", system-ui, sans-serif;
+        --body:
+          "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+        --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --paper: #0e1014;
+          --card: #161920;
+          --ink: #e7e9ee;
+          --muted: #969ba6;
+          --line: #2a2e37;
+          --a: #74e0b4;
+          --a-soft: #133226;
+          --b: #b5a8ff;
+          --b-soft: #231d47;
+          --bad: #ff8f80;
+          --bad-soft: #3a1814;
+        }
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --paper: #0e1014;
+        --card: #161920;
+        --ink: #e7e9ee;
+        --muted: #969ba6;
+        --line: #2a2e37;
+        --a: #74e0b4;
+        --a-soft: #133226;
+        --b: #b5a8ff;
+        --b-soft: #231d47;
+        --bad: #ff8f80;
+        --bad-soft: #3a1814;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+        scroll-padding-top: 120px;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--body);
+        font-size: 16px;
+        line-height: 1.55;
+      }
+      [data-fam="b"] {
+        --accent: var(--b);
+        --accent-soft: var(--b-soft);
+      }
+      a {
+        color: var(--accent);
+      }
+      code,
+      .mono {
+        font-family: var(--mono);
+        font-size: 0.9em;
+      }
+      .top {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 22px 20px 10px;
+      }
+      .kicker {
+        font: 12.5px var(--mono);
+        color: var(--muted);
+        margin: 0 0 4px;
+      }
+      .name {
+        font: 700 20px var(--display);
+        margin: 0;
+      }
+      /* the switcher */
+      .bar {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: color-mix(in srgb, var(--paper) 88%, transparent);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--line);
+        padding: 10px 20px;
+      }
+      .bar .main,
+      .bar .sub {
+        max-width: 1000px;
+        margin: 0 auto;
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding: 2px 0;
+      }
+      .bar .main::-webkit-scrollbar,
+      .bar .sub::-webkit-scrollbar {
+        display: none;
+      }
+      .bar a {
+        flex: none;
+        text-decoration: none;
+        color: var(--ink);
+        border: 1.5px solid var(--line);
+        background: var(--card);
+        border-radius: 999px;
+        white-space: nowrap;
+        transition:
+          transform 0.12s ease,
+          background 0.12s ease,
+          border-color 0.12s ease;
+      }
+      .bar .main a {
+        font: 700 15px var(--display);
+        padding: 8px 16px;
+      }
+      .bar .sub {
+        margin-top: 8px;
+        display: none;
+      }
+      .bar .sub.on {
+        display: flex;
+      }
+      .bar .sub a {
+        font: 500 12.5px var(--mono);
+        padding: 5px 11px;
+      }
+      .bar a:hover {
+        transform: translateY(-1px);
+        border-color: var(--accent);
+      }
+      .bar a:focus-visible,
+      .pn a:focus-visible,
+      .card:focus-visible {
+        outline: 2.5px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .bar a.on {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--paper);
+      }
+      .bar .main a[data-fam="start"],
+      .bar .main a[data-fam="today"],
+      .bar .main a[data-fam="compare"],
+      .bar .main a[data-fam="questions"] {
+        --accent: var(--ink);
+      }
+      main {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 26px 20px 90px;
+      }
+      .view {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        padding-bottom: 40px;
+        margin-bottom: 40px;
+        border-bottom: 1px dashed var(--line);
+      }
+      .js .view {
+        display: none;
+        border-bottom: 0;
+        margin-bottom: 0;
+      }
+      .js .view.on {
+        display: flex;
+        animation: pop 0.22s ease;
+      }
+      @keyframes pop {
+        from {
+          opacity: 0.3;
+          transform: translateY(8px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .js .view.on {
+          animation: none;
+        }
+        .bar a {
+          transition: none;
+        }
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px 14px;
+      }
+      .head h1,
+      .head h2 {
+        font-family: var(--display);
+        font-weight: 800;
+        line-height: 1.08;
+        margin: 0;
+        text-wrap: balance;
+        letter-spacing: -0.01em;
+      }
+      .head h1 {
+        font-size: clamp(30px, 5vw, 44px);
+      }
+      .head h2 {
+        font-size: clamp(24px, 3.6vw, 32px);
+      }
+      .code {
+        font: 800 20px var(--display);
+        background: var(--accent);
+        color: var(--paper);
+        border-radius: 12px;
+        padding: 6px 12px;
+        transform: rotate(-3deg);
+      }
+      .sticker {
+        font: 500 12.5px var(--mono);
+        padding: 4px 10px;
+        border-radius: 6px;
+        transform: rotate(2deg);
+        border: 1.5px solid var(--line);
+        color: var(--muted);
+        background: var(--card);
+      }
+      .sticker.pick {
+        border-color: var(--accent);
+        color: var(--accent);
+        background: var(--accent-soft);
+      }
+      .sticker.bad {
+        border-color: var(--bad);
+        color: var(--bad);
+        background: var(--bad-soft);
+      }
+      figure {
+        margin: 0;
+        background: var(--card);
+        border: 1.5px solid var(--line);
+        border-radius: 16px;
+        padding: 16px 16px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      figure svg {
+        display: block;
+        width: 100%;
+        min-width: 720px;
+        height: auto;
+        color: var(--ink);
+      }
+      figcaption {
+        font-size: 14px;
+        color: var(--muted);
+        max-width: 84ch;
+      }
+      .facts {
+        margin: 0;
+        display: grid;
+        gap: 10px;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      }
+      .facts div {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-left: 4px solid var(--accent);
+        border-radius: 10px;
+        padding: 9px 12px;
+      }
+      .facts dt {
+        font: 500 11.5px var(--mono);
+        color: var(--muted);
+      }
+      .facts dd {
+        margin: 2px 0 0;
+        font-weight: 600;
+        font-size: 15px;
+      }
+      .body {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .body p {
+        margin: 0;
+        max-width: 74ch;
+      }
+      .body h3 {
+        font: 700 21px var(--display);
+        margin: 12px 0 0;
+      }
+      .lede {
+        font-size: 18px;
+      }
+      .note {
+        font-size: 14.5px;
+        color: var(--muted);
+        border-left: 3px solid var(--line);
+        padding-left: 12px;
+      }
+      .hint {
+        font: 12.5px var(--mono);
+        color: var(--muted);
+      }
+      .answer {
+        border-left: 4px solid var(--a);
+        background: var(--a-soft);
+        padding: 14px 18px;
+        border-radius: 0 10px 10px 0;
+      }
+      .cards {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      }
+      .card {
+        position: relative;
+        text-decoration: none;
+        color: var(--ink);
+        background: var(--card);
+        border: 1.5px solid var(--line);
+        border-radius: 16px;
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        transition:
+          transform 0.12s ease,
+          border-color 0.12s ease;
+      }
+      .card.fa {
+        --accent: var(--a);
+        --accent-soft: var(--a-soft);
+      }
+      .card.fb {
+        --accent: var(--b);
+        --accent-soft: var(--b-soft);
+      }
+      .card:hover {
+        transform: translateY(-3px) rotate(-0.4deg);
+        border-color: var(--accent);
+      }
+      .card .big {
+        position: absolute;
+        right: 16px;
+        top: 10px;
+        font: 800 54px/1 var(--display);
+        color: var(--accent);
+        opacity: 0.9;
+      }
+      .card h3 {
+        font: 700 22px var(--display);
+        margin: 0;
+        padding-right: 60px;
+      }
+      .card p {
+        margin: 0;
+        font-size: 15px;
+      }
+      .card .who {
+        font: 500 12px var(--mono);
+        color: var(--accent);
+        padding-right: 60px;
+      }
+      .card .go {
+        font: 700 15px var(--display);
+        color: var(--accent);
+        margin-top: 4px;
+      }
+      .node rect {
+        fill: var(--paper);
+        stroke: currentColor;
+        stroke-width: 1.2;
+      }
+      .node .nt {
+        font: 600 13px var(--body);
+        fill: currentColor;
+      }
+      .node .ns {
+        font: 11.5px var(--body);
+        fill: var(--muted);
+      }
+      .node.sm .nt {
+        font-size: 12px;
+      }
+      .node.danger rect {
+        stroke: var(--bad);
+        stroke-width: 2;
+        fill: var(--bad-soft);
+      }
+      .edge.danger line {
+        stroke: var(--bad);
+        stroke-width: 2;
+      }
+      .edge.danger polygon {
+        fill: var(--bad);
+      }
+      .edge.danger .el {
+        fill: var(--bad);
+        font-weight: 500;
+      }
+      .node.new rect {
+        stroke: var(--accent);
+        stroke-width: 2;
+        fill: var(--accent-soft);
+      }
+      .node.dim,
+      .edge.dim {
+        opacity: 0.42;
+      }
+      .edge line {
+        stroke: currentColor;
+        stroke-width: 1.4;
+      }
+      .edge polygon {
+        fill: currentColor;
+      }
+      .edge .el,
+      text.el {
+        font: 11.5px var(--body);
+        fill: var(--muted);
+      }
+      .edge.new line {
+        stroke: var(--accent);
+        stroke-width: 2;
+      }
+      .edge.new polygon {
+        fill: var(--accent);
+      }
+      .edge.new .el {
+        fill: var(--accent);
+        font-weight: 500;
+      }
+      .edge.blocked line {
+        stroke: var(--bad);
+        stroke-dasharray: 5 4;
+      }
+      .edge.blocked polygon {
+        fill: var(--bad);
+      }
+      .edge.blocked line.x {
+        stroke-dasharray: none;
+        stroke-width: 2.2;
+      }
+      text.bad {
+        fill: var(--bad);
+        font-weight: 500;
+      }
+      text.good {
+        fill: var(--accent);
+        font-weight: 500;
+      }
+      .badge circle {
+        fill: var(--bad);
+      }
+      .badge text {
+        font: 600 11.5px var(--body);
+        fill: var(--card);
+      }
+      .rl {
+        font: 500 11.5px var(--mono);
+        fill: var(--muted);
+      }
+      ol.locks {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 10px;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      }
+      ol.locks li {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px 14px 12px 46px;
+        position: relative;
+      }
+      ol.locks li::before {
+        content: attr(data-n);
+        position: absolute;
+        left: 14px;
+        top: 13px;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: var(--bad);
+        color: var(--card);
+        font: 600 12px/22px var(--body);
+        text-align: center;
+      }
+      ol.locks h4 {
+        margin: 0 0 4px;
+        font-size: 15px;
+      }
+      ol.locks p {
+        font-size: 14.5px;
+        color: var(--muted);
+      }
+      .pc {
+        display: grid;
+        gap: 14px;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      }
+      .pc ul {
+        margin: 0;
+        padding: 14px 16px;
+        list-style: none;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        font-size: 15px;
+      }
+      .pc li {
+        padding-left: 22px;
+        position: relative;
+      }
+      .pc .pros li::before {
+        content: "+";
+        color: var(--accent);
+      }
+      .pc .cons li::before {
+        content: "\2212";
+        color: var(--bad);
+      }
+      .pc li::before {
+        position: absolute;
+        left: 0;
+        top: -1px;
+        font: 600 17px var(--mono);
+      }
+      .tablewrap {
+        overflow-x: auto;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--card);
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        min-width: 760px;
+        font-size: 14.5px;
+      }
+      table.wide {
+        min-width: 940px;
+        font-size: 13.5px;
+        table-layout: fixed;
+      }
+      table.wide th,
+      table.wide td {
+        padding: 9px 10px;
+      }
+      table.wide tbody th,
+      table.wide thead th:first-child {
+        width: 13%;
+      }
+      th,
+      td {
+        text-align: left;
+        vertical-align: top;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      thead th {
+        font-weight: 600;
+        background: var(--paper);
+      }
+      tbody th {
+        font-weight: 500;
+        color: var(--muted);
+        width: 19%;
+      }
+      tr:last-child th,
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      td.pick,
+      th.pick {
+        background: var(--accent-soft);
+      }
+      ul.plain {
+        margin: 0;
+        padding-left: 20px;
+        max-width: 78ch;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .tag {
+        display: inline-block;
+        font: 500 12px var(--mono);
+        padding: 2px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        color: var(--muted);
+      }
+      .tag.pick {
+        border-color: var(--accent);
+        color: var(--accent);
+        background: var(--accent-soft);
+      }
+      .pn {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 10px;
+      }
+      .js .pn {
+        display: flex;
+      }
+      .pn {
+        display: none;
+      }
+      .pn a {
+        text-decoration: none;
+        font: 700 15px var(--display);
+        color: var(--ink);
+        border: 1.5px solid var(--line);
+        background: var(--card);
+        border-radius: 999px;
+        padding: 8px 16px;
+      }
+      .pn a:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      /* the shared diagram */
+      .stage {
+        margin-bottom: 22px;
+      }
+      .js .stage.off {
+        display: none;
+      }
+      .dg g {
+        opacity: 0;
+        transition: opacity 0.4s ease;
+      }
+      .dg g.on {
+        opacity: 1;
+      }
+      .dg .node rect,
+      .dg .edge path,
+      .dg .edge polygon {
+        transition:
+          stroke 0.4s ease,
+          fill 0.4s ease;
+      }
+      .dg .edge path {
+        stroke: currentColor;
+        stroke-width: 1.4;
+      }
+      .dg .edge.new path {
+        stroke: var(--accent);
+        stroke-width: 2;
+      }
+      .dg .edge.danger path {
+        stroke: var(--bad);
+        stroke-width: 2;
+      }
+      .dg .edge.blocked path {
+        stroke: var(--bad);
+        stroke-dasharray: 5 4;
+      }
+      .dg .edge.blocked .el {
+        fill: var(--bad);
+        font-weight: 500;
+      }
+      .dg .edge .x {
+        display: none;
+        stroke: var(--bad);
+        stroke-width: 2.2;
+      }
+      .dg .edge.blocked .x {
+        display: inline;
+      }
+      .dg .node.danger .ns {
+        fill: var(--bad);
+      }
+      html:not(.js) .dg #n-ag,
+      html:not(.js) .dg #n-da,
+      html:not(.js) .dg #n-va,
+      html:not(.js) .dg #n-mv,
+      html:not(.js) .dg #e-ag_da,
+      html:not(.js) .dg #e-da_va,
+      html:not(.js) .dg #e-va_mv {
+        opacity: 1;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .dg g,
+        .dg .node rect,
+        .dg .edge path,
+        .dg .edge polygon {
+          transition: none;
+        }
+      }
+
+      .steps {
+        display: none;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .steps.on {
+        display: flex;
+      }
+      .steps button {
+        font: 500 12.5px var(--mono);
+        padding: 6px 12px;
+        border-radius: 8px;
+        border: 1.5px solid var(--line);
+        background: var(--paper);
+        color: var(--ink);
+        cursor: pointer;
+        transition:
+          transform 0.12s ease,
+          border-color 0.12s ease;
+      }
+      .steps button:nth-child(odd) {
+        transform: rotate(-1deg);
+      }
+      .steps button:nth-child(even) {
+        transform: rotate(1deg);
+      }
+      .steps button:hover {
+        border-color: var(--accent);
+        transform: translateY(-1px);
+      }
+      .steps button:focus-visible {
+        outline: 2.5px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .steps button.on {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--paper);
+      }
+      .dg g.on.dim {
+        opacity: 0.28;
+      }
+      #cap strong {
+        color: var(--ink);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <p class="kicker">
+        Quest · brainstorm · draft of 10 December 2026 · nothing here is built
+      </p>
+      <p class="name">Agent account for Quest</p>
+    </header>
+    <nav class="bar" aria-label="Options">
+      <div class="main">
+        <a href="#start" data-fam="start">Start</a
+        ><a href="#today" data-fam="today">Today</a
+        ><a href="#a" data-fam="a">A · Full control</a
+        ><a href="#b" data-fam="b">B · Scoped control</a
+        ><a href="#compare" data-fam="compare">Compare</a
+        ><a href="#questions" data-fam="questions">Questions</a>
+      </div>
+      <div class="sub" data-fam="a">
+        <a href="#a" data-id="a">Overview</a
+        ><a href="#a1" data-id="a1">A1 · terminal cycle</a
+        ><a href="#a2" data-id="a2">A2 · wallet signs in the app</a
+        ><a href="#a3a" data-id="a3a">A3a · wallet updates</a
+        ><a href="#a3b" data-id="a3b">A3b · browser key updates</a>
+      </div>
+      <div class="sub" data-fam="b">
+        <a href="#b" data-id="b">Overview</a
+        ><a href="#p1" data-id="p1">P1 · publisher accepts agents</a
+        ><a href="#p2" data-id="p2">P2 · agent publishes itself</a
+        ><a href="#w1" data-id="w1">W1 · withdraw account</a
+        ><a href="#w2" data-id="w2">W2 · second link</a
+        ><a href="#w3" data-id="w3">W3 · replace the enforcer</a
+        ><a href="#w4" data-id="w4">W4 · two voting accounts</a
+        ><a href="#w4a" data-id="w4a">W4a · multisig voting account</a
+        ><a href="#w4b" data-id="w4b">W4b · personal delegation account</a>
+      </div>
+    </nav>
+    <main>
+      <figure class="stage" id="stage">
+        <div class="steps" id="steps" role="group" aria-label="Steps">
+          <button type="button" data-step="all">Full picture</button
+          ><button type="button" data-step="setup">1 · One-time setup</button
+          ><button type="button" data-step="vote">2 · Own vote</button
+          ><button type="button" data-step="delegation">
+            3 · Cast delegation</button
+          ><button type="button" data-step="relay">4 · Relay delegation</button
+          ><button type="button" data-step="castrelay">
+            5 · Cast relay delegation</button
+          ><button type="button" data-step="change">
+            6 · Update caps, revoke, keys</button
+          ><button type="button" data-step="recovery">
+            7 · Disaster recovery
+          </button>
+        </div>
+        <div class="scroll">
+          <svg
+            class="dg"
+            viewBox="0 0 960 410"
+            role="img"
+            aria-labelledby="cap"
+          >
+            <g id="e-ag_da" class="edge">
+              <path d="M196.0,146.0 L255.2,81.4" fill="none" />
+              <polygon points="262.0,74.0 251.6,78.0 258.9,84.8" />
+              <text
+                id="l-ag_da"
+                x="234"
+                y="128"
+                text-anchor="start"
+                class="el"
+                data-d="signs"
+              >
+                signs
+              </text>
+            </g>
+            <g id="e-da_va" class="edge">
+              <path d="M446.0,50.0 L502.0,50.0" fill="none" />
+              <polygon points="512.0,50.0 502.0,45.0 502.0,55.0" />
+              <text
+                id="l-da_va"
+                x="479"
+                y="41"
+                text-anchor="middle"
+                class="el"
+                data-d="manager link"
+              >
+                manager link
+              </text>
+            </g>
+            <g id="e-da_va2" class="edge">
+              <path d="M446.0,70.0 L502.0,70.0" fill="none" />
+              <polygon points="512.0,70.0 502.0,65.0 502.0,75.0" />
+              <text
+                id="l-da_va2"
+                x="479"
+                y="87"
+                text-anchor="middle"
+                class="el"
+                data-d="personal link"
+              >
+                personal link
+              </text>
+            </g>
+            <g id="e-va_mv" class="edge">
+              <path d="M696.0,50.0 L752.0,50.0" fill="none" />
+              <polygon points="762.0,50.0 752.0,45.0 752.0,55.0" />
+              <text
+                id="l-va_mv"
+                x="729.0"
+                y="41"
+                text-anchor="middle"
+                class="el"
+                data-d="deposit"
+              >
+                deposit
+              </text>
+            </g>
+            <g id="e-va_mv_r" class="edge">
+              <path d="M696.0,70.0 L752.0,70.0" fill="none" />
+              <polygon points="762.0,70.0 752.0,65.0 752.0,75.0" />
+              <line class="x" x1="723.0" y1="64" x2="735.0" y2="76" />
+              <line class="x" x1="723.0" y1="76" x2="735.0" y2="64" />
+              <text
+                id="l-va_mv_r"
+                x="729.0"
+                y="87"
+                text-anchor="middle"
+                class="el"
+                data-d="redeem"
+              >
+                redeem
+              </text>
+            </g>
+            <g id="e-da_wa" class="edge">
+              <path d="M446.0,70.0 L505.4,138.4" fill="none" />
+              <polygon points="512.0,146.0 509.2,135.2 501.7,141.7" />
+              <text
+                id="l-da_wa"
+                x="466"
+                y="122"
+                text-anchor="end"
+                class="el"
+                data-d="personal link"
+              >
+                personal link
+              </text>
+            </g>
+            <g id="e-wa_mv" class="edge">
+              <path d="M696.0,158.0 L752.0,158.0" fill="none" />
+              <polygon points="762.0,158.0 752.0,153.0 752.0,163.0" />
+              <text
+                id="l-wa_mv"
+                x="729.0"
+                y="149"
+                text-anchor="middle"
+                class="el"
+                data-d="redeem"
+              >
+                redeem
+              </text>
+            </g>
+            <g id="e-ag_pv" class="edge">
+              <path d="M196.0,158.0 L502.0,158.0" fill="none" />
+              <polygon points="512.0,158.0 502.0,153.0 502.0,163.0" />
+              <text
+                id="l-ag_pv"
+                x="354"
+                y="149"
+                text-anchor="middle"
+                class="el"
+                data-d="scoped delegation"
+              >
+                scoped delegation
+              </text>
+            </g>
+            <g id="e-pv_mv" class="edge">
+              <path d="M696.0,158.0 L752.0,158.0" fill="none" />
+              <polygon points="762.0,158.0 752.0,153.0 752.0,163.0" />
+              <text
+                id="l-pv_mv"
+                x="729.0"
+                y="149"
+                text-anchor="middle"
+                class="el"
+                data-d="redeem"
+              >
+                redeem
+              </text>
+            </g>
+            <g id="e-ag_pda" class="edge">
+              <path d="M196.0,158.0 L252.0,158.0" fill="none" />
+              <polygon points="262.0,158.0 252.0,153.0 252.0,163.0" />
+              <text
+                id="l-ag_pda"
+                x="229"
+                y="149"
+                text-anchor="middle"
+                class="el"
+                data-d="signs"
+              >
+                signs
+              </text>
+            </g>
+            <g id="e-pda_pv" class="edge">
+              <path d="M446.0,158.0 L502.0,158.0" fill="none" />
+              <polygon points="512.0,158.0 502.0,153.0 502.0,163.0" />
+              <text
+                id="l-pda_pv"
+                x="479"
+                y="149"
+                text-anchor="middle"
+                class="el"
+                data-d="delegation"
+              >
+                delegation
+              </text>
+            </g>
+            <g id="e-ag_wl" class="edge">
+              <path d="M196.0,172.0 L502.3,247.6" fill="none" />
+              <polygon points="512.0,250.0 503.5,242.7 501.1,252.5" />
+              <text
+                id="l-ag_wl"
+                x="372"
+                y="202"
+                text-anchor="middle"
+                class="el"
+                data-d="scoped delegation"
+              >
+                scoped delegation
+              </text>
+            </g>
+            <g id="e-wl_mv" class="edge">
+              <path d="M696.0,258.0 L752.0,258.0" fill="none" />
+              <polygon points="762.0,258.0 752.0,253.0 752.0,263.0" />
+              <text
+                id="l-wl_mv"
+                x="729.0"
+                y="249"
+                text-anchor="middle"
+                class="el"
+                data-d="any write"
+              >
+                any write
+              </text>
+            </g>
+            <g id="e-ag_ada" class="edge">
+              <path d="M196.0,178.0 L254.9,236.9" fill="none" />
+              <polygon points="262.0,244.0 258.5,233.4 251.4,240.5" />
+              <text
+                id="l-ag_ada"
+                x="222"
+                y="226"
+                text-anchor="end"
+                class="el"
+                data-d="working link"
+              >
+                working link
+              </text>
+            </g>
+            <g id="e-ada_wl" class="edge">
+              <path d="M446.0,258.0 L502.0,258.0" fill="none" />
+              <polygon points="512.0,258.0 502.0,253.0 502.0,263.0" />
+              <text
+                id="l-ada_wl"
+                x="479"
+                y="249"
+                text-anchor="middle"
+                class="el"
+                data-d="ceiling"
+              >
+                ceiling
+              </text>
+            </g>
+            <g id="e-bk_ada" class="edge">
+              <path d="M196.0,312.0 L253.3,279.0" fill="none" />
+              <polygon points="262.0,274.0 250.8,274.7 255.8,283.3" />
+              <text
+                id="l-bk_ada"
+                x="236"
+                y="318"
+                text-anchor="start"
+                class="el"
+                data-d="signs each change"
+              >
+                signs each change
+              </text>
+            </g>
+            <g id="e-bk_da" class="edge">
+              <path d="M196.0,300.0 L320.7,102.5" fill="none" />
+              <polygon points="326.0,94.0 316.4,99.8 324.9,105.1" />
+              <text
+                id="l-bk_da"
+                x="238"
+                y="214"
+                text-anchor="end"
+                class="el"
+                data-d="signs, no popup"
+              >
+                signs, no popup
+              </text>
+            </g>
+            <g id="e-da_dr" class="edge">
+              <path d="M365.0,94.0 L365.0,312.0" fill="none" />
+              <polygon points="365.0,322.0 370.0,312.0 360.0,312.0" />
+              <text
+                id="l-da_dr"
+                x="357"
+                y="268"
+                text-anchor="end"
+                class="el"
+                data-d="casts carried voices"
+              >
+                casts carried voices
+              </text>
+            </g>
+            <g id="e-dr_da" class="edge">
+              <path d="M395.0,322.0 L395.0,104.0" fill="none" />
+              <polygon points="395.0,94.0 390.0,104.0 400.0,104.0" />
+              <text
+                id="l-dr_da"
+                x="403"
+                y="214"
+                text-anchor="start"
+                class="el"
+                data-d="delegation"
+              >
+                delegation
+              </text>
+            </g>
+            <g id="e-da_cr" class="edge">
+              <path d="M365.0,94.0 L365.0,162.0" fill="none" />
+              <polygon points="365.0,172.0 370.0,162.0 360.0,162.0" />
+              <text
+                id="l-da_cr"
+                x="357"
+                y="137"
+                text-anchor="end"
+                class="el"
+                data-d="casts"
+              >
+                casts
+              </text>
+            </g>
+            <g id="e-cr_da" class="edge">
+              <path d="M395.0,172.0 L395.0,104.0" fill="none" />
+              <polygon points="395.0,94.0 390.0,104.0 400.0,104.0" />
+              <text
+                id="l-cr_da"
+                x="403"
+                y="137"
+                text-anchor="start"
+                class="el"
+                data-d="relay"
+              >
+                relay
+              </text>
+            </g>
+            <g id="e-cr_dr" class="edge">
+              <path d="M365.0,244.0 L365.0,312.0" fill="none" />
+              <polygon points="365.0,322.0 370.0,312.0 360.0,312.0" />
+              <text
+                id="l-cr_dr"
+                x="357"
+                y="287"
+                text-anchor="end"
+                class="el"
+                data-d="the chain"
+              >
+                the chain
+              </text>
+            </g>
+            <g id="e-dr_cr" class="edge">
+              <path d="M395.0,322.0 L395.0,254.0" fill="none" />
+              <polygon points="395.0,244.0 390.0,254.0 400.0,254.0" />
+              <text
+                id="l-dr_cr"
+                x="403"
+                y="287"
+                text-anchor="start"
+                class="el"
+                data-d="delegation"
+              >
+                delegation
+              </text>
+            </g>
+            <g id="e-wl_cr" class="edge">
+              <path d="M520.0,262.0 L476.1,229.9" fill="none" />
+              <polygon points="468.0,224.0 473.1,233.9 479.0,225.9" />
+              <text
+                id="l-wl_cr"
+                x="494"
+                y="256"
+                text-anchor="middle"
+                class="el"
+                data-d=""
+              ></text>
+            </g>
+            <g id="e-cr_va" class="edge">
+              <path d="M460.0,186.0 L548.8,100.9" fill="none" />
+              <polygon points="556.0,94.0 545.3,97.3 552.2,104.5" />
+              <text
+                id="l-cr_va"
+                x="498"
+                y="132"
+                text-anchor="end"
+                class="el"
+                data-d="new manager link"
+              >
+                new manager link
+              </text>
+            </g>
+            <g id="e-bk_cr" class="edge">
+              <path d="M196.0,306.0 L274.6,234.7" fill="none" />
+              <polygon points="282.0,228.0 271.2,231.0 278.0,238.4" />
+              <text
+                id="l-bk_cr"
+                x="226"
+                y="258"
+                text-anchor="end"
+                class="el"
+                data-d="new browser key"
+              >
+                new browser key
+              </text>
+            </g>
+            <g id="e-c1_c2" class="edge">
+              <path d="M196.0,46.0 L252.0,46.0" fill="none" />
+              <polygon points="262.0,46.0 252.0,41.0 252.0,51.0" />
+              <text
+                id="l-c1_c2"
+                x="229"
+                y="37"
+                text-anchor="middle"
+                class="el"
+                data-d="casts"
+              >
+                casts
+              </text>
+            </g>
+            <g id="e-c2_c1" class="edge">
+              <path d="M262.0,66.0 L206.0,66.0" fill="none" />
+              <polygon points="196.0,66.0 206.0,71.0 206.0,61.0" />
+              <text
+                id="l-c2_c1"
+                x="229"
+                y="83"
+                text-anchor="middle"
+                class="el"
+                data-d="delegation"
+              >
+                delegation
+              </text>
+            </g>
+            <g id="e-c2_c3" class="edge">
+              <path d="M446.0,58.0 L502.0,58.0" fill="none" />
+              <polygon points="512.0,58.0 502.0,53.0 502.0,63.0" />
+              <text
+                id="l-c2_c3"
+                x="479"
+                y="49"
+                text-anchor="middle"
+                class="el"
+                data-d="link"
+              >
+                link
+              </text>
+            </g>
+            <g id="e-c3_mv" class="edge">
+              <path d="M696.0,58.0 L752.0,58.0" fill="none" />
+              <polygon points="762.0,58.0 752.0,53.0 752.0,63.0" />
+              <text
+                id="l-c3_mv"
+                x="729.0"
+                y="49"
+                text-anchor="middle"
+                class="el"
+                data-d="deposit"
+              >
+                deposit
+              </text>
+            </g>
+            <g id="e-bk_c1" class="edge">
+              <path d="M105.0,284.0 L105.0,104.0" fill="none" />
+              <polygon points="105.0,94.0 100.0,104.0 110.0,104.0" />
+              <text
+                id="l-bk_c1"
+                x="113"
+                y="192"
+                text-anchor="start"
+                class="el"
+                data-d="signs, no popup"
+              >
+                signs, no popup
+              </text>
+            </g>
+            <g id="e-d_up1" class="edge">
+              <path d="M395.0,322.0 L395.0,254.0" fill="none" />
+              <polygon points="395.0,244.0 390.0,254.0 400.0,254.0" />
+              <text
+                id="l-d_up1"
+                x="403"
+                y="287"
+                text-anchor="start"
+                class="el"
+                data-d="delegation"
+              >
+                delegation
+              </text>
+            </g>
+            <g id="e-d_up2" class="edge">
+              <path d="M395.0,172.0 L395.0,104.0" fill="none" />
+              <polygon points="395.0,94.0 390.0,104.0 400.0,104.0" />
+              <text
+                id="l-d_up2"
+                x="403"
+                y="137"
+                text-anchor="start"
+                class="el"
+                data-d="delegation"
+              >
+                delegation
+              </text>
+            </g>
+            <g id="e-c_dn2" class="edge">
+              <path d="M335.0,94.0 L335.0,162.0" fill="none" />
+              <polygon points="335.0,172.0 340.0,162.0 330.0,162.0" />
+              <text
+                id="l-c_dn2"
+                x="327"
+                y="137"
+                text-anchor="end"
+                class="el"
+                data-d="casts"
+              >
+                casts
+              </text>
+            </g>
+            <g id="e-c_dn1" class="edge">
+              <path d="M335.0,244.0 L335.0,312.0" fill="none" />
+              <polygon points="335.0,322.0 340.0,312.0 330.0,312.0" />
+              <text
+                id="l-c_dn1"
+                x="327"
+                y="287"
+                text-anchor="end"
+                class="el"
+                data-d="casts"
+              >
+                casts
+              </text>
+            </g>
+            <g id="e-tbk_tda" class="edge">
+              <path d="M196.0,208.0 L252.0,208.0" fill="none" />
+              <polygon points="262.0,208.0 252.0,203.0 252.0,213.0" />
+              <text
+                id="l-tbk_tda"
+                x="229"
+                y="199"
+                text-anchor="middle"
+                class="el"
+                data-d="signs"
+              >
+                signs
+              </text>
+            </g>
+            <g id="e-tag_tda" class="edge">
+              <path d="M196.0,286.0 L254.4,236.5" fill="none" />
+              <polygon points="262.0,230.0 251.1,232.7 257.6,240.3" />
+              <text
+                id="l-tag_tda"
+                x="238"
+                y="274"
+                text-anchor="start"
+                class="el"
+                data-d="signs"
+              >
+                signs
+              </text>
+            </g>
+            <g id="e-tda_tva" class="edge">
+              <path d="M446.0,208.0 L502.0,208.0" fill="none" />
+              <polygon points="512.0,208.0 502.0,203.0 502.0,213.0" />
+              <text
+                id="l-tda_tva"
+                x="479"
+                y="199"
+                text-anchor="middle"
+                class="el"
+                data-d="manager link"
+              >
+                manager link
+              </text>
+            </g>
+            <g id="e-tva_mv" class="edge">
+              <path d="M696.0,198.0 L752.0,198.0" fill="none" />
+              <polygon points="762.0,198.0 752.0,193.0 752.0,203.0" />
+              <text
+                id="l-tva_mv"
+                x="729.0"
+                y="189"
+                text-anchor="middle"
+                class="el"
+                data-d="deposit"
+              >
+                deposit
+              </text>
+            </g>
+            <g id="e-tva_mv_r" class="edge">
+              <path d="M696.0,220.0 L752.0,220.0" fill="none" />
+              <polygon points="762.0,220.0 752.0,215.0 752.0,225.0" />
+              <line class="x" x1="723.0" y1="214" x2="735.0" y2="226" />
+              <line class="x" x1="723.0" y1="226" x2="735.0" y2="214" />
+              <text
+                id="l-tva_mv_r"
+                x="729.0"
+                y="237"
+                text-anchor="middle"
+                class="el"
+                data-d="redeem"
+              >
+                redeem
+              </text>
+            </g>
+            <g id="e-tdr_tdv" class="edge">
+              <path d="M446.0,358.0 L502.0,358.0" fill="none" />
+              <polygon points="512.0,358.0 502.0,353.0 502.0,363.0" />
+              <text
+                id="l-tdr_tdv"
+                x="479"
+                y="349"
+                text-anchor="middle"
+                class="el"
+                data-d="manager link"
+              >
+                manager link
+              </text>
+            </g>
+            <g id="e-tdv_mv" class="edge">
+              <path d="M696.0,358.0 L752.0,358.0" fill="none" />
+              <polygon points="762.0,358.0 752.0,353.0 752.0,363.0" />
+              <text
+                id="l-tdv_mv"
+                x="729.0"
+                y="349"
+                text-anchor="middle"
+                class="el"
+                data-d="deposit"
+              >
+                deposit
+              </text>
+            </g>
+            <g id="e-twl_tva" class="edge">
+              <path d="M605.0,94.0 L605.0,162.0" fill="none" />
+              <polygon points="605.0,172.0 610.0,162.0 600.0,162.0" />
+              <text
+                id="l-twl_tva"
+                x="613"
+                y="137"
+                text-anchor="start"
+                class="el"
+                data-d="owns"
+              >
+                owns
+              </text>
+            </g>
+            <g id="e-twl_tda" class="edge">
+              <path d="M524.0,90.0 L450.8,168.7" fill="none" />
+              <polygon points="444.0,176.0 454.5,172.1 447.2,165.3" />
+              <text
+                id="l-twl_tda"
+                x="498"
+                y="146"
+                text-anchor="start"
+                class="el"
+                data-d="signs"
+              >
+                signs
+              </text>
+            </g>
+            <g id="e-twl_mv" class="edge">
+              <path d="M696.0,58.0 L752.0,58.0" fill="none" />
+              <polygon points="762.0,58.0 752.0,53.0 752.0,63.0" />
+              <text
+                id="l-twl_mv"
+                x="729.0"
+                y="49"
+                text-anchor="middle"
+                class="el"
+                data-d="approves"
+              >
+                approves
+              </text>
+            </g>
+            <g id="e-twl_v2" class="edge">
+              <path d="M512.0,58.0 L456.0,58.0" fill="none" />
+              <polygon points="446.0,58.0 456.0,63.0 456.0,53.0" />
+              <text
+                id="l-twl_v2"
+                x="479"
+                y="49"
+                text-anchor="middle"
+                class="el"
+                data-d=""
+              ></text>
+            </g>
+            <g id="e-v2_tva" class="edge">
+              <path d="M440.0,92.0 L513.1,168.8" fill="none" />
+              <polygon points="520.0,176.0 516.7,165.3 509.5,172.2" />
+              <text
+                id="l-v2_tva"
+                x="470"
+                y="142"
+                text-anchor="end"
+                class="el"
+                data-d="new link"
+              >
+                new link
+              </text>
+            </g>
+            <g id="e-tbk_v2" class="edge">
+              <path d="M196.0,190.0 L256.9,88.6" fill="none" />
+              <polygon points="262.0,80.0 252.6,86.0 261.1,91.1" />
+              <text
+                id="l-tbk_v2"
+                x="222"
+                y="128"
+                text-anchor="end"
+                class="el"
+                data-d="new key"
+              >
+                new key
+              </text>
+            </g>
+            <g id="e-follow" class="edge">
+              <path
+                d="M262.0,358.0 L236.0,358.0 L236.0,58.0 L252.0,58.0"
+                fill="none"
+              />
+              <polygon points="262.0,58.0 252.0,53.0 252.0,63.0" />
+              <text
+                id="l-follow"
+                x="228"
+                y="300"
+                text-anchor="end"
+                class="el"
+                data-d="follows"
+              >
+                follows
+              </text>
+            </g>
+            <g id="e-dr_drv" class="edge">
+              <path d="M446.0,358.0 L502.0,358.0" fill="none" />
+              <polygon points="512.0,358.0 502.0,353.0 502.0,363.0" />
+              <text
+                id="l-dr_drv"
+                x="479"
+                y="349"
+                text-anchor="middle"
+                class="el"
+                data-d="manager link"
+              >
+                manager link
+              </text>
+            </g>
+            <g id="e-drv_mv" class="edge">
+              <path d="M696.0,358.0 L752.0,358.0" fill="none" />
+              <polygon points="762.0,358.0 752.0,353.0 752.0,363.0" />
+              <text
+                id="l-drv_mv"
+                x="729.0"
+                y="349"
+                text-anchor="middle"
+                class="el"
+                data-d="deposit"
+              >
+                deposit
+              </text>
+            </g>
+            <g id="e-wl_da" class="edge">
+              <path d="M520.0,240.0 L429.5,102.4" fill="none" />
+              <polygon points="424.0,94.0 425.3,105.1 433.7,99.6" />
+              <text
+                id="l-wl_da"
+                x="502"
+                y="184"
+                text-anchor="start"
+                class="el"
+                data-d="signs"
+              >
+                signs
+              </text>
+            </g>
+            <g id="e-wl_va" class="edge">
+              <path d="M605.0,222.0 L605.0,104.0" fill="none" />
+              <polygon points="605.0,94.0 600.0,104.0 610.0,104.0" />
+              <text
+                id="l-wl_va"
+                x="613"
+                y="162"
+                text-anchor="start"
+                class="el"
+                data-d="owns"
+              >
+                owns
+              </text>
+            </g>
+            <g id="e-ag_pub" class="edge">
+              <path d="M105.0,192.0 L105.0,358.0 L252.0,358.0" fill="none" />
+              <polygon points="262.0,358.0 252.0,353.0 252.0,363.0" />
+              <text
+                id="l-ag_pub"
+                x="184"
+                y="376"
+                text-anchor="middle"
+                class="el"
+                data-d="signed request"
+              >
+                signed request
+              </text>
+            </g>
+            <g id="e-pub_mv" class="edge">
+              <path d="M446.0,358.0 L752.0,358.0" fill="none" />
+              <polygon points="762.0,358.0 752.0,353.0 752.0,363.0" />
+              <text
+                id="l-pub_mv"
+                x="604"
+                y="349"
+                text-anchor="middle"
+                class="el"
+                data-d="createAtoms, createTriples"
+              >
+                createAtoms, createTriples
+              </text>
+            </g>
+            <g id="e-ag_mv" class="edge">
+              <path d="M105.0,192.0 L105.0,358.0 L752.0,358.0" fill="none" />
+              <polygon points="762.0,358.0 752.0,353.0 752.0,363.0" />
+              <text
+                id="l-ag_mv"
+                x="434"
+                y="349"
+                text-anchor="middle"
+                class="el"
+                data-d="createAtoms, createTriples, with its own TRUST"
+              >
+                createAtoms, createTriples, with its own TRUST
+              </text>
+            </g>
+            <g id="n-ag" class="node">
+              <rect x="20" y="130" width="170" height="56" rx="9" />
+              <text
+                id="t-ag"
+                x="105.0"
+                y="154"
+                text-anchor="middle"
+                class="nt"
+                data-d="Agent key"
+              >
+                Agent key
+              </text>
+              <text
+                id="s-ag"
+                x="105.0"
+                y="172"
+                text-anchor="middle"
+                class="ns"
+                data-d="one more signer"
+              >
+                one more signer
+              </text>
+            </g>
+            <g id="n-bk" class="node">
+              <rect x="20" y="292" width="170" height="56" rx="9" />
+              <text
+                id="t-bk"
+                x="105.0"
+                y="316"
+                text-anchor="middle"
+                class="nt"
+                data-d="Browser key"
+              >
+                Browser key
+              </text>
+              <text
+                id="s-bk"
+                x="105.0"
+                y="334"
+                text-anchor="middle"
+                class="ns"
+                data-d="signs with no popup"
+              >
+                signs with no popup
+              </text>
+            </g>
+            <g id="n-da" class="node">
+              <rect x="270" y="30" width="170" height="56" rx="9" />
+              <text
+                id="t-da"
+                x="355.0"
+                y="54"
+                text-anchor="middle"
+                class="nt"
+                data-d="Delegation account"
+              >
+                Delegation account
+              </text>
+              <text
+                id="s-da"
+                x="355.0"
+                y="72"
+                text-anchor="middle"
+                class="ns"
+                data-d="multisig, 1 of N signers"
+              >
+                multisig, 1 of N signers
+              </text>
+            </g>
+            <g id="n-va" class="node">
+              <rect x="520" y="30" width="170" height="56" rx="9" />
+              <text
+                id="t-va"
+                x="605.0"
+                y="54"
+                text-anchor="middle"
+                class="nt"
+                data-d="Voting account"
+              >
+                Voting account
+              </text>
+              <text
+                id="s-va"
+                x="605.0"
+                y="72"
+                text-anchor="middle"
+                class="ns"
+                data-d="holds the budget"
+              >
+                holds the budget
+              </text>
+            </g>
+            <g id="n-wa" class="node">
+              <rect x="520" y="130" width="170" height="56" rx="9" />
+              <text
+                id="t-wa"
+                x="605.0"
+                y="154"
+                text-anchor="middle"
+                class="nt"
+                data-d="Withdraw account"
+              >
+                Withdraw account
+              </text>
+              <text
+                id="s-wa"
+                x="605.0"
+                y="172"
+                text-anchor="middle"
+                class="ns"
+                data-d="approved: withdraw only"
+              >
+                approved: withdraw only
+              </text>
+            </g>
+            <g id="n-pv" class="node sm">
+              <rect x="520" y="130" width="170" height="56" rx="9" />
+              <text
+                id="t-pv"
+                x="605.0"
+                y="154"
+                text-anchor="middle"
+                class="nt"
+                data-d="Personal voting account"
+              >
+                Personal voting account
+              </text>
+              <text
+                id="s-pv"
+                x="605.0"
+                y="172"
+                text-anchor="middle"
+                class="ns"
+                data-d="owned by the wallet"
+              >
+                owned by the wallet
+              </text>
+            </g>
+            <g id="n-pda" class="node sm">
+              <rect x="270" y="130" width="170" height="56" rx="9" />
+              <text
+                id="t-pda"
+                x="355.0"
+                y="154"
+                text-anchor="middle"
+                class="nt"
+                data-d="Personal delegation acct."
+              >
+                Personal delegation acct.
+              </text>
+              <text
+                id="s-pda"
+                x="355.0"
+                y="172"
+                text-anchor="middle"
+                class="ns"
+                data-d="multisig of keys"
+              >
+                multisig of keys
+              </text>
+            </g>
+            <g id="n-ada" class="node sm">
+              <rect x="270" y="230" width="170" height="56" rx="9" />
+              <text
+                id="t-ada"
+                x="355.0"
+                y="254"
+                text-anchor="middle"
+                class="nt"
+                data-d="Agent delegation acct."
+              >
+                Agent delegation acct.
+              </text>
+              <text
+                id="s-ada"
+                x="355.0"
+                y="272"
+                text-anchor="middle"
+                class="ns"
+                data-d="holds the ceiling"
+              >
+                holds the ceiling
+              </text>
+            </g>
+            <g id="n-wl" class="node">
+              <rect x="520" y="230" width="170" height="56" rx="9" />
+              <text
+                id="t-wl"
+                x="605.0"
+                y="254"
+                text-anchor="middle"
+                class="nt"
+                data-d="Wallet"
+              >
+                Wallet
+              </text>
+              <text
+                id="s-wl"
+                x="605.0"
+                y="272"
+                text-anchor="middle"
+                class="ns"
+                data-d="EOA + EIP-7702 code"
+              >
+                EOA + EIP-7702 code
+              </text>
+            </g>
+            <g id="n-pub" class="node">
+              <rect x="270" y="330" width="170" height="56" rx="9" />
+              <text
+                id="t-pub"
+                x="355.0"
+                y="354"
+                text-anchor="middle"
+                class="nt"
+                data-d="Quest publisher"
+              >
+                Quest publisher
+              </text>
+              <text
+                id="s-pub"
+                x="355.0"
+                y="372"
+                text-anchor="middle"
+                class="ns"
+                data-d="server wallet"
+              >
+                server wallet
+              </text>
+            </g>
+            <g id="n-dr" class="node sm">
+              <rect x="270" y="330" width="170" height="56" rx="9" />
+              <text
+                id="t-dr"
+                x="355.0"
+                y="354"
+                text-anchor="middle"
+                class="nt"
+                data-d="Delegator&#x27;s delegation acct."
+              >
+                Delegator&#x27;s delegation acct.
+              </text>
+              <text
+                id="s-dr"
+                x="355.0"
+                y="372"
+                text-anchor="middle"
+                class="ns"
+                data-d="another member&#x27;s multisig"
+              >
+                another member&#x27;s multisig
+              </text>
+            </g>
+            <g id="n-cr" class="node sm">
+              <rect x="290" y="180" width="170" height="56" rx="9" />
+              <text
+                id="t-cr"
+                x="375.0"
+                y="204"
+                text-anchor="middle"
+                class="nt"
+                data-d="Carrier&#x27;s delegation acct."
+              >
+                Carrier&#x27;s delegation acct.
+              </text>
+              <text
+                id="s-cr"
+                x="375.0"
+                y="222"
+                text-anchor="middle"
+                class="ns"
+                data-d="relays a voice it carries"
+              >
+                relays a voice it carries
+              </text>
+            </g>
+            <g id="n-c1" class="node">
+              <rect x="20" y="30" width="170" height="56" rx="9" />
+              <text
+                id="t-c1"
+                x="105.0"
+                y="54"
+                text-anchor="middle"
+                class="nt"
+                data-d="Delegation account"
+              >
+                Delegation account
+              </text>
+              <text
+                id="s-c1"
+                x="105.0"
+                y="72"
+                text-anchor="middle"
+                class="ns"
+                data-d="this member&#x27;s · multisig"
+              >
+                this member&#x27;s · multisig
+              </text>
+            </g>
+            <g id="n-c2" class="node sm">
+              <rect x="270" y="30" width="170" height="56" rx="9" />
+              <text
+                id="t-c2"
+                x="355.0"
+                y="54"
+                text-anchor="middle"
+                class="nt"
+                data-d="Delegator&#x27;s delegation acct."
+              >
+                Delegator&#x27;s delegation acct.
+              </text>
+              <text
+                id="s-c2"
+                x="355.0"
+                y="72"
+                text-anchor="middle"
+                class="ns"
+                data-d="another member&#x27;s multisig"
+              >
+                another member&#x27;s multisig
+              </text>
+            </g>
+            <g id="n-c3" class="node sm">
+              <rect x="520" y="30" width="170" height="56" rx="9" />
+              <text
+                id="t-c3"
+                x="605.0"
+                y="54"
+                text-anchor="middle"
+                class="nt"
+                data-d="Delegator&#x27;s voting account"
+              >
+                Delegator&#x27;s voting account
+              </text>
+              <text
+                id="s-c3"
+                x="605.0"
+                y="72"
+                text-anchor="middle"
+                class="ns"
+                data-d="holds the delegator&#x27;s budget"
+              >
+                holds the delegator&#x27;s budget
+              </text>
+            </g>
+            <g id="n-tdg" class="node sm">
+              <rect x="270" y="30" width="170" height="56" rx="9" />
+              <text
+                id="t-tdg"
+                x="355.0"
+                y="54"
+                text-anchor="middle"
+                class="nt"
+                data-d="Delegate&#x27;s delegation acct."
+              >
+                Delegate&#x27;s delegation acct.
+              </text>
+              <text
+                id="s-tdg"
+                x="355.0"
+                y="72"
+                text-anchor="middle"
+                class="ns"
+                data-d="who this member delegates to"
+              >
+                who this member delegates to
+              </text>
+            </g>
+            <g id="n-twl" class="node">
+              <rect x="520" y="30" width="170" height="56" rx="9" />
+              <text
+                id="t-twl"
+                x="605.0"
+                y="54"
+                text-anchor="middle"
+                class="nt"
+                data-d="Wallet"
+              >
+                Wallet
+              </text>
+              <text
+                id="s-twl"
+                x="605.0"
+                y="72"
+                text-anchor="middle"
+                class="ns"
+                data-d="EOA: owner and signer"
+              >
+                EOA: owner and signer
+              </text>
+            </g>
+            <g id="n-tbk" class="node">
+              <rect x="20" y="180" width="170" height="56" rx="9" />
+              <text
+                id="t-tbk"
+                x="105.0"
+                y="204"
+                text-anchor="middle"
+                class="nt"
+                data-d="Browser key"
+              >
+                Browser key
+              </text>
+              <text
+                id="s-tbk"
+                x="105.0"
+                y="222"
+                text-anchor="middle"
+                class="ns"
+                data-d="signs with no popup"
+              >
+                signs with no popup
+              </text>
+            </g>
+            <g id="n-tag" class="node">
+              <rect x="20" y="270" width="170" height="56" rx="9" />
+              <text
+                id="t-tag"
+                x="105.0"
+                y="294"
+                text-anchor="middle"
+                class="nt"
+                data-d="Agent key"
+              >
+                Agent key
+              </text>
+              <text
+                id="s-tag"
+                x="105.0"
+                y="312"
+                text-anchor="middle"
+                class="ns"
+                data-d="one more signer"
+              >
+                one more signer
+              </text>
+            </g>
+            <g id="n-tda" class="node">
+              <rect x="270" y="180" width="170" height="56" rx="9" />
+              <text
+                id="t-tda"
+                x="355.0"
+                y="204"
+                text-anchor="middle"
+                class="nt"
+                data-d="Delegation account"
+              >
+                Delegation account
+              </text>
+              <text
+                id="s-tda"
+                x="355.0"
+                y="222"
+                text-anchor="middle"
+                class="ns"
+                data-d="this member&#x27;s · multisig"
+              >
+                this member&#x27;s · multisig
+              </text>
+            </g>
+            <g id="n-tva" class="node sm">
+              <rect x="520" y="180" width="170" height="56" rx="9" />
+              <text
+                id="t-tva"
+                x="605.0"
+                y="204"
+                text-anchor="middle"
+                class="nt"
+                data-d="Voting account"
+              >
+                Voting account
+              </text>
+              <text
+                id="s-tva"
+                x="605.0"
+                y="222"
+                text-anchor="middle"
+                class="ns"
+                data-d="holds this member&#x27;s budget"
+              >
+                holds this member&#x27;s budget
+              </text>
+            </g>
+            <g id="n-tdr" class="node sm">
+              <rect x="270" y="330" width="170" height="56" rx="9" />
+              <text
+                id="t-tdr"
+                x="355.0"
+                y="354"
+                text-anchor="middle"
+                class="nt"
+                data-d="Delegator&#x27;s delegation acct."
+              >
+                Delegator&#x27;s delegation acct.
+              </text>
+              <text
+                id="s-tdr"
+                x="355.0"
+                y="372"
+                text-anchor="middle"
+                class="ns"
+                data-d="who delegated to this member"
+              >
+                who delegated to this member
+              </text>
+            </g>
+            <g id="n-tdv" class="node sm">
+              <rect x="520" y="330" width="170" height="56" rx="9" />
+              <text
+                id="t-tdv"
+                x="605.0"
+                y="354"
+                text-anchor="middle"
+                class="nt"
+                data-d="Delegator&#x27;s voting account"
+              >
+                Delegator&#x27;s voting account
+              </text>
+              <text
+                id="s-tdv"
+                x="605.0"
+                y="372"
+                text-anchor="middle"
+                class="ns"
+                data-d="holds the delegator&#x27;s budget"
+              >
+                holds the delegator&#x27;s budget
+              </text>
+            </g>
+            <g id="n-drv" class="node sm">
+              <rect x="520" y="330" width="170" height="56" rx="9" />
+              <text
+                id="t-drv"
+                x="605.0"
+                y="354"
+                text-anchor="middle"
+                class="nt"
+                data-d="Delegator&#x27;s voting account"
+              >
+                Delegator&#x27;s voting account
+              </text>
+              <text
+                id="s-drv"
+                x="605.0"
+                y="372"
+                text-anchor="middle"
+                class="ns"
+                data-d="holds the delegator&#x27;s budget"
+              >
+                holds the delegator&#x27;s budget
+              </text>
+            </g>
+            <g id="n-mv" class="node">
+              <rect x="770" y="30" width="170" height="356" rx="9" />
+              <text
+                id="t-mv"
+                x="855.0"
+                y="54"
+                text-anchor="middle"
+                class="nt"
+                data-d="MultiVault"
+              >
+                MultiVault
+              </text>
+              <text
+                id="s-mv"
+                x="855.0"
+                y="72"
+                text-anchor="middle"
+                class="ns"
+                data-d="positions of the wallet"
+              >
+                positions of the wallet
+              </text>
+            </g>
+            <g id="x-lock1" class="badge">
+              <circle cx="479" cy="72" r="10" />
+              <text x="479" y="76" text-anchor="middle">1</text>
+            </g>
+            <g id="x-lock2" class="badge">
+              <circle cx="729" cy="104" r="10" />
+              <text x="729" y="108" text-anchor="middle">2</text>
+            </g>
+            <g id="x-tlock1" class="badge">
+              <circle cx="479" cy="226" r="10" />
+              <text x="479" y="230" text-anchor="middle">1</text>
+            </g>
+            <g id="x-tlock2" class="badge">
+              <circle cx="729" cy="256" r="10" />
+              <text x="729" y="260" text-anchor="middle">2</text>
+            </g>
+            <g id="x-note">
+              <text
+                id="l-note"
+                x="355"
+                y="308"
+                text-anchor="middle"
+                class="el good"
+                data-d=""
+              ></text>
+            </g>
+          </svg>
+        </div>
+        <figcaption id="cap">
+          Today, in full, with the agent added as one more signer. Read the
+          middle column bottom to top: a delegation comes up from the
+          delegator&#39;s delegation account to this member&#39;s, and goes up
+          again to the delegate this member chose. A cast walks the same column
+          back down, to the voting account of whoever gave the voice first. The
+          wallet owns the voting account, approves it on the MultiVault for
+          deposits, and signs for the delegation account next to one key per
+          browser. The options above keep only the part that changes.
+        </figcaption>
+      </figure>
+      <section class="view" id="v-start" data-fam="start">
+        <div class="head">
+          <h1>How should a member&#x27;s agent act for them?</h1>
+        </div>
+        <div class="body">
+          <p class="lede">
+            We want an agent that does everything a member does in Quest: vote,
+            cast the voices the member carries, sign, relay and revoke
+            delegations, change or withdraw a vote. Adding the agent's key as a
+            signer of the member's delegation account covers most of it. Two
+            things stay out of reach: <strong>withdrawing a vote</strong>, and
+            <strong>publishing</strong> what it signs as atoms and triples.
+            There are two ways to close both.
+          </p>
+          <div class="cards">
+            <a class="card fa" href="#a"
+              ><span class="who">for power users · first</span
+              ><span class="big">A</span>
+              <h3>Full control</h3>
+              <p>
+                The member's wallet delegates to the agent directly. The agent
+                acts as the wallet: it withdraws, creates and publishes by
+                itself.
+              </p>
+              <p>
+                No publisher and no new contract. The reach is every MultiVault
+                write, within the caps and expiry the member signs.
+              </p>
+              <span class="go">Open A →</span></a
+            >
+            <a class="card fb" href="#b"
+              ><span class="who">for every member · in the app</span
+              ><span class="big">B</span>
+              <h3>Scoped control, with the publisher</h3>
+              <p>
+                The agent stays a signer of the delegation account and nothing
+                more. Enforcers keep it inside Quest, a small withdraw account
+                lets it withdraw quest votes, and the Quest publisher creates
+                the atoms and triples for it.
+              </p>
+              <span class="go">Open B →</span></a
+            >
+          </div>
+          <div class="answer">
+            <p>
+              <strong>Leaning toward both, for two kinds of member.</strong> A
+              first: it is already built in the agent skill and needs nothing
+              new in Quest. B as the default inside the app, when members who
+              will never open a terminal want an agent.
+            </p>
+          </div>
+          <p class="hint">
+            Use the bar above, or the ← → keys, to move through the options.
+            Each one opens on its diagram.
+          </p>
+        </div>
+        <div class="pn">
+          <span></span><a href="#today">Where we are today →</a>
+        </div>
+      </section>
+      <section class="view" id="v-today" data-fam="today">
+        <div class="head"><h2>Where we are today</h2></div>
+        <div class="body">
+          <p>
+            A member has a wallet (an EOA) and two smart accounts from the
+            MetaMask Delegation Framework. The
+            <strong>voting account</strong> (a HybridDeleGator owned by the
+            wallet) holds the TRUST budget. It delegates to the
+            <strong>delegation account</strong> (a MultiSigDeleGator, threshold
+            1) through one delegation we call the manager link. Every link
+            carries one caveat, <code>QuestVoteEnforcer</code>.
+          </p>
+          <p>
+            The delegation account's signers are the wallet and one key per
+            browser. A browser key signs user operations with no wallet popup.
+            The agent's key, an EOA kept in OWS, would be one more signer.
+          </p>
+          <h3>Gap 1. Withdrawing</h3>
+          <ol class="locks">
+            <li data-n="1">
+              <h4>The enforcer refuses it</h4>
+              <p>
+                <code>QuestVoteEnforcer</code> accepts <code>redeem</code> only
+                when the wallet itself redeems the chain. The delegation account
+                on an own vote, and every delegate, are deposit only. The
+                contract is not upgradeable.
+              </p>
+            </li>
+            <li data-n="2">
+              <h4>The MultiVault approval is deposit only</h4>
+              <p>
+                The wallet approved its voting account with
+                <code>approve(votingAccount, DEPOSIT)</code>. The approval is
+                given per account, for all its vaults.
+              </p>
+            </li>
+          </ol>
+          <h3>Gap 2. Publishing</h3>
+          <p>
+            A delegation, a relay or a revocation only counts once it is
+            published on the Intuition graph as an atom and a triple. Quest
+            trusts a publication created by the signing wallet or by the
+            <strong>Quest publisher</strong>, a server wallet that publishes for
+            members so they only sign. The publisher's endpoint asks for a
+            signed-in browser session, which an agent does not have. And the
+            agent's own address is not one Quest trusts as a creator.
+          </p>
+        </div>
+        <div class="pn">
+          <a href="#start">← How should a member&#x27;s agent act for them?</a
+          ><a href="#a">A · Full control →</a>
+        </div>
+      </section>
+      <section class="view" id="v-a" data-fam="a">
+        <div class="head">
+          <span class="code">A</span>
+          <h2>Full control</h2>
+          <span class="sticker pick">power users · first</span>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Publisher</dt>
+            <dd>not needed</dd>
+          </div>
+          <div>
+            <dt>New contract</dt>
+            <dd>none</dd>
+          </div>
+          <div>
+            <dt>Reach</dt>
+            <dd>every MultiVault write</dd>
+          </div>
+          <div>
+            <dt>Setup</dt>
+            <dd>terminal and OWS</dd>
+          </div>
+        </dl>
+        <div class="body">
+          <p>
+            The member's wallet is upgraded with EIP-7702 (the framework's
+            <code>EIP7702StatelessDeleGator</code>) and signs scoped delegations
+            to the agent: allowed target and methods, receiver pinned to the
+            member, caps, expiry. The Intuition agent skill already works this
+            way. The agent remains a signer of the delegation account for
+            delegations, relays and carried voices.
+          </p>
+          <div class="pc">
+            <ul class="pros">
+              <li>
+                No publisher needed: what the agent creates is created by the
+                wallet, which Quest already trusts.
+              </li>
+              <li>
+                No Quest contract change. Already built in the Intuition agent
+                skill.
+              </li>
+              <li>
+                The wallet is the caller, so no MultiVault approval is needed.
+              </li>
+              <li>
+                Covers every write: withdraw, deposit from the wallet's balance,
+                propose a quest, submit an entry.
+              </li>
+              <li>
+                It grows with the DAO. Atlas claims, preferences, DAO values and
+                whatever comes next are ordinary MultiVault writes: the same
+                delegation covers them, with a new permission at most and no new
+                contract.
+              </li>
+              <li>
+                A reason for power users to adopt the agent skill: their agent
+                can then use the whole MultiVault for them.
+              </li>
+              <li>
+                One delegation per permission, each capped, expiring and
+                revocable on its own.
+              </li>
+            </ul>
+            <ul class="cons">
+              <li>
+                It turns the member's wallet itself into a smart account. This
+                is the hardest thing to explain and the most worrying to accept.
+              </li>
+              <li>
+                The reach is every vault of the wallet, not only quest entries.
+                Only the caveats limit it.
+              </li>
+              <li>
+                Setup happens in a terminal: the member imports their key into
+                OWS to sign, then deletes it. Technical members only.
+              </li>
+              <li>
+                Delegations expire (30 days recommended), so the member signs
+                again regularly.
+              </li>
+              <li>Two authorities to show on the profile and to revoke.</li>
+            </ul>
+          </div>
+          <h3>Stopping and changing the agent</h3>
+          <p>
+            Stopping the agent is simple and can live in the app: the wallet
+            disables a delegation with one transaction. No MultiVault approval
+            is involved, because the wallet itself is the caller.
+          </p>
+          <p>
+            Changing a cap or a permission is the weak point.
+            <a href="#a1">A1</a> is today's terminal cycle.
+            <a href="#a2">A2</a>, the wallet granting it in the app, does not
+            cover our need: MetaMask refuses a raw delegation signature, and its
+            ERC-7715 permissions only cap token spending. That leaves A3, an
+            agent delegation account, updated by the wallet (<a href="#a3a"
+              >A3a</a
+            >) or by a browser key (<a href="#a3b">A3b</a>).
+          </p>
+          <p>
+            <strong>Decided: A3a.</strong> Each change passes in front of the
+            wallet, and only the framework's own contracts are used. A3b is set
+            aside: limiting a browser key to issuing and revoking the agent's
+            links would need an account contract of our own.
+          </p>
+        </div>
+        <div class="pn">
+          <a href="#today">← Where we are today</a
+          ><a href="#a1">A1 · Changing permissions today, in the skill →</a>
+        </div>
+      </section>
+      <section class="view" id="v-a1" data-fam="a">
+        <div class="head">
+          <span class="code">A1</span>
+          <h2>Changing permissions today, in the skill</h2>
+          <span class="sticker plain">how it works now</span>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Per change</dt>
+            <dd>a terminal session</dd>
+          </div>
+          <div>
+            <dt>New accounts</dt>
+            <dd>none</dd>
+          </div>
+          <div>
+            <dt>Leaked browser key</dt>
+            <dd>gains nothing on the wallet</dd>
+          </div>
+        </dl>
+        <div class="body">
+          <div class="pc">
+            <ul class="pros">
+              <li>Nothing to build: this is the skill as it is.</li>
+              <li>
+                The member's key is only present for the time of one signature.
+              </li>
+              <li>No browser is involved in what the agent may do.</li>
+            </ul>
+            <ul class="cons">
+              <li>
+                Every change of a cap or a permission is a full cycle: import,
+                sign, delete.
+              </li>
+              <li>Technical members only.</li>
+              <li>Each cycle is one more time the key is handled.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="pn">
+          <a href="#a">← A · Full control</a
+          ><a href="#a2">A2 · The wallet signs the change in the app →</a>
+        </div>
+      </section>
+      <section class="view" id="v-a2" data-fam="a">
+        <div class="head">
+          <span class="code">A2</span>
+          <h2>The wallet signs the change in the app</h2>
+          <span class="sticker bad">does not cover our need</span>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Raw delegation signature</dt>
+            <dd>refused by MetaMask</dd>
+          </div>
+          <div>
+            <dt>ERC-7715 permission</dt>
+            <dd>token spending only</dd>
+          </div>
+          <div>
+            <dt>What works instead</dt>
+            <dd>A3a</dd>
+          </div>
+        </dl>
+        <div class="body">
+          <p>
+            The idea: the app builds the new delegation, the wallet signs it as
+            typed data, and the old one is disabled. No new account.
+          </p>
+          <p>
+            <strong>A raw signature does not work with MetaMask.</strong> When a
+            web page asks for a signature on a delegation whose delegator is one
+            of the wallet's own accounts, MetaMask rejects it: "External
+            signature requests cannot sign delegations for internal accounts".
+            The rule is in the signature controller of MetaMask's public
+            <code>core</code> repository. It is the reason the skill imports the
+            key into OWS.
+          </p>
+          <p>
+            The rule looks at the delegator only. A delegation whose delegator
+            is a smart account, signed by the wallet as that account's owner, is
+            not refused: Quest's manager link is signed this way today. A3
+            relies on that. The ceiling, where the wallet is the delegator, is
+            still signed once in the terminal.
+          </p>
+          <p>
+            <strong>ERC-7715 works, but not for this.</strong> The app can ask
+            the wallet for a permission through the wallet's own interface
+            (tested on mainnet). MetaMask's documentation lists the types it
+            grants: an allowance, a periodic amount or a stream, for the native
+            token or an ERC-20. Each one limits how much can be spent. None can
+            name a contract, a method or a receiver.
+          </p>
+          <p>
+            What the agent needs is the opposite shape: calls to the MultiVault
+            only, <code>deposit</code>, <code>redeem</code> and creation, with
+            the receiver pinned to the member. No permission type expresses
+            that, so A2 cannot carry the agent's delegation.
+          </p>
+          <div class="pc">
+            <ul class="pros">
+              <li>No new account and no new contract.</li>
+              <li>The wallet shows the permission in its own words.</li>
+            </ul>
+            <ul class="cons">
+              <li>A raw delegation signature is refused by MetaMask.</li>
+              <li>
+                ERC-7715 permission types only cap token spending: no target,
+                method or receiver.
+              </li>
+              <li>
+                New permission types are added by the wallet, on request, not by
+                us.
+              </li>
+            </ul>
+          </div>
+          <p class="note">
+            For the call: is a permission type for arbitrary contract calls
+            planned, or can a dapp bring its own?
+          </p>
+        </div>
+        <div class="pn">
+          <a href="#a1">← A1 · Changing permissions today, in the skill</a
+          ><a href="#a3a"
+            >A3a · Agent delegation account: the wallet updates →</a
+          >
+        </div>
+      </section>
+      <section class="view" id="v-a3a" data-fam="a">
+        <div class="head">
+          <span class="code">A3a</span>
+          <h2>Agent delegation account: the wallet updates</h2>
+          <span class="sticker pick">decided</span>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Per change</dt>
+            <dd>1 wallet popup</dd>
+          </div>
+          <div>
+            <dt>New accounts</dt>
+            <dd>1</dd>
+          </div>
+          <div>
+            <dt>Bad signature bounded by</dt>
+            <dd>the ceiling</dd>
+          </div>
+        </dl>
+        <div class="body">
+          <p>
+            A3 puts an <strong>agent delegation account</strong> between the
+            wallet and the agent. A delegation can be passed on with tighter
+            limits, never looser ones: the wallet signs a ceiling once, and the
+            agent works under a narrower link that is cheap to replace. Two
+            conditions hold: the ceiling names the agent as its only redeemer,
+            and the agent is never a signer of this account, so it cannot be
+            today's delegation account.
+          </p>
+          <p>
+            Here the member's wallet is the only signer of the agent delegation
+            account. To change the agent's limits, the app builds the new
+            working link and the wallet signs it.
+          </p>
+          <div class="pc">
+            <ul class="pros">
+              <li>
+                A leaked browser key gains nothing: it is not a signer here.
+              </li>
+              <li>
+                A mistaken or phished signature in the browser can grant at most
+                the ceiling.
+              </li>
+              <li>
+                MetaMask accepts the signature: the delegator is the agent
+                delegation account, not the wallet, as for today&#39;s manager
+                link.
+              </li>
+              <li>No key import after the first setup.</li>
+            </ul>
+            <ul class="cons">
+              <li>One wallet popup for every change.</li>
+              <li>One more smart account, used only for this.</li>
+              <li>
+                Replacing the agent's key needs a new ceiling, so the terminal
+                again.
+              </li>
+            </ul>
+          </div>
+        </div>
+        <div class="pn">
+          <a href="#a2">← A2 · The wallet signs the change in the app</a
+          ><a href="#a3b"
+            >A3b · Agent delegation account: a browser key updates →</a
+          >
+        </div>
+      </section>
+      <section class="view" id="v-a3b" data-fam="a">
+        <div class="head">
+          <span class="code">A3b</span>
+          <h2>Agent delegation account: a browser key updates</h2>
+          <span class="sticker bad">set aside</span>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Per change</dt>
+            <dd>no popup</dd>
+          </div>
+          <div>
+            <dt>New accounts</dt>
+            <dd>1</dd>
+          </div>
+          <div>
+            <dt>To exceed the limits</dt>
+            <dd>2 leaked keys</dd>
+          </div>
+        </dl>
+        <div class="body">
+          <p>
+            A3 puts an <strong>agent delegation account</strong> between the
+            wallet and the agent. A delegation can be passed on with tighter
+            limits, never looser ones: the wallet signs a ceiling once, and the
+            agent works under a narrower link that is cheap to replace. Two
+            conditions hold: the ceiling names the agent as its only redeemer,
+            and the agent is never a signer of this account, so it cannot be
+            today's delegation account.
+          </p>
+          <p>
+            Here the browser keys are signers of the agent delegation account,
+            next to the wallet. A change is signed by the key of the browser the
+            member is using.
+          </p>
+          <p>
+            <strong>Set aside.</strong> A signer of the account can do more than
+            issue and revoke the agent's links: it can also change the account's
+            signers. We asked whether a browser key could hold only the right to
+            issue and revoke. Revoking alone can be granted with the framework's
+            own enforcers. Issuing cannot: it is a signature, and the
+            framework's account accepts any signer on anything. It would take an
+            account contract of our own, and we do not want hundreds of members'
+            main account to rely on a contract we wrote. This reading comes from
+            the framework's source and is not tested.
+          </p>
+          <div class="pc">
+            <ul class="pros">
+              <li>
+                No popup: limits are tuned from the app like any other setting.
+              </li>
+              <li>
+                A leaked browser key alone gains nothing it can use: the ceiling
+                names the agent as the only redeemer.
+              </li>
+              <li>No key import after the first setup.</li>
+            </ul>
+            <ul class="cons">
+              <li>
+                Someone holding both a browser key and the agent key reaches the
+                ceiling. With the agent key alone they stay inside the working
+                link.
+              </li>
+              <li>
+                A leaked browser key can raise or cut the agent's limits, which
+                disrupts but takes nothing.
+              </li>
+              <li>
+                One more smart account, and each browser key is added to it as
+                well.
+              </li>
+              <li>
+                Replacing the agent's key needs a new ceiling, so the terminal
+                again.
+              </li>
+            </ul>
+          </div>
+        </div>
+        <div class="pn">
+          <a href="#a3a">← A3a · Agent delegation account: the wallet updates</a
+          ><a href="#b">B · Scoped control, with the publisher →</a>
+        </div>
+      </section>
+      <section class="view" id="v-b" data-fam="b">
+        <div class="head">
+          <span class="code">B</span>
+          <h2>Scoped control, with the publisher</h2>
+          <span class="sticker pick">in-app default</span>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Agent's authority</dt>
+            <dd>one: signer</dd>
+          </div>
+          <div>
+            <dt>Reach</dt>
+            <dd>Quest only</dd>
+          </div>
+          <div>
+            <dt>Server needed</dt>
+            <dd>the publisher</dd>
+          </div>
+          <div>
+            <dt>Setup</dt>
+            <dd>in the app, opt in</dd>
+          </div>
+        </dl>
+        <div class="body">
+          <p>
+            The agent has one authority: signer of the delegation account.
+            Everything it does passes through an enforcer that only knows Quest.
+            Each gap gets its own answer.
+          </p>
+          <h3>Publishing, two ways</h3>
+          <p>
+            <a href="#p1">P1</a> the Quest publisher accepts agents (leaning
+            here), or <a href="#p2">P2</a> the agent publishes itself.
+          </p>
+          <h3>Withdrawing, four shapes</h3>
+          <p>
+            <a href="#w1">W1</a> a separate withdraw account (leaning here),
+            <a href="#w2">W2</a> a second link on the same voting account,
+            <a href="#w3">W3</a> replacing the enforcer,
+            <a href="#w4">W4</a> two voting accounts, with its variants
+            <a href="#w4a">W4a</a> and <a href="#w4b">W4b</a>.
+          </p>
+          <p>
+            Proposing a quest and submitting an entry are the member's own
+            content, created by the member's wallet. In solution B the member
+            keeps signing those. Not checked yet: whether Quest reads an entry's
+            creator to know who submitted it.
+          </p>
+          <p>
+            Each other kind of DAO action (Atlas claims, preferences, DAO
+            values) would need its own enforcer, or a wider one.
+          </p>
+        </div>
+        <div class="pn">
+          <a href="#a3b"
+            >← A3b · Agent delegation account: a browser key updates</a
+          ><a href="#p1">P1 · The Quest publisher accepts agents →</a>
+        </div>
+      </section>
+      <section class="view" id="v-p1" data-fam="b">
+        <div class="head">
+          <span class="code">P1</span>
+          <h2>The Quest publisher accepts agents</h2>
+          <span class="sticker pick">leaning here</span>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Who pays creation</dt>
+            <dd>the publisher</dd>
+          </div>
+          <div>
+            <dt>What changes</dt>
+            <dd>one more sign-in mode, a rate limit</dd>
+          </div>
+          <div>
+            <dt>If the publisher is down</dt>
+            <dd>the agent retries</dd>
+          </div>
+        </dl>
+        <div class="body">
+          <div class="pc">
+            <ul class="pros">
+              <li>Readers trust the same creators as today.</li>
+              <li>The agent only needs gas, no TRUST for creation.</li>
+              <li>
+                Small change: one more way to authenticate on an endpoint that
+                exists.
+              </li>
+            </ul>
+            <ul class="cons">
+              <li>The agent depends on a server.</li>
+              <li>
+                The publisher pays for whatever agents publish: it needs a rate
+                limit per member.
+              </li>
+            </ul>
+          </div>
+        </div>
+        <div class="pn">
+          <a href="#b">← B · Scoped control, with the publisher</a
+          ><a href="#p2">P2 · The agent publishes itself →</a>
+        </div>
+      </section>
+      <section class="view" id="v-p2" data-fam="b">
+        <div class="head">
+          <span class="code">P2</span>
+          <h2>The agent publishes itself</h2>
+          <span class="sticker plain">alternative</span>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Who pays creation</dt>
+            <dd>the agent</dd>
+          </div>
+          <div>
+            <dt>What changes</dt>
+            <dd>Quest's read rule</dd>
+          </div>
+          <div>
+            <dt>If the publisher is down</dt>
+            <dd>not affected</dd>
+          </div>
+        </dl>
+        <div class="body">
+          <div class="pc">
+            <ul class="pros">
+              <li>No dependency on a server.</li>
+              <li>The agent pays for what it publishes.</li>
+            </ul>
+            <ul class="cons">
+              <li>
+                Quest's read rule must also trust a creator that is a current
+                signer of the member's delegation account.
+              </li>
+              <li>Withdrawing a publication then depends on the agent.</li>
+              <li>The agent needs TRUST, not only gas.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="pn">
+          <a href="#p1">← P1 · The Quest publisher accepts agents</a
+          ><a href="#w1">W1 · A separate withdraw account →</a>
+        </div>
+      </section>
+      <section class="view" id="v-w1" data-fam="b">
+        <div class="head">
+          <span class="code">W1</span>
+          <h2>A separate withdraw account</h2>
+          <span class="sticker pick">leaning here</span>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Accounts per member</dt>
+            <dd>3</dd>
+          </div>
+          <div>
+            <dt>Balances to fund</dt>
+            <dd>1</dd>
+          </div>
+          <div>
+            <dt>Delegates' path</dt>
+            <dd>deposit only</dd>
+          </div>
+          <div>
+            <dt>Signed again</dt>
+            <dd>nothing</dd>
+          </div>
+        </dl>
+        <div class="body">
+          <p>
+            A second account owned by the wallet alone, approved on the
+            MultiVault for <strong>withdrawals only</strong>. It links to the
+            same delegation account under an enforcer that allows one thing:
+            <code>redeem</code> on entries of a quest, to the member's wallet,
+            and only when the delegation account itself redeems the link. The
+            voting account keeps its deposit-only approval.
+          </p>
+          <div class="pc">
+            <ul class="pros">
+              <li>
+                Two layers on the path delegates use, as today: the enforcer and
+                a deposit-only MultiVault approval. Nothing that passes through
+                the voting account can withdraw, whatever the enforcers do.
+              </li>
+              <li>
+                The withdraw account holds no funds: withdrawing costs it
+                nothing, and own votes still spend the voting account's budget.
+                No second balance to fund or explain.
+              </li>
+              <li>
+                One delegation account and one set of keys: each key is added
+                and recovered once.
+              </li>
+              <li>
+                Nothing is redeployed and nobody signs again. Opt-in per member.
+              </li>
+              <li>
+                It can stay out of sight in the profile: it is a permission, not
+                a place where money sits.
+              </li>
+            </ul>
+            <ul class="cons">
+              <li>
+                One more smart account per member who opts in: a deployment, an
+                approval and a signature.
+              </li>
+              <li>
+                A step down for a member who opts in: any signer key, browser or
+                agent, can withdraw their quest votes to their wallet. Exit fees
+                are lost and the votes are gone until cast again.
+              </li>
+              <li>
+                The withdraw enforcer is the only limit on the personal link.
+              </li>
+              <li>
+                Two links to keep, publish for the agent, and cut together when
+                the member revokes.
+              </li>
+            </ul>
+          </div>
+          <p class="note">
+            <strong>With no new contract:</strong> the personal link could be
+            built from the framework's own enforcers (allowed target, allowed
+            methods, the receiver pinned in the calldata, the redeemer
+            restricted). It would be withdraw only and to the wallet only, but
+            it could not check that a vault is a quest entry, so it would reach
+            every position of the wallet.
+          </p>
+        </div>
+        <div class="pn">
+          <a href="#p2">← P2 · The agent publishes itself</a
+          ><a href="#w2">W2 · A second link on the same voting account →</a>
+        </div>
+      </section>
+      <section class="view" id="v-w2" data-fam="b">
+        <div class="head">
+          <span class="code">W2</span>
+          <h2>A second link on the same voting account</h2>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Accounts per member</dt>
+            <dd>2</dd>
+          </div>
+          <div>
+            <dt>Balances to fund</dt>
+            <dd>1</dd>
+          </div>
+          <div>
+            <dt>Delegates' path</dt>
+            <dd>deposits and withdrawals</dd>
+          </div>
+          <div>
+            <dt>Signed again</dt>
+            <dd>nothing</dd>
+          </div>
+        </dl>
+        <div class="body">
+          <p>
+            No new account. The voting account signs a second link to the
+            delegation account with the same withdraw enforcer, and the wallet
+            approves the voting account for deposits and withdrawals.
+          </p>
+          <div class="pc">
+            <ul class="pros">
+              <li>
+                No new account: a second link between the two accounts the
+                member already has.
+              </li>
+              <li>
+                Nothing is redeployed and nobody signs again. Opt-in per member:
+                one signature, one approval.
+              </li>
+              <li>
+                The code delegates run through is not touched. The new enforcer
+                is small and separate.
+              </li>
+            </ul>
+            <ul class="cons">
+              <li>
+                The voting account's approval becomes deposits and withdrawals,
+                and it covers the whole account. On the path delegates use, the
+                enforcer becomes the only layer against a withdrawal. Today
+                there are two.
+              </li>
+              <li>
+                Same step down for a member who opts in: any signer key can
+                withdraw their quest votes to their wallet.
+              </li>
+              <li>
+                Two links to keep, publish for the agent, and cut together.
+              </li>
+            </ul>
+          </div>
+        </div>
+        <div class="pn">
+          <a href="#w1">← W1 · A separate withdraw account</a
+          ><a href="#w3">W3 · Replace the enforcer →</a>
+        </div>
+      </section>
+      <section class="view" id="v-w3" data-fam="b">
+        <div class="head">
+          <span class="code">W3</span>
+          <h2>Replace the enforcer</h2>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Accounts per member</dt>
+            <dd>2</dd>
+          </div>
+          <div>
+            <dt>Balances to fund</dt>
+            <dd>1</dd>
+          </div>
+          <div>
+            <dt>Delegates' path</dt>
+            <dd>deposits and withdrawals</dd>
+          </div>
+          <div>
+            <dt>Signed again</dt>
+            <dd>everything, once</dd>
+          </div>
+        </dl>
+        <div class="body">
+          <p>
+            A new <code>QuestVoteEnforcer</code> lets the delegation account, on
+            the member's own vote, call <code>redeem</code> with the same limits
+            as its deposits. Delegates stay deposit only.
+          </p>
+          <div class="pc">
+            <ul class="pros">
+              <li>
+                One link and one enforcer: the simplest thing to reason about
+                once deployed.
+              </li>
+              <li>
+                The enforcer already checks <code>redeem</code> for the wallet's
+                own path, so the change should be small.
+              </li>
+            </ul>
+            <ul class="cons">
+              <li>
+                The enforcer is not upgradeable: a new deployment, and every
+                member signs their manager link and delegations again. Cheap on
+                testnet today, costly after mainnet.
+              </li>
+              <li>Not opt-in: the step down applies to every member.</li>
+              <li>Same single layer on the delegates' path as W2.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="pn">
+          <a href="#w2">← W2 · A second link on the same voting account</a
+          ><a href="#w4">W4 · Two voting accounts: delegated and personal →</a>
+        </div>
+      </section>
+      <section class="view" id="v-w4" data-fam="b">
+        <div class="head">
+          <span class="code">W4</span>
+          <h2>Two voting accounts: delegated and personal</h2>
+          <span class="sticker plain">not really scoped</span>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Accounts per member</dt>
+            <dd>3</dd>
+          </div>
+          <div>
+            <dt>Balances to fund</dt>
+            <dd>2</dd>
+          </div>
+          <div>
+            <dt>Delegates' path</dt>
+            <dd>deposit only</dd>
+          </div>
+          <div>
+            <dt>Reach</dt>
+            <dd>any vault, within caps</dd>
+          </div>
+        </dl>
+        <div class="body">
+          <p>
+            Today's voting account becomes the
+            <strong>delegated voting account</strong>: it only holds the budget
+            delegates may cast. The wallet deploys a
+            <strong>personal voting account</strong>, approves it for deposits
+            and withdrawals, and that account signs scoped delegations to the
+            agent for the member's own votes.
+          </p>
+          <div class="pc">
+            <ul class="pros">
+              <li>
+                No Quest contract change: the personal voting account signs
+                scoped delegations to the agent, as the skill's browser setup
+                does.
+              </li>
+              <li>
+                The delegated voting account keeps its deposit-only approval.
+              </li>
+              <li>
+                Set up from a web page, no terminal. The wallet stays a plain
+                EOA.
+              </li>
+            </ul>
+            <ul class="cons">
+              <li>
+                Two voting accounts for one member. Each has its own balance to
+                fund, and the member has to understand which one pays for what.
+              </li>
+              <li>
+                Not really scoped: the personal voting account's approval covers
+                every vault of the wallet, and only the delegation's caveats
+                limit the agent.
+              </li>
+              <li>
+                The agent holds two authorities, as in solution A, without A's
+                benefits: it still needs the publisher on testnet.
+              </li>
+            </ul>
+          </div>
+          <p>
+            Two variants change who holds the keys: <a href="#w4a">W4a</a> and
+            <a href="#w4b">W4b</a>.
+          </p>
+        </div>
+        <div class="pn">
+          <a href="#w3">← W3 · Replace the enforcer</a
+          ><a href="#w4a"
+            >W4a · If the personal voting account were a multisig too →</a
+          >
+        </div>
+      </section>
+      <section class="view" id="v-w4a" data-fam="b">
+        <div class="head">
+          <span class="code">W4a</span>
+          <h2>If the personal voting account were a multisig too</h2>
+          <span class="sticker bad">not safe</span>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Funds controlled by</dt>
+            <dd>every key</dd>
+          </div>
+          <div>
+            <dt>Caveats on the keys</dt>
+            <dd>none</dd>
+          </div>
+          <div>
+            <dt>Popups</dt>
+            <dd>none</dd>
+          </div>
+        </dl>
+        <div class="body">
+          <p>
+            The wallet, the browser keys and the agent would be signers of the
+            account that holds the funds, and act as it directly: no delegation
+            to sign, nothing expires, no wallet popup.
+          </p>
+          <div class="pc">
+            <ul class="pros">
+              <li>Simplest to use: the keys are the account.</li>
+            </ul>
+            <ul class="cons">
+              <li>A leaked key could send the account's balance anywhere.</li>
+              <li>
+                With the approval for deposits and withdrawals, it could
+                withdraw every position of the wallet (the proceeds still go to
+                the wallet).
+              </li>
+              <li>
+                Today's split exists to prevent exactly this: only the wallet
+                controls an account that holds funds.
+              </li>
+            </ul>
+          </div>
+        </div>
+        <div class="pn">
+          <a href="#w4">← W4 · Two voting accounts: delegated and personal</a
+          ><a href="#w4b">W4b · With a personal delegation account as well →</a>
+        </div>
+      </section>
+      <section class="view" id="v-w4b" data-fam="b">
+        <div class="head">
+          <span class="code">W4b</span>
+          <h2>With a personal delegation account as well</h2>
+          <span class="sticker plain">safe, but heavy</span>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Accounts per member</dt>
+            <dd>4</dd>
+          </div>
+          <div>
+            <dt>Balances to fund</dt>
+            <dd>2</dd>
+          </div>
+          <div>
+            <dt>Keys added</dt>
+            <dd>twice</dd>
+          </div>
+          <div>
+            <dt>Signers per side</dt>
+            <dd>can differ</dd>
+          </div>
+        </dl>
+        <div class="body">
+          <p>
+            The personal voting account stays owned by the wallet alone and
+            signs a delegation, with caveats, to a new
+            <strong>personal delegation account</strong>: a second multisig of
+            keys. The member has two pairs of the same shape.
+          </p>
+          <div class="pc">
+            <ul class="pros">
+              <li>
+                Safe: the accounts that hold funds are owned by the wallet only.
+              </li>
+              <li>
+                A separate MultiVault approval per side: deposit only for the
+                delegated one.
+              </li>
+              <li>
+                Different signers per side: an agent that votes but cannot touch
+                delegations, or the reverse.
+              </li>
+            </ul>
+            <ul class="cons">
+              <li>Four smart accounts per member.</li>
+              <li>Every key is added, funded and recovered twice.</li>
+              <li>
+                With the same keys on both sides it brings nothing over W1.
+              </li>
+              <li>
+                The same separation of signers is possible without a second
+                voting account: point W1's link at a second delegation account.
+              </li>
+            </ul>
+          </div>
+        </div>
+        <div class="pn">
+          <a href="#w4a"
+            >← W4a · If the personal voting account were a multisig too</a
+          ><a href="#compare">Side by side →</a>
+        </div>
+      </section>
+      <section class="view" id="v-compare" data-fam="compare">
+        <div class="head"><h2>Side by side</h2></div>
+        <div class="body">
+          <h3>A and B</h3>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th></th>
+                  <th>A. Full control</th>
+                  <th>B. Scoped control, with the publisher</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th>The agent's authorities</th>
+                  <td>
+                    Signer of the delegation account, and delegate of the wallet
+                  </td>
+                  <td>Signer of the delegation account only</td>
+                </tr>
+                <tr>
+                  <th>What it can reach</th>
+                  <td>
+                    Every MultiVault write of the wallet, within caps and expiry
+                  </td>
+                  <td>
+                    Quest only: entries of a quest, proceeds to the member's
+                    wallet
+                  </td>
+                </tr>
+                <tr>
+                  <th>Publishing</th>
+                  <td>By itself, as the wallet</td>
+                  <td>Through the Quest publisher (P1)</td>
+                </tr>
+                <tr>
+                  <th>Proposing a quest, submitting an entry</th>
+                  <td>Covered</td>
+                  <td>The member signs</td>
+                </tr>
+                <tr>
+                  <th>Other DAO actions (Atlas claims, preferences, values)</th>
+                  <td>Covered by the same delegation</td>
+                  <td>A new enforcer each, or a wider one</td>
+                </tr>
+                <tr>
+                  <th>Setup for the member</th>
+                  <td>Terminal and OWS; signs again when delegations expire</td>
+                  <td>In the app; opt in once</td>
+                </tr>
+                <tr>
+                  <th>What the member must accept</th>
+                  <td>My wallet becomes a smart account</td>
+                  <td>My keys may also withdraw my quest votes</td>
+                </tr>
+                <tr>
+                  <th>If the agent key leaks</th>
+                  <td>Loss bounded by caps, across every vault in scope</td>
+                  <td>
+                    Quest votes misdirected or withdrawn to the member's wallet;
+                    exit fees lost; no theft
+                  </td>
+                </tr>
+                <tr>
+                  <th>Work in Quest</th>
+                  <td>
+                    None in the contracts; the skill needs Quest's reads and
+                    actions
+                  </td>
+                  <td>
+                    One small enforcer (W1), the publisher's agent sign-in (P1),
+                    the profile
+                  </td>
+                </tr>
+                <tr>
+                  <th>Depends on a server</th>
+                  <td>No</td>
+                  <td>Yes, the publisher</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            In both, the agent's key is a full signer of the delegation account.
+            A leaked key can misdirect the member's votes and the voices they
+            carry, and can remove the other signers. It cannot take funds
+            through that account: every deposit is credited to the member's
+            wallet, and only the wallet controls the voting account.
+          </p>
+          <h3>A: changing the agent's permissions</h3>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th></th>
+                  <th>A1. Today, in the skill</th>
+                  <th>A2. The wallet signs in the app</th>
+                  <th class="pick">
+                    A3. An agent delegation account (A3a, A3b)
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th>How a change is made</th>
+                  <td>Import the key into OWS, sign, delete the key</td>
+                  <td>
+                    Does not cover our need: MetaMask refuses a raw delegation
+                    signature, and ERC-7715 permissions only cap token spending
+                  </td>
+                  <td class="pick">
+                    A new working link for the agent, under a ceiling the wallet
+                    signed once. Signed by the wallet (A3a) or by a browser key
+                    (A3b)
+                  </td>
+                </tr>
+                <tr>
+                  <th>Cost to the member</th>
+                  <td>A terminal session each time</td>
+                  <td>Does not apply</td>
+                  <td class="pick">A3a: one signature popup. A3b: nothing</td>
+                </tr>
+                <tr>
+                  <th>New accounts</th>
+                  <td>None</td>
+                  <td>None</td>
+                  <td class="pick">
+                    One more multisig. It cannot be today's delegation account,
+                    where the agent is a signer
+                  </td>
+                </tr>
+                <tr>
+                  <th>What a leaked browser key gains</th>
+                  <td>Nothing on the wallet</td>
+                  <td>Nothing on the wallet</td>
+                  <td class="pick">
+                    A3a: nothing. A3b: alone, nothing it can use; together with
+                    the agent key, the ceiling
+                  </td>
+                </tr>
+                <tr>
+                  <th>Key import still needed</th>
+                  <td>Every change</td>
+                  <td>Does not apply</td>
+                  <td class="pick">Once, for the upgrade and the ceiling</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>B: withdrawing</h3>
+          <div class="tablewrap">
+            <table class="wide">
+              <thead>
+                <tr>
+                  <th></th>
+                  <th class="pick">W1. Withdraw account</th>
+                  <th>W2. Second link</th>
+                  <th>W3. Replace the enforcer</th>
+                  <th>W4. Two voting accounts</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th>Withdrawal goes through</th>
+                  <td class="pick">A wallet-owned account with no funds</td>
+                  <td>The voting account, a second link</td>
+                  <td>The voting account, same link</td>
+                  <td>A personal voting account</td>
+                </tr>
+                <tr>
+                  <th>What the agent can reach</th>
+                  <td class="pick">Quest entries only</td>
+                  <td>Quest entries only</td>
+                  <td>Quest entries only</td>
+                  <td>Any vault, within caps and expiry</td>
+                </tr>
+                <tr>
+                  <th>Approval on the path delegates use</th>
+                  <td class="pick">Deposit only</td>
+                  <td>Deposits and withdrawals</td>
+                  <td>Deposits and withdrawals</td>
+                  <td>Deposit only</td>
+                </tr>
+                <tr>
+                  <th>Smart accounts per member</th>
+                  <td class="pick">3</td>
+                  <td>2</td>
+                  <td>2</td>
+                  <td>3, or 4 with W4b</td>
+                </tr>
+                <tr>
+                  <th>Balances to fund</th>
+                  <td class="pick">1</td>
+                  <td>1</td>
+                  <td>1</td>
+                  <td>2</td>
+                </tr>
+                <tr>
+                  <th>Setup for the member</th>
+                  <td class="pick">
+                    Opt in: one deployment, one approval, one signature
+                  </td>
+                  <td>Opt in: one signature, one approval</td>
+                  <td>Everyone signs everything again, once</td>
+                  <td>Web page: deploy, approve, fund, sign</td>
+                </tr>
+                <tr>
+                  <th>Contract work</th>
+                  <td class="pick">One small enforcer added</td>
+                  <td>One small enforcer added</td>
+                  <td>New enforcer replaces the old one</td>
+                  <td>None</td>
+                </tr>
+                <tr>
+                  <th>Existing delegations</th>
+                  <td class="pick">Untouched</td>
+                  <td>Untouched</td>
+                  <td>All signed again</td>
+                  <td>Untouched</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="pn">
+          <a href="#w4b">← W4b · With a personal delegation account as well</a
+          ><a href="#questions">Open questions for the call →</a>
+        </div>
+      </section>
+      <section class="view" id="v-questions" data-fam="questions">
+        <div class="head"><h2>Open questions for the call</h2></div>
+        <div class="body">
+          <ul class="plain">
+            <li>
+              <strong
+                >Is a multisig signer the right shape for an agent?</strong
+              >
+              A signer of a 1 of N MultiSigDeleGator has full control of the
+              account. Is there a framework-native way to give one signer
+              narrower rights than the others, or is one account per role the
+              answer?
+            </li>
+            <li>
+              <strong>Can a delegate sign for its delegator?</strong> Signing,
+              relaying and revoking delegations need the delegation account's
+              signature. If the agent were only a delegate, how would it do
+              those?
+            </li>
+            <li>
+              <strong>A, EIP-7702 on a member's main wallet.</strong> We would
+              offer it first, to power users. How do you see wallet support and
+              member acceptance today, and what would you want in place before
+              recommending it more widely?
+            </li>
+            <li>
+              <strong>A3a, changing permissions.</strong> Is a ceiling
+              delegation to an intermediate account, re-delegated to the agent
+              with tighter limits, a pattern you recommend? Does a redeemer
+              restriction on the ceiling hold through the chain, so the
+              intermediate account's signers cannot pass it to anyone but the
+              agent?
+            </li>
+            <li>
+              <strong
+                >W1, the withdraw account: one capability per account.</strong
+              >
+              A wallet-owned account approved for withdrawals only, holding no
+              funds, reached through one link that only the delegation account
+              may redeem. Is this a pattern you have seen? Is restricting the
+              redeemer enough to stop the link from being passed on?
+            </li>
+            <li>
+              <strong>W1, stock enforcers or a custom one?</strong> Would you
+              build that link from the framework's enforcers and accept that it
+              reaches every vault, or write one enforcer that also checks the
+              vault is a quest entry?
+            </li>
+            <li>
+              <strong>P1 or P2, publishing for an agent.</strong> Is a server
+              publisher that accepts any on-chain signer of the account a
+              reasonable trust model, or would you let the agent publish and
+              widen what readers trust?
+            </li>
+          </ul>
+          <p class="note">
+            Not verified yet: withdrawing, through any of these paths, a
+            position that a delegate deposited for the member. Nothing on this
+            page has been built or tested.
+          </p>
+          <p class="note">
+            Network: Intuition testnet (chain 13579). Framework: MetaMask
+            Delegation Framework 1.3.0.
+          </p>
+        </div>
+        <div class="pn"><a href="#compare">← Side by side</a><span></span></div>
+      </section>
+    </main>
+    <script>
+      (function () {
+        var ids = [
+            "start",
+            "today",
+            "a",
+            "a1",
+            "a2",
+            "a3a",
+            "a3b",
+            "b",
+            "p1",
+            "p2",
+            "w1",
+            "w2",
+            "w3",
+            "w4",
+            "w4a",
+            "w4b",
+            "compare",
+            "questions",
+          ],
+          fam = {
+            start: "start",
+            today: "today",
+            a: "a",
+            a1: "a",
+            a2: "a",
+            a3a: "a",
+            a3b: "a",
+            b: "b",
+            p1: "b",
+            p2: "b",
+            w1: "b",
+            w2: "b",
+            w3: "b",
+            w4: "b",
+            w4a: "b",
+            w4b: "b",
+            compare: "compare",
+            questions: "questions",
+          },
+          ST = {
+            start: {
+              n: {
+                tdg: "",
+                twl: "",
+                tbk: "",
+                tda: "",
+                tva: "",
+                tdr: "",
+                tdv: "",
+                mv: "",
+                tag: "new",
+              },
+              e: {
+                d_up1: "",
+                d_up2: "",
+                c_dn2: "",
+                c_dn1: "",
+                tbk_tda: "",
+                tda_tva: "",
+                tva_mv: "",
+                tdr_tdv: "",
+                tdv_mv: "",
+                twl_tva: "",
+                twl_tda: "",
+                twl_mv: "",
+                tag_tda: "new",
+              },
+              t: {},
+              x: [],
+            },
+            today: {
+              n: {
+                tdg: "",
+                twl: "",
+                tbk: "",
+                tda: "",
+                tva: "",
+                tdr: "",
+                tdv: "",
+                mv: "",
+              },
+              e: {
+                d_up1: "",
+                d_up2: "",
+                c_dn2: "",
+                c_dn1: "",
+                tbk_tda: "",
+                tda_tva: "",
+                tva_mv: "",
+                tdr_tdv: "",
+                tdv_mv: "",
+                twl_tva: "",
+                twl_tda: "",
+                twl_mv: "",
+                tva_mv_r: "blocked",
+              },
+              t: {},
+              x: ["tlock1", "tlock2"],
+            },
+            a: {
+              n: { ag: "new", da: "", va: "", mv: "", wl: "new" },
+              e: {
+                ag_da: "new",
+                da_va: "",
+                va_mv: "",
+                ag_wl: "new",
+                wl_mv: "new",
+              },
+              t: { "s-ag": "one key, two authorities" },
+              x: [],
+            },
+            a1: {
+              n: { ag: "new", da: "", va: "", mv: "", wl: "new" },
+              e: {
+                ag_da: "new",
+                da_va: "",
+                va_mv: "",
+                ag_wl: "new",
+                wl_mv: "new",
+              },
+              t: {
+                "s-ag": "one key, two authorities",
+                "l-note":
+                  "each change: import the key, sign, delete it, in a terminal",
+                "x-note": "570",
+              },
+              x: ["note"],
+            },
+            a2: {
+              n: { ag: "new", da: "", va: "", mv: "", wl: "danger" },
+              e: {
+                ag_da: "new",
+                da_va: "",
+                va_mv: "",
+                ag_wl: "blocked",
+                wl_mv: "",
+              },
+              t: {
+                "s-ag": "one key, two authorities",
+                "l-ag_wl": "new delegation",
+                "l-note":
+                  "raw signature refused \u00b7 ERC-7715: token spending only",
+                "x-note": "590",
+                "c-note": "el bad",
+              },
+              x: ["note"],
+            },
+            a3a: {
+              n: { ag: "new", da: "", va: "", mv: "", ada: "new", wl: "" },
+              e: {
+                ag_da: "new",
+                da_va: "",
+                va_mv: "",
+                ag_ada: "new",
+                ada_wl: "",
+                wl_mv: "",
+              },
+              t: {
+                "s-ag": "delegate, never a signer here",
+                "s-ada": "signer: the wallet only",
+                "l-note": "the wallet signs each change: one popup",
+                "x-note": "355",
+              },
+              x: ["note"],
+            },
+            a3b: {
+              n: {
+                ag: "new",
+                da: "",
+                va: "",
+                mv: "",
+                ada: "new",
+                wl: "",
+                bk: "new",
+              },
+              e: {
+                ag_da: "new",
+                da_va: "",
+                va_mv: "",
+                ag_ada: "new",
+                ada_wl: "",
+                wl_mv: "",
+                bk_ada: "new",
+              },
+              t: {
+                "s-ag": "delegate, never a signer here",
+                "s-ada": "signers: wallet + browser keys",
+              },
+              x: [],
+            },
+            b: {
+              n: { ag: "new", da: "", va: "", mv: "", wa: "new", pub: "new" },
+              e: {
+                ag_da: "new",
+                da_va: "",
+                va_mv: "",
+                da_wa: "new",
+                wa_mv: "new",
+                ag_pub: "new",
+                pub_mv: "new",
+              },
+              t: { "s-va": "approved: deposit only" },
+              x: [],
+            },
+            p1: {
+              n: { ag: "new", da: "", va: "", mv: "", pub: "new" },
+              e: {
+                ag_da: "new",
+                da_va: "",
+                va_mv: "",
+                ag_pub: "new",
+                pub_mv: "new",
+              },
+              t: {},
+              x: [],
+            },
+            p2: {
+              n: { ag: "new", da: "", va: "", mv: "" },
+              e: { ag_da: "new", da_va: "", va_mv: "", ag_mv: "new" },
+              t: {},
+              x: [],
+            },
+            w1: {
+              n: { ag: "new", da: "", va: "", mv: "", wa: "new" },
+              e: {
+                ag_da: "new",
+                da_va: "",
+                va_mv: "",
+                da_wa: "new",
+                wa_mv: "new",
+              },
+              t: { "s-va": "approved: deposit only" },
+              x: [],
+            },
+            w2: {
+              n: { ag: "new", da: "", va: "", mv: "" },
+              e: {
+                ag_da: "new",
+                da_va: "",
+                va_mv: "",
+                da_va2: "new",
+                va_mv_r: "new",
+              },
+              t: {
+                "s-va": "approved: deposit + withdraw",
+                "l-da_va": "manager link",
+              },
+              x: [],
+            },
+            w3: {
+              n: { ag: "new", da: "", va: "", mv: "" },
+              e: { ag_da: "new", da_va: "new", va_mv: "", va_mv_r: "new" },
+              t: {
+                "s-va": "approved: deposit + withdraw",
+                "l-da_va": "enforcer v2",
+              },
+              x: [],
+            },
+            w4: {
+              n: { ag: "new", da: "", va: "", mv: "", pv: "new" },
+              e: {
+                ag_da: "new",
+                da_va: "",
+                va_mv: "",
+                ag_pv: "new",
+                pv_mv: "new",
+              },
+              t: {
+                "s-pv": "approved: deposit + withdraw",
+                "t-va": "Delegated voting account",
+                "s-va": "approved: deposit only",
+                "s-ag": "one key, two authorities",
+              },
+              x: [],
+            },
+            w4a: {
+              n: { ag: "new", da: "", va: "", mv: "", pv: "danger" },
+              e: {
+                ag_da: "new",
+                da_va: "",
+                va_mv: "",
+                ag_pv: "danger",
+                pv_mv: "danger",
+              },
+              t: {
+                "t-va": "Delegated voting account",
+                "s-pv": "multisig, holds funds",
+                "l-ag_pv": "signs as the account: no caveat",
+                "l-pv_mv": "any call",
+              },
+              x: [],
+            },
+            w4b: {
+              n: { ag: "new", da: "", va: "", mv: "", pda: "new", pv: "new" },
+              e: {
+                ag_da: "new",
+                da_va: "",
+                va_mv: "",
+                ag_pda: "new",
+                pda_pv: "new",
+                pv_mv: "new",
+              },
+              t: {
+                "t-va": "Delegated voting account",
+                "s-va": "approved: deposit only",
+                "s-da": "delegated \u00b7 multisig of keys",
+                "s-pda": "personal \u00b7 multisig of keys",
+                "s-pv": "approved: deposit + withdraw",
+              },
+              x: [],
+            },
+            compare: null,
+            questions: null,
+          },
+          CAPS = {
+            start:
+              "Today, in full, with the agent added as one more signer. Read the middle column bottom to top: a delegation comes up from the delegator&#39;s delegation account to this member&#39;s, and goes up again to the delegate this member chose. A cast walks the same column back down, to the voting account of whoever gave the voice first. The wallet owns the voting account, approves it on the MultiVault for deposits, and signs for the delegation account next to one key per browser. The options above keep only the part that changes.",
+            today:
+              "The app as it is now, with no agent yet, and the two locks. Delegations go up the middle column, casts come back down. A browser key reaches every deposit and every delegation; an agent added as a signer would reach the same. A withdrawal stops at the enforcer on the manager link (1) and at the deposit-only approval (2).",
+            a: "One key, two authorities. The upper path is what the agent does as a signer of the delegation account. The lower path is what it does as a delegate of the wallet: withdrawals, creation, publishing.",
+            a1: "A1. Three steps in a terminal for every change, because the skill has no other place to ask the wallet for a signature.",
+            a2: "A2. MetaMask refuses a raw delegation signature asked by a web page. Through ERC-7715 it only grants token spending permissions, which cannot describe a MultiVault action.",
+            a3a: "A3a. One wallet popup per change. Whatever is signed in the browser stays under the ceiling that was signed in the terminal.",
+            a3b: "A3b. No popup. A browser key can tune the agent's limits but cannot hand the wallet's authority to anyone else.",
+            b: "B, the default pairing: W1 for withdrawals (the withdraw account) and P1 for publishing (the Quest publisher). The agent has one authority, signer of the delegation account.",
+            p1: "P1. The agent signs its request. The server checks on chain that the key is a signer of the member's delegation account, then publishes as it does today for a browser.",
+            p2: "P2. No server in the path, but what Quest trusts has to widen.",
+            w1: "W1. Each wallet-owned account has a single capability on the MultiVault. The delegation account, with the same keys, redeems both links.",
+            w2: "W2. Two links between the same two accounts. Delegates' chains keep hanging from the manager link.",
+            w3: "W3. One path and one link. The two changes are the enforcer on the manager link and the MultiVault approval.",
+            w4: "W4. The agent holds two authorities, with a personal voting account where solution A has the wallet. Both voting accounts deposit for the same wallet.",
+            w4a: "W4a. Caveats only apply to delegations, never to an account's own signers.",
+            w4b: "W4b. Each side keeps its own MultiVault approval, and the two sides can have different signers: here the agent may vote for the member and withdraw, but cannot touch their delegations.",
+            compare: "",
+            questions: "",
+          },
+          STEPS = {
+            setup: {
+              label: "1 \u00b7 One-time setup",
+              n: {
+                tdg: "dim",
+                twl: "new",
+                tbk: "new",
+                tda: "new",
+                tva: "new",
+                tdr: "dim",
+                tdv: "dim",
+                mv: "new",
+              },
+              e: {
+                d_up1: "dim",
+                d_up2: "dim",
+                c_dn2: "dim",
+                c_dn1: "dim",
+                tbk_tda: "new",
+                tda_tva: "new",
+                tva_mv: "dim",
+                tdr_tdv: "dim",
+                tdv_mv: "dim",
+                twl_tva: "new",
+                twl_tda: "new",
+                twl_mv: "new",
+              },
+              t: {
+                "l-twl_tva": "1 \u00b7 deploys, funds",
+                "l-twl_mv": "2 \u00b7 approves",
+                "l-tda_tva": "3 \u00b7 link",
+                "l-twl_tda": "4 \u00b7 signer",
+                "l-tbk_tda": "4 \u00b7 signer",
+              },
+              x: [],
+              cap: "<strong>One-time setup, signed by the wallet.</strong> 1. The wallet deploys its voting account and funds it with the TRUST budget. 2. It approves that account on the MultiVault, for deposits only. 3. The voting account signs the manager link to the delegation account. 4. The delegation account is created with the wallet and this browser&#39;s key as signers. Each new browser adds its key later.",
+            },
+            vote: {
+              label: "2 \u00b7 Own vote",
+              n: {
+                tdg: "dim",
+                twl: "new",
+                tbk: "new",
+                tda: "new",
+                tva: "new",
+                tdr: "dim",
+                tdv: "dim",
+                mv: "new",
+              },
+              e: {
+                d_up1: "dim",
+                d_up2: "dim",
+                c_dn2: "dim",
+                c_dn1: "dim",
+                tbk_tda: "new",
+                tda_tva: "new",
+                tva_mv: "new",
+                tdr_tdv: "dim",
+                tdv_mv: "dim",
+                twl_tva: "dim",
+                twl_tda: "dim",
+                twl_mv: "danger",
+              },
+              t: {
+                "l-tbk_tda": "1 \u00b7 signs",
+                "l-tda_tva": "2 \u00b7 redeems",
+                "l-tva_mv": "3 \u00b7 deposit",
+                "l-twl_mv": "popup",
+                "l-note": "withdraw and create: the wallet signs",
+                "x-note": "605",
+                "y-note": "20",
+                "c-note": "el bad",
+              },
+              x: ["note"],
+              cap: "<strong>The member&#39;s own vote.</strong> Depositing needs no popup: 1. A browser key signs a user operation for the delegation account. 2. The delegation account redeems the manager link. 3. The voting account deposits from its budget, credited to the member&#39;s wallet. The enforcer on the manager link checks the quest, the cap and that it is a deposit. <strong>Withdrawing a vote and creating atoms or triples</strong> (a proposal, an entry) do not go through this path: the wallet signs them itself, with a popup each time. These are the two things an agent added as a signer could not do.",
+            },
+            delegation: {
+              label: "3 \u00b7 Cast delegation",
+              n: {
+                tdg: "dim",
+                twl: "dim",
+                tbk: "new",
+                tda: "new",
+                tva: "dim",
+                tdr: "new",
+                tdv: "new",
+                mv: "new",
+              },
+              e: {
+                d_up1: "new",
+                d_up2: "dim",
+                c_dn2: "dim",
+                c_dn1: "new",
+                tbk_tda: "new",
+                tda_tva: "dim",
+                tva_mv: "dim",
+                tdr_tdv: "new",
+                tdv_mv: "new",
+                twl_tva: "dim",
+                twl_tda: "dim",
+                twl_mv: "dim",
+              },
+              t: {
+                "l-d_up1": "1 \u00b7 delegation",
+                "l-tbk_tda": "2 \u00b7 signs",
+                "l-c_dn1": "3 \u00b7 casts",
+                "l-tdr_tdv": "4 \u00b7 link",
+                "l-tdv_mv": "5 \u00b7 deposit",
+              },
+              x: [],
+              cap: "<strong>Cast delegation: this member casts a voice given to them.</strong> A delegation comes up from below. 1. The delegator&#39;s delegation account signed a delegation to this member&#39;s delegation account, with a cap per quest. Delegations always go from one delegation account to another. 2. In the delegate window, a browser key signs for this delegation account, with no popup. 3. It casts: it redeems the delegation, back down the column. 4. The chain continues through the delegator&#39;s manager link. 5. The delegator&#39;s voting account deposits from the delegator&#39;s budget, credited to the delegator&#39;s wallet. This member&#39;s own voting account and wallet take no part. A delegate can only deposit.",
+            },
+            relay: {
+              label: "4 \u00b7 Relay delegation",
+              n: {
+                tdg: "new",
+                twl: "dim",
+                tbk: "new",
+                tda: "new",
+                tva: "dim",
+                tdr: "new",
+                tdv: "dim",
+                mv: "dim",
+              },
+              e: {
+                d_up1: "new",
+                d_up2: "new",
+                c_dn2: "dim",
+                c_dn1: "dim",
+                tbk_tda: "new",
+                tda_tva: "dim",
+                tva_mv: "dim",
+                tdr_tdv: "dim",
+                tdv_mv: "dim",
+                twl_tva: "dim",
+                twl_tda: "dim",
+                twl_mv: "dim",
+              },
+              t: {
+                "l-d_up1": "1 \u00b7 delegation",
+                "l-tbk_tda": "2 \u00b7 signs",
+                "l-d_up2": "3 \u00b7 relay",
+              },
+              x: [],
+              cap: "<strong>Relay delegation: this member passes a voice further up.</strong> Bottom: who delegated to this member. Middle: this member. Top: who this member delegates to. 1. The delegator&#39;s delegation account delegated to this member&#39;s delegation account. 2. A browser key signs for this delegation account, with no popup. 3. What it signs is a relay: a delegation from this delegation account up to its own delegate&#39;s delegation account, extending the delegator&#39;s chain with the same or a tighter cap. The Quest publisher puts it on the graph. Nothing is deposited yet. A plain delegation of this member&#39;s own budget goes up the same way, without the bottom link.",
+            },
+            castrelay: {
+              label: "5 \u00b7 Cast relay delegation",
+              n: {
+                tdg: "new",
+                twl: "dim",
+                tbk: "dim",
+                tda: "new",
+                tva: "dim",
+                tdr: "new",
+                tdv: "new",
+                mv: "new",
+              },
+              e: {
+                d_up1: "",
+                d_up2: "",
+                c_dn2: "new",
+                c_dn1: "new",
+                tbk_tda: "dim",
+                tda_tva: "dim",
+                tva_mv: "dim",
+                tdr_tdv: "new",
+                tdv_mv: "new",
+                twl_tva: "dim",
+                twl_tda: "dim",
+                twl_mv: "dim",
+              },
+              t: {
+                "l-d_up2": "relay",
+                "l-c_dn2": "1 \u00b7 casts",
+                "l-c_dn1": "2 \u00b7 the chain",
+                "l-tdr_tdv": "3 \u00b7 link",
+                "l-tdv_mv": "4 \u00b7 deposit",
+              },
+              x: [],
+              cap: "<strong>Cast relay delegation: the delegate at the top casts, and the chain is walked back down.</strong> 1. In the delegate window, the delegate&#39;s delegation account, signed by one of the delegate&#39;s own keys, redeems the relay. 2. The chain continues through this member&#39;s delegation account to the delegator&#39;s delegation account. 3. Then through the delegator&#39;s manager link. 4. The delegator&#39;s voting account deposits from the delegator&#39;s budget, for the delegator&#39;s wallet. Neither the delegate&#39;s nor this member&#39;s voting account is involved, and this member signs nothing at cast time.",
+            },
+            change: {
+              label: "6 \u00b7 Update caps, revoke, keys",
+              n: {
+                tdg: "dim",
+                twl: "new",
+                tbk: "new",
+                tda: "new",
+                tva: "new",
+                tdr: "dim",
+                tdv: "dim",
+                mv: "new",
+              },
+              e: {
+                d_up1: "dim",
+                d_up2: "blocked",
+                c_dn2: "dim",
+                c_dn1: "dim",
+                tbk_tda: "new",
+                tda_tva: "blocked",
+                tva_mv: "blocked",
+                tdr_tdv: "dim",
+                tdv_mv: "dim",
+                twl_tva: "new",
+                twl_tda: "new",
+                twl_mv: "new",
+              },
+              t: {
+                "l-tbk_tda": "signs",
+                "l-d_up2": "disabled",
+                "l-twl_tva": "revoke everything",
+                "l-twl_tda": "add, remove keys",
+                "l-tda_tva": "link off",
+                "l-twl_mv": "approve(0)",
+                "l-tva_mv": "locked",
+              },
+              x: [],
+              cap: "<strong>Changing or ending a delegation this member gave.</strong> To revoke one delegation or relay, a browser key signs a user operation and this delegation account disables it on chain: no wallet popup. To change a cap, a new delegation is signed and the old one disabled. To revoke everything at once, the wallet has its voting account disable the manager link: every chain that passes through it stops. <strong>Lock:</strong> the wallet can also call <code>approve(votingAccount, 0)</code> on the MultiVault: the voting account can no longer deposit for the wallet, whatever delegations exist. <strong>Keys:</strong> the wallet, signing with MetaMask, can add a browser key as a signer of the delegation account and remove one, for a new browser or a lost one.",
+            },
+            recovery: {
+              label: "7 \u00b7 Disaster recovery",
+              n: {
+                tdg: "new",
+                twl: "new",
+                tbk: "new",
+                tda: "danger",
+                tva: "new",
+                tdr: "new",
+                tdv: "dim",
+                mv: "dim",
+              },
+              e: {
+                d_up1: null,
+                d_up2: null,
+                c_dn2: null,
+                c_dn1: null,
+                tbk_tda: null,
+                tda_tva: "blocked",
+                tva_mv: "dim",
+                tdr_tdv: "dim",
+                tdv_mv: "dim",
+                twl_tva: "new",
+                twl_tda: null,
+                twl_mv: "dim",
+                twl_v2: "new",
+                v2_tva: "new",
+                tbk_v2: "new",
+                follow: "new",
+              },
+              t: {
+                "s-tda": "v1 \u00b7 taken over",
+                "t-tdg": "Delegation account v2",
+                "s-tdg": "new address, wallet + new key",
+                "s-tbk": "a new key",
+                "l-twl_tva": "1 \u00b7 disables old link",
+                "l-tda_tva": "disabled",
+                "l-v2_tva": "4 \u00b7 new link",
+                "l-tbk_v2": "3 \u00b7 new key",
+                "l-follow": "5 \u00b7 follows",
+                "l-note":
+                  "2 \u00b7 deploys v2 \u00b7 3 \u00b7 adds the new key",
+                "x-note": "479",
+                "y-note": "20",
+              },
+              x: ["note"],
+              cap: "<strong>Disaster recovery: a browser key is stolen and the delegation account is taken over.</strong> The thief can vote and cast within the caps, deposits only, and can remove the other signers. It cannot move the manager link, which only the wallet signs. 1. The wallet has its voting account disable the old manager link: the taken-over account is cut from the budget. 2. The wallet deploys delegation account v2, at a new address, with the wallet as its only signer. 3. It adds a new browser key. 4. It signs a new manager link to v2: the active delegation account is the one the wallet&#39;s live manager link names. 5. Delegators&#39; apps see the move and follow: their browser key disables the old delegation and signs the same one to v2, with no popup. Until a delegator follows or revokes, the voice they gave to v1 stays usable by the thief.",
+            },
+          },
+          stepNow = "all";
+        document.documentElement.classList.add("js");
+        function current() {
+          var h = (location.hash || "").replace("#", "");
+          return ids.indexOf(h) >= 0 ? h : "start";
+        }
+        function show(id, scroll) {
+          ids.forEach(function (i) {
+            document.getElementById("v-" + i).classList.toggle("on", i === id);
+          });
+          var f = fam[id];
+          document.querySelectorAll(".bar .main a").forEach(function (a) {
+            var on = a.dataset.fam === f;
+            a.classList.toggle("on", on);
+            if (on) a.setAttribute("aria-current", "true");
+            else a.removeAttribute("aria-current");
+          });
+          document.querySelectorAll(".bar .sub").forEach(function (s) {
+            s.classList.toggle("on", s.dataset.fam === f);
+          });
+          document.querySelectorAll(".bar .sub a").forEach(function (a) {
+            var on = a.dataset.id === id;
+            a.classList.toggle("on", on);
+            if (on) {
+              a.setAttribute("aria-current", "page");
+              if (a.scrollIntoView)
+                a.scrollIntoView({ block: "nearest", inline: "nearest" });
+            } else a.removeAttribute("aria-current");
+          });
+          draw(id);
+          if (scroll) {
+            var bar = document.querySelector(".bar"),
+              top = bar.getBoundingClientRect().top + window.scrollY;
+            if (window.scrollY > top) window.scrollTo(0, top);
+          }
+        }
+        function draw(id) {
+          var stage = document.getElementById("stage"),
+            s = ST[id];
+          if (id !== "today") stepNow = "all";
+          var sp = id === "today" && STEPS[stepNow];
+          if (sp) s = sp;
+          document
+            .getElementById("steps")
+            .classList.toggle("on", id === "today");
+          document.querySelectorAll("#steps button").forEach(function (b) {
+            var on = b.dataset.step === stepNow;
+            b.classList.toggle("on", on);
+            b.setAttribute("aria-pressed", on ? "true" : "false");
+          });
+          stage.classList.toggle("off", !s);
+          if (!s) return;
+          stage.dataset.fam = fam[id];
+          stage.querySelectorAll(".dg g").forEach(function (g) {
+            var k = g.id.slice(2),
+              kind = g.id.charAt(0),
+              cls = null;
+            if (kind === "n") cls = s.n[k];
+            else if (kind === "e") cls = s.e[k];
+            else cls = s.x.indexOf(k) >= 0 ? "" : null;
+            var base =
+              kind === "n"
+                ? "node"
+                : kind === "e"
+                  ? "edge"
+                  : g.classList.contains("badge")
+                    ? "badge"
+                    : "";
+            var keep = g.classList.contains("sm") ? " sm" : "";
+            g.setAttribute(
+              "class",
+              (
+                base +
+                keep +
+                (cls === null || cls === undefined ? "" : " on " + cls)
+              ).trim(),
+            );
+          });
+          stage.querySelectorAll(".dg text[data-d]").forEach(function (t) {
+            var v = s.t[t.id];
+            t.textContent = v === undefined ? t.dataset.d : v;
+          });
+          var note = document.getElementById("l-note");
+          note.setAttribute("class", s.t["c-note"] || "el good");
+          note.setAttribute("y", s.t["y-note"] || "308");
+          if (s.t["x-note"]) note.setAttribute("x", s.t["x-note"]);
+          document.getElementById("cap").innerHTML = sp
+            ? sp.cap
+            : CAPS[id] || "";
+        }
+        document.querySelectorAll("#steps button").forEach(function (b) {
+          b.addEventListener("click", function () {
+            stepNow = b.dataset.step;
+            draw("today");
+          });
+        });
+        window.addEventListener("hashchange", function () {
+          show(current(), true);
+        });
+        document.addEventListener("keydown", function (e) {
+          if (e.altKey || e.ctrlKey || e.metaKey) return;
+          var t = e.target && e.target.tagName;
+          if (t === "INPUT" || t === "TEXTAREA") return;
+          var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+          if (!d) return;
+          var i = ids.indexOf(current()) + d;
+          if (i < 0 || i >= ids.length) return;
+          e.preventDefault();
+          location.hash = ids[i];
+        });
+        show(current(), false);
+      })();
+    </script>
+  </body>
+</html>

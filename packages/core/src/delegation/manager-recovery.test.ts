@@ -60,6 +60,7 @@ import {
   listManagerKeys,
   planKeyRemoval,
   planKeyReplacement,
+  addAgentSigner,
   planResign,
   prepareNewKey,
   recoverKey,
@@ -778,6 +779,70 @@ describe("planKeyRemoval (ADR 0081)", () => {
     expect(() =>
       planKeyRemoval(state, [OLD_KEY.address, OLD_KEY.address]),
     ).toThrow(/twice/);
+  });
+});
+
+describe("addAgentSigner (ADR 0105)", () => {
+  const AGENT = OTHER_KEY.address;
+  async function add({
+    signers = [OWNER, NEW_KEY.address] as Address[],
+    agentCode = false,
+    float = parseEther("1"),
+  } = {}) {
+    const dm = await dmOf();
+    const { client } = clientOf({
+      code: agentCode ? [dm.address, AGENT] : [dm.address],
+      signers,
+      balances: [[NEW_KEY.address, float]],
+    });
+    const { submitter, sent } = submitterOf(NEW_KEY.address, true);
+    const result = await addAgentSigner({
+      config: CONFIG,
+      client,
+      wallet: walletClient,
+      state: await healthyState(),
+      agent: AGENT,
+      submitter,
+    });
+    return { result, sent, dm };
+  }
+
+  it("sends the wallet-signed addSigner, submitted by this browser’s key", async () => {
+    const { result, sent, dm } = await add();
+    expect(result).toEqual({ ok: true, hash: "0xfeed" });
+    expect(sent).toHaveLength(1);
+    const [[op]] = decodeFunctionData({
+      abi: entryPoint07Abi,
+      data: sent[0].data,
+    }).args as readonly [readonly PackedUserOp[], Address]; // handleOps(ops, beneficiary)
+    expect(op.sender).toBe(dm.address);
+    expect(
+      decodeFunctionData({ abi: multiSigDeleGatorAbi, data: op.callData }),
+    ).toEqual({ functionName: "addSigner", args: [AGENT] });
+    const expected = await signUserOpWithWallet(
+      walletClient,
+      { ...op, signature: "0x" },
+      { chainId: CHAIN, accountName: "MultiSigDeleGator" },
+    );
+    expect(op.signature).toBe(expected.signature);
+  });
+
+  it("sends nothing for an agent that already signs, has code, or cannot be paid for", async () => {
+    const already = await add({ signers: [OWNER, NEW_KEY.address, AGENT] });
+    expect(already.result).toMatchObject({
+      ok: false,
+      reason: "already-a-signer",
+    });
+    // the multisig refuses a signer with code (an upgraded key)
+    const upgraded = await add({ agentCode: true });
+    expect(upgraded.result).toMatchObject({
+      ok: false,
+      reason: "agent-has-code",
+    });
+    const poor = await add({ float: 0n });
+    expect(poor.result).toMatchObject({ ok: false, reason: "float-too-low" });
+    for (const run of [already, upgraded, poor])
+      expect(run.sent).toHaveLength(0);
   });
 });
 

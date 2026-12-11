@@ -23,6 +23,8 @@ import {
   type ProfileTab,
 } from "@/profile/profile-tab";
 import { ProfilePanel, ProfileTabs } from "@/profile/profile-tabs";
+import { useAgentAccount } from "@/profile/use-agent-account";
+import { useAgentHandoff } from "@/profile/use-agent-handoff";
 import { useQuestMembers } from "@/quests/standings";
 import { useQuests } from "@/quests/use-quests";
 
@@ -59,6 +61,8 @@ export default function Profile() {
   const carried = useCarriedVoices();
   const budget = useDelegationBudget();
   const security = useManagerSecurity();
+  const agent = useAgentAccount();
+  const handoff = useAgentHandoff(agent, address);
   const { nameOf } = useAccountNames([address]);
   const { quests } = useQuests();
   const { members } = useQuestMembers();
@@ -124,6 +128,8 @@ export default function Profile() {
                   setup={setup}
                   budget={budget}
                   security={security}
+                  agent={agent}
+                  handoff={handoff}
                   given={
                     delegations.data?.kind === "found"
                       ? {

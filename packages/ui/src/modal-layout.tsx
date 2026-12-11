@@ -49,7 +49,7 @@ export function Detail({
     <div className="flex items-baseline justify-between gap-4 py-2 text-sm">
       <dt className="shrink-0 text-muted">{label}</dt>
       <dd
-        className={`min-w-0 text-right break-all text-contrast ${mono ? "font-mono" : ""}`}
+        className={`min-w-0 text-right wrap-anywhere text-contrast ${mono ? "font-mono" : ""}`}
       >
         {children}
       </dd>
