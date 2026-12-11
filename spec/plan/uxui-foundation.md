@@ -284,6 +284,12 @@ How it went:
 
 ### 8. Finish
 
+Jeremie's pull requests 47, 49 and 50 (profile tabs and browser keys, the docs on Fumadocs 16,
+the rename to "delegation account") and 22 (research on LiquidFeedback) were merged into `uxui`
+ahead of `dev` on 2026-12-11, each moved onto Wave UI and the tokens in the commits after it; 39
+is replaced by 49 (ADR 0099). On GitHub they land on `dev` as merge commits, never squashed or
+rebased, so that `dev`'s last merge into `uxui` brings none of them twice.
+
 - [ ] `dev` merged one last time
 - [x] The whole repo formatted with oxfmt in one commit, listed in `.git-blame-ignore-revs`. Done
   ahead of the other steps (2026-12-10), so that CI passes from the first merge into `dev`. A
