@@ -62,5 +62,6 @@ first one (Jérémie). What changed from the consequences above:
 - The 66 lint findings that needed no refactor are fixed. The 242 left stay warnings under a
   ceiling, `maxWarnings` in `.oxlintrc.json`: CI fails on any error and on any warning above it.
   Step 7 lowers the ceiling with each module, and `denyWarnings` comes back when it reaches zero.
+  It reached zero on 2026-12-11, and `denyWarnings` is on.
 - The type check is green without deleting the old kit: its 142 imports by bare folder name are
   relative paths, and its own type check leaves out its spec files, which nothing runs.

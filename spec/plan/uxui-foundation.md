@@ -210,29 +210,29 @@ One commit per module. Its classes move onto Wave UI's tokens by role, its arbit
 radii onto Wave UI's, its lint findings are fixed, and what several modules show moves into
 `packages/ui`.
 
-- [ ] `home`
-- [ ] `onboarding`
-- [ ] `quests`
-- [ ] `voting`, where the redeemed amount is also parsed with `parseEther` instead of
+- [x] `home`
+- [x] `onboarding`
+- [x] `quests`
+- [x] `voting`, where the redeemed amount is also parsed with `parseEther` instead of
   `parseFloat`
-- [ ] `delegation`, with `DelegateCard` (ADR 0084) moving into `packages/ui` once it needs
+- [x] `delegation`, with `DelegateCard` (ADR 0084) moving into `packages/ui` once it needs
   nothing from the app
-- [ ] `profile`, with `ModalLayout` (ADR 0087) moving into `packages/ui`
-- [ ] `members`
-- [ ] `activity`
-- [ ] `docs`
-- [ ] The shell
+- [x] `profile`, with `ModalLayout` (ADR 0087) moving into `packages/ui`
+- [x] `members`
+- [x] `activity`
+- [x] `docs`
+- [x] The shell
 
 Also in this step:
 
-- The auth helpers (`requireUser` and the rest) build `redirectTo` from `request.url`, which ends
-  in `.data` on a client navigation. Before any page loader calls them, switch them to the
+- [x] The auth helpers (`requireUser` and the rest) build `redirectTo` from `request.url`, which
+  ends in `.data` on a client navigation. Before any page loader calls them, switch them to the
   loader's `url`. Today only the get-vault-details endpoint does.
-- wagmi's keys are now `wagmi.*` cookies (its state, the last connector, the disconnect flags),
+- [ ] wagmi's keys are now `wagmi.*` cookies (its state, the last connector, the disconnect flags),
   and the loaders still read `bp-wallet`. They can share one source once the reconnect grace
   period of `WalletCookieSync` is checked again.
-- `env.server.ts` checks the environment with zod in `init()`, but nothing calls it. Call it when
-  the server starts.
+- [x] `env.server.ts` checks the environment with zod in `init()`, but nothing calls it. Call it
+  when the server starts.
 
 | Role | Today | Token |
 |---|---|---|
@@ -245,6 +245,42 @@ Also in this step:
 | Brand, FOR | `ib-brand` | `primary` |
 | Caution, AGAINST | `ib-orange`, `text-amber-400` | `warning` |
 | Error, what cannot be undone | `ib-red`, `text-red-400` | `danger` |
+
+How it went:
+
+- **One commit per module,** in the order above, then the core tests, the spelling, the auth
+  redirect and the environment. Each passed lint, the format check, typecheck, the tests and the
+  build, and was checked 375 px wide and on desktop, in both themes, and with the keyboard.
+- **Tokens by role.** Colors follow the table, arbitrary sizes and radii take Wave UI's scale,
+  and transitions its durations. Brand fills take `primary`; glows that must stay the exact mint
+  take `accent`. Charts and the delegation graph draw with Wave UI's palette variables.
+- **Controls.** What each page built by hand is a Wave UI component now: filters are
+  `ToggleGroup`s, pickers `Select`s and `Combobox`es, the operations panel a `Dialog`, pills
+  `Button`s and `Badge`s. Links that look like buttons take `buttonVariants` on a real `<a>`,
+  since Wave UI's `Button` rendered as a link adds `role="button"`. The account picker is
+  Wave UI's `Combobox`: it keeps what is typed, so an address the indexer doesn't know still
+  counts, and shows a picked account's name with its short address beside it.
+- **`packages/ui`.** `ModalLayout` moved there. `DelegateCard` stays in the app: it needs the
+  account helpers and the reputation view.
+- **Themes.** `<html>` is no longer pinned to Graphite: Paper follows a light system. The
+  browser bar's color follows the theme, and so does RainbowKit's modal. The `ib-*` colors and
+  the FOR and AGAINST stand-ins left `globals.css`.
+- **Lint.** The warnings went from 242 to none, and lint denies them now. In the app the fixes
+  were refactors: state read with `useSyncExternalStore` (the media query, the stored choice, the
+  hydration flag, one shared clock), state adjusted while rendering instead of in an effect,
+  `useEffectEvent`, and helpers moved out of component files. In `packages/core`'s tests every
+  mock is typed, every `toThrow` names its error, and the fake chains throw on a read with
+  unexpected arguments instead of asserting inside a `switch`.
+- **Also in this step.** `requireUserWallet` takes the loader's `request` and `url`, and the
+  helpers nothing called are gone. The environment is checked when the server loads
+  `env.server.ts`, which a built server does as it starts. The old `init()` would have failed every
+  start, and the variables nothing read are gone. The wallet cookies stay two for now: whether
+  the loaders can read `wagmi.store` needs a full reload, connected with the slow wallet that
+  showed the transient disconnect, watching whether that cookie loses the connection meanwhile.
+- **Spelling.** Comments, docs and one variable moved to American spelling (color, behavior). The
+  comment in `contracts/` waits for a `forge test` run.
+- **Checks.** No type errors, 862 tests pass in `packages/core` and 213 in `apps/web`, the format
+  check and the build pass, and lint passes with no warning.
 
 ### 8. Finish
 
