@@ -1,79 +1,48 @@
-import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import type { ReactNode } from "react";
+
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@waveso/ui/tabs";
 
 import { PROFILE_TABS, type ProfileTab } from "./profile-tab";
 
-const tabId = (id: ProfileTab) => `profile-tab-${id}`;
-const panelId = (id: ProfileTab) => `profile-panel-${id}`;
+const isProfileTab = (value: unknown): value is ProfileTab =>
+  PROFILE_TABS.some((tab) => tab.id === value);
 
 /**
- * The tab list: one tab stop, the arrows move between tabs and select at once
- * (the panels are light to show), Home and End jump to the ends.
+ * The profile's tabs (ADR 0096), on Wave UI's: one tab stop, and the arrows
+ * select as they move (the panels are light to show), Home and End jump to
+ * the ends. On a phone the list scrolls sideways.
  */
 export function ProfileTabs({
   active,
   onSelect,
+  children,
 }: {
   active: ProfileTab;
   onSelect: (tab: ProfileTab) => void;
+  /** The panels, one `ProfilePanel` per tab. */
+  children: ReactNode;
 }) {
-  const list = useRef<HTMLDivElement>(null);
-  const onKeyDown = (event: KeyboardEvent) => {
-    const at = PROFILE_TABS.findIndex((tab) => tab.id === active);
-    const last = PROFILE_TABS.length - 1;
-    const to =
-      event.key === "ArrowRight"
-        ? at === last
-          ? 0
-          : at + 1
-        : event.key === "ArrowLeft"
-          ? at === 0
-            ? last
-            : at - 1
-          : event.key === "Home"
-            ? 0
-            : event.key === "End"
-              ? last
-              : null;
-    if (to === null) return;
-    event.preventDefault();
-    const next = PROFILE_TABS[to].id;
-    onSelect(next);
-    list.current
-      ?.querySelector<HTMLElement>(`#${tabId(next)}`)
-      ?.focus({ preventScroll: true });
-  };
-
   return (
-    <div
-      ref={list}
-      role="tablist"
-      aria-label="Profile sections"
-      className="bg-ib-card inline-flex max-w-full [scrollbar-width:none] gap-1 overflow-x-auto rounded-full border border-white/10 p-1 text-sm whitespace-nowrap [&::-webkit-scrollbar]:hidden"
+    <Tabs
+      value={active}
+      onValueChange={(next) => {
+        if (isProfileTab(next)) onSelect(next);
+      }}
+      className="gap-6"
     >
-      {PROFILE_TABS.map((tab) => {
-        const selected = tab.id === active;
-        return (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            id={tabId(tab.id)}
-            aria-selected={selected}
-            aria-controls={panelId(tab.id)}
-            tabIndex={selected ? 0 : -1}
-            onClick={() => onSelect(tab.id)}
-            onKeyDown={onKeyDown}
-            className={`focus-visible:ring-ib-brand/50 rounded-full px-4 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-hidden ${
-              selected
-                ? "bg-white/10 text-white"
-                : "text-white/55 hover:text-white"
-            }`}
-          >
+      <TabsList
+        aria-label="Profile sections"
+        activateOnFocus
+        className="max-w-full scrollbar-none justify-start overflow-x-auto"
+      >
+        {PROFILE_TABS.map((tab) => (
+          <TabsTrigger key={tab.id} value={tab.id} className="flex-none">
             {tab.label}
-          </button>
-        );
-      })}
-    </div>
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {children}
+    </Tabs>
   );
 }
 
@@ -85,14 +54,5 @@ export function ProfilePanel({
   tab: ProfileTab;
   children: ReactNode;
 }) {
-  return (
-    <div
-      role="tabpanel"
-      id={panelId(tab)}
-      aria-labelledby={tabId(tab)}
-      className="mt-6"
-    >
-      {children}
-    </div>
-  );
+  return <TabsContent value={tab}>{children}</TabsContent>;
 }

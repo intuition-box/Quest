@@ -113,11 +113,8 @@ export default function Profile() {
           is not deployed here.
         </p>
       ) : (
-        <>
-          <div className="mt-8">
-            <ProfileTabs active={tab} onSelect={selectTab} />
-          </div>
-          {tab === "accounts" && (
+        <div className="mt-8">
+          <ProfileTabs active={tab} onSelect={selectTab}>
             <ProfilePanel tab="accounts">
               <div className="space-y-6">
                 {!reading && <AccountSetup hook={setup} security={security} />}
@@ -139,8 +136,6 @@ export default function Profile() {
                 />
               </div>
             </ProfilePanel>
-          )}
-          {tab === "delegates" && (
             <ProfilePanel tab="delegates">
               <section aria-labelledby="my-delegates-title">
                 <h2
@@ -183,8 +178,6 @@ export default function Profile() {
                 )}
               </section>
             </ProfilePanel>
-          )}
-          {tab === "voices" && (
             <ProfilePanel tab="voices">
               <section aria-labelledby="voices-title">
                 <h2
@@ -202,8 +195,6 @@ export default function Profile() {
                 />
               </section>
             </ProfilePanel>
-          )}
-          {tab === "history" && (
             <ProfilePanel tab="history">
               <section className="rounded-lg border border-edge bg-surface p-5 md:p-6">
                 <ActivityFeed
@@ -214,8 +205,8 @@ export default function Profile() {
                 />
               </section>
             </ProfilePanel>
-          )}
-        </>
+          </ProfileTabs>
+        </div>
       )}
     </div>
   );

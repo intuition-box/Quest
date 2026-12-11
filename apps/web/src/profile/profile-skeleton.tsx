@@ -32,7 +32,7 @@ export function DelegatesSkeleton() {
   return (
     <Loading
       label="Loading your delegates…"
-      className="bg-ib-card rounded-2xl border border-white/10 p-5 md:p-6"
+      className="rounded-lg border border-edge bg-surface p-5 md:p-6"
     >
       <div className="space-y-2">
         <Skeleton className="h-4 w-56" />
@@ -43,9 +43,9 @@ export function DelegatesSkeleton() {
           <div
             key={row}
             aria-hidden
-            className="flex items-center gap-3 rounded-xl border border-white/10 px-4 py-3"
+            className="flex items-center gap-3 rounded-lg border border-edge px-4 py-3"
           >
-            <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
+            <Skeleton className="size-8 shrink-0 rounded-full" />
             <div className="min-w-0 flex-1 space-y-2">
               <Skeleton className="h-3.5 w-40" />
               <Skeleton className="h-3 w-24" />
@@ -64,9 +64,9 @@ export function VoicesSkeleton() {
   return (
     <Loading
       label="Loading the voices you carry…"
-      className="flex items-center gap-3 rounded-xl border border-white/10 px-5 py-6"
+      className="flex items-center gap-3 rounded-lg border border-edge px-5 py-6"
     >
-      <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
+      <Skeleton className="size-8 shrink-0 rounded-full" />
       <div className="min-w-0 flex-1 space-y-2">
         <Skeleton className="h-3.5 w-48" />
         <Skeleton className="h-3 w-72 max-w-full" />

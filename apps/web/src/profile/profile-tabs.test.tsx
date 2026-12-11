@@ -1,18 +1,30 @@
 import { useState } from "react";
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { profileTabOf, profileTabOfHash, type ProfileTab } from "./profile-tab";
+import {
+  PROFILE_TABS,
+  profileTabOf,
+  profileTabOfHash,
+  type ProfileTab,
+} from "./profile-tab";
 import { ProfilePanel, ProfileTabs } from "./profile-tabs";
 
 function Harness() {
   const [tab, setTab] = useState<ProfileTab>("accounts");
   return (
-    <>
-      <ProfileTabs active={tab} onSelect={setTab} />
-      <ProfilePanel tab={tab}>{`panel:${tab}`}</ProfilePanel>
-    </>
+    <ProfileTabs active={tab} onSelect={setTab}>
+      {PROFILE_TABS.map(({ id }) => (
+        <ProfilePanel key={id} tab={id}>{`panel:${id}`}</ProfilePanel>
+      ))}
+    </ProfileTabs>
   );
 }
 
@@ -45,23 +57,24 @@ describe("profile tabs (ADR 0096)", () => {
     ).toBe("panel:delegates");
   });
 
-  it("moves with the arrows, Home and End, wrapping at the ends", () => {
+  it("moves with the arrows, Home and End, wrapping at the ends", async () => {
     render(<Harness />);
     expect(
       screen.getByRole("tablist", { name: "Profile sections" }),
     ).toBeTruthy();
     const current = () => screen.getByRole("tab", { selected: true });
-    const selected = () => current().textContent;
-    fireEvent.keyDown(current(), { key: "ArrowRight" });
-    expect(selected()).toBe("My delegates");
-    fireEvent.keyDown(current(), { key: "End" });
-    expect(selected()).toBe("History");
-    fireEvent.keyDown(current(), { key: "ArrowRight" });
-    expect(selected()).toBe("Accounts");
-    fireEvent.keyDown(current(), { key: "ArrowLeft" });
-    expect(selected()).toBe("History");
-    fireEvent.keyDown(current(), { key: "Home" });
-    expect(selected()).toBe("Accounts");
+    // Base UI moves the focus, then selects, after the key: wait for each tab
+    const press = async (key: string, next: string) => {
+      fireEvent.keyDown(current(), { key });
+      await waitFor(() => expect(current().textContent).toBe(next));
+    };
+    // the keyboard reaches the list on its selected tab
+    act(() => current().focus());
+    await press("ArrowRight", "My delegates");
+    await press("End", "History");
+    await press("ArrowRight", "Accounts");
+    await press("ArrowLeft", "History");
+    await press("Home", "Accounts");
     // only the selected tab is in the tab order
     expect(tab("Accounts").tabIndex).toBe(0);
     expect(tab("History").tabIndex).toBe(-1);
