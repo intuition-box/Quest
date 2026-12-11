@@ -12,7 +12,7 @@ import { QuestPhaseNote } from "@/quests/quest-phase-note";
 import { QuestRecap } from "@/quests/quest-recap";
 import { questReward } from "@/quests/reward";
 import { SimpleQuestInfo } from "@/quests/simple-quest-info";
-import { SubmitEntry } from "@/quests/submit-entry";
+import { SubmitEntryLink } from "@/quests/submit-entry-link";
 import { useQuestTriples } from "@/quests/use-quest-triples";
 import { questSchedule, useQuestAtom } from "@/quests/use-quests";
 import { StakeDistribution } from "@/voting/stake-distribution";
@@ -180,14 +180,7 @@ export default function Overview() {
         </section>
       )}
 
-      {status === "ongoing" && atom && (
-        <section className="rounded-lg border border-primary/25 bg-surface p-4 shadow sm:p-6">
-          <SubmitEntry
-            questId={id}
-            questName={atom.label || ipfs?.name || "this quest"}
-          />
-        </section>
-      )}
+      {status === "ongoing" && atom && <SubmitEntryLink questId={id} />}
 
       {/* Vote Preview (a proposal has no entries yet; an ended quest shows its results above) */}
       {status !== "proposed" && status !== "past" && (

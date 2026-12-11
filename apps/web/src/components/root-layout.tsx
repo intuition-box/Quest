@@ -38,7 +38,9 @@ import {
 import { useIsAdmin } from "@/quests/use-is-admin";
 
 import { AuthButton } from "./auth-button";
+import { Composer } from "./composer";
 import { LowBalanceBadge } from "./low-balance-badge";
+import { useComposerHref } from "./use-composer-href";
 
 /** The cookie Wave UI's sidebar keeps its open state in, which the root loader reads. */
 export const SIDEBAR_COOKIE = "sidebar-state";
@@ -53,11 +55,10 @@ export interface NavItem {
 }
 
 /**
- * The one way to write something new for the DAO, at the top of the menu. A
- * quest proposal for now; the composer of spec/brainstorm/dao-and-content-types.md
- * takes its place.
+ * The one way to write something new for the DAO, at the top of the menu: it
+ * opens the composer over the current page, on a quest proposal.
  */
-const NEW: NavItem = { to: "/propose", label: "New proposal", icon: SquarePen };
+const NEW = { label: "New proposal", icon: SquarePen } as const;
 
 /** What is yours. */
 const YOURS: NavItem[] = [
@@ -125,6 +126,7 @@ export function RootLayout({ children, sidebarOpen }: RootLayoutProps) {
           {children}
         </div>
       </SidebarInset>
+      <Composer />
     </SidebarProvider>
   );
 }
@@ -138,6 +140,7 @@ function AppSidebar() {
   const { pathname } = useLocation();
   // a link chosen in the phone's drawer closes it
   const { setOpenMobile } = useSidebar();
+  const newHref = useComposerHref("quest");
   const link = (item: NavItem, variant?: SidebarLinkProps["variant"]) => (
     <SidebarMenuItem key={item.to}>
       <SidebarLink
@@ -164,7 +167,7 @@ function AppSidebar() {
               <ProductBadge />
             </SidebarMenuButton>
           </SidebarMenuItem>
-          {link(NEW, "outline")}
+          {link({ ...NEW, to: newHref }, "outline")}
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
