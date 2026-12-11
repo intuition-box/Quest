@@ -10,41 +10,44 @@
 @import "fumadocs-ui/css/preset.css";
 
 /*
- * Quest's colours on Fumadocs' variables: near-black surfaces and the mint
- * accent, as in the app. The docs have one theme, so the same values stand
- * with or without Fumadocs' `dark` class.
+ * Fumadocs' colors on Wave UI's tokens, which the app's stylesheet defines on
+ * every page: the docs follow the system into Paper or Graphite, as the app
+ * does. Fumadocs' own `dark` class, set from the system too, switches its
+ * code highlighting with them.
  */
 :root,
 .dark {
-  color-scheme: dark;
-  --color-fd-background: #0a0a0a;
-  --color-fd-foreground: #ededed;
-  --color-fd-muted: #141414;
-  --color-fd-muted-foreground: #9b9b9b;
-  --color-fd-popover: #101010;
-  --color-fd-popover-foreground: #ededed;
-  --color-fd-card: #111111;
-  --color-fd-card-foreground: #ededed;
-  --color-fd-border: rgb(255 255 255 / 0.1);
-  --color-fd-primary: #7ef0c1;
-  --color-fd-primary-foreground: #06281c;
-  --color-fd-secondary: #171717;
-  --color-fd-secondary-foreground: #ededed;
-  --color-fd-accent: rgb(255 255 255 / 0.07);
-  --color-fd-accent-foreground: #ffffff;
-  --color-fd-ring: #7ef0c1;
+  --color-fd-background: var(--foundation);
+  --color-fd-foreground: var(--contrast);
+  --color-fd-muted: var(--neutral);
+  --color-fd-muted-foreground: var(--muted);
+  --color-fd-popover: var(--elevated);
+  --color-fd-popover-foreground: var(--contrast);
+  --color-fd-card: var(--surface);
+  --color-fd-card-foreground: var(--contrast);
+  --color-fd-border: var(--line);
+  --color-fd-primary: var(--primary);
+  --color-fd-primary-foreground: var(--color-white);
+  --color-fd-secondary: var(--secondary);
+  --color-fd-secondary-foreground: var(--contrast);
+  --color-fd-accent: var(--highlighted);
+  --color-fd-accent-foreground: var(--contrast);
+  --color-fd-ring: var(--focus);
 }
 
 /*
- * The app's stylesheet gives every border a light gray (globals.css, base
- * layer) and is loaded on these pages too: inside the docs, borders take
- * Fumadocs' colour again. The search dialog is drawn outside the docs'
- * element, under <html class="dark">.
+ * Tailwind's base, in this build and in the app's, gives a border the text's
+ * color, and whichever sheet comes last wins. On these pages borders take the
+ * line color, the search dialog's included: `:root` outranks the bare `*` in
+ * either order, and border utilities still outrank both. This sheet is loaded
+ * on /docs only.
  */
 @layer base {
-  .dark *,
-  .dark ::before,
-  .dark ::after {
+  :root *,
+  :root ::after,
+  :root ::before,
+  :root ::backdrop,
+  :root ::file-selector-button {
     border-color: var(--color-fd-border);
   }
 }

@@ -27,9 +27,8 @@ function useAutoStep(count: number, ms: number) {
   };
 }
 
-const frame =
-  "not-prose my-6 rounded-2xl border border-white/10 bg-[#0f0f0f] p-5";
-const caption = "mt-4 min-h-[2.75rem] text-sm leading-relaxed text-white/70";
+const frame = "not-prose my-6 rounded-lg border border-edge bg-surface p-5";
+const caption = "mt-4 min-h-11 text-sm leading-relaxed text-muted";
 
 /** Big figures side by side: "1 week", "$250", "3 winners". */
 export function Facts({ children }: { children: ReactNode }) {
@@ -41,11 +40,11 @@ export function Facts({ children }: { children: ReactNode }) {
 }
 export function Fact({ value, label }: { value: string; label: string }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-[#0f0f0f] px-4 py-4">
-      <div className="text-ib-brand font-mono text-2xl tabular-nums">
+    <div className="rounded-lg border border-edge bg-surface px-4 py-4">
+      <div className="font-mono text-2xl text-primary tabular-nums">
         {value}
       </div>
-      <div className="mt-1 text-xs leading-snug text-white/60">{label}</div>
+      <div className="mt-1 text-xs leading-snug text-muted">{label}</div>
     </div>
   );
 }
@@ -101,40 +100,41 @@ export function WeekTimeline() {
             onClick={() => pick(i)}
             aria-label={d.title}
             aria-current={i === at ? "step" : undefined}
-            className={`group focus-visible:ring-ib-brand/60 relative h-14 flex-1 rounded-lg border text-left transition-all duration-500 focus-visible:ring-2 focus-visible:outline-none ${
+            className={`group relative h-14 flex-1 rounded-lg border text-left transition-all duration-(--duration-lg) focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-none ${
               i === at
-                ? "border-ib-brand bg-ib-brand/15"
+                ? "border-primary bg-primary/15"
                 : i < at
-                  ? "border-white/10 bg-white/[0.06]"
-                  : "border-white/10 bg-transparent"
+                  ? "border-edge bg-neutral"
+                  : "border-edge bg-transparent"
             }`}
           >
-            <span className="absolute top-1.5 left-2 font-mono text-[11px] text-white/50">
+            <span className="absolute top-1.5 left-2 font-mono text-xs text-muted">
               {i + 1}
             </span>
             {/* a mark on the days delegates may vote */}
             {d.who === "both" && (
-              <span className="bg-ib-purple/80 absolute inset-x-2 bottom-2 h-1 rounded-full" />
+              <span className="absolute inset-x-2 bottom-2 h-1 rounded-full bg-(--wave-indigo-400)/80" />
             )}
             <span
-              className="absolute inset-x-2 bottom-4 h-1 rounded-full bg-white/70"
+              className="absolute inset-x-2 bottom-4 h-1 rounded-full bg-contrast/70"
               style={{ bottom: d.who === "both" ? 16 : 8 }}
             />
           </button>
         ))}
       </div>
-      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-white/50">
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-1 w-4 rounded-full bg-white/70" /> owners may vote
+          <span className="h-1 w-4 rounded-full bg-contrast/70" /> owners may
+          vote
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="bg-ib-purple/80 h-1 w-4 rounded-full" /> delegates
-          may vote
+          <span className="h-1 w-4 rounded-full bg-(--wave-indigo-400)/80" />{" "}
+          delegates may vote
         </span>
         <span className="ml-auto">days in UTC</span>
       </div>
       <p className={caption} aria-live="polite">
-        <span className="font-medium text-white">{WEEK[at].title}.</span>{" "}
+        <span className="font-medium text-contrast">{WEEK[at].title}.</span>{" "}
         {WEEK[at].text}
       </p>
     </div>
@@ -178,10 +178,10 @@ export function VoiceFlow() {
             role="tab"
             aria-selected={i === at}
             onClick={() => pick(i)}
-            className={`focus-visible:ring-ib-brand/60 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none ${
+            className={`rounded-full border px-3 py-1.5 text-xs font-medium motion-color focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-none ${
               i === at
-                ? "border-ib-brand bg-ib-brand text-ib-brand-dark"
-                : "border-white/15 text-white/70 hover:text-white"
+                ? "border-primary bg-primary text-white"
+                : "border-line text-muted hover:text-contrast"
             }`}
           >
             {m.label}
@@ -200,9 +200,9 @@ export function VoiceFlow() {
           y1="110"
           x2="560"
           y2="110"
-          stroke="white"
+          stroke="var(--contrast)"
           strokeWidth={own ? 3 : 0}
-          className="transition-all duration-500"
+          className="transition-all duration-(--duration-lg)"
           opacity={own ? 1 : 0}
         />
         {DELEGATES.map((d, i) => {
@@ -210,7 +210,7 @@ export function VoiceFlow() {
           return (
             <g
               key={d.y}
-              className="transition-opacity duration-500"
+              className="transition-opacity duration-(--duration-lg)"
               opacity={own ? 0.45 : 1}
             >
               <line
@@ -218,7 +218,7 @@ export function VoiceFlow() {
                 y1="110"
                 x2="300"
                 y2={d.y}
-                stroke="#7ef0c1"
+                stroke="var(--primary)"
                 strokeWidth={own ? 1.5 : 2.5}
                 strokeDasharray="6 6"
                 className={flowing}
@@ -229,7 +229,7 @@ export function VoiceFlow() {
                   y1={d.y}
                   x2="560"
                   y2="110"
-                  stroke="#7ef0c1"
+                  stroke="var(--primary)"
                   strokeWidth={own ? 1.5 : 2.5}
                   strokeDasharray="6 6"
                   className={flowing}
@@ -242,7 +242,7 @@ export function VoiceFlow() {
                     y1={d.y}
                     x2="440"
                     y2="20"
-                    stroke="#b79cff"
+                    stroke="var(--wave-indigo-400)"
                     strokeWidth="2.5"
                     strokeDasharray="6 6"
                     className={flowing}
@@ -252,7 +252,7 @@ export function VoiceFlow() {
                     y1="20"
                     x2="560"
                     y2="110"
-                    stroke="#b79cff"
+                    stroke="var(--wave-indigo-400)"
                     strokeWidth="2.5"
                     strokeDasharray="6 6"
                     className={flowing}
@@ -261,8 +261,8 @@ export function VoiceFlow() {
                     cx="440"
                     cy="20"
                     r="11"
-                    fill="#0f0f0f"
-                    stroke="#b79cff"
+                    fill="var(--surface)"
+                    stroke="var(--wave-indigo-400)"
                     strokeWidth="2"
                   />
                 </>
@@ -271,27 +271,27 @@ export function VoiceFlow() {
                 cx="300"
                 cy={d.y}
                 r="13"
-                fill="#0f0f0f"
-                stroke="#7ef0c1"
+                fill="var(--surface)"
+                stroke="var(--primary)"
                 strokeWidth="2"
               />
               <text
                 x="300"
                 y={d.y - 20}
                 textAnchor="middle"
-                className="fill-white/60 font-mono text-[11px]"
+                className="fill-muted font-mono text-xs"
               >
                 {d.share}
               </text>
             </g>
           );
         })}
-        <circle cx="70" cy="110" r="16" fill="white" />
+        <circle cx="70" cy="110" r="16" fill="var(--contrast)" />
         <text
           x="70"
           y="150"
           textAnchor="middle"
-          className="fill-white text-[12px] font-medium"
+          className="fill-contrast text-xs font-medium"
         >
           You
         </text>
@@ -299,16 +299,23 @@ export function VoiceFlow() {
           x="300"
           y="214"
           textAnchor="middle"
-          className="fill-white/50 text-[11px]"
+          className="fill-muted text-xs"
         >
           your delegates
         </text>
-        <rect x="560" y="82" width="64" height="56" rx="10" fill="#7ef0c1" />
+        <rect
+          x="560"
+          y="82"
+          width="64"
+          height="56"
+          rx="10"
+          fill="var(--primary)"
+        />
         <text
           x="592"
           y="115"
           textAnchor="middle"
-          className="fill-[#06281c] text-[12px] font-semibold"
+          className="fill-white text-xs font-semibold"
         >
           Quest
         </text>
@@ -347,13 +354,13 @@ export function SetupSteps() {
   const popups = SETUP.filter((s) => s.signer === "wallet").length;
   return (
     <div className={frame} {...hold}>
-      <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-white/60">
+      <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted">
         <span>
-          <span className="font-mono text-base text-white">{popups}</span>{" "}
+          <span className="font-mono text-base text-contrast">{popups}</span>{" "}
           wallet popups, once
         </span>
         <span>
-          then <span className="text-ib-brand font-mono text-base">0</span> for
+          then <span className="font-mono text-base text-primary">0</span> for
           delegating, revoking and voting
         </span>
       </div>
@@ -364,22 +371,22 @@ export function SetupSteps() {
               type="button"
               onClick={() => pick(i)}
               aria-current={i === at ? "step" : undefined}
-              className={`focus-visible:ring-ib-brand/60 flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left text-sm transition-all duration-500 focus-visible:ring-2 focus-visible:outline-none ${
+              className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left text-sm transition-all duration-(--duration-lg) focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-none ${
                 i === at
-                  ? "border-ib-brand/70 bg-ib-brand/10 text-white"
+                  ? "border-primary/70 bg-primary/10 text-contrast"
                   : i < at
-                    ? "border-white/10 text-white/70"
-                    : "border-white/[0.06] text-white/40"
+                    ? "border-edge text-muted"
+                    : "border-edge text-subtle"
               }`}
             >
               <span
-                className={`grid h-6 w-6 shrink-0 place-items-center rounded-full font-mono text-[11px] ${i <= at ? "bg-ib-brand text-ib-brand-dark" : "bg-white/10 text-white/50"}`}
+                className={`grid h-6 w-6 shrink-0 place-items-center rounded-full font-mono text-xs ${i <= at ? "bg-primary text-white" : "bg-neutral text-muted"}`}
               >
                 {i < at ? "✓" : i + 1}
               </span>
               <span className="min-w-0 flex-1">{s.label}</span>
               <span
-                className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${s.signer === "wallet" ? "bg-ib-orange/15 text-ib-orange" : "bg-white/10 text-white/60"}`}
+                className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${s.signer === "wallet" ? "bg-warning/15 text-warning" : "bg-neutral text-muted"}`}
               >
                 {s.signer === "wallet" ? "wallet popup" : "no popup"}
               </span>
@@ -431,12 +438,12 @@ export function VotePath() {
               type="button"
               onClick={() => pick(i)}
               aria-current={i === at ? "step" : undefined}
-              className={`focus-visible:ring-ib-brand/60 rounded-lg border px-2.5 py-1.5 font-mono text-[11px] transition-all duration-500 focus-visible:ring-2 focus-visible:outline-none ${
+              className={`rounded-lg border px-2.5 py-1.5 font-mono text-xs transition-all duration-(--duration-lg) focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-none ${
                 i === at
-                  ? "border-ib-brand bg-ib-brand text-ib-brand-dark scale-105"
+                  ? "scale-105 border-primary bg-primary text-white"
                   : i < at
-                    ? "border-ib-brand/40 text-ib-brand"
-                    : "border-white/10 text-white/45"
+                    ? "border-primary/40 text-primary"
+                    : "border-edge text-subtle"
               }`}
             >
               {p.name}
@@ -444,14 +451,14 @@ export function VotePath() {
             {i < PATH.length - 1 && (
               <span
                 aria-hidden
-                className={`mx-1.5 h-px w-4 transition-colors duration-500 ${i < at ? "bg-ib-brand" : "bg-white/15"}`}
+                className={`mx-1.5 h-px w-4 duration-(--duration-lg) motion-color ${i < at ? "bg-primary" : "bg-line"}`}
               />
             )}
           </li>
         ))}
       </ol>
       <p className={caption} aria-live="polite">
-        <span className="font-mono text-xs text-white/40">
+        <span className="font-mono text-xs text-subtle">
           {at + 1}/{PATH.length}
         </span>{" "}
         {PATH[at].text}
@@ -477,23 +484,23 @@ export function Side({
 }) {
   const color =
     tone === "good"
-      ? "border-ib-brand/40"
+      ? "border-primary/40"
       : tone === "warn"
-        ? "border-ib-orange/40"
-        : "border-white/10";
+        ? "border-warning/40"
+        : "border-edge";
   const dot =
     tone === "good"
-      ? "bg-ib-brand"
+      ? "bg-primary"
       : tone === "warn"
-        ? "bg-ib-orange"
-        : "bg-white/40";
+        ? "bg-warning"
+        : "bg-subtle";
   return (
-    <div className={`rounded-2xl border bg-[#0f0f0f] p-4 ${color}`}>
-      <p className="flex items-center gap-2 text-sm font-medium text-white">
+    <div className={`rounded-lg border bg-surface p-4 ${color}`}>
+      <p className="flex items-center gap-2 text-sm font-medium text-contrast">
         <span className={`h-2 w-2 rounded-full ${dot}`} />
         {title}
       </p>
-      <div className="mt-2 space-y-1.5 text-sm leading-relaxed text-white/70 [&_li]:ml-4 [&_li]:list-disc [&_ul]:space-y-1">
+      <div className="mt-2 space-y-1.5 text-sm leading-relaxed text-muted [&_li]:ml-4 [&_li]:list-disc [&_ul]:space-y-1">
         {children}
       </div>
     </div>
@@ -514,7 +521,7 @@ const VOICES = [
 /** The guide's worked example, played in four beats: stakes, one voice each, scores, the reward. */
 export function ScoreSplit() {
   const { at, pick, hold } = useAutoStep(SPLIT.length, 3200);
-  const bar = "h-full transition-all duration-700 ease-out";
+  const bar = "h-full transition-all duration-(--duration-lg) ease-(--ease)";
   return (
     <div className={frame} {...hold}>
       <div className="grid gap-5 md:grid-cols-2">
@@ -522,18 +529,18 @@ export function ScoreSplit() {
           {VOICES.map((v) => (
             <div key={v.who}>
               <div className="mb-1 flex items-baseline justify-between text-xs">
-                <span className="font-medium text-white">{v.who}</span>
-                <span className="font-mono text-white/50">
+                <span className="font-medium text-contrast">{v.who}</span>
+                <span className="font-mono text-muted">
                   {at === 0 ? v.stakes : "1 voice"}
                 </span>
               </div>
-              <div className="flex h-5 overflow-hidden rounded-md bg-white/[0.06]">
+              <div className="flex h-5 overflow-hidden rounded-md bg-neutral">
                 <div
-                  className={`${bar} bg-ib-brand`}
+                  className={`${bar} bg-primary`}
                   style={{ width: at === 0 ? "0%" : `${v.x * 100}%` }}
                 />
                 <div
-                  className={`${bar} bg-ib-purple`}
+                  className={`${bar} bg-(--wave-indigo-400)`}
                   style={{ width: at === 0 ? "0%" : `${v.y * 100}%` }}
                 />
               </div>
@@ -541,7 +548,7 @@ export function ScoreSplit() {
           ))}
         </div>
         <div
-          className={`space-y-3 transition-opacity duration-500 ${at >= 2 ? "opacity-100" : "opacity-25"}`}
+          className={`space-y-3 transition-opacity duration-(--duration-lg) ${at >= 2 ? "opacity-100" : "opacity-25"}`}
         >
           {[
             {
@@ -549,20 +556,20 @@ export function ScoreSplit() {
               score: 1.6,
               pct: 80,
               amount: "$200",
-              color: "bg-ib-brand",
+              color: "bg-primary",
             },
             {
               name: "Entry Y",
               score: 0.4,
               pct: 20,
               amount: "$50",
-              color: "bg-ib-purple",
+              color: "bg-(--wave-indigo-400)",
             },
           ].map((e) => (
             <div key={e.name}>
               <div className="mb-1 flex items-baseline justify-between text-xs">
-                <span className="font-medium text-white">{e.name}</span>
-                <span className="font-mono text-white/70">
+                <span className="font-medium text-contrast">{e.name}</span>
+                <span className="font-mono text-muted">
                   {at >= 3
                     ? `${e.pct}% · ${e.amount}`
                     : at >= 2
@@ -570,7 +577,7 @@ export function ScoreSplit() {
                       : ""}
                 </span>
               </div>
-              <div className="h-5 overflow-hidden rounded-md bg-white/[0.06]">
+              <div className="h-5 overflow-hidden rounded-md bg-neutral">
                 <div
                   className={`${bar} ${e.color}`}
                   style={{ width: at >= 2 ? `${e.pct}%` : "0%" }}
@@ -589,12 +596,12 @@ export function ScoreSplit() {
               onClick={() => pick(i)}
               aria-label={`Step ${i + 1}`}
               aria-current={i === at ? "step" : undefined}
-              className={`focus-visible:ring-ib-brand/60 h-2 w-2 rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none ${i === at ? "bg-ib-brand" : "bg-white/20"}`}
+              className={`h-2 w-2 rounded-full motion-color focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-none ${i === at ? "bg-primary" : "bg-contour"}`}
             />
           ))}
         </div>
         <p
-          className="min-h-[2.75rem] text-sm leading-relaxed text-white/70"
+          className="min-h-11 text-sm leading-relaxed text-muted"
           aria-live="polite"
         >
           {SPLIT[at]}
@@ -626,12 +633,12 @@ export function StatusTrack() {
               type="button"
               onClick={() => pick(i)}
               aria-current={i === at ? "step" : undefined}
-              className={`focus-visible:ring-ib-brand/60 rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-500 focus-visible:ring-2 focus-visible:outline-none ${
+              className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-(--duration-lg) focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-none ${
                 i === at
-                  ? "border-ib-brand bg-ib-brand text-ib-brand-dark"
+                  ? "border-primary bg-primary text-white"
                   : i < at
-                    ? "border-ib-brand/40 text-ib-brand"
-                    : "border-white/10 text-white/45"
+                    ? "border-primary/40 text-primary"
+                    : "border-edge text-subtle"
               }`}
             >
               {s.name}
@@ -639,7 +646,7 @@ export function StatusTrack() {
             {i < STATES.length - 1 && (
               <span
                 aria-hidden
-                className={`mx-2 h-px flex-1 transition-colors duration-500 ${i < at ? "bg-ib-brand" : "bg-white/15"}`}
+                className={`mx-2 h-px flex-1 duration-(--duration-lg) motion-color ${i < at ? "bg-primary" : "bg-line"}`}
               />
             )}
           </li>
@@ -662,36 +669,36 @@ const SHARES: readonly string[] = [
 export function ShareSplit() {
   const { at, pick, hold } = useAutoStep(SHARES.length, 3800);
   const cell =
-    "flex h-9 items-center justify-center overflow-hidden whitespace-nowrap font-mono text-[11px] transition-all duration-700 ease-out";
+    "flex h-9 items-center justify-center overflow-hidden whitespace-nowrap font-mono text-xs transition-all duration-(--duration-lg) ease-(--ease)";
   return (
     <div className={frame} {...hold}>
       <div className="space-y-2">
         <div className="flex gap-1 overflow-hidden rounded-lg">
           <div
-            className={`${cell} bg-ib-brand text-ib-brand-dark`}
+            className={`${cell} bg-primary text-white`}
             style={{ width: at === 0 ? "100%" : "60%" }}
           >
             {at === 0 ? "Total per quest · 10 TRUST" : "Saulo · 6"}
           </div>
           <div
-            className={`${cell} bg-ib-purple text-black`}
+            className={`${cell} bg-(--wave-indigo-400) text-(--wave-indigo-950)`}
             style={{ width: at === 0 ? "0%" : "40%" }}
           >
             Other delegate · 4
           </div>
         </div>
         <div
-          className={`flex gap-1 overflow-hidden rounded-lg transition-opacity duration-500 ${at === 2 ? "opacity-100" : "opacity-0"}`}
+          className={`flex gap-1 overflow-hidden rounded-lg transition-opacity duration-(--duration-lg) ${at === 2 ? "opacity-100" : "opacity-0"}`}
           style={{ width: "60%" }}
         >
           <div
-            className={`${cell} border-ib-brand/60 text-ib-brand border`}
+            className={`${cell} border border-primary/60 text-primary`}
             style={{ width: at === 2 ? "70%" : "100%" }}
           >
             Zet · 4.2
           </div>
           <div
-            className={`${cell} border-ib-brand/60 text-ib-brand border`}
+            className={`${cell} border border-primary/60 text-primary`}
             style={{ width: at === 2 ? "30%" : "0%" }}
           >
             Ana · 1.8
@@ -707,12 +714,12 @@ export function ShareSplit() {
               onClick={() => pick(i)}
               aria-label={`Step ${i + 1}`}
               aria-current={i === at ? "step" : undefined}
-              className={`focus-visible:ring-ib-brand/60 h-2 w-2 rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none ${i === at ? "bg-ib-brand" : "bg-white/20"}`}
+              className={`h-2 w-2 rounded-full motion-color focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-none ${i === at ? "bg-primary" : "bg-contour"}`}
             />
           ))}
         </div>
         <p
-          className="min-h-[4rem] text-sm leading-relaxed text-white/70"
+          className="min-h-16 text-sm leading-relaxed text-muted"
           aria-live="polite"
         >
           {SHARES[at]}
@@ -796,10 +803,10 @@ export function ThreeWays() {
             role="tab"
             aria-selected={i === at}
             onClick={() => pick(i)}
-            className={`focus-visible:ring-ib-brand/60 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none ${
+            className={`rounded-full border px-3 py-1.5 text-xs font-medium motion-color focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-none ${
               i === at
-                ? "border-ib-brand bg-ib-brand text-ib-brand-dark"
-                : "border-white/15 text-white/70 hover:text-white"
+                ? "border-primary bg-primary text-white"
+                : "border-line text-muted hover:text-contrast"
             }`}
           >
             {w.label}
@@ -819,7 +826,7 @@ export function ThreeWays() {
             y1={y1}
             x2={x2}
             y2={y2}
-            stroke={own ? "white" : "#7ef0c1"}
+            stroke={own ? "var(--contrast)" : "var(--primary)"}
             strokeWidth="2"
             strokeDasharray={own ? undefined : "6 6"}
             className={own ? undefined : "docs-flow"}
@@ -831,9 +838,9 @@ export function ThreeWays() {
             cx="60"
             cy={y}
             r="9"
-            className="transition-all duration-500"
-            fill={way.idle.includes(i) ? "#0f0f0f" : "white"}
-            stroke="white"
+            className="transition-all duration-(--duration-lg)"
+            fill={way.idle.includes(i) ? "var(--surface)" : "var(--contrast)"}
+            stroke="var(--contrast)"
             strokeOpacity={way.idle.includes(i) ? 0.3 : 1}
             strokeWidth="1.5"
           />
@@ -844,40 +851,42 @@ export function ThreeWays() {
               cx={x}
               cy={y}
               r="14"
-              fill="#0f0f0f"
-              stroke="#7ef0c1"
+              fill="var(--surface)"
+              stroke="var(--primary)"
               strokeWidth="2"
             />
             <text
               x={x}
               y={y + 4}
               textAnchor="middle"
-              className="fill-ib-brand font-mono text-[11px]"
+              className="fill-primary font-mono text-xs"
             >
               {name}
             </text>
           </g>
         ))}
-        <text
-          x="60"
-          y="216"
-          textAnchor="middle"
-          className="fill-white/50 text-[11px]"
-        >
+        <text x="60" y="216" textAnchor="middle" className="fill-muted text-xs">
           members
         </text>
-        <rect x="540" y="82" width="72" height="56" rx="10" fill="#7ef0c1" />
+        <rect
+          x="540"
+          y="82"
+          width="72"
+          height="56"
+          rx="10"
+          fill="var(--primary)"
+        />
         <text
           x="576"
           y="115"
           textAnchor="middle"
-          className="fill-[#06281c] text-[12px] font-semibold"
+          className="fill-white text-xs font-semibold"
         >
           Decision
         </text>
       </svg>
       <p
-        className="mt-2 min-h-[4rem] text-sm leading-relaxed text-white/70"
+        className="mt-2 min-h-16 text-sm leading-relaxed text-muted"
         aria-live="polite"
       >
         {way.text}
@@ -925,7 +934,7 @@ export function ReputationCycle() {
           cy="110"
           r="80"
           fill="none"
-          stroke="#7ef0c1"
+          stroke="var(--primary)"
           strokeOpacity="0.35"
           strokeWidth="2"
           strokeDasharray="6 6"
@@ -937,16 +946,16 @@ export function ReputationCycle() {
               cx={x}
               cy={y}
               r={i === at ? 20 : 15}
-              className="transition-all duration-500"
-              fill={i === at ? "#7ef0c1" : "#0f0f0f"}
-              stroke="#7ef0c1"
+              className="transition-all duration-(--duration-lg)"
+              fill={i === at ? "var(--primary)" : "var(--surface)"}
+              stroke="var(--primary)"
               strokeWidth="2"
             />
             <text
               x={x}
               y={y + 4}
               textAnchor="middle"
-              className={`font-mono text-[12px] ${i === at ? "fill-[#06281c]" : "fill-ib-brand"}`}
+              className={`font-mono text-xs ${i === at ? "fill-white" : "fill-primary"}`}
             >
               {i + 1}
             </text>
@@ -954,7 +963,7 @@ export function ReputationCycle() {
         ))}
       </svg>
       <div>
-        <span className="bg-ib-orange/15 text-ib-orange rounded-full px-2 py-0.5 text-[11px] font-medium">
+        <span className="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning">
           step 2 · not built yet
         </span>
         <ol className="mt-3 space-y-1.5">
@@ -964,9 +973,9 @@ export function ReputationCycle() {
                 type="button"
                 onClick={() => pick(i)}
                 aria-current={i === at ? "step" : undefined}
-                className={`focus-visible:ring-ib-brand/60 w-full rounded-lg px-2 py-1 text-left text-sm transition-colors duration-500 focus-visible:ring-2 focus-visible:outline-none ${i === at ? "text-white" : "text-white/45"}`}
+                className={`w-full rounded-lg px-2 py-1 text-left text-sm duration-(--duration-lg) motion-color focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-none ${i === at ? "text-contrast" : "text-subtle"}`}
               >
-                <span className="text-ib-brand mr-2 font-mono text-xs">
+                <span className="mr-2 font-mono text-xs text-primary">
                   {i + 1}
                 </span>
                 {c.name}
@@ -975,7 +984,7 @@ export function ReputationCycle() {
           ))}
         </ol>
         <p
-          className="mt-2 min-h-[3.5rem] px-2 text-sm leading-relaxed text-white/70"
+          className="mt-2 min-h-14 px-2 text-sm leading-relaxed text-muted"
           aria-live="polite"
         >
           {CYCLE[at].text}
@@ -1030,7 +1039,7 @@ export function Expansion() {
     <div className={frame} {...hold}>
       <div className="flex items-end gap-4">
         <div className="min-w-0 flex-1">
-          <div className="mb-1.5 flex justify-between font-mono text-[11px] text-white/50">
+          <div className="mb-1.5 flex justify-between font-mono text-xs text-muted">
             <span>Intuition.box monthly budget</span>
             <span>$10,000</span>
           </div>
@@ -1039,25 +1048,25 @@ export function Expansion() {
               <span
                 key={i}
                 style={{ transitionDelay: `${i * 40}ms` }}
-                className={`h-9 flex-1 rounded-md border transition-colors duration-500 ${
+                className={`h-9 flex-1 rounded-md border duration-(--duration-lg) motion-color ${
                   i === 0
-                    ? "border-ib-brand bg-ib-brand"
+                    ? "border-primary bg-primary"
                     : i < stage.lit
-                      ? "border-ib-brand/70 bg-ib-brand/25"
-                      : "border-white/10 bg-transparent"
+                      ? "border-primary/70 bg-primary/25"
+                      : "border-edge bg-transparent"
                 }`}
               />
             ))}
           </div>
         </div>
         <div
-          className={`flex shrink-0 gap-1 transition-opacity duration-700 ${stage.orgs ? "opacity-100" : "opacity-0"}`}
+          className={`flex shrink-0 gap-1 transition-opacity duration-(--duration-lg) ${stage.orgs ? "opacity-100" : "opacity-0"}`}
           aria-hidden
         >
           {[0, 1, 2].map((i) => (
             <span
               key={i}
-              className="border-ib-purple/80 bg-ib-purple/15 h-9 w-9 rounded-md border border-dashed"
+              className="h-9 w-9 rounded-md border border-dashed border-(--wave-indigo-400)/80 bg-(--wave-indigo-400)/15"
             />
           ))}
         </div>
@@ -1069,10 +1078,10 @@ export function Expansion() {
             type="button"
             onClick={() => pick(i)}
             aria-current={i === at ? "step" : undefined}
-            className={`focus-visible:ring-ib-brand/60 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none ${
+            className={`rounded-full border px-3 py-1 text-xs font-medium motion-color focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-none ${
               i === at
-                ? "border-ib-brand bg-ib-brand text-ib-brand-dark"
-                : "border-white/15 text-white/60 hover:text-white"
+                ? "border-primary bg-primary text-white"
+                : "border-line text-muted hover:text-contrast"
             }`}
           >
             {g.title.split(":")[0]}
@@ -1080,10 +1089,10 @@ export function Expansion() {
         ))}
       </div>
       <p className={caption} aria-live="polite">
-        <span className="font-medium text-white">{stage.title}.</span>{" "}
+        <span className="font-medium text-contrast">{stage.title}.</span>{" "}
         {stage.text}{" "}
         {stage.planned && (
-          <span className="bg-ib-orange/15 text-ib-orange rounded-full px-2 py-0.5 text-[11px] font-medium">
+          <span className="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning">
             possible, not decided
           </span>
         )}
@@ -1160,40 +1169,38 @@ export function AccountChain() {
         {ACCOUNTS.map((a, i) => (
           <li key={a.name} className="contents">
             <div
-              className={`rounded-xl border p-3 transition-all duration-500 ${
+              className={`rounded-lg border p-3 transition-all duration-(--duration-lg) ${
                 step.accounts.includes(i)
-                  ? "border-ib-brand bg-ib-brand/10"
-                  : "border-white/10 opacity-50"
+                  ? "border-primary bg-primary/10"
+                  : "border-edge opacity-50"
               }`}
             >
-              <p className="text-sm leading-snug font-medium text-white">
+              <p className="text-sm leading-snug font-medium text-contrast">
                 {a.name}
               </p>
-              <p className="text-ib-brand mt-1 font-mono text-[11px]">
+              <p className="mt-1 font-mono text-xs text-primary">
                 {a.contract}
               </p>
-              <p className="mt-1 text-[11px] leading-snug text-white/50">
+              <p className="mt-1 text-xs leading-snug text-muted">
                 holds {a.holds}
               </p>
             </div>
             {i < LINKS.length && (
               <div
-                className={`flex items-center gap-2 px-1 transition-opacity duration-500 lg:w-24 lg:flex-col lg:justify-center ${step.link === i ? "opacity-100" : "opacity-40"}`}
+                className={`flex items-center gap-2 px-1 transition-opacity duration-(--duration-lg) lg:w-24 lg:flex-col lg:justify-center ${step.link === i ? "opacity-100" : "opacity-40"}`}
               >
                 <span
                   aria-hidden
-                  className={`font-mono text-lg ${step.link === i ? "text-ib-brand" : "text-white/40"}`}
+                  className={`font-mono text-lg ${step.link === i ? "text-primary" : "text-subtle"}`}
                 >
                   <span className="lg:hidden">↓</span>
                   <span className="hidden lg:inline">→</span>
                 </span>
-                <span className="text-center text-[11px] leading-tight text-white/70">
+                <span className="text-center text-xs leading-tight text-muted">
                   {LINKS[i].name}
                   <br />
                   <span
-                    className={
-                      LINKS[i].popup ? "text-ib-orange" : "text-white/45"
-                    }
+                    className={LINKS[i].popup ? "text-warning" : "text-subtle"}
                   >
                     signed by {LINKS[i].signer}
                   </span>
@@ -1212,12 +1219,12 @@ export function AccountChain() {
               onClick={() => pick(i)}
               aria-label={`Step ${i + 1}`}
               aria-current={i === at ? "step" : undefined}
-              className={`focus-visible:ring-ib-brand/60 h-2 w-2 rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none ${i === at ? "bg-ib-brand" : "bg-white/20"}`}
+              className={`h-2 w-2 rounded-full motion-color focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-none ${i === at ? "bg-primary" : "bg-contour"}`}
             />
           ))}
         </div>
         <p
-          className="min-h-[4rem] text-sm leading-relaxed text-white/70"
+          className="min-h-16 text-sm leading-relaxed text-muted"
           aria-live="polite"
         >
           {step.text}
