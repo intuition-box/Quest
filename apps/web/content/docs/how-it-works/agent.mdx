@@ -22,9 +22,10 @@ A member's agent acts as the member's wallet on the MultiVault. The member pages
 
 <Callout type="warn">
   Testnet 13579 only. Run once with a real wallet, with pasted codes. The
-  hand-over, changing limits, stopping, removing and the agent signer are built
-  and unit-tested, not yet run with a real wallet (`spec/plan/agent-account.md`,
-  "Not done").
+  hand-over, changing limits, stopping and removing are built and unit-tested,
+  not yet run with a real wallet (`spec/plan/agent-account.md`, "Not done"). The
+  agent signer ran once: the Quest publisher accepted delegations the agent key
+  signed.
 </Callout>
 
 ## The accounts
@@ -178,7 +179,7 @@ It listens on `http://127.0.0.1:<port>/<one-time id>` and opens:
 
 ### The profile takes the fragment
 
-`readHandoff` reads it once, the address bar is cleared with `history.replaceState`, the setup goes through `decodeSetupCode`, and the agent card opens. The return address is kept in session storage, for the tab only.
+`readHandoff` reads it once, the address bar is cleared with `history.replaceState`, and the setup goes through `decodeSetupCode`. One card opens, once: the agent delegation account's when the browser already keeps a setup, since the limits are signed there; the agent's for a first setup. The return address is kept in session storage, for the tab only.
 
 </Step>
 <Step>
@@ -199,9 +200,23 @@ Once a link is in force, `sendLinkCode` sends `POST <return address>` with the l
 
 The transport is not trusted: each side checks what arrives as it checks a pasted code. The listener's side (its CORS answers, its states, its timeout) is in the skill's `reference/delegation.md`, "Browser handoff".
 
+## The cards
+
+`ControlDashboard` lays the accounts out three per row (`md:grid-cols-3`).
+
+| Card                     | Closed                                                                                  | Its settings                                                                                                                                           |
+| ------------------------ | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Agent                    | The agent key's balance and its transaction count (`getBalance`, `getTransactionCount`) | `AgentSettings`: the setup prompt and the setup code field while there is no setup; then the key, its balance, "Stop the agent" and "Remove the agent" |
+| Agent delegation account | The number of links in force, the days before the first one ends, the scopes in use     | `AgentDelegationAccountSettings`: the limits in force per scope, the hand-over's state and the link prompt, the limits form, the ceilings              |
+
+- The agent delegation account's card is rendered only once the browser keeps a setup.
+- The "delegate ▶" label between the voting account and the delegation account sits over the gap between the two cards, and shows only while one of them is pointed at or focused. On a narrow screen a sentence replaces it.
+
 ## The agent signer
 
-Separate from all of the above (ADR 0105): `addAgentSigner` builds the delegation account's `addSigner(agent)` as a user operation, the wallet signs it, and this browser's key submits it. It refuses an agent key that already signs, that is the wallet, or that has code, an account at its most signers, and a browser key whose gas does not cover the fee. Removal is `declareLost([agent key])`, the removal of a lost key.
+Separate from all of the above (ADR 0105): `addAgentSigner` builds the delegation account's `addSigner(agent)` as a user operation, the wallet signs it, and this browser's key submits it. It refuses an agent key that already signs, that is the wallet, or that has code, an account at its most signers, and a browser key whose gas does not cover the fee. Removal is `declareLost([agent key])`, the removal of a lost key: the account then refuses every signature of that key, so the delegations and relays it signed fail the chain check (`bad-signature`). The "Your agent" section shows no list of delegations to re-sign.
+
+The skill signs four things with the agent key, each after the member's yes: a relay of a carried voice and its revocation (`quest-relay`), a delegation of the member's own voice to the delegates the member named and the revocation of the ones it replaces (`quest-delegate`). It is written to refuse every other call of the delegation account, signer changes included (`call_not_allowed`).
 
 ## Where the code is
 
@@ -218,4 +233,4 @@ Separate from all of the above (ADR 0105): `addAgentSigner` builds the delegatio
 | The agent signer                            | `packages/core/src/delegation/manager-recovery.ts`, `apps/web/src/delegation/use-manager-security.ts` |
 | A fork test of 13579 (needs `FORK_RPC_URL`) | `packages/core/src/delegation/agent-account.fork.test.ts`                                             |
 
-Sources: ADRs 0101, 0102, 0103, 0104, 0105; `spec/plan/agent-account.md`; the files above; the skill `intuition-box/dao-agent-skill` (`skills/intuition/reference/delegation.md`, "Quest variant", "Browser handoff").
+Sources: ADRs 0101, 0102, 0103, 0104, 0105; `spec/plan/agent-account.md`; the files above; the skill `intuition-box/dao-agent-skill` (`skills/intuition/reference/delegation.md`, "Quest variant", "Browser handoff"; `skills/intuition/operations/quest-delegation.md`).

@@ -218,7 +218,7 @@ What the key can do depends on what you gave it.
 <Tab value="It only has limits">
 
 - **What it can do.** Act as your wallet on the MultiVault, inside the limits in force: deposit up to the cap, create atoms and claims, and withdraw your positions if you ticked the box. Everything is credited to your wallet. It cannot send TRUST to itself or to anyone else.
-- **You do.** In the "Agent" settings: "Stop the agent" ends the limits (a signature, then one transaction). "Remove the agent" ends the ceilings too (one transaction per permission).
+- **You do.** In the "Agent" card, "Manage": "Stop the agent" ends the limits (a signature, then one transaction). "Remove the agent" ends the ceilings too (one transaction per permission).
 - **What stops.** Limits you ended are refused on chain, whatever the key still holds.
 - **Still counts.** Every position the key placed is yours: withdraw or move it from your wallet.
 - **A lost key** can do nothing more: set up an agent again, which creates a new key and new ceilings.
@@ -228,15 +228,15 @@ What the key can do depends on what you gave it.
 
 Only if you pressed "Add my agent as a signer". The key then has the hold of a browser key on your delegation account, and no cap or end date applies to it.
 
-- **What it can do.** Everything the delegation account can: sign delegations and relays in your name, vote with your budget and with the voices you carry, add and remove signers. It cannot withdraw, and it has no hold on your voting account.
-- **You do.** In the "Delegation account" settings, "Your agent": "Remove my agent as a signer". Your wallet signs, this browser sends. What the agent signed stops counting.
+- **What it can do.** Everything the delegation account can: spend your whole voting budget as votes, sign delegations and relays in your name, to anyone, vote with the voices you carry, add and remove signers. It cannot withdraw, and it has no hold on your voting account.
+- **You do.** In the "Delegation account" settings, "Your agent": "Remove my agent as a signer". Your wallet signs, this browser sends. What the agent signed stops counting: the delegations and relays it signed need a new signature.
 - **If the signers changed**, or you no longer know who controls the account: "Revoke everything", from your wallet alone.
 - **Then** answer the limits as in the other tab.
 
 </Tab>
 </Tabs>
 
-**Status:** not tested. The agent ran once on 13579 with a real wallet (setup, limits, a vote). "Stop the agent", "Remove the agent", "Add my agent as a signer" and its removal are built and unit-tested, not yet run with a real wallet: see [risks and known limits](/docs/agent/risks-and-known-limits#not-proven-yet).
+**Status:** not tested. The agent ran once on 13579 with a real wallet (setup, limits, a vote), and the Quest publisher accepted delegations the agent key signed as a signer. "Stop the agent", "Remove the agent" and "Remove my agent as a signer" are built and unit-tested, not yet run with a real wallet: see [risks and known limits](/docs/agent/risks-and-known-limits#not-proven-yet).
 
 ## A test run on two browsers
 

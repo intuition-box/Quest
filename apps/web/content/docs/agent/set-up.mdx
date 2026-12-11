@@ -59,12 +59,19 @@ Your wallet becomes a smart account (EIP-7702) on the network. The agent pays th
 
 ### Your agent opens your profile
 
-Tell your agent it is done. It checks your key is gone, then opens your profile in your browser, on the "Agent" card. The card says "Your agent is waiting: sign its limits below and it receives them."
+Tell your agent it is done. It checks your key is gone, then opens your profile in your browser.
+
+- The "Agent" card opens with your agent key. Under "Limits" it says "Set in your agent delegation account".
+- A new card is in the second row: "Agent delegation account". It says "No limits in force: set them here for your agent to act."
+
+Close the "Agent" card.
 
 </Step>
 <Step>
 
 ### Set the limits and sign
+
+On the "Agent delegation account" card, press "Manage". It says "Your agent is waiting: sign its limits below and it receives them."
 
 Under "Set the limits", for each permission:
 
@@ -81,7 +88,9 @@ Press "Sign the limits". Your wallet signs once per permission. Nothing is sent 
 
 ### "Your agent has its limits"
 
-Your profile sends the signed limits to your agent, on your own computer. The card says "Your agent has its limits. Go back to it." Your agent reads them back to you: what, how much, until when.
+Your profile sends the signed limits to your agent, on your own computer. Under "Give the limits to your agent", the card says "Your agent has its limits. Go back to it." Your agent reads them back to you: what, how much, until when.
+
+The "Agent delegation account" card now shows the limits in force and the days left.
 
 </Step>
 </Steps>
@@ -107,30 +116,30 @@ The same two codes, carried by you.
 
 ### Paste the setup code
 
-Ask your agent for the setup code. In the "Agent" card, open "My agent could not open this page", paste the code in "Setup code" and press "Check the code". It is one line that starts with `quest-agent-setup.v1.`
+Ask your agent for the setup code. On the "Agent" card, press "Add", open "My agent could not open this page", paste the code in "Setup code" and press "Check the code". It is one line that starts with `quest-agent-setup.v1.`
 
 </Step>
 <Step>
 
 ### Set the limits and sign
 
-As above.
+As above: close the "Agent" card, then "Manage" on the "Agent delegation account" card.
 
 </Step>
 <Step>
 
 ### Paste the prompt to your agent
 
-Under "Give the limits to your agent", press "Copy" and paste the prompt to your agent. It holds the link code, one line that starts with `quest-agent-link.v1.`
+In the same card, under "Give the limits to your agent", press "Copy" and paste the prompt to your agent. It holds the link code, one line that starts with `quest-agent-link.v1.`
 
 </Step>
 </Steps>
 
-If your agent waited but the limits did not reach it, the card says why and offers "Send again" and "Open the hand-over page", which hands the same code over as a page of your own computer. The prompt to paste is under them.
+If your agent waited but the limits did not reach it, the "Agent delegation account" card says why and offers "Send again" and "Open the hand-over page", which hands the same code over as a page of your own computer. The prompt to paste is under them.
 
 ## When a setup is refused
 
-The profile reads a setup strictly and refuses it whole, with the reason.
+The profile reads a setup strictly and refuses it whole, with the reason, in the "Agent" card.
 
 | The card says                                                                                           | What to do                                                                                         |
 | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |

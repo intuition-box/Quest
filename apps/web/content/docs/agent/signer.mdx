@@ -5,11 +5,12 @@ description: What adding your agent key to your delegation account's signers let
 
 <Callout type="warn">
   Optional, and a different kind of permission than the limits. A signer has no
-  cap and no end date. This action is built and tested in code, but not yet run
-  on the testnet with a real wallet.
+  cap and no end date. Run once on the testnet: the Quest publisher accepted
+  delegations the agent key signed. Removing the agent from the signers is not
+  yet run with a real wallet.
 </Callout>
 
-The limits of the [agent card](/docs/agent) let your agent act as your **wallet**. They say nothing of your [delegation account](/docs/delegation/setup-and-signatures), the account that signs your delegations and casts the voices you carry. For that, you can add your agent key to its signers. It becomes an **agent signer**.
+The [limits](/docs/agent) you sign in your agent delegation account let your agent act as your **wallet**. They say nothing of your [delegation account](/docs/delegation/setup-and-signatures), the account that signs your delegations and casts the voices you carry. For that, you can add your agent key to its signers. It becomes an **agent signer**.
 
 ## What it enables
 
@@ -19,7 +20,20 @@ Your agent can then do, without you, what your browser key does:
 - Give and revoke delegations
 - Cast votes: yours from your voting budget, and the voices you carry
 
-The DAO's skill uses it for two things only, each after your yes: relaying a voice you carry, and revoking such a relay. That is a rule of the skill, not of the contracts.
+### What the DAO's skill does with it
+
+Less than a signer can. These are rules of the skill, not of the contracts.
+
+| The skill                                   | When                                                                                     |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Relays a voice you carry to your delegates  | After your yes, for the voices named in its question                                     |
+| Ends such a relay                           | After your yes                                                                           |
+| Sets, changes or removes your own delegates | Only when you tell it to, with the cap per quest, each delegate's address and each share |
+
+- **For your own delegates**, the skill first shows what it would sign and what would stop, without signing anything, then asks you one confirmation.
+- **What you give is the whole list**, as "Save" in "My delegates": a delegate you leave out stops being one.
+- **It does not redo your relays by itself.** After a change of delegates, it lists the voices whose relays no longer match and asks you.
+- **It does not vote with the voices you carry**, and it never adds or removes a signer: you do both in your profile.
 
 ## The risk
 
@@ -27,8 +41,9 @@ The DAO's skill uses it for two things only, each after your yes: relaying a voi
 <Side title="A signer can" tone="warn">
 
 - Do everything the delegation account can
+- Spend your whole voting budget as votes
 - Sign delegations and relays in your name, to anyone
-- Vote with your voting budget and with the voices you carry
+- Vote with the voices you carry
 - Add and remove signers, your wallet included
 
 </Side>
@@ -62,7 +77,11 @@ In your [profile](/app/profile), tab "Accounts", "Manage". The section "Your age
 
 ### Press "Add my agent as a signer"
 
-The card says what a signer can do. Press "Yes, add my agent".
+The card says what a signer can do:
+
+> Lets your agent relay the voices you carry, give and revoke delegations, and cast votes, without you. A signer can do everything this account can: spend your whole voting budget as votes, sign delegations to anyone, and add or remove signers. Add only an agent you run yourself. It cannot withdraw: every vote lands on your wallet, and your wallet can revoke everything at any time. Your wallet signs, this browser sends.
+
+Press "Yes, add my agent".
 
 </Step>
 <Step>
@@ -88,11 +107,15 @@ The app sends nothing when:
 
 In the same section: "Remove my agent as a signer", then "Yes, remove my agent". Your wallet signs, this browser sends.
 
-What your agent signed for the account stops counting: the delegations and relays it signed need a new signature.
+The card says: "What your agent signed for this account stops counting: delegations and relays it signed need a new signature."
+
+- **It stops at once, with no revocation.** Your delegation account accepts a signature only while the key that made it is one of its signers. This holds for the delegations your agent signed to your delegates as for the relays.
+- **What your wallet or a browser key signed still counts.**
+- **This section does not list what to sign again**, as "Declare lost" does for a browser key. Check the "My delegates" and "Voices I carry" tabs afterwards.
 
 ## Known limits
 
 - **Another browser or device** that does not keep your agent's setup shows the agent as one more browser key, "another device".
 - **Not on mainnet**: Quest delegation is on the testnet only.
 
-Sources: ADR 0105 (and 0032, 0036, 0081, 0094); `spec/plan/agent-account.md` ("Not done"); `apps/web/src/profile/control-dashboard.tsx`, `control-view.ts`; `apps/web/src/delegation/use-manager-security.ts` (`addAgent`); `packages/core/src/delegation/manager-recovery.ts` (`addAgentSigner`); the skill `intuition-box/dao-agent-skill` (`skills/intuition/reference/delegation.md`, "The agent key as a signer of the delegation account").
+Sources: ADR 0105 (and 0032, 0036, 0081, 0094); `spec/plan/agent-account.md` ("Not done"); `apps/web/src/profile/control-dashboard.tsx`, `control-view.ts`; `apps/web/src/delegation/use-manager-security.ts` (`addAgent`); `apps/web/src/delegation/manager-security.tsx`; `packages/core/src/delegation/manager-recovery.ts` (`addAgentSigner`, `removeLostKeys`, `signerOf`), `chain-verification.ts`, `published-delegations.ts`; the skill `intuition-box/dao-agent-skill` (`skills/intuition/reference/delegation.md`, "The agent key as a signer of the delegation account"; `skills/intuition/operations/quest-delegation.md`).

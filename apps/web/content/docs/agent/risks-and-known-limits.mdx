@@ -20,6 +20,7 @@ Checked on-chain at every action, whatever your agent, the app or anyone holding
 - **Your public stance.** Inside the cap, an agent that may withdraw can leave a position FOR and take one AGAINST.
 - **The ceiling is the worst case.** If you were tricked into signing loose limits, on a fake page for instance, your agent could act up to the ceiling, never beyond.
 - **Whoever controls your agent's key** can act inside the limits in force. Keep your agent on a computer you trust.
+- **Your delegation account, if you added your agent as a signer.** No limit, cap or end date applies there: a signer can spend your whole voting budget as votes, sign delegations to anyone, and add or remove signers. It cannot withdraw. See [your agent as a signer](/docs/agent/signer).
 
 ## If your agent key may be copied
 
@@ -35,7 +36,7 @@ Checked on-chain at every action, whatever your agent, the app or anyone holding
 
 ### If it signs for your delegation account
 
-Remove it from the signers, in the "Delegation account" card. If you cannot, or the account no longer lists your wallet, use "Revoke everything": see [your agent as a signer](/docs/agent/signer).
+Remove it from the signers, in the "Delegation account" card. What it signed stops counting, the delegations to your delegates included. If you cannot, or the account no longer lists your wallet, use "Revoke everything": see [your agent as a signer](/docs/agent/signer).
 
 </Step>
 <Step>
@@ -49,22 +50,23 @@ Your wallet can withdraw or move any stake the agent made.
 
 ## Not proven yet
 
-Built and tested in code. Not yet run on a live network with a real wallet.
+Built and tested in code. What ran on a live network with a real wallet ran once.
 
-| What                                                          | State                                                                           |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| The setup, two limits signed in MetaMask, a vote by the agent | Run once on the testnet, with a real wallet and a real agent, with pasted codes |
-| The hand-over without pasting                                 | Not yet run with a real browser and a real agent, nor checked on each browser   |
-| "Change the limits", "Stop the agent", "Remove the agent"     | Not yet run with a real wallet                                                  |
-| "Add my agent as a signer"                                    | Not yet run on the testnet with a real wallet                                   |
-| Mainnet                                                       | Not offered                                                                     |
+| What                                                          | State                                                                                  |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| The setup, two limits signed in MetaMask, a vote by the agent | Run once on the testnet, with a real wallet and a real agent, with pasted codes        |
+| The hand-over without pasting                                 | Not yet run with a real browser and a real agent, nor checked on each browser          |
+| "Change the limits", "Stop the agent", "Remove the agent"     | Not yet run with a real wallet                                                         |
+| "Add my agent as a signer", delegations signed by the agent   | Run once on the testnet: the Quest publisher accepted delegations the agent key signed |
+| "Remove my agent as a signer"                                 | Not yet run with a real wallet                                                         |
+| Mainnet                                                       | Not offered                                                                            |
 
 ## Known limits
 
 - **Testnet only.**
 - **Right after your wallet's upgrade, the testnet may refuse your wallet's transactions for a while.** It happened in the first run: the node refused every transaction from the upgraded wallet. Your agent's own transactions passed. This is why your agent creates your agent delegation account, and why "Stop" and "Remove", which are wallet transactions, are not proven yet.
 - **The hand-over needs your agent on the same computer as your browser.** Otherwise use the [pasted codes](/docs/agent/set-up#if-your-agent-could-not-open-the-page).
-- **Some browsers ask before a page reaches an address on your computer, or refuse.** The card then offers "Send again", "Open the hand-over page" and the prompt to paste.
+- **Some browsers ask before a page reaches an address on your computer, or refuse.** The "Agent delegation account" card then offers "Send again", "Open the hand-over page" and the prompt to paste.
 - **Another browser does not know your agent** until the setup code is pasted there.
 - **Your agent does not learn a change of limits by itself.** Tell it.
 - **An upgraded wallet cannot be added as a signer of a new delegation account.** The account's contract refuses a signer that has code, and an upgraded wallet has code. A delegation account that already exists is not affected. This is not solved yet for a wallet that sets up its agent before its delegation account.

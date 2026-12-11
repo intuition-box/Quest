@@ -260,9 +260,10 @@ A member who set up [an agent](/docs/agent) can add its key to the signers (ADR 
 
 - **Adding.** The wallet signs the account's `addSigner(agent key)` and this browser's key submits it (`addAgentSigner`). The agent key must be a plain key: the multisig refuses a signer that has code.
 - **What it gives.** The agent key signs delegations, relays and votes as a browser key does, with the same hold on the account, signers included.
-- **Removing.** The removal of a lost key: what the agent signed stops counting and is signed again by a remaining key.
+- **Removing.** The removal of a lost key (`declareLost`): what the agent signed stops counting and needs a new signature from a remaining signer. The "Your agent" section does not list it to re-sign, as "Declare lost" does.
 - **How the profile tells it apart.** By the agent key of the setup the browser keeps. A browser without that setup lists it as another device's key.
-- **Status.** Built and unit-tested, not yet run on testnet with a real wallet.
+- **What the profile says before adding.** "A signer can do everything this account can: spend your whole voting budget as votes, sign delegations to anyone, and add or remove signers." And that it cannot withdraw.
+- **Status.** Run once on testnet: the Quest publisher accepted delegations the agent key signed. The removal is built and unit-tested, not yet run with a real wallet.
 
 See [your agent as a signer](/docs/agent/signer) for the member's side.
 

@@ -77,7 +77,7 @@ Only for a member who set up [an agent](/docs/agent). Testnet only.
 <Side title="Can" tone="good">
 
 - Call the MultiVault as the wallet, inside the agent link in force and its ceiling: deposit, create atoms and claims, and withdraw when the link allows it.
-- Once the owner added it as a signer of the delegation account: everything a browser key can.
+- Once the owner added it as a signer of the delegation account: everything a browser key can. No cap and no end date apply there.
 
 </Side>
 <Side title="Cannot" tone="warn">
@@ -253,7 +253,7 @@ The agent key is a plain key in the agent's wallet (OWS), on the member's comput
 - **Withdraw any position of the wallet**, when the agent link allows withdrawals. They carry no cap. The TRUST comes back to the wallet, less the vault's fees.
 - **Create atoms and claims as the wallet**, up to that cap.
 - **Draw its gas refill**, when the wallet signed one at setup: a set amount per period, to the agent key.
-- **As a signer of the delegation account**, when the owner added it: everything [a compromised browser key](/docs/how-it-works/security#a-compromised-browser-key) can, the takeover included.
+- **As a signer of the delegation account**, when the owner added it: everything [a compromised browser key](/docs/how-it-works/security#a-compromised-browser-key) can, the takeover included. It can spend the whole voting budget as the owner's own votes, which have no cap, and sign delegations to anyone.
 
 </Side>
 <Side title="What it cannot do" tone="good">
@@ -278,11 +278,12 @@ The agent key is a plain key in the agent's wallet (OWS), on the member's comput
 
 <Callout type="warn">
   Not proven on a live network: "Stop the agent", "Remove the agent" and the
-  agent signer are built and unit-tested, and the ceiling, the agent link and
-  the redemption ran on a fork of 13579 and once on the testnet. The wallet's
-  own transactions were refused by the testnet right after its EIP-7702 upgrade
-  (`spec/plan/agent-account.md`). The agent's permissions are not part of the
-  review of `QuestVoteEnforcer`.
+  removal of the agent signer are built and unit-tested. The ceiling, the agent
+  link and the redemption ran on a fork of 13579 and once on the testnet, and
+  the Quest publisher accepted, once, delegations the agent key signed as a
+  signer. The wallet's own transactions were refused by the testnet right after
+  its EIP-7702 upgrade (`spec/plan/agent-account.md`). The agent's permissions
+  are not part of the review of `QuestVoteEnforcer`.
 </Callout>
 
 ## What a delegate can do to an owner

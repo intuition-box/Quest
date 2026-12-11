@@ -11,7 +11,14 @@ description: How to give your agent new limits, stop it, or remove it, what each
   limits](/docs/agent/risks-and-known-limits#not-proven-yet).
 </Callout>
 
-All three are in your [profile](/app/profile), tab "Accounts", the "Agent" card, "Manage". None needs a terminal.
+All three are in your [profile](/app/profile), tab "Accounts". None needs a terminal.
+
+| To                           | Card                       |
+| ---------------------------- | -------------------------- |
+| Change the limits            | "Agent delegation account" |
+| Stop the agent, or remove it | "Agent"                    |
+
+"Manage" opens each card.
 
 <Compare>
 <Side title="Stop the agent" tone="plain">
@@ -37,7 +44,7 @@ All three are in your [profile](/app/profile), tab "Accounts", the "Agent" card,
 
 ### Type the new limits
 
-Under "Change the limits". The form starts from the limits in force. Under each permission, a line says what was spent under the ceiling and when it ends.
+On the "Agent delegation account" card, press "Manage". "Limits in force" lists what your agent works under now, per permission. Under "Change the limits", the form starts from those limits. Under each permission, a line says what was spent under the ceiling and when it ends.
 
 </Step>
 <Step>
@@ -51,27 +58,29 @@ Your wallet first ends the limits in force: one signature, then one transaction.
 
 ### Tell your agent
 
-Tell it you changed its limits. It opens your profile and takes them, with nothing to paste. Or copy the prompt under "Give the limits to your agent" and paste it to your agent.
+Tell it you changed its limits. It opens your profile and takes them, with nothing to paste: the "Agent delegation account" card opens. Or copy the prompt under "Give the limits to your agent", in the same card, and paste it to your agent.
 
 </Step>
 </Steps>
 
 - **If you cancel halfway**, your agent is left with less, never with both the old limits and the new.
 - **A new cap starts a new count**, under the ceiling's own count.
-- **Limits that reach their last day** end by themselves. The card then shows no permission in force: sign limits again.
+- **Limits that reach their last day** end by themselves. The "Agent delegation account" card shows the days left before the first one ends, then "No limits in force: set them here for your agent to act.": sign limits again.
 - **Your agent does not learn a change by itself.** Limits you ended are refused on-chain, whatever your agent still holds.
 
 ## Raise or renew a ceiling
 
 A ceiling is signed in your terminal, so raising one, or renewing one that ended, goes through your agent and the terminal again, as in the [setup](/docs/agent/set-up). Your agent then opens your profile with the new setup, and you sign limits again.
 
+The ceilings and what was spent under each are at the bottom of the "Agent delegation account" card, under "Ceilings".
+
 ## Stop the agent
 
-"Stop the agent", then "Yes, stop the agent". Your wallet signs, then sends one transaction. The agent can do nothing as your wallet until you sign limits again.
+On the "Agent" card, "Manage": "Stop the agent", then "Yes, stop the agent". The button shows only when there are limits to end. Your wallet signs, then sends one transaction. The agent can do nothing as your wallet until you sign limits again.
 
 ## Remove the agent
 
-"Remove the agent", then "Yes, remove the agent". Your wallet sends one transaction per permission, and this browser forgets the agent.
+On the "Agent" card, "Manage": "Remove the agent", then "Yes, remove the agent". Your wallet sends one transaction per permission, and this browser forgets the agent.
 
 <Callout type="info">
   Removing ends the ceilings your profile knows: "Deposit and withdraw" and
@@ -80,12 +89,12 @@ A ceiling is signed in your terminal, so raising one, or renewing one that ended
   with the skill, in your terminal: ask your agent how to revoke.
 </Callout>
 
-## When the card warns you
+## When a card warns you
 
-| The card says                                                                        | What it means                                                                    | What to do                             |
-| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- | -------------------------------------- |
-| "Your agent has no limits in force: set them for it to act."                         | The limits ended or were stopped                                                 | Sign limits                            |
-| "Your wallet is not a smart account (EIP-7702) … anymore, so your agent cannot act." | The ceilings only count while your wallet is upgraded                            | Run the setup again with your agent    |
-| "Someone else than your wallet can sign for your agent delegation account."          | The account is not owned by your wallet alone, so its limits are not yours alone | Remove the agent, then set it up again |
+| The card says                                                                        | What it means                                                                    | What to do                                          |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- | --------------------------------------------------- |
+| "Your agent has no limits in force: set them in its agent delegation account."       | The limits ended or were stopped                                                 | Sign limits, in the "Agent delegation account" card |
+| "Your wallet is not a smart account (EIP-7702) … anymore, so your agent cannot act." | The ceilings only count while your wallet is upgraded                            | Run the setup again with your agent                 |
+| "Someone else than your wallet can sign for your agent delegation account."          | The account is not owned by your wallet alone, so its limits are not yours alone | Remove the agent, then set it up again              |
 
 Sources: `spec/plan/agent-account.md` ("Not done"); ADRs 0101, 0102, 0103, 0104; `apps/web/src/profile/agent-account.tsx`, `use-agent-account.ts`, `control-dashboard.tsx`; `packages/core/src/delegation/agent-account.ts`; the skill `intuition-box/dao-agent-skill` (`skills/intuition/operations/agent-setup-quest.md`, "Changing limits later").
