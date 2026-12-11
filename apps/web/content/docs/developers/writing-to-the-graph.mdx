@@ -159,7 +159,7 @@ The code is in `apps/web/src/delegation/publisher.server.ts`, and the browser si
 </Facts>
 
 - The payload decodes as a Quest delegation for this chain.
-- The wallet asking is the one that signed it.
+- The wallet asking signs for the delegator: it is a signer of the delegation account that gave the delegation or relay, or the wallet itself for its manager link.
 - The chain of delegations verifies on chain, and a relay's parents are already published.
 
 | Answer             | Meaning                                                                                                                       |
@@ -178,4 +178,4 @@ The code is in `apps/web/src/delegation/publisher.server.ts`, and the browser si
 
 The publisher stands behind a claim by holding a small position on it: the vault's minimum deposit. Readers count a publisher's claim only while that position is held, which is how a revoked delegation stops counting.
 
-Sources: `apps/web/src/intuition/multivault.ts`, `apps/web/src/quests/ontology.ts`, `members.ts`, `schedule.ts`, `apps/web/src/intuition/ipfs-utils.ts`, `apps/web/src/intuition/pin.server.ts`, `publisher.ts`, `auth.ts`, `apps/web/src/routes/resources/pin-thing.ts`, `publish-delegation.ts`, `unpublish-delegations.ts`, `packages/core/src/delegation/publisher-client.ts`, `spec/adr/0014`, `spec/adr/0027`, `README.md`.
+Sources: `apps/web/src/intuition/multivault.ts`, `apps/web/src/quests/ontology.ts`, `apps/web/src/members/members.ts`, `packages/core/src/quests/schedule.ts`, `constants.ts`, `apps/web/src/intuition/ipfs-utils.ts`, `pin.server.ts`, `apps/web/src/delegation/publisher.server.ts`, `apps/web/src/lib/auth.server.ts`, `apps/web/src/routes/resources/pin-thing.ts`, `publish-delegation.ts`, `unpublish-delegations.ts`, `packages/core/src/delegation/publisher-client.ts`, `spec/adr/0014`, `spec/adr/0027`, `README.md`.

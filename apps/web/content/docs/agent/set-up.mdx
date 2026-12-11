@@ -1,0 +1,157 @@
+---
+title: Set up your agent
+description: From the prompt in your profile to "Your agent has its limits", step by step, and what to do when your agent cannot open the page.
+---
+
+<Facts>
+  <Fact value="1" label="prompt copied from your profile" />
+  <Fact value="3" label="commands you run yourself, in your terminal" />
+  <Fact value="1" label="wallet signature per permission, in your profile" />
+</Facts>
+
+## Before you start
+
+- Your coding agent runs **on your own computer**, the one with the browser where your wallet is.
+- You are on the Intuition testnet. The agent is not offered on mainnet yet.
+- Your agent's key needs a little TRUST for its network fees. Your agent asks for it when its balance is empty.
+
+<Callout type="warn">
+  Your agent never needs your wallet's key. If anything asks you to paste a
+  private key into a chat, stop. You type it only at the prompt of OWS, the
+  local wallet vault, in your own terminal, and you delete it right after.
+</Callout>
+
+## The steps
+
+<Steps>
+<Step>
+
+### Copy the prompt
+
+In your [profile](/app/profile), tab "Accounts", the "Agent" card: press "Add". Under "Run the setup with your agent", press "Copy".
+
+The prompt names the skill to install, the network, your wallet, your agent delegation account and the address of your profile.
+
+</Step>
+<Step>
+
+### Paste it into your coding agent
+
+Your agent installs the skill, creates its own key, and asks you, one question at a time, for the ceilings: which permissions, the most TRUST for each, how long they last, and whether your wallet refills the agent's network fees.
+
+A ceiling is the most your agent could ever do. Choose it as the most you would ever accept: the limits of every day come next, in your profile.
+
+</Step>
+<Step>
+
+### Sign the ceilings in your terminal
+
+Your agent gives you three commands. You run them yourself:
+
+1. Import your wallet's key into OWS.
+2. Sign the ceilings. The command shows what each permission allows, and signs only if you type `yes`.
+3. Delete your key from OWS.
+
+Your wallet becomes a smart account (EIP-7702) on the network. The agent pays that fee and creates your agent delegation account.
+
+</Step>
+<Step>
+
+### Your agent opens your profile
+
+Tell your agent it is done. It checks your key is gone, then opens your profile in your browser.
+
+- The "Agent" card opens with your agent key. Under "Limits" it says "Set in your agent delegation account".
+- A new card is in the second row: "Agent delegation account". It says "No limits in force: set them here for your agent to act."
+
+Close the "Agent" card.
+
+</Step>
+<Step>
+
+### Set the limits and sign
+
+On the "Agent delegation account" card, press "Manage". It says "Your agent is waiting: sign its limits below and it receives them."
+
+Under "Set the limits", for each permission:
+
+| Field                        | What it sets                                                                 | Left as it is            |
+| ---------------------------- | ---------------------------------------------------------------------------- | ------------------------ |
+| Cap (TRUST)                  | The most TRUST the agent may send under these limits                         | Empty: the ceiling's cap |
+| Days                         | How long the limits last. Never longer than the ceiling.                     | 30                       |
+| "Let the agent withdraw too" | Deposits and withdrawals, or deposits only. For "Deposit and withdraw" only. | Unticked: deposits only  |
+
+Press "Sign the limits". Your wallet signs once per permission. Nothing is sent on-chain.
+
+</Step>
+<Step>
+
+### "Your agent has its limits"
+
+Your profile sends the signed limits to your agent, on your own computer. Under "Give the limits to your agent", the card says "Your agent has its limits. Go back to it." Your agent reads them back to you: what, how much, until when.
+
+The "Agent delegation account" card now shows the limits in force and the days left.
+
+</Step>
+</Steps>
+
+<Callout type="info">
+  If your agent delegation account does not exist yet when you sign, your wallet
+  first creates it: one transaction. The card says so under the button.
+</Callout>
+
+## What travels, and where
+
+- From your agent to your profile: the **setup code**, your signed ceilings. Your agent puts it in the address it opens, after the `#`. That part of an address is never sent to a server, and the profile removes it from the address bar.
+- From your profile to your agent: the **link code**, your signed limits. It only goes to an address on your own computer.
+- Neither holds a key. A ceiling is of no use to anyone but your agent key, and both codes are checked on arrival.
+- Nothing is published, and the app's server keeps nothing of it. Your browser keeps the two codes.
+
+## If your agent could not open the page
+
+The same two codes, carried by you.
+
+<Steps>
+<Step>
+
+### Paste the setup code
+
+Ask your agent for the setup code. On the "Agent" card, press "Add", open "My agent could not open this page", paste the code in "Setup code" and press "Check the code". It is one line that starts with `quest-agent-setup.v1.`
+
+</Step>
+<Step>
+
+### Set the limits and sign
+
+As above: close the "Agent" card, then "Manage" on the "Agent delegation account" card.
+
+</Step>
+<Step>
+
+### Paste the prompt to your agent
+
+In the same card, under "Give the limits to your agent", press "Copy" and paste the prompt to your agent. It holds the link code, one line that starts with `quest-agent-link.v1.`
+
+</Step>
+</Steps>
+
+If your agent waited but the limits did not reach it, the "Agent delegation account" card says why and offers "Send again" and "Open the hand-over page", which hands the same code over as a page of your own computer. The prompt to paste is under them.
+
+## When a setup is refused
+
+The profile reads a setup strictly and refuses it whole, with the reason, in the "Agent" card.
+
+| The card says                                                                                           | What to do                                                                                         |
+| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| "This is not a setup code."                                                                             | Copy the whole line your agent printed                                                             |
+| "This setup code is for another network"                                                                | Run the setup on the network the profile is on                                                     |
+| "This setup code is for another wallet than the one connected."                                         | Connect the wallet you set up, or copy the prompt again with this one                              |
+| "This setup code names another agent delegation account than yours."                                    | Run the setup again from the prompt                                                                |
+| "This setup code holds a permission this app does not know."                                            | Update the skill, then run the setup again                                                         |
+| Another contract, another receiver, someone else than your agent, a signature that is not your wallet's | Do not go on: the setup is not what the skill signs. Run it again from the prompt in your profile. |
+
+## Another browser
+
+Another browser does not know your agent until the setup code is pasted there: your agent prints it again on request. What counts is read from the chain each time: what is in force, what was spent.
+
+Sources: `spec/plan/agent-account.md`; ADRs 0102, 0103, 0104; `apps/web/src/profile/agent-account.tsx`, `agent-prompt.ts`, `agent-handoff.ts`, `use-agent-handoff.ts`, `use-agent-account.ts`; `packages/core/src/delegation/agent-store.ts`; the skill `intuition-box/dao-agent-skill` (`skills/intuition/operations/agent-setup-quest.md`).

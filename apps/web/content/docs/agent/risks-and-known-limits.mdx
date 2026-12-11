@@ -1,0 +1,75 @@
+---
+title: Risks and known limits
+description: What your agent's limits guarantee, what they do not cover, what is built but not yet proven on a live network, and what does not work yet.
+---
+
+## What the limits guarantee
+
+Checked on-chain at every action, whatever your agent, the app or anyone holding the codes does.
+
+- **Only your agent key can use a ceiling.**
+- **Only your wallet can give limits.** Your agent delegation account has one owner, your wallet.
+- **Limits can only tighten a ceiling.** Every rule of the ceiling still runs: the MultiVault only, the listed actions, your wallet as the receiver, its cap, its end date.
+- **Deposits and withdrawals are credited to your wallet.** Nothing can be sent to the agent or to someone else.
+- **Nothing works after the end date, a stop or a removal.**
+
+## What the limits do not cover
+
+- **Where the TRUST goes.** A cap bounds how much your agent deposits, not on which atom or claim, nor at which price. Value can be lost to a vault's price and fees. An agent that reads a misleading text could be steered into a bad deposit.
+- **Withdrawals, once allowed.** They have no cap: your agent could exit any position of your wallet. The TRUST comes back to your wallet, less the vault's fees.
+- **Your public stance.** Inside the cap, an agent that may withdraw can leave a position FOR and take one AGAINST.
+- **The ceiling is the worst case.** If you were tricked into signing loose limits, on a fake page for instance, your agent could act up to the ceiling, never beyond.
+- **Whoever controls your agent's key** can act inside the limits in force. Keep your agent on a computer you trust.
+- **Your delegation account, if you added your agent as a signer.** No limit, cap or end date applies there: a signer can spend your whole voting budget as votes, sign delegations to anyone, and add or remove signers. It cannot withdraw. See [your agent as a signer](/docs/agent/signer).
+
+## If your agent key may be copied
+
+<Steps>
+<Step>
+
+### Stop or remove the agent
+
+"Stop the agent" ends the limits. "Remove the agent" ends the ceilings too. Both are in the "Agent" card: see [change limits, stop, remove](/docs/agent/change-stop-remove).
+
+</Step>
+<Step>
+
+### If it signs for your delegation account
+
+Remove it from the signers, in the "Delegation account" card. What it signed stops counting, the delegations to your delegates included. If you cannot, or the account no longer lists your wallet, use "Revoke everything": see [your agent as a signer](/docs/agent/signer).
+
+</Step>
+<Step>
+
+### Check your positions
+
+Your wallet can withdraw or move any stake the agent made.
+
+</Step>
+</Steps>
+
+## Not proven yet
+
+Built and tested in code. What ran on a live network with a real wallet ran once.
+
+| What                                                          | State                                                                                  |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| The setup, two limits signed in MetaMask, a vote by the agent | Run once on the testnet, with a real wallet and a real agent, with pasted codes        |
+| The hand-over without pasting                                 | Not yet run with a real browser and a real agent, nor checked on each browser          |
+| "Change the limits", "Stop the agent", "Remove the agent"     | Not yet run with a real wallet                                                         |
+| "Add my agent as a signer", delegations signed by the agent   | Run once on the testnet: the Quest publisher accepted delegations the agent key signed |
+| "Remove my agent as a signer"                                 | Not yet run with a real wallet                                                         |
+| Mainnet                                                       | Not offered                                                                            |
+
+## Known limits
+
+- **Testnet only.**
+- **Right after your wallet's upgrade, the testnet may refuse your wallet's transactions for a while.** It happened in the first run: the node refused every transaction from the upgraded wallet. Your agent's own transactions passed. This is why your agent creates your agent delegation account, and why "Stop" and "Remove", which are wallet transactions, are not proven yet.
+- **The hand-over needs your agent on the same computer as your browser.** Otherwise use the [pasted codes](/docs/agent/set-up#if-your-agent-could-not-open-the-page).
+- **Some browsers ask before a page reaches an address on your computer, or refuse.** The "Agent delegation account" card then offers "Send again", "Open the hand-over page" and the prompt to paste.
+- **Another browser does not know your agent** until the setup code is pasted there.
+- **Your agent does not learn a change of limits by itself.** Tell it.
+- **An upgraded wallet cannot be added as a signer of a new delegation account.** The account's contract refuses a signer that has code, and an upgraded wallet has code. A delegation account that already exists is not affected. This is not solved yet for a wallet that sets up its agent before its delegation account.
+- **The refill of your agent's network fees is not shown in the profile.** It is a separate permission from your wallet to the agent key, ended with the skill in your terminal.
+
+Sources: `spec/plan/agent-account.md` ("Found in the run of 2026-12-10", "Not done"); ADRs 0101, 0102, 0103, 0104, 0105 (consequences); `apps/web/src/profile/agent-account.tsx`, `use-agent-account.ts`, `agent-handoff.ts`; `packages/core/src/delegation/agent-permissions.ts`; the skill `intuition-box/dao-agent-skill` (`skills/intuition/reference/delegation.md`, "What the limits guarantee — and what they don't", "Security model").

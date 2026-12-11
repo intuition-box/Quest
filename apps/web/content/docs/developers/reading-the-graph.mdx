@@ -46,7 +46,7 @@ Each entry also carries the viem chain (with its RPC and explorer), the websocke
 gqlRequest<TData, TVars>(query, variables?, url = INTUITION.graphqlUrl): Promise<TData>
 ```
 
-| Behaviour                    | Detail                                                          |
+| Behavior                     | Detail                                                          |
 | ---------------------------- | --------------------------------------------------------------- |
 | HTTP error                   | It throws.                                                      |
 | GraphQL errors in the answer | It throws an `IntuitionGraphQLError`.                           |
@@ -72,12 +72,12 @@ Term ids are never hard-coded. `findCanonicalAtomByLabel(label)` in `packages/co
 
 Feature hooks build on it:
 
-| Hook                                                         | File                                |
-| ------------------------------------------------------------ | ----------------------------------- |
-| `useQuests`, `useQuestAtom`                                  | `apps/web/src/quests/use-quests.ts` |
-| `useQuestTriples` (the entries of a quest, or the proposals) | `use-quest-triples.ts`              |
-| `useQuestMembers`, `useQuestStandings`                       | `apps/web/src/quests/standings.ts`  |
-| `useMembershipClaims`                                        | `apps/web/src/members/members.ts`   |
+| Hook                                                         | File                                       |
+| ------------------------------------------------------------ | ------------------------------------------ |
+| `useQuests`, `useQuestAtom`                                  | `apps/web/src/quests/use-quests.ts`        |
+| `useQuestTriples` (the entries of a quest, or the proposals) | `apps/web/src/quests/use-quest-triples.ts` |
+| `useQuestMembers`, `useQuestStandings`                       | `apps/web/src/quests/standings.ts`         |
+| `useMembershipClaims`                                        | `apps/web/src/members/members.ts`          |
 
 ## Paging: 250 rows per request
 
@@ -159,4 +159,4 @@ The predicate ids are in the `ATLAS` constant of `atlas-signals.ts`. They are th
   members.
 </Callout>
 
-Sources: `packages/core/src/intuition/network.ts`, `graphql.ts`, `indexer.ts`, `atoms.ts`, `queries.ts`, `multivault.ts`, `packages/core/src/delegation/rpc-client.ts`, `published-delegations.ts`, `atlas-signals.ts`, `apps/web/src/delegation/use-delegation-env.ts`, `use-delegate-reputation.ts`, `use-delegate-candidates.ts`, `use-quest-triples.ts`, `apps/web/src/quests/standings.ts`, `apps/web/src/intuition/viem.server.ts`, `spec/adr/0019`, `spec/adr/0067`.
+Sources: `packages/core/src/intuition/network.ts`, `graphql.ts`, `atoms.ts`, `queries.ts`, `apps/web/src/intuition/indexer.ts`, `multivault.ts`, `use-intuition-query.ts`, `packages/core/src/delegation/rpc-client.ts`, `published-delegations.ts`, `atlas-signals.ts`, `apps/web/src/delegation/use-delegation-env.ts`, `use-delegate-reputation.ts`, `use-delegate-candidates.ts`, `apps/web/src/quests/use-quest-triples.ts`, `standings.ts`, `apps/web/src/intuition/viem.server.ts`, `spec/adr/0019`, `spec/adr/0067`.

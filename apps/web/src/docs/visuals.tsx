@@ -1101,11 +1101,115 @@ export function Expansion() {
   );
 }
 
-const ACCOUNTS: ReadonlyArray<{
+interface ChainAccount {
   name: string;
   contract: string;
   holds: string;
-}> = [
+}
+interface ChainLink {
+  name: string;
+  signer: string;
+  /** Signed by the wallet itself: shown as the step that asks the person. */
+  popup: boolean;
+}
+interface ChainStep {
+  text: string;
+  accounts: readonly number[];
+  link: number | null;
+}
+
+/** The columns of a chain on a wide screen: an account, then a link, and so on. */
+const CHAIN_COLUMNS: Record<number, string> = {
+  3: "lg:grid-cols-[1fr_auto_1fr_auto_1fr]",
+  4: "lg:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr]",
+};
+
+/** Accounts in a row with the link between each pair, lit step by step. */
+function ChainDiagram({
+  accounts,
+  links,
+  steps,
+}: {
+  accounts: readonly ChainAccount[];
+  links: readonly ChainLink[];
+  steps: readonly ChainStep[];
+}) {
+  const { at, pick, hold } = useAutoStep(steps.length, 4200);
+  const step = steps[at];
+  return (
+    <div className={frame} {...hold}>
+      <ol
+        className={`grid gap-2 lg:items-stretch ${CHAIN_COLUMNS[accounts.length]}`}
+      >
+        {accounts.map((a, i) => (
+          <li key={a.name} className="contents">
+            <div
+              className={`rounded-lg border p-3 transition-all duration-(--duration-lg) ${
+                step.accounts.includes(i)
+                  ? "border-primary bg-primary/10"
+                  : "border-edge opacity-50"
+              }`}
+            >
+              <p className="text-sm leading-snug font-medium text-contrast">
+                {a.name}
+              </p>
+              <p className="mt-1 font-mono text-xs text-primary">
+                {a.contract}
+              </p>
+              <p className="mt-1 text-xs leading-snug text-muted">
+                holds {a.holds}
+              </p>
+            </div>
+            {i < links.length && (
+              <div
+                className={`flex items-center gap-2 px-1 transition-opacity duration-(--duration-lg) lg:w-24 lg:flex-col lg:justify-center ${step.link === i ? "opacity-100" : "opacity-40"}`}
+              >
+                <span
+                  aria-hidden
+                  className={`font-mono text-lg ${step.link === i ? "text-primary" : "text-subtle"}`}
+                >
+                  <span className="lg:hidden">↓</span>
+                  <span className="hidden lg:inline">→</span>
+                </span>
+                <span className="text-center text-xs leading-tight text-muted">
+                  {links[i].name}
+                  <br />
+                  <span
+                    className={links[i].popup ? "text-warning" : "text-subtle"}
+                  >
+                    signed by {links[i].signer}
+                  </span>
+                </span>
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+      <div className="mt-4 flex items-start gap-3">
+        <div className="flex shrink-0 gap-1.5 pt-1.5">
+          {steps.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => pick(i)}
+              aria-label={`Step ${i + 1}`}
+              aria-current={i === at ? "step" : undefined}
+              className={`h-2 w-2 rounded-full motion-color focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-none ${i === at ? "bg-primary" : "bg-contour"}`}
+            />
+          ))}
+        </div>
+        <p
+          className="min-h-16 text-sm leading-relaxed text-muted"
+          aria-live="polite"
+        >
+          {step.text}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+const ACCOUNTS: readonly ChainAccount[] = [
   {
     name: "Your voting account",
     contract: "HybridDeleGator",
@@ -1127,16 +1231,12 @@ const ACCOUNTS: ReadonlyArray<{
     holds: "nothing",
   },
 ];
-const LINKS: ReadonlyArray<{ name: string; signer: string; popup: boolean }> = [
+const LINKS: readonly ChainLink[] = [
   { name: "manager link", signer: "your wallet, once", popup: true },
   { name: "delegation", signer: "your browser key", popup: false },
   { name: "relay", signer: "the delegate's browser key", popup: false },
 ];
-const CHAIN: ReadonlyArray<{
-  text: string;
-  accounts: readonly number[];
-  link: number | null;
-}> = [
+const CHAIN: readonly ChainStep[] = [
   {
     accounts: [0, 1],
     link: 0,
@@ -1161,75 +1261,55 @@ const CHAIN: ReadonlyArray<{
 
 /** How a voice travels between accounts: voting account, then delegation account to delegation account, with each account's contract. */
 export function AccountChain() {
-  const { at, pick, hold } = useAutoStep(CHAIN.length, 4200);
-  const step = CHAIN[at];
+  return <ChainDiagram accounts={ACCOUNTS} links={LINKS} steps={CHAIN} />;
+}
+
+const AGENT_ACCOUNTS: readonly ChainAccount[] = [
+  {
+    name: "Your wallet",
+    contract: "EIP-7702 smart account",
+    holds: "your TRUST and your positions",
+  },
+  {
+    name: "Your agent delegation account",
+    contract: "HybridDeleGator",
+    holds: "nothing",
+  },
+  {
+    name: "Your agent's key",
+    contract: "plain key, on your computer",
+    holds: "a little TRUST for network fees",
+  },
+];
+const AGENT_LINKS: readonly ChainLink[] = [
+  { name: "ceiling", signer: "your wallet, in your terminal", popup: true },
+  { name: "agent link", signer: "your wallet, in your profile", popup: true },
+];
+const AGENT_CHAIN: readonly ChainStep[] = [
+  {
+    accounts: [0, 1],
+    link: 0,
+    text: "The ceiling: your wallet lets your agent delegation account act on the MultiVault, up to the most you would ever accept. You sign it once, in your terminal. Only your agent's key can use it.",
+  },
+  {
+    accounts: [1, 2],
+    link: 1,
+    text: "The agent link: your agent delegation account gives your agent's key its limits for now. Your wallet signs it in your profile. It can only be tighter than the ceiling.",
+  },
+  {
+    accounts: [0, 2],
+    link: null,
+    text: "An action: your agent presents the agent link and the ceiling. Every rule of both is checked, then the call runs as your wallet: deposits and creations are yours.",
+  },
+];
+
+/** How a member's agent gets its limits: wallet, agent delegation account, agent key, with who signs each link (ADR 0102). */
+export function AgentChain() {
   return (
-    <div className={frame} {...hold}>
-      <ol className="grid gap-2 lg:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] lg:items-stretch">
-        {ACCOUNTS.map((a, i) => (
-          <li key={a.name} className="contents">
-            <div
-              className={`rounded-lg border p-3 transition-all duration-(--duration-lg) ${
-                step.accounts.includes(i)
-                  ? "border-primary bg-primary/10"
-                  : "border-edge opacity-50"
-              }`}
-            >
-              <p className="text-sm leading-snug font-medium text-contrast">
-                {a.name}
-              </p>
-              <p className="mt-1 font-mono text-xs text-primary">
-                {a.contract}
-              </p>
-              <p className="mt-1 text-xs leading-snug text-muted">
-                holds {a.holds}
-              </p>
-            </div>
-            {i < LINKS.length && (
-              <div
-                className={`flex items-center gap-2 px-1 transition-opacity duration-(--duration-lg) lg:w-24 lg:flex-col lg:justify-center ${step.link === i ? "opacity-100" : "opacity-40"}`}
-              >
-                <span
-                  aria-hidden
-                  className={`font-mono text-lg ${step.link === i ? "text-primary" : "text-subtle"}`}
-                >
-                  <span className="lg:hidden">↓</span>
-                  <span className="hidden lg:inline">→</span>
-                </span>
-                <span className="text-center text-xs leading-tight text-muted">
-                  {LINKS[i].name}
-                  <br />
-                  <span
-                    className={LINKS[i].popup ? "text-warning" : "text-subtle"}
-                  >
-                    signed by {LINKS[i].signer}
-                  </span>
-                </span>
-              </div>
-            )}
-          </li>
-        ))}
-      </ol>
-      <div className="mt-4 flex items-start gap-3">
-        <div className="flex shrink-0 gap-1.5 pt-1.5">
-          {CHAIN.map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => pick(i)}
-              aria-label={`Step ${i + 1}`}
-              aria-current={i === at ? "step" : undefined}
-              className={`h-2 w-2 rounded-full motion-color focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-none ${i === at ? "bg-primary" : "bg-contour"}`}
-            />
-          ))}
-        </div>
-        <p
-          className="min-h-16 text-sm leading-relaxed text-muted"
-          aria-live="polite"
-        >
-          {step.text}
-        </p>
-      </div>
-    </div>
+    <ChainDiagram
+      accounts={AGENT_ACCOUNTS}
+      links={AGENT_LINKS}
+      steps={AGENT_CHAIN}
+    />
   );
 }

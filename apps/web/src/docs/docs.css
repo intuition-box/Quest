@@ -1,11 +1,29 @@
 /*
  * The documentation's stylesheet, loaded on /docs only (routes/docs-page.tsx).
- * Fumadocs UI is styled with Tailwind: this is a second, small Tailwind build
- * that scans Fumadocs' own classes and nothing of the app (`source(none)`),
- * so the app's pages keep their base styles. The diagrams' classes come from
- * the app's stylesheet (globals.css), which is loaded on every page.
+ * Fumadocs UI is styled with Tailwind: this is a second Tailwind build, for
+ * what a docs page shows and nothing else of the app (`source(none)`): Fumadocs'
+ * own classes, and those of the diagrams in this folder.
+ *
+ * The app's stylesheet (globals.css) is loaded on every page, these included,
+ * and holds some of the same utilities. Two builds cannot be sorted against
+ * each other by load order: the app's `flex` coming last would undo Fumadocs'
+ * `max-xl:hidden`. So this build's utilities go in a `docs` layer, declared
+ * after the app's `utilities` whichever sheet the browser reads first, and
+ * every class of a docs page is in it, in Tailwind's own order (ADR 0106).
+ *
+ * Wave UI's stylesheet is read as a reference: its tokens name the same
+ * colors, radii and fonts here as in the app, and nothing of it is written
+ * twice but the utilities its components use.
  */
-@import "tailwindcss" source(none);
+@layer properties, theme, base, components, utilities, docs;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@layer docs {
+  @tailwind utilities source(none);
+}
+@reference "@waveso/ui/styles.css";
+@source "./";
+@source "../routes/docs-page.tsx";
 @import "fumadocs-ui/css/neutral.css";
 @import "fumadocs-ui/css/preset.css";
 
@@ -65,4 +83,15 @@
   .docs-flow {
     animation: none;
   }
+}
+
+/*
+ * The app's stylesheet hides what overflows sideways on <html> and on <body>.
+ * On <body> that makes it a scroll container as tall as the page, so nothing
+ * inside can stick to the window: the sidebar and the table of contents
+ * scrolled away. `clip` cuts the same overflow without a scroll container.
+ * `:root body` outranks the app's `body` in either load order.
+ */
+:root body {
+  overflow-x: clip;
 }

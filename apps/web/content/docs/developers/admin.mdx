@@ -121,7 +121,7 @@ Up to four transactions, in this order. A step with nothing to do is skipped.
 <Accordion title="Why the minimum stake">
 
 - A schedule triple counts only while an admin **holds shares** on it.
-- Creating a triple at its bare cost leaves its creator no shares, so the admin deposits afterwards.
+- Creating a triple at its bare cost leaves its creator no shares, so the admin deposits afterward.
 - The deposit is the vault's minimum, read live from the contract. The enforcer only tests that the shares are above zero, so a larger stake adds nothing.
 - Each scheduled quest therefore locks twice the minimum deposit of the admin's TRUST until the quest is rescheduled.
 
@@ -148,7 +148,7 @@ Code: `useQuestWrites().scheduleQuest` in `apps/web/src/quests/ontology.ts`, `pl
 
 ## Set the reward
 
-- The reward is the claim `(quest, total cash prize, amount)`, where the amount is an atom labelled like `250 USDC`.
+- The reward is the claim `(quest, total cash prize, amount)`, where the amount is an atom labeled like `250 USDC`.
 - The schedule form creates it together with the dates.
 - The app reads a quest's reward from a reward claim that an admin created.
 - The claim only states the total. The split between the three winners is not stored: it comes from the members' votes. See [How it works](/docs/how-it-works).
@@ -197,7 +197,7 @@ When a quest has ended, the resolution script snapshots the members' positions o
 - Only computes.
 
 </Side>
-<Side title="By hand, afterwards" tone="warn">
+<Side title="By hand, afterward" tone="warn">
 
 - The members meet.
 - The funds are sent by hand: nothing in the app pays the winners.
@@ -298,4 +298,4 @@ Amounts in wei and block numbers are decimal strings.
   points. No code and no environment variable exist for it.
 </Callout>
 
-Sources: `spec/CONTEXT.md`, `spec/plan/resolution.md`, `spec/adr/0011`, `spec/adr/0022`, `spec/adr/0068`, `spec/adr/0076`, `spec/brainstorm/discord-notifications.md`, `apps/web/src/routes/schedule.tsx`, `members.tsx`, `apps/web/src/quests/ontology.ts`, `schedule.ts`, `members.ts`, `standings.ts`, `resolution.ts`, `apps/web/src/quests/admin-route.tsx`, `packages/core/scripts/resolve-quest.ts`, `contracts/src/QuestVoteEnforcer.sol`.
+Sources: `spec/CONTEXT.md`, `spec/plan/resolution.md`, `spec/adr/0011`, `spec/adr/0022`, `spec/adr/0068`, `spec/adr/0076`, `spec/brainstorm/discord-notifications.md`, `apps/web/src/routes/schedule.tsx`, `members.tsx`, `apps/web/src/quests/ontology.ts`, `standings.ts`, `admin-route.tsx`, `apps/web/src/members/members.ts`, `packages/core/src/quests/schedule.ts`, `resolution.ts`, `packages/core/scripts/resolve-quest.ts`, `contracts/src/QuestVoteEnforcer.sol`.

@@ -1,0 +1,236 @@
+---
+title: The agent, ceilings and agent links
+description: For developers. The accounts behind a member's agent, the two delegations it redeems and their enforcers, the setup and link codes, and the hand-over between the agent and the profile.
+---
+
+<Facts>
+  <Fact
+    value="0"
+    label="contracts of ours: the framework's own accounts and enforcers"
+  />
+  <Fact
+    value="2"
+    label="delegations redeemed per action: agent link, then ceiling"
+  />
+  <Fact
+    value="0"
+    label="server parts: nothing is published, nothing is stored"
+  />
+</Facts>
+
+A member's agent acts as the member's wallet on the MultiVault. The member pages are in [your agent](/docs/agent). This page gives the shapes.
+
+<Callout type="warn">
+  Testnet 13579 only. Run once with a real wallet, with pasted codes. The
+  hand-over, changing limits, stopping and removing are built and unit-tested,
+  not yet run with a real wallet (`spec/plan/agent-account.md`, "Not done"). The
+  agent signer ran once: the Quest publisher accepted delegations the agent key
+  signed.
+</Callout>
+
+## The accounts
+
+| Account                  | Contract                                 | Notes                                                                                                                        |
+| ------------------------ | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| The wallet               | `EIP7702StatelessDeleGator`, by EIP-7702 | Its code is `0xef0100` followed by the implementation's address. `isWalletUpgraded` checks it: the ceilings count only then. |
+| Agent delegation account | `HybridDeleGator`                        | Owner: the wallet. No passkey. Holds nothing.                                                                                |
+| Agent key                | A plain key, in the agent's OWS wallet   | The delegate of every agent link and the only redeemer of every ceiling.                                                     |
+
+The agent delegation account is deployed by the framework's `SimpleFactory` (CREATE2), initialized with `(wallet, [], [], [])`, at the salt `keccak256("quest.agent-delegation-account.v1")`:
+
+```text
+0x851521a4161ba840c036e95004da1a51b1a71570babd55bbc4a0963d8494cdb6
+```
+
+- Its address follows from the wallet alone. The app (`deriveAgentAccount`) and the skill derive the same one, and neither trusts an address it was given.
+- Anyone may send the factory call. The skill sends it from the agent key at setup; the profile sends it from the wallet before the first limits when it is still missing.
+- `readAgentAccountState` reads `owner()` and `getKeyIdHashesCount()`: the profile warns when the owner is not the wallet or a passkey exists.
+- It is not a `MultiSigDeleGator`, as the [delegation account](/docs/how-it-works/delegation-account) is: that contract refuses a signer that has code, and an upgraded wallet has code (ADR 0101).
+
+## The two delegations
+
+Both are delegations of the MetaMask Delegation Framework v1.3.0, with the structure given in [delegations and the enforcer](/docs/how-it-works/delegations#the-structure-of-a-delegation). Neither uses `QuestVoteEnforcer`.
+
+| Field       | Ceiling                                            | Agent link                                                            |
+| ----------- | -------------------------------------------------- | --------------------------------------------------------------------- |
+| `delegator` | The wallet                                         | The agent delegation account                                          |
+| `delegate`  | The agent delegation account                       | The agent key                                                         |
+| `authority` | Root                                               | The ceiling's hash                                                    |
+| Signed      | By the wallet's key, in a terminal, with the skill | By the wallet in the profile, checked by the account through ERC-1271 |
+| How many    | One per scope                                      | One per ceiling                                                       |
+
+### Scopes
+
+| Scope       | MultiVault methods                                 |
+| ----------- | -------------------------------------------------- |
+| `positions` | `deposit`, `depositBatch`, `redeem`, `redeemBatch` |
+| `create`    | `createAtoms`, `createTriples`                     |
+
+### Caveats
+
+| Enforcer                            | Address                                      | Terms                                           | Ceiling                                                                | Agent link                                          |
+| ----------------------------------- | -------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------- |
+| `AllowedTargetsEnforcer`            | `0x7F20f61b1f09b08D970938F6fa563634d65c4EeB` | Addresses, 20 bytes each                        | Required: the MultiVault alone                                         | Refused                                             |
+| `AllowedMethodsEnforcer`            | `0x2c21fD0Cb9DC8445CB3fb0DC5E7Bb0Aca01842B5` | Selectors, 4 bytes each                         | Required: exactly one scope's methods                                  | Optional, `positions` only: the two deposit methods |
+| `AllowedCalldataEnforcer`           | `0xc2b0d624c1c4319760C96503BA27C347F3260f55` | `uint256` offset, then the bytes expected there | `positions`: offset 4, the wallet padded to 32 bytes. `create`: absent | Refused                                             |
+| `NativeTokenTransferAmountEnforcer` | `0xF71af580b9c3078fbc2BBF16FbB8EEd82b330320` | `uint256`, the total wei                        | Optional                                                               | Optional, at most the ceiling's                     |
+| `TimestampEnforcer`                 | `0x1046bb45C8d673d4ea75321280DB34899413c069` | `uint128` after (zero), `uint128` before        | Optional                                                               | Required, at most the ceiling's                     |
+| `RedeemerEnforcer`                  | `0xE144b0b2618071B4E56f746313528a669c7E65c5` | Addresses, 20 bytes each                        | Required: the agent key alone                                          | Refused                                             |
+
+- A deposit and a withdrawal name their receiver as their first argument: the calldata caveat pins it to the wallet. A creation has no such argument: the wallet itself is the creator.
+- An agent link repeats nothing of its ceiling. The framework runs every caveat of both at each redemption.
+- A caveat of another enforcer, or the same one twice, refuses the whole code, on both sides.
+- Withdrawals carry no value, so no cap counts them.
+
+### Redemption
+
+The agent key calls `DelegationManager.redeemDelegations` with the chain `[agent link, ceiling]`, leaf first. The manager checks the link's signature with the account, the ceiling's with the wallet, runs every caveat, then executes the call as the wallet.
+
+### State read from the chain
+
+| Read                                | Contract                            | Gives                                    |
+| ----------------------------------- | ----------------------------------- | ---------------------------------------- |
+| `disabledDelegations(hash)`         | `DelegationManager`                 | Whether a ceiling or a link was disabled |
+| `spentMap(delegationManager, hash)` | `NativeTokenTransferAmountEnforcer` | Wei spent under it                       |
+
+A link is in force when it is not disabled and not expired (`isInForce`).
+
+### Disabling
+
+| What        | How                                                                                                                                 | Sent by                            |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Agent links | One user operation of the agent delegation account: a batch of `disableDelegation`, signed by the wallet (`signAgentAccountUserOp`) | The wallet, through the EntryPoint |
+| A ceiling   | `DelegationManager.disableDelegation(ceiling)`, called by the wallet, its delegator                                                 | The wallet                         |
+
+`setLimits` disables the links in force before it signs new ones, so a cancelled signature leaves the agent with less, never with both.
+
+## The two codes
+
+Each is one line: a prefix, a dot, then the JSON in UTF-8 as base64url without padding.
+
+```ts
+// quest-agent-setup.v1.<base64url>   agent → profile
+type SetupCode = {
+  v: 1;
+  chainId: number;
+  wallet: Address;
+  agent: Address; // the agent key
+  account: Address; // the agent delegation account
+  ceilings: SignedDelegation[]; // at least one
+};
+
+// quest-agent-link.v1.<base64url>    profile → agent
+type LinkCode = {
+  v: 1;
+  chainId: number;
+  wallet: Address;
+  agent: Address;
+  account: Address;
+  links: SignedDelegation[]; // the links in force, one per scope
+};
+
+type SignedDelegation = {
+  delegate: Address;
+  delegator: Address;
+  authority: Hex;
+  caveats: { enforcer: Address; terms: Hex; args: Hex }[];
+  salt: Hex;
+  signature: Hex;
+};
+```
+
+Neither holds a key. `decodeSetupCode` refuses a code whole, with one of these faults:
+
+| Fault             | When                                                                                               |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| `not-a-code`      | Wrong prefix, not base64url, not the JSON above                                                    |
+| `wrong-chain`     | Another chain than the app's                                                                       |
+| `wrong-wallet`    | Another wallet than the one connected                                                              |
+| `wrong-account`   | Another account than the one derived from the wallet                                               |
+| `agent-is-wallet` | The agent key is the wallet or the account                                                         |
+| `unknown-ceiling` | Not root, not wallet to account, a missing or unknown caveat, methods of no scope, malformed terms |
+| `wrong-contract`  | A target other than the MultiVault alone                                                           |
+| `wrong-receiver`  | `positions` without the wallet pinned as receiver                                                  |
+| `wrong-redeemer`  | A redeemer other than the agent key alone                                                          |
+| `bad-signature`   | Not signed by the wallet                                                                           |
+| `scope-twice`     | Two ceilings of the same scope                                                                     |
+
+`decodeLinkCode` returns nothing unless the chain, wallet, agent key and account match the setup and every link reads as an agent link of one of its ceilings.
+
+The browser keeps both codes as they are, in IndexedDB, per chain and wallet (`agent-store.ts`), and reads them back through the same checks.
+
+## The hand-over
+
+The codes travel as a command-line tool signs in through a browser (ADR 0104).
+
+<Steps>
+<Step>
+
+### The skill listens and opens the profile
+
+It listens on `http://127.0.0.1:<port>/<one-time id>` and opens:
+
+```text
+<profile URL>#agent-setup=<setup code>&return=<listener address, URL-encoded>
+```
+
+</Step>
+<Step>
+
+### The profile takes the fragment
+
+`readHandoff` reads it once, the address bar is cleared with `history.replaceState`, and the setup goes through `decodeSetupCode`. One card opens, once: the agent delegation account's when the browser already keeps a setup, since the limits are signed there; the agent's for a first setup. The return address is kept in session storage, for the tab only.
+
+</Step>
+<Step>
+
+### The profile sends the link code
+
+Once a link is in force, `sendLinkCode` sends `POST <return address>` with the link code as `text/plain`. A success forgets the return address.
+
+</Step>
+</Steps>
+
+| Rule                        | Detail                                                                                                                                                 |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Where a code may go         | `isLocalReturn`: `http:`, host `127.0.0.1` or `localhost`, a port, a path, no credentials, no query, no fragment. Any other return address is dropped. |
+| The listener's answer       | A success status, or JSON with a `reason` the card shows                                                                                               |
+| When the request is blocked | "Send again", and `GET <return address>?link=<link code>` opened as a page                                                                             |
+| When no agent waits         | The link code inside a prompt to paste (`linkPrompt`)                                                                                                  |
+
+The transport is not trusted: each side checks what arrives as it checks a pasted code. The listener's side (its CORS answers, its states, its timeout) is in the skill's `reference/delegation.md`, "Browser handoff".
+
+## The cards
+
+`ControlDashboard` lays the accounts out three per row (`md:grid-cols-3`).
+
+| Card                     | Closed                                                                                  | Its settings                                                                                                                                           |
+| ------------------------ | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Agent                    | The agent key's balance and its transaction count (`getBalance`, `getTransactionCount`) | `AgentSettings`: the setup prompt and the setup code field while there is no setup; then the key, its balance, "Stop the agent" and "Remove the agent" |
+| Agent delegation account | The number of links in force, the days before the first one ends, the scopes in use     | `AgentDelegationAccountSettings`: the limits in force per scope, the hand-over's state and the link prompt, the limits form, the ceilings              |
+
+- The agent delegation account's card is rendered only once the browser keeps a setup.
+- The "delegate ▶" label between the voting account and the delegation account sits over the gap between the two cards, and shows only while one of them is pointed at or focused. On a narrow screen a sentence replaces it.
+
+## The agent signer
+
+Separate from all of the above (ADR 0105): `addAgentSigner` builds the delegation account's `addSigner(agent)` as a user operation, the wallet signs it, and this browser's key submits it. It refuses an agent key that already signs, that is the wallet, or that has code, an account at its most signers, and a browser key whose gas does not cover the fee. Removal is `declareLost([agent key])`, the removal of a lost key: the account then refuses every signature of that key, so the delegations and relays it signed fail the chain check (`bad-signature`). The "Your agent" section shows no list of delegations to re-sign.
+
+The skill signs four things with the agent key, each after the member's yes: a relay of a carried voice and its revocation (`quest-relay`), a delegation of the member's own voice to the delegates the member named and the revocation of the ones it replaces (`quest-delegate`). It is written to refuse every other call of the delegation account, signer changes included (`call_not_allowed`).
+
+## Where the code is
+
+| What                                        | Where                                                                                                 |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| The account, its deployment, disabling      | `packages/core/src/delegation/agent-account.ts`                                                       |
+| Scopes, caveats, codes, state               | `packages/core/src/delegation/agent-permissions.ts`                                                   |
+| What the browser keeps                      | `packages/core/src/delegation/agent-store.ts`                                                         |
+| The framework's addresses                   | `packages/core/src/delegation/framework.ts`                                                           |
+| The cards and the limits form               | `apps/web/src/profile/agent-account.tsx`, `control-dashboard.tsx`, `control-view.ts`                  |
+| Data and actions                            | `apps/web/src/profile/use-agent-account.ts`                                                           |
+| The prompts                                 | `apps/web/src/profile/agent-prompt.ts`                                                                |
+| The hand-over                               | `apps/web/src/profile/agent-handoff.ts`, `use-agent-handoff.ts`                                       |
+| The agent signer                            | `packages/core/src/delegation/manager-recovery.ts`, `apps/web/src/delegation/use-manager-security.ts` |
+| A fork test of 13579 (needs `FORK_RPC_URL`) | `packages/core/src/delegation/agent-account.fork.test.ts`                                             |
+
+Sources: ADRs 0101, 0102, 0103, 0104, 0105; `spec/plan/agent-account.md`; the files above; the skill `intuition-box/dao-agent-skill` (`skills/intuition/reference/delegation.md`, "Quest variant", "Browser handoff"; `skills/intuition/operations/quest-delegation.md`).

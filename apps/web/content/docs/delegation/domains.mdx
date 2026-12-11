@@ -21,7 +21,7 @@ The **domain** of a delegation is what it covers. There are two, and nothing in 
 </Side>
 </Compare>
 
-Choose it in "My delegates", in the "Quests" list of each row. A delegate chosen in the onboarding starts with "Every quest".
+Choose it in "My delegates", in the "Quests" list of each row: "Every quest", or one of the quests that are upcoming or live. A delegate chosen in the onboarding starts with "Every quest".
 
 ## The two add up
 
@@ -58,6 +58,6 @@ A delegate gets no notice: a voice that was revoked, or that does not cover the 
 
 ## Seeing the domains at work
 
-On the "Delegations" page of the app, the "Perspective" list switches between the delegations for every quest and one quest: those for every quest plus those signed for that quest alone.
+On the "Delegations" page of the app, the "Perspective" list switches between "All quests", the delegations for every quest, and one quest: those for every quest plus those signed for that quest alone.
 
-Sources: spec/CONTEXT.md; spec/plan/quest-delegation.md; spec/plan/profile.md; spec/plan/delegate-phase.md; ADRs 0004, 0012, 0017, 0018, 0031; the app (MyDelegates.tsx, routes/app+/delegations.tsx, routes/app+/profile.tsx, VoteFlowScene.tsx, lib/delegation/delegate-split.ts).
+Sources: `spec/CONTEXT.md`; `spec/plan/quest-delegation.md`; `spec/plan/profile.md`; `spec/plan/delegate-phase.md`; ADRs 0004, 0012, 0017, 0018, 0031; `apps/web/src/delegation/my-delegates.tsx`, `apps/web/src/routes/delegations.tsx`, `apps/web/src/routes/profile.tsx`, `apps/web/src/onboarding/vote-flow-scene.tsx`; `packages/core/src/delegation/delegate-split.ts`.

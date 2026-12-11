@@ -49,7 +49,8 @@ Your total per quest is 10 TRUST and A's share is 60 %: A's cap is 6 TRUST.
 
 <Callout type="warn">
   Quest does not notify you when a delegate casts. Look at the "Cast for me"
-  filter of your History ([guide](/docs/guide)).
+  filter of the "History" tab of your profile
+  ([activity](/docs/guide/activity)).
 </Callout>
 
 ## When you vote yourself
@@ -119,7 +120,7 @@ When one line of a delegate's split, scaled to your cap and budget, is under the
 | Other side                     | You hold the side opposite to every entry the delegate backs              |
 | Already cast                   | Used on this quest, by the delegate or by someone it passed your voice to |
 | Line under the minimum deposit | See above                                                                 |
-| Approval withdrawn             | Your wallet withdrew the voting account's approval to deposit             |
+| Approval withdrawn             | Your wallet removed the voting account's "MultiVault permission"          |
 | Revoked                        | You revoked the delegation, or everything                                 |
 
-Sources: spec/CONTEXT.md; spec/plan/quest-delegation.md; spec/plan/delegate-phase.md; ADRs 0001, 0002, 0004, 0005, 0008, 0010, 0012, 0013, 0020, 0024, 0026, 0052, 0061, 0069; the app (HowItWorks.tsx, QuestPhaseNote.tsx, CarriedVoices.tsx, StakeDistribution.tsx, lib/delegation/quest-vote-enforcer.ts, delegation-window.ts).
+Sources: `spec/CONTEXT.md`; `spec/plan/quest-delegation.md`; `spec/plan/delegate-phase.md`; ADRs 0001, 0002, 0004, 0005, 0008, 0010, 0012, 0013, 0020, 0024, 0026, 0052, 0061, 0069, 0100; `contracts/src/QuestVoteEnforcer.sol`; `apps/web/src/onboarding/how-it-works.tsx`, `apps/web/src/quests/quest-phase-note.tsx`, `apps/web/src/delegation/carried-voices.tsx`, `apps/web/src/voting/stake-distribution.tsx`, `apps/web/src/profile/multivault-permission.tsx`; `packages/core/src/delegation/quest-vote-enforcer.ts`, `delegation-window.ts`.

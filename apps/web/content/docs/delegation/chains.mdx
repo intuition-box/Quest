@@ -55,7 +55,7 @@ Max's voice reaches Saulo with a cap of 6 TRUST per quest:
 | Same domain                      | Whatever domains the carrier uses for its own delegations                         |
 | Cap                              | The carried cap times the carrier's share. Along a chain, the lowest cap applies. |
 | Limits only shrink               | The contracts refuse a relay that widens the domain or raises the cap             |
-| One relay per voice and delegate | 3 voices and 2 delegates: 6 relays. The editor states the count before you save.  |
+| One relay per voice and delegate | 3 voices and 2 delegates: 6 relays. The editor lists each one before you save.    |
 
 - **A voice that arrives after the save** waits in "Voices I carry" with a "Pass on to my delegates" button. Until then the carrier casts it itself.
 - **New shares:** the relays are revoked and signed again.
@@ -112,7 +112,7 @@ A loop is a chain that comes back to a wallet already in it: Max delegates to Sa
 
 Chains concentrate voices: if A and B both pass everything on to C, C carries most of the room.
 
-Above a quarter of the members' voices, the app shows a note on the card and in "My delegates":
+Above a quarter of the members' voices, the app shows a note on the expanded card and in "My delegates":
 
 > Already carries the voices of N of the M members. Choosing someone else too keeps more people deciding.
 
@@ -122,4 +122,4 @@ A note, never a block. The contracts set no limit on how many voices one wallet 
 
 The "Delegations" page of the app draws who hands its voice to whom, from what is published on Intuition. It needs no wallet.
 
-Sources: spec/CONTEXT.md; spec/plan/profile.md; spec/plan/delegation-account-scenarios.md; spec/brainstorm/delegate-picker-signals.md; ADRs 0004, 0012, 0016, 0017, 0018, 0079; the app (MyDelegates.tsx, VoicesICarry.tsx, DelegateCard.tsx, DelegateReputation.tsx, routes/app+/delegations.tsx, lib/delegation/relay-plan.ts, voices-carried.ts, hooks/useMyDelegations.ts, VoteFlowScene.tsx).
+Sources: `spec/CONTEXT.md`; `spec/plan/profile.md`; `spec/plan/delegation-account-scenarios.md`; `spec/brainstorm/delegate-picker-signals.md`; ADRs 0004, 0012, 0016, 0017, 0018, 0079; `apps/web/src/delegation/my-delegates.tsx`, `apps/web/src/delegation/voices-i-carry.tsx`, `apps/web/src/delegation/delegate-card.tsx`, `apps/web/src/delegation/delegate-reputation.tsx`, `apps/web/src/delegation/use-my-delegations.ts`, `apps/web/src/routes/delegations.tsx`, `apps/web/src/onboarding/vote-flow-scene.tsx`; `packages/core/src/delegation/relay-plan.ts`, `voices-carried.ts`, `cycles.ts`.

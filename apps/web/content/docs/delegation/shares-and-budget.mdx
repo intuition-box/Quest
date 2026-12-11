@@ -9,7 +9,7 @@ description: How your voice is split between delegates, what the voting account 
   <Fact value="3 casts" label="below this, a low budget warning" />
 </Facts>
 
-Delegates stake real TRUST for you. Three amounts decide how much, set on your profile.
+Delegates stake real TRUST for you. Three amounts decide how much, set on your profile: the total and the shares in the "My delegates" tab, the budget on the "Voting account" card of the "Accounts" tab.
 
 | Amount              | What it is                                                       |
 | ------------------- | ---------------------------------------------------------------- |
@@ -50,7 +50,7 @@ A smart account that your wallet owns. You fund it with the budget.
 - It deposits in your wallet's name: every position belongs to your wallet.
 - It is approved for deposits only. It cannot withdraw.
 - You choose the amount freely.
-- A delegation can be signed only once it holds a budget.
+- A delegation can be signed only once the setup is done and it holds a budget.
 
 One balance, two uses:
 
@@ -61,13 +61,15 @@ One balance, two uses:
 
 ### How long it lasts
 
-"Casts covered" on the "Voting account" card: the budget divided by your total per quest.
+The "Voting account" card shows the casts your budget covers: the budget divided by your total per quest. "Manage" opens its settings, where the figure reads "Casts left".
 
 | Budget   | Total per quest | Casts covered |
 | -------- | --------------- | ------------- |
 | 30 TRUST | 10 TRUST        | 3             |
 
 Under 3 casts: a warning on the card, and a "Low delegation budget" badge in the header.
+
+"Top up" and "Withdraw" are in the card's settings.
 
 | Action                    | Wallet popups                                       |
 | ------------------------- | --------------------------------------------------- |
@@ -114,4 +116,4 @@ The positions are yours: only your wallet withdraws or moves them, at any time. 
 
 A signed delegation cannot be modified. Saving a change revokes the old delegation and signs a new one. See [revoke and recover](/docs/delegation/revoke-and-recover).
 
-Sources: spec/plan/profile.md; spec/plan/voting-account.md; spec/plan/quest-delegation.md; ADRs 0001, 0004, 0012, 0013, 0033, 0073; the app (MyDelegates.tsx, VotingAccountSetup.tsx, LowBalanceBadge.tsx, lib/delegation/delegate-split.ts, hooks/useOwnVote.ts).
+Sources: `spec/plan/profile.md`; `spec/plan/profile-dashboard.md`; `spec/plan/voting-account.md`; `spec/plan/quest-delegation.md`; ADRs 0001, 0004, 0012, 0013, 0033, 0073, 0080, 0082; `apps/web/src/delegation/my-delegates.tsx`, `apps/web/src/delegation/use-delegation-budget.ts`, `apps/web/src/profile/control-dashboard.tsx`, `apps/web/src/components/low-balance-badge.tsx`, `apps/web/src/voting/use-own-vote.ts`; `packages/core/src/delegation/delegate-split.ts`.

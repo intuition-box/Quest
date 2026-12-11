@@ -1,4 +1,12 @@
 {
   "title": "Quest docs",
-  "pages": ["index", "why", "guide", "delegation", "how-it-works", "developers"]
+  "pages": [
+    "index",
+    "why",
+    "guide",
+    "delegation",
+    "agent",
+    "how-it-works",
+    "developers"
+  ]
 }

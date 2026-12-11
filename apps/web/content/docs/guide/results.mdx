@@ -83,7 +83,7 @@ Stakes stay open after a quest ends: people can still withdraw. So the votes are
 | Place                                         | What it shows                                                                                                                                                                            |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Overview tab of an ended quest                | The "Results" card: when the vote ran, the reward, the winners with their place, percentage and amount, and how many members voted.                                                      |
-| Details tab                                   | The reward and the split, entry by entry, with each entry's number of member votes.                                                                                                      |
+| Details tab                                   | The reward and the split, entry by entry, with each entry's score in member votes.                                                                                                       |
 | Vote tab, perspective "Intuition.box members" | The full ranking. Each card shows the members' total and how much of their voice each member gave to that entry. Entries outside the top three are marked "Not in the top 3: no reward". |
 
 ## The resolution file
@@ -121,4 +121,4 @@ The specification names two more standings, built from every wallet's voice. Nei
   wallet.
 </Callout>
 
-Sources: spec/CONTEXT.md, ADR 0007, ADR 0015, ADR 0022, ADR 0068, ADR 0076, spec/plan/resolution.md, spec/plan/quest-ontology.md, `standings.ts` and `score-standings.ts`.
+Sources: `spec/CONTEXT.md`, ADR 0007, ADR 0015, ADR 0022, ADR 0068, ADR 0076, `spec/plan/resolution.md`, `spec/plan/quest-ontology.md`, `packages/core/src/quests/score-standings.ts`, `packages/core/src/quests/resolution.ts`, `apps/web/src/quests/standings.ts`, `apps/web/src/quests/use-quest-outcome.ts`, `apps/web/src/quests/quest-recap.tsx`, `apps/web/src/quests/live-split.tsx`, `apps/web/src/routes/quest-vote.tsx`.

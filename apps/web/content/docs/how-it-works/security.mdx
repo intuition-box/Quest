@@ -1,6 +1,6 @@
 ---
 title: Security model
-description: What each key can do, what a stolen browser key can and cannot do, what the contracts enforce and what only the app checks, and the review findings with their status.
+description: What each key can do, what a stolen browser key or agent key can and cannot do, what the contracts enforce and what only the app checks, and the review findings with their status.
 ---
 
 <Facts>
@@ -25,7 +25,7 @@ description: What each key can do, what a stolen browser key can and cannot do, 
 
 ## What each key can do
 
-<Tabs items={['Wallet', 'Browser key', "Delegate's browser key", 'Quest publisher', 'Enforcer owner', 'Admin']}>
+<Tabs items={['Wallet', 'Browser key', 'Agent key', "Delegate's browser key", 'Quest publisher', 'Enforcer owner', 'Admin']}>
 <Tab value="Wallet">
 
 **Controls:** the wallet, the voting account, and (as one signer) the delegation account.
@@ -33,7 +33,7 @@ description: What each key can do, what a stolen browser key can and cannot do, 
 <Compare>
 <Side title="Can" tone="good">
 
-- Everything the owner can do: stake and withdraw, fund and empty the voting account, sign or disable the manager link, add and remove browser keys.
+- Everything the owner can do: stake and withdraw, fund and empty the voting account, sign or disable the manager link, add and remove browser keys, sign and end an agent's ceilings and limits.
 
 </Side>
 <Side title="Cannot" tone="warn">
@@ -65,6 +65,32 @@ description: What each key can do, what a stolen browser key can and cannot do, 
 
 </Side>
 </Compare>
+
+</Tab>
+<Tab value="Agent key">
+
+Only for a member who set up [an agent](/docs/agent). Testnet only.
+
+**Controls:** its own gas, and nothing else by itself. It acts through delegations the wallet signed.
+
+<Compare>
+<Side title="Can" tone="good">
+
+- Call the MultiVault as the wallet, inside the agent link in force and its ceiling: deposit, create atoms and claims, and withdraw when the link allows it.
+- Once the owner added it as a signer of the delegation account: everything a browser key can. No cap and no end date apply there.
+
+</Side>
+<Side title="Cannot" tone="warn">
+
+- Act without an agent link, after its end date, or once it is disabled.
+- Call another contract, or credit a deposit or a withdrawal to anyone but the wallet.
+- Sign a ceiling or an agent link: only the wallet does.
+- Sign for the agent delegation account or the voting account.
+
+</Side>
+</Compare>
+
+The shapes are on the [agent](/docs/how-it-works/agent) page.
 
 </Tab>
 <Tab value="Delegate's browser key">
@@ -183,13 +209,15 @@ The browser key is stored in the browser as a plain private key, so a script run
 
 The key is lost, or known to be copied, and the wallet is still a signer.
 
-- **Action:** recovery. The wallet replaces the key in the same delegation account and removes the keys the owner picks.
-- **Effect:** every delegation the removed key signed is void at once. The owner ticks which ones the new key signs again, so a thief's delegations are not brought back.
+- **Action:** the wallet removes the key, in the same delegation account. From a browser whose key still signs, with "Declare lost" on another device's key or "Remove this browser's key". From a browser with no usable key, with "Add this browser", ticking the key under "Also remove a key".
+- **Effect:** every delegation the removed key signed is void at once. The owner ticks which ones are signed again, so a thief's delegations are not brought back.
+
+See [When the key is lost](/docs/how-it-works/delegation-account#when-the-key-is-lost).
 
 </Tab>
 <Tab value="Copy suspected">
 
-- **Action:** revoke everything. The wallet disables the manager link.
+- **Action:** revoke everything, when the owner no longer knows who controls the delegation account. The wallet disables the manager link.
 - **Effect:** every chain through the link stops: own votes by the key, the owner's delegations, and the voices delegated to the owner. The owner sets up again.
 
 </Tab>
@@ -212,6 +240,50 @@ In every case the wallet can also vote directly, and withdraw whatever was place
   domain and window, until the delegator's app follows the delegate to its new
   delegation account or the delegator revokes. The follow runs when the
   delegator next opens the app.
+</Callout>
+
+## A compromised agent key
+
+The agent key is a plain key in the agent's wallet (OWS), on the member's computer. Whoever controls that wallet holds it. It never touches `QuestVoteEnforcer`: its limits are the framework's own enforcers, and its calls run as the wallet itself.
+
+<Compare>
+<Side title="What it can do" tone="warn">
+
+- **Deposit as the wallet, up to the cap.** On any atom or claim of the MultiVault, not only quest entries, at the vault's price. The loss is fees and misplaced stakes, bounded by the tighter of the two caps.
+- **Withdraw any position of the wallet**, when the agent link allows withdrawals. They carry no cap. The TRUST comes back to the wallet, less the vault's fees.
+- **Create atoms and claims as the wallet**, up to that cap.
+- **Draw its gas refill**, when the wallet signed one at setup: a set amount per period, to the agent key.
+- **As a signer of the delegation account**, when the owner added it: everything [a compromised browser key](/docs/how-it-works/security#a-compromised-browser-key) can, the takeover included. It can spend the whole voting budget as the owner's own votes, which have no cap, and sign delegations to anyone.
+
+</Side>
+<Side title="What it cannot do" tone="good">
+
+- **Move TRUST out.** The ceiling allows the MultiVault only and its listed methods, and pins the receiver of a deposit or a withdrawal to the wallet. The gas refill is the one payment that reaches the key.
+- **Go past a ceiling**, in amount, in time or in kind.
+- **Give itself limits.** An agent link is valid only with the wallet's signature, checked by the agent delegation account.
+- **Use a ceiling without an agent link.** It is not the ceiling's delegate.
+- **Outlive a stop.** A disabled agent link or ceiling is refused by the `DelegationManager`.
+
+</Side>
+</Compare>
+
+### How the owner stops it
+
+| The key has                                   | Answer                                                                              | Cost                                                  |
+| --------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Agent links in force                          | "Stop the agent": the agent delegation account disables them                        | One wallet signature, one wallet transaction          |
+| Ceilings                                      | "Remove the agent": the wallet disables each ceiling, and every link under it stops | One wallet transaction per ceiling                    |
+| A gas refill                                  | Revoked with the skill, in a terminal. The profile does not show it.                | See the skill                                         |
+| A seat among the delegation account's signers | "Remove my agent as a signer"; "Revoke everything" when the signers changed         | One wallet signature; two popups to revoke everything |
+
+<Callout type="warn">
+  Not proven on a live network: "Stop the agent", "Remove the agent" and the
+  removal of the agent signer are built and unit-tested. The ceiling, the agent
+  link and the redemption ran on a fork of 13579 and once on the testnet, and
+  the Quest publisher accepted, once, delegations the agent key signed as a
+  signer. The wallet's own transactions were refused by the testnet right after
+  its EIP-7702 upgrade (`spec/plan/agent-account.md`). The agent's permissions
+  are not part of the review of `QuestVoteEnforcer`.
 </Callout>
 
 ## What a delegate can do to an owner
@@ -323,7 +395,7 @@ These are not enforced by any contract. A different client could behave differen
 <Accordion title="Admins for scheduling and membership in the app">
 
 - **Why it is the app's:** the app reads `VITE_QUEST_ADMINS`; the contract has its own list.
-- **If the lists differ:** an admin is meant to be in both lists. A wallet in only one of them schedules quests the other side does not recognise.
+- **If the lists differ:** an admin is meant to be in both lists. A wallet in only one of them schedules quests the other side does not recognize.
 
 </Accordion>
 </Accordions>
@@ -365,7 +437,7 @@ The contract was reviewed in four passes, each ending with a pass verdict and no
 | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | The delegate-link check does nothing when given a wrong hash                | Handled in the app: the hash is computed from the delegate's verified manager link.                              |
 | A disabled link can be re-enabled by its delegator                          | Handled in the app: it never re-enables.                                                                         |
-| No continuous integration runs the contract tests or the static analyser    | Open; planned before mainnet.                                                                                    |
+| No continuous integration runs the contract tests or the static analyzer    | Open; planned before mainnet.                                                                                    |
 | Scheduling must leave the admin with shares, or the schedule does not count | Handled: scheduling deposits the minimum on each schedule claim.                                                 |
 | Duplicate schedules held for one quest                                      | Handled in the app by withdrawing the old schedule; another admin's later schedule is named to the acting admin. |
 | Removing a browser key voids every delegation it signed                     | By design; recovery signs the chosen ones again under the same hash.                                             |
@@ -394,4 +466,4 @@ The contract was reviewed in four passes, each ending with a pass verdict and no
 </Side>
 </Compare>
 
-Sources: `contracts/SECURITY_REVIEW.md`; `contracts/src/QuestVoteEnforcer.sol`; ADRs 0005, 0008, 0011, 0012, 0027, 0031, 0032, 0033, 0036, 0037, 0038, 0039, 0051, 0057, 0060, 0065, 0073; `spec/plan/delegation-account.md`; `spec/plan/delegation-account-scenarios.md`; `packages/core/src/delegation/manager-key.ts`, `manager-link.ts`, `chain-verification.ts`, `revocation.ts`.
+Sources: `contracts/SECURITY_REVIEW.md`; `contracts/src/QuestVoteEnforcer.sol`; ADRs 0005, 0008, 0011, 0012, 0027, 0031, 0032, 0033, 0036, 0037, 0038, 0039, 0051, 0057, 0060, 0065, 0073, 0081, 0083, 0088, 0094; `spec/plan/delegation-account.md`; `spec/plan/delegation-account-scenarios.md`; `packages/core/src/delegation/manager-key.ts`, `manager-link.ts`, `manager-recovery.ts`, `chain-verification.ts`, `revocation.ts`; `apps/web/src/delegation/manager-security.tsx`; ADRs 0101, 0102, 0105; `spec/plan/agent-account.md`; `packages/core/src/delegation/agent-permissions.ts`, `agent-account.ts`.
