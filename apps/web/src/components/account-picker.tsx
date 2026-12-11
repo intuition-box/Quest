@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { AccountAvatar } from "@intuition-box/ui/account-avatar";
 import { Badge } from "@waveso/ui/badge";
 import {
   Combobox,
@@ -24,7 +25,6 @@ import { getAddress, isAddress } from "viem";
 
 import {
   accountName,
-  addressGradient,
   shortAddress,
   type AccountStatus,
 } from "@/components/account";
@@ -261,11 +261,7 @@ export function AccountPicker({
       >
         <InputGroupAddon align="inline-start">
           {isAddress(value) ? (
-            <span
-              aria-hidden
-              className="size-5 rounded-full"
-              style={{ background: addressGradient(value) }}
-            />
+            <AccountAvatar address={value} size="xs" />
           ) : (
             <Search aria-hidden />
           )}
@@ -324,11 +320,7 @@ function AccountOption({
   const name = accountName(account.label);
   return (
     <ComboboxItem value={account.id}>
-      <span
-        aria-hidden
-        className="size-8 shrink-0 rounded-full"
-        style={{ background: addressGradient(account.id) }}
-      />
+      <AccountAvatar address={account.id} />
       <span className="min-w-0 flex-1">
         {name ? (
           <>

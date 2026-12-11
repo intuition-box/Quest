@@ -8,10 +8,12 @@ import {
   LOADED_SHARE,
   memberShare,
 } from "@intuition-box/core/delegation/voices-carried";
+import { AccountAvatar } from "@intuition-box/ui/account-avatar";
+import { Badge } from "@waveso/ui/badge";
 import { Button } from "@waveso/ui/button";
 import type { Address } from "viem";
 
-import { addressGradient, shortAddress } from "@/components/account";
+import { shortAddress } from "@/components/account";
 
 import { Attributes, Faces, Named } from "./delegate-reputation";
 import { isAttested } from "./is-attested";
@@ -139,11 +141,7 @@ export function DelegateCard({
   // the avatar, the name and the address: inside the toggle when choosing, plain otherwise
   const person = (
     <>
-      <span
-        aria-hidden
-        className={`shrink-0 rounded-full ring-2 ${member ? "ring-primary" : "ring-transparent"} h-10 w-10`}
-        style={{ background: addressGradient(account) }}
-      />
+      <AccountAvatar address={account} size="lg" member={member} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           {/* an address in place of a name is data: mono, outside the onboarding's choice */}
@@ -152,11 +150,7 @@ export function DelegateCard({
           >
             {name}
           </span>
-          {member && (
-            <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-              {badge}
-            </span>
-          )}
+          {member && <Badge>{badge}</Badge>}
         </span>
         {href && !onToggle ? (
           <a
@@ -236,7 +230,7 @@ export function DelegateCard({
                     {n}
                   </span>
                   {/* closed, faces stand for the people; opened, they are named below */}
-                  {n > 0 && !open && <Faces who={who} size={16} />}
+                  {n > 0 && !open && <Faces who={who} />}
                 </dt>
                 <dd
                   className={`mt-1 truncate text-xs ${n > 0 ? "text-muted" : "text-subtle"}`}

@@ -30,6 +30,7 @@ import {
   type SaveStep,
   type SaveStepId,
 } from "@intuition-box/core/delegation/save-steps";
+import { AccountAvatar } from "@intuition-box/ui/account-avatar";
 import { Button } from "@waveso/ui/button";
 import { Input } from "@waveso/ui/input";
 import {
@@ -52,7 +53,7 @@ import {
   isHex,
 } from "viem";
 
-import { addressGradient, shortAddress } from "@/components/account";
+import { shortAddress } from "@/components/account";
 import { AccountPicker } from "@/components/account-picker";
 import { fmtTrust } from "@/components/amount";
 import { Field, SubmitButton, TxError } from "@/components/forms";
@@ -553,11 +554,7 @@ function Person({
   const named = name !== shortAddress(address);
   return (
     <span className="flex min-w-0 items-center gap-3">
-      <span
-        aria-hidden
-        className="h-8 w-8 shrink-0 rounded-full"
-        style={{ background: addressGradient(address) }}
-      />
+      <AccountAvatar address={address} />
       <span
         className={`truncate text-sm text-contrast ${named ? "font-medium" : "font-mono"}`}
         title={address}

@@ -8,10 +8,11 @@ import {
   nestVoices,
   type VoiceNode,
 } from "@intuition-box/core/delegation/voice-tree";
+import { AccountAvatar } from "@intuition-box/ui/account-avatar";
 import { Button } from "@waveso/ui/button";
 import { type Address, type Hex } from "viem";
 
-import { addressGradient, shortAddress } from "@/components/account";
+import { shortAddress } from "@/components/account";
 import { fmtTrust } from "@/components/amount";
 import { TxError } from "@/components/forms";
 import { useTxAction } from "@/components/use-tx-action";
@@ -176,11 +177,7 @@ function RelayedItem({
   return (
     <li className="rounded-lg border border-edge bg-surface px-4 py-3">
       <div className="mb-2 flex items-center gap-3">
-        <span
-          aria-hidden
-          className="h-8 w-8 shrink-0 rounded-full"
-          style={{ background: addressGradient(node.address) }}
-        />
+        <AccountAvatar address={node.address} />
         <a
           href={`${BLOCK_EXPLORER_URL}/address/${node.address}`}
           target="_blank"

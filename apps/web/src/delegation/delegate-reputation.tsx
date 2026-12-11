@@ -11,8 +11,7 @@ import {
   LOADED_SHARE,
   memberShare,
 } from "@intuition-box/core/delegation/voices-carried";
-
-import { addressGradient } from "@/components/account";
+import { AccountAvatar } from "@intuition-box/ui/account-avatar";
 
 import { isAttested } from "./is-attested";
 import { namedFirst } from "./named-first";
@@ -83,41 +82,19 @@ export function ReputationChips({ reputation }: { reputation: Reputation }) {
   );
 }
 
-/** An account as its color: the same gradient as its avatar elsewhere, ringed in green for a member. */
-function Face({
-  address,
-  member,
-  size = 16,
-}: {
-  address: string;
-  member: boolean;
-  size?: number;
-}) {
-  return (
-    <span
-      aria-hidden
-      className={`inline-block shrink-0 rounded-full ring-2 ${member ? "ring-primary" : "ring-surface"}`}
-      style={{
-        width: size,
-        height: size,
-        background: addressGradient(address),
-      }}
-    />
-  );
-}
-
 /** The first faces of a list, overlapping: who is behind a number, at a glance. */
-export function Faces({ who, size = 16 }: { who: Who; size?: number }) {
+export function Faces({ who }: { who: Who }) {
   const members = new Set(who.members);
   return (
-    <span
-      aria-hidden
-      className="inline-flex items-center"
-      style={{ paddingLeft: size / 4 }}
-    >
+    <span aria-hidden className="inline-flex items-center pl-1">
       {who.accounts.slice(0, FACES).map((a) => (
-        <span key={a} className="inline-flex" style={{ marginLeft: -size / 4 }}>
-          <Face address={a} member={members.has(a)} size={size} />
+        <span key={a} className="-ml-1 inline-flex">
+          <AccountAvatar
+            address={a}
+            size="inline"
+            member={members.has(a)}
+            stacked
+          />
         </span>
       ))}
     </span>
@@ -162,7 +139,7 @@ function People({
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
         {shown.map((a) => (
           <li key={a} title={a} className="inline-flex items-center gap-1.5">
-            <Face address={a} member={members.has(a)} />
+            <AccountAvatar address={a} size="inline" member={members.has(a)} />
             <span className={members.has(a) ? "text-primary" : "text-contrast"}>
               {nameOf(a)}
             </span>
@@ -201,7 +178,7 @@ export function Named({
           title={a}
           className="inline-flex items-center gap-1.5 whitespace-nowrap"
         >
-          <Face address={a} member={members.has(a)} size={14} />
+          <AccountAvatar address={a} size="inline" member={members.has(a)} />
           <span className={members.has(a) ? "text-primary" : "text-muted"}>
             {nameOf(a)}
           </span>

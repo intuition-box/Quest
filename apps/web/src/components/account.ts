@@ -10,9 +10,3 @@ export const accountName = (label: string | null | undefined) =>
     : null;
 
 export const shortAddress = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
-
-/** Deterministic two-color gradient from an address. */
-export const addressGradient = (a: string) => {
-  const h = parseInt(a.slice(2, 8), 16) % 360;
-  return `linear-gradient(135deg, hsl(${h} 70% 60%), hsl(${(h + 60) % 360} 70% 40%))`;
-};

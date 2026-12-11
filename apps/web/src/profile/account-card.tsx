@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 
+import { AccountAvatar } from "@intuition-box/ui/account-avatar";
 import { Badge } from "@waveso/ui/badge";
 import { Button } from "@waveso/ui/button";
 import {
@@ -12,7 +13,7 @@ import {
 import { Skeleton } from "@waveso/ui/skeleton";
 import type { Address } from "viem";
 
-import { addressGradient, shortAddress } from "@/components/account";
+import { shortAddress } from "@/components/account";
 
 import { usePoint } from "./use-point";
 
@@ -137,11 +138,7 @@ export function AccountCard({
         {loading ? (
           <Skeleton aria-hidden className="size-10 shrink-0 rounded-full" />
         ) : account ? (
-          <span
-            aria-hidden
-            className="h-10 w-10 shrink-0 rounded-full"
-            style={{ background: addressGradient(account) }}
-          />
+          <AccountAvatar address={account} size="lg" />
         ) : (
           <span
             aria-hidden

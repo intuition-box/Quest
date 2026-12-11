@@ -1,4 +1,4 @@
-import { addressGradient } from "@/components/account";
+import { AccountAvatar } from "@intuition-box/ui/account-avatar";
 
 /** A member's share of its vote on an entry, as a whole percentage ("<1" under half a percent). */
 const percent = (share: number) => {
@@ -44,11 +44,7 @@ export function MemberBreakdown({
                   : "border-warning/30 bg-warning/10"
               }`}
             >
-              <span
-                className="h-5 w-5 shrink-0 rounded-full"
-                style={{ background: addressGradient(account) }}
-                aria-hidden
-              />
+              <AccountAvatar address={account} size="xs" />
               <span className="max-w-36 truncate text-contrast">
                 {nameOf(account)}
               </span>

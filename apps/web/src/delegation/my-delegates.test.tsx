@@ -25,7 +25,6 @@ vi.mock("@/components/account-picker", () => ({
   ),
 }));
 vi.mock("@/components/account", () => ({
-  addressGradient: () => "",
   shortAddress: (a: string) => a,
 }));
 // the editor links back to the onboarding; no router in these tests
