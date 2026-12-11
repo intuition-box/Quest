@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import {
   Dialog,
@@ -23,7 +23,7 @@ export type OpStatus =
 
 export interface OpLine {
   label: string;
-  text: string;
+  text: ReactNode;
   kind: "withdraw" | "flip" | "add";
 }
 
@@ -148,7 +148,7 @@ function Lines({ lines }: { lines: OpLine[] }) {
   return (
     <ul className="space-y-1">
       {lines.map((line) => (
-        <li key={line.label + line.text} className="text-sm">
+        <li key={`${line.label}:${line.kind}`} className="text-sm">
           <span className="text-contrast">{line.label}</span>
           <span className={`ml-2 ${lineColor(line.kind)}`}>{line.text}</span>
         </li>

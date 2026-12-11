@@ -6,6 +6,7 @@ import {
   type GraphLink,
   type GraphNode,
 } from "@intuition-box/core/delegation/delegation-graph";
+import { NoValue } from "@intuition-box/ui/no-value";
 import { formatEther } from "viem";
 
 import { accountName, shortAddress } from "@/components/account";
@@ -93,10 +94,17 @@ export function DelegationGraph({
       : l.domainId.toLowerCase() === collectionId
         ? "Every quest"
         : domainLabels[l.domainId.toLowerCase()] || "One quest";
+  // the cap is unknown when the delegation's terms couldn't be read
   const capOf = (l: GraphLink) =>
+    l.capPerQuest === null ? (
+      <NoValue label="Unknown" />
+    ) : (
+      `${formatEther(l.capPerQuest)} ${CURRENCY_SYMBOL}`
+    );
+  const capPhraseOf = (l: GraphLink) =>
     l.capPerQuest === null
-      ? "—"
-      : `${formatEther(l.capPerQuest)} ${CURRENCY_SYMBOL}`;
+      ? "cap unknown"
+      : `up to ${formatEther(l.capPerQuest)} ${CURRENCY_SYMBOL} per quest`;
   const expiryOf = (l: GraphLink) =>
     l.expiresAt === null
       ? "No expiry"
@@ -529,8 +537,7 @@ export function DelegationGraph({
                           {l.kind === "delegation" &&
                             shareOf(l) !== null &&
                             `${pct(shareOf(l)!)} of what it delegates · `}
-                          {domainOf(l)} · up to {capOf(l)} per quest ·{" "}
-                          {expiryOf(l)}
+                          {domainOf(l)} · {capPhraseOf(l)} · {expiryOf(l)}
                         </span>
                       </li>
                     ))}
@@ -557,8 +564,7 @@ export function DelegationGraph({
                           </span>
                         )}
                         <span className="block text-xs text-muted">
-                          {domainOf(l)} · up to {capOf(l)} per quest ·{" "}
-                          {expiryOf(l)}
+                          {domainOf(l)} · {capPhraseOf(l)} · {expiryOf(l)}
                         </span>
                       </li>
                     ))}
@@ -611,7 +617,9 @@ export function DelegationGraph({
                     {l.kind === "relay" ? "Relay" : "Delegation"}
                   </span>
                 </td>
-                <td className="px-3 py-2">{l.owner ? nameOf(l.owner) : "—"}</td>
+                <td className="px-3 py-2">
+                  {l.owner ? nameOf(l.owner) : <NoValue label="Unknown" />}
+                </td>
                 <td className="px-3 py-2">{domainOf(l)}</td>
                 <td className="px-3 py-2 font-mono tabular-nums">{capOf(l)}</td>
                 <td className="px-3 py-2">{expiryOf(l)}</td>

@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import { Link } from "react-router";
 
@@ -31,6 +32,7 @@ import {
   type SaveStepId,
 } from "@intuition-box/core/delegation/save-steps";
 import { AccountAvatar } from "@intuition-box/ui/account-avatar";
+import { NoValue } from "@intuition-box/ui/no-value";
 import { Button } from "@waveso/ui/button";
 import { Input } from "@waveso/ui/input";
 import {
@@ -166,23 +168,25 @@ const BY_WALLET = " · up to 2 transactions";
 
 const line = (
   label: string,
-  text: string,
+  text: ReactNode,
   kind: "add" | "withdraw" = "add",
 ) => ({ label, text, kind });
 
 /** The rules a signed delegation or relay carries: QuestVoteEnforcer's terms, and nothing else. */
 function rules(s: SaveStep, ctx: StepContext) {
   return [
-    line("Quests", s.domainId ? ctx.domainLabel(s.domainId) : "—"),
+    line("Quests", s.domainId ? ctx.domainLabel(s.domainId) : <NoValue />),
     line(
       "Only",
       "stakes FOR or AGAINST the entries of these quests: deposits, never withdrawals",
     ),
     line(
       "Cap",
-      s.cap !== undefined
-        ? `${fmtTrust(s.cap)} per quest, used once per quest`
-        : "—",
+      s.cap !== undefined ? (
+        `${fmtTrust(s.cap)} per quest, used once per quest`
+      ) : (
+        <NoValue />
+      ),
     ),
     line("When", "from a quest’s start + 3 days to its end − 1 day"),
     line(
@@ -203,8 +207,9 @@ function shareSubstep(
   what: "delegation" | "relay",
 ): OpSubstep {
   const name = s.delegate ? ctx.nameOf(s.delegate) : "your delegate";
-  const cost = (wei: bigint | undefined) =>
-    wei !== undefined ? fmtTrust(wei) : "—";
+  // left out of the title until the protocol's costs are read
+  const cost = (wei: bigint | undefined, unit = "") =>
+    wei !== undefined ? ` · ${fmtTrust(wei)}${unit}` : "";
   const payer = ctx.publisher ? "paid by the publisher" : "plus gas";
   return {
     key: "share",
@@ -216,13 +221,13 @@ function shareSubstep(
     children: [
       {
         key: "atoms",
-        title: `MultiVault createAtoms · ${cost(ctx.costs?.atom)} per atom, ${payer}`,
+        title: `MultiVault createAtoms${cost(ctx.costs?.atom, " per atom")}, ${payer}`,
         summary: `Stores the signed ${what} as an atom, and ${name}’s account atom if it doesn’t exist yet.`,
         status: "queued",
       },
       {
         key: "triple",
-        title: `MultiVault createTriples · ${cost(ctx.costs?.triple)}, ${payer}`,
+        title: `MultiVault createTriples${cost(ctx.costs?.triple)}, ${payer}`,
         summary: ctx.publisher
           ? `The claim (${what}, delegates to, ${name}), with a small position of the publisher’s: it withdraws it once you revoke.`
           : `The claim (${what}, delegates to, ${name}).`,
@@ -293,14 +298,16 @@ function stepView(step: SaveStep, ctx: StepContext): OpStep {
             lines: [
               line(
                 "Quests",
-                step.domainId ? ctx.domainLabel(step.domainId) : "—",
+                step.domainId ? ctx.domainLabel(step.domainId) : <NoValue />,
                 "withdraw",
               ),
               line(
                 "Cap",
-                step.cap !== undefined
-                  ? `${fmtTrust(step.cap)} per quest`
-                  : "—",
+                step.cap !== undefined ? (
+                  `${fmtTrust(step.cap)} per quest`
+                ) : (
+                  <NoValue />
+                ),
                 "withdraw",
               ),
             ],
@@ -1151,7 +1158,7 @@ export function MyDelegates({
                   </div>
                   {/* a fixed width, wide enough for four decimals: the slider keeps its length as the amount changes */}
                   <span className="w-[24ch] shrink-0 text-right font-mono text-sm whitespace-nowrap text-contrast tabular-nums">
-                    {cap !== null ? `${fmtTrust(cap)} per quest` : "—"}
+                    {cap !== null ? `${fmtTrust(cap)} per quest` : <NoValue />}
                   </span>
                 </div>
                 <div className="mt-3 space-y-2 pl-11">

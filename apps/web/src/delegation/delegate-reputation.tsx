@@ -12,6 +12,7 @@ import {
   memberShare,
 } from "@intuition-box/core/delegation/voices-carried";
 import { AccountAvatar } from "@intuition-box/ui/account-avatar";
+import { NoValue } from "@intuition-box/ui/no-value";
 
 import { isAttested } from "./is-attested";
 import { namedFirst } from "./named-first";
@@ -238,7 +239,9 @@ export function Attributes({
                   <span className="text-warning">−{opposed}</span>
                 )}
                 {endorsed + opposed === 0 && (
-                  <span className="text-subtle">—</span>
+                  <span className="text-subtle">
+                    <NoValue />
+                  </span>
                 )}
               </span>
               <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">

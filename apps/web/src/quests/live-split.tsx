@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 
 import { wholePercents } from "@intuition-box/core/quests/score-standings";
+import { NoValue } from "@intuition-box/ui/no-value";
 
 import { useQuestOutcome } from "./use-quest-outcome";
 import type { QuestStatus } from "./use-quests";
@@ -122,7 +123,7 @@ export function LiveSplit({
                       </>
                     ) : (
                       <span className="w-30 text-right text-xs text-subtle">
-                        —
+                        <NoValue />
                       </span>
                     )}
                   </span>

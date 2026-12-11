@@ -8,6 +8,7 @@ import {
   DetailList,
   ModalSection,
 } from "@intuition-box/ui/modal-layout";
+import { NoValue } from "@intuition-box/ui/no-value";
 import { Button, buttonVariants } from "@waveso/ui/button";
 import { ArrowRight } from "lucide-react";
 import { formatEther, type Address, type Hex } from "viem";
@@ -219,7 +220,7 @@ export function ControlDashboard({
                   label={keyCount === 1 ? "key" : "keys"}
                 />
                 <Figure
-                  value={state ? fmtTrust(state.keyFloat) : "–"}
+                  value={state ? fmtTrust(state.keyFloat) : <NoValue />}
                   label="this key’s gas"
                 />
               </>
@@ -240,7 +241,7 @@ export function ControlDashboard({
                     )}
                   </Detail>
                   <Detail label="Its gas" mono>
-                    {state ? fmtTrust(state.keyFloat) : "–"}
+                    {state ? fmtTrust(state.keyFloat) : <NoValue />}
                   </Detail>
                   <Detail label="Keys" mono>
                     {keyCount}
@@ -351,7 +352,13 @@ export function ControlDashboard({
                   tone={budget?.low ? "warn" : undefined}
                 />
                 <Figure
-                  value={budget?.casts != null ? budget.casts.toString() : "–"}
+                  value={
+                    budget?.casts != null ? (
+                      budget.casts.toString()
+                    ) : (
+                      <NoValue />
+                    )
+                  }
                   label={
                     budget?.casts != null
                       ? `casts at ${fmtTrust(budget.totalPerQuest)}`

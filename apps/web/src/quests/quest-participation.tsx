@@ -7,6 +7,7 @@ import {
   type AxisView,
 } from "@intuition-box/core/quests/session-axis";
 import { shareTimeline } from "@intuition-box/core/quests/share-timeline";
+import { NoValue } from "@intuition-box/ui/no-value";
 import { Button } from "@waveso/ui/button";
 
 import { useActivityFeed } from "@/activity/use-activity-feed";
@@ -138,9 +139,11 @@ export function QuestParticipation({
     { label: "Voters", value: String(data.voters) },
     {
       label: "Members who voted",
-      value: outcome.isLoading
-        ? "—"
-        : `${outcome.memberVoters} / ${outcome.memberCount}`,
+      value: outcome.isLoading ? (
+        <NoValue label="Loading" />
+      ) : (
+        `${outcome.memberVoters} / ${outcome.memberCount}`
+      ),
     },
   ];
 
