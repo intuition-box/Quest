@@ -98,10 +98,13 @@ export async function loader({ request }: Route.LoaderArgs) {
 /**
  * The document around every page, the error page included. Paper and
  * Graphite follow the system: Wave UI's themes read prefers-color-scheme.
+ * On /docs, Fumadocs' theme script puts its `light` or `dark` class on
+ * <html> before React hydrates, so that one element's attributes may differ
+ * from the server's: `suppressHydrationWarning` covers them, and only them.
  */
 export function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
