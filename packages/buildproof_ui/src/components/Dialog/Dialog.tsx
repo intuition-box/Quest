@@ -87,7 +87,7 @@ const DialogTitle = React.forwardRef<
     {...props}
   >
     {children}
-    <DialogPrimitive.Close className="text-primary/50 hover:text-primary focus:text-primary focus-visible:outline-none">
+    <DialogPrimitive.Close className="text-primary/50 hover:text-primary focus:text-primary focus-visible:outline-hidden">
       <Icon name={IconName.crossLarge} className="h-4 w-4" />
       <span className="sr-only">Close</span>
     </DialogPrimitive.Close>

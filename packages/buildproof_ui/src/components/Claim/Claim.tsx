@@ -4,15 +4,15 @@ import {
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
-} from 'components/HoverCard'
-import { Icon } from 'components/Icon'
-import { IdentityTag, IdentityTagSize } from 'components/IdentityTag'
-import { ProfileCard } from 'components/ProfileCard'
-import { Separator } from 'components/Separator'
-import { Trunctacular } from 'components/Trunctacular'
+} from '../HoverCard'
+import { Icon } from '../Icon'
+import { IdentityTag, IdentityTagSize } from '../IdentityTag'
+import { ProfileCard } from '../ProfileCard'
+import { Separator } from '../Separator'
+import { Trunctacular } from '../Trunctacular'
 import { Fragment } from 'react/jsx-runtime'
-import { cn } from 'styles'
-import { IdentityType } from 'types'
+import { cn } from '../../styles'
+import { IdentityType } from '../../types'
 
 interface ClaimItemProps {
   variant?: IdentityType

@@ -3,23 +3,26 @@
   "private": true,
   "description": "Intuition.box Quest: weekly quests whose winners the community picks, on the Intuition graph.",
   "workspaces": [
-    "apps/quest",
-    "packages/1ui",
-    "packages/api",
-    "packages/buildproof_ui",
-    "packages/graphql"
+    "apps/*",
+    "packages/*"
   ],
   "scripts": {
-    "dev": "bun run --cwd apps/quest dev",
-    "build": "bun run --cwd apps/quest build",
-    "start": "bun run --cwd apps/quest start",
-    "typecheck": "bun run --cwd apps/quest typecheck",
-    "prettier": "prettier --write apps/quest/app"
+    "dev": "bun run --cwd apps/web dev",
+    "build": "bun run --cwd apps/web build",
+    "start": "bun run --cwd apps/web start",
+    "lint": "bun run --cwd apps/web typegen && oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "typecheck": "bun run --filter \"*\" typecheck",
+    "test": "bun run --filter \"*\" test"
   },
   "devDependencies": {
-    "@ianvs/prettier-plugin-sort-imports": "^4.4.0",
-    "prettier": "^3.4.2",
-    "prettier-plugin-tailwindcss": "^0.5.14"
+    "oxfmt": "0.71.0",
+    "oxlint": "^1.86.0",
+    "oxlint-tsgolint": "^7.0.2003"
+  },
+  "overrides": {
+    "use-sync-external-store": "^1.7.0"
   },
   "packageManager": "bun@1.3.13"
 }

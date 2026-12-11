@@ -1,10 +1,10 @@
-import { IconName } from 'components/Icon'
+import { IconName } from '../Icon'
 import {
   Transaction,
   TransactionStatus,
   TransactionStatusType,
   TransactionType,
-} from 'types'
+} from '../../types'
 
 import {
   getErrorLabel,

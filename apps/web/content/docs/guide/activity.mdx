@@ -1,0 +1,135 @@
+---
+title: The Activity feed and your History
+description: How to read the lines of the Activity feeds and of the History on your profile, including votes a delegate cast for someone.
+---
+
+<Facts>
+  <Fact
+    value="100"
+    label="last events on the Activity page and on a quest's Activity tab"
+  />
+  <Fact value="50" label="last events in your History" />
+  <Fact value="5" label="last events in a quest's Activity Log" />
+  <Fact value="10s" label="refresh when the feed is not live" />
+</Facts>
+
+Quest shows what happens on chain as a list of lines, newest first: entries submitted, votes, changes of side and withdrawals.
+
+## Where the feeds are
+
+| Place                                                                   | What it lists    | How many events |
+| ----------------------------------------------------------------------- | ---------------- | --------------- |
+| **Activity** page in the menu                                           | Every quest      | The last 100    |
+| **Activity** tab of a quest                                             | That quest only  | The last 100    |
+| "Activity Log" on a quest's Overview tab, while the quest has not ended | That quest only  | The last 5      |
+| "History" at the bottom of your **Profile**                             | Your wallet only | The last 50     |
+
+<Accordions>
+<Accordion title="The badge beside the title: how fresh the list is">
+
+| Badge              | Meaning                                                                 |
+| ------------------ | ----------------------------------------------------------------------- |
+| Live               | New lines arrive as they happen.                                        |
+| Updating every 10s | The list is refreshed every ten seconds.                                |
+| Connecting…        | The feed is starting.                                                   |
+| Offline            | The feed cannot be reached. Check your connection and refresh the page. |
+
+</Accordion>
+</Accordions>
+
+## What a line means
+
+A line names an account, what it did, and on which entry. The account shows by its name on Intuition when it has one, otherwise by a shortened address.
+
+| Line                                         | What happened                                                    |
+| -------------------------------------------- | ---------------------------------------------------------------- |
+| _account_ submitted _entry_                  | The account submitted an entry to a quest.                       |
+| _account_ voted FOR _entry_                  | The account staked on the FOR side of the entry.                 |
+| _account_ voted AGAINST _entry_              | The account staked on the AGAINST side of the entry.             |
+| _account_ flipped their vote on _entry_      | The account moved its stake to the other side of the same entry. |
+| _account_ withdrew their FOR vote on _entry_ | The account withdrew a stake. The line names the side it was on. |
+
+<Accordions>
+<Accordion title="What else a line shows">
+
+| With the line                  | Detail                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------ |
+| The amount in TRUST            | When there is one. On a "submitted" line it is labelled "initial stake".                         |
+| How long ago                   | A link that opens the transaction in the block explorer.                                         |
+| "in" and the name of the quest | A link to the quest, on the Activity page and in your History. A quest's own feed leaves it out. |
+
+- A vote spread over three entries makes three lines, one per entry.
+- Moving a stake from one entry to another shows as a withdrawal and a new vote, not as a flip.
+
+</Accordion>
+</Accordions>
+
+## Votes cast by a delegate
+
+A delegate is a wallet an owner allowed to vote for them; see [Delegation](/docs/delegation).
+
+<Compare>
+<Side title="Whose vote it is" tone="good">
+
+- The owner's: the position is on the owner's wallet.
+- The vote reads under the owner's name.
+- The feed adds who cast it.
+
+</Side>
+<Side title="How the feed shows it">
+
+- A delegate casts all the voices it carries on a quest in one transaction.
+- The feed shows that transaction as one block, in place of one line per owner and per entry.
+
+</Side>
+</Compare>
+
+| Part of the block | Example                                 | Meaning                                                                                                  |
+| ----------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| First line        | _delegate_ cast 2 voices in _quest_     | The delegate's address, and the number of owners it voted for. A voice is one owner's vote on the quest. |
+| Second line       | for _owner_, _owner_ · _total_ · _time_ | The owners, the total staked for them, and the link to the transaction.                                  |
+| Button            | 10 votes                                | Opens the detail: one line per owner and entry, with the side and the amount.                            |
+
+<Accordions>
+<Accordion title="Special cases of a block">
+
+| Case                                             | What you see                                                            |
+| ------------------------------------------------ | ----------------------------------------------------------------------- |
+| The feed could not read who sent the transaction | The first line starts with "A delegate cast".                           |
+| The transaction covers several quests            | The first line says "in 2 quests" and each detail line names its quest. |
+| A single voice cast by a delegate                | Also a block, of one voice.                                             |
+| Withdrawals                                      | Never in a block: a delegate can only deposit.                          |
+| Your own votes                                   | Never in a block, including the ones your browser key sends for you.    |
+
+</Accordion>
+</Accordions>
+
+## The role filters of your History
+
+Four filters sort the same list by the role your wallet played.
+
+| Filter          | What it keeps                                                         |
+| --------------- | --------------------------------------------------------------------- |
+| All             | Every line and every block.                                           |
+| My votes        | Your own votes, flips and withdrawals, and the entries you submitted. |
+| Cast for others | The blocks in which you are the delegate.                             |
+| Cast for me     | The blocks in which you are one of the owners.                        |
+
+- A block in which you are both the delegate and one of the owners shows under both "Cast for others" and "Cast for me".
+- The Activity page and a quest's Activity tab have no such filters, because they list every account.
+
+<Callout type="info">
+  The filters work on the last 50 events of your History; they are not a search.
+  A block at the very end of the list can show fewer votes than the transaction
+  holds. Its link opens the whole transaction.
+</Callout>
+
+## Activity charts on a quest
+
+The Overview tab of a running or ended quest has a "Participation" section built from the same events. Only what happened during the session is counted there.
+
+- Numbers: entries, people who submitted, voters, members who voted.
+- A chart of the activity over the session.
+- A chart of each entry's share of the members' vote over time.
+
+Sources: ADR 0020, ADR 0023, ADR 0024, ADR 0025, spec/plan/profile.md, `ActivityFeed.tsx`, `history-casts.ts`, `QuestParticipation.tsx`.

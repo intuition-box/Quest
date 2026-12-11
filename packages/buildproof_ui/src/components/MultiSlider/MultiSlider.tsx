@@ -60,7 +60,7 @@ const MultiSlider = ({ slider, className, ...props }: MultiSliderProps) => {
                   // wide enough for "-100.00"; hide the native spinner arrows
                   "w-[58px] bg-transparent text-right text-sm font-medium tabular-nums",
                   "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-                  "focus:outline-none",
+                  "focus:outline-hidden",
                   "text-inherit font-semibold",
                   slider.value === 0 ? "placeholder-white/50" : "placeholder-black/50"
                 )}
@@ -101,7 +101,7 @@ const MultiSlider = ({ slider, className, ...props }: MultiSliderProps) => {
               <SliderPrimitive.Thumb
                 className={cn(
                   'block h-4 w-4 rounded-full border-2 bg-background ',
-                  'focus:outline-none focus:ring-2 focus:ring-ring',
+                  'focus:outline-hidden focus:ring-2 focus:ring-ring',
                   'hover:cursor-grab active:cursor-grabbing',
                   slider.value === 0 ? 'bg-gray-700' :
                     slider.value >= 0 ? 'border-for' : 'border-against'

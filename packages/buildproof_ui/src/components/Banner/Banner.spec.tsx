@@ -15,7 +15,7 @@ describe('Banner', () => {
           class="w-full theme-border rounded-lg"
         >
           <div
-            class="flex w-full justify-between items-center rounded-tl-lg rounded-tr-lg bg-gradient-to-r max-sm:flex-col max-sm:gap-3 from-accent/60 to-accent/10 p-3"
+            class="flex w-full justify-between items-center rounded-tl-lg rounded-tr-lg bg-linear-to-r max-sm:flex-col max-sm:gap-3 from-accent/60 to-accent/10 p-3"
           >
             <div
               class="flex gap-2 items-center"
@@ -61,7 +61,7 @@ describe('Banner', () => {
           class="w-full theme-border rounded-lg"
         >
           <div
-            class="flex w-full justify-between items-center rounded-tl-lg rounded-tr-lg bg-gradient-to-r max-sm:flex-col max-sm:gap-3 from-warning/60 to-warning/10 p-3"
+            class="flex w-full justify-between items-center rounded-tl-lg rounded-tr-lg bg-linear-to-r max-sm:flex-col max-sm:gap-3 from-warning/60 to-warning/10 p-3"
           >
             <div
               class="flex gap-2 items-center"
@@ -107,7 +107,7 @@ describe('Banner', () => {
           class="w-full theme-border rounded-lg"
         >
           <div
-            class="flex w-full justify-between items-center rounded-tl-lg rounded-tr-lg bg-gradient-to-r max-sm:flex-col max-sm:gap-3 from-destructive/60 to-destructive/10 p-3"
+            class="flex w-full justify-between items-center rounded-tl-lg rounded-tr-lg bg-linear-to-r max-sm:flex-col max-sm:gap-3 from-destructive/60 to-destructive/10 p-3"
           >
             <div
               class="flex gap-2 items-center"

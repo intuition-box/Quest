@@ -1,12 +1,12 @@
 import React from 'react'
 
 import { cva, VariantProps } from 'class-variance-authority'
-import { Button, ButtonVariant } from 'components/Button'
-import { Icon, IconName } from 'components/Icon'
-import { Text, TextVariant } from 'components/Text'
-import { cn } from 'styles'
-import { ClaimPosition, ClaimPositionType } from 'types'
-import { formatNumber } from 'utils'
+import { Button, ButtonVariant } from '../Button'
+import { Icon, IconName } from '../Icon'
+import { Text, TextVariant } from '../Text'
+import { cn } from '../../styles'
+import { ClaimPosition, ClaimPositionType } from '../../types'
+import { formatNumber } from '../../utils'
 
 export const StakeButtonVariant = {
   identity: 'identity',

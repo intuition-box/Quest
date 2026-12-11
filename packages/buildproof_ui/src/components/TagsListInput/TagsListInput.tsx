@@ -1,7 +1,7 @@
 import * as React from 'react'
 
-import { Button, Icon, TagVariant, TagWithValue, Text } from 'components'
-import { cn } from 'styles'
+import { Button, Icon, TagVariant, TagWithValue, Text } from '..'
+import { cn } from '../../styles'
 
 const TagsListVariants = {
   trustCircle: 'trust circle',

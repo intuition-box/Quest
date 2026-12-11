@@ -33,17 +33,17 @@ Everything is a claim on [Intuition](https://intuition.systems), with one predic
   (Global, Intuition.box members, My current vote) that re-sorts the list, swaps its
   figures and pre-fills the sliders with that perspective's votes: a starting point the
   visitor adjusts and submits as their own vote.
-  Code: `apps/quest/app/lib/quest/standings.ts`.
+  Code: `apps/web/src/quests/standings.ts`.
 - Schedule and reward claims count only when a wallet in `VITE_QUEST_ADMINS` made them.
   A quest without one is a proposal.
 - Pages: `/app/propose` (anyone), `/app/proposals` (vote on proposals),
   `/app/quest/:id` (brief, entry form while live, votes), `/app/schedule` (admins).
 
-Test data: `cd apps/quest && bun --env-file=.env scripts/seed-testnet.ts` seeds testnet
+Test data: `cd packages/core && bun --env-file=../../apps/web/.env scripts/seed-testnet.ts` seeds testnet
 from ten OWS wallets (see the script header).
 
-The labels live in `apps/quest/app/consts/general.ts`, the reads and writes in
-`apps/quest/app/lib/quest/ontology.ts`.
+The labels live in `packages/core/src/quests/constants.ts`, the reads and writes in
+`apps/web/src/quests/ontology.ts`.
 
 ## Repository
 
@@ -51,27 +51,33 @@ A small bun workspace:
 
 | Path | What |
 |---|---|
-| `apps/quest` | The app: Remix + Vite, wagmi / RainbowKit, Tailwind |
-| `packages/buildproof_ui`, `packages/1ui` | Shared UI components and the Tailwind theme preset |
-| `packages/graphql`, `packages/api` | Intuition GraphQL documents and API types |
+| `apps/web` | The app: React Router 8 on Vite 8, React 19, wagmi / RainbowKit, Tailwind CSS 4, rendered on the server |
+| `packages/core` | The rules with no React (quests, delegation, Intuition), the deployments and the testnet scripts |
+| `packages/ui` | intuition.box components, the brand marks for now |
+| `packages/buildproof_ui` | The old UI kit, with the Tailwind theme plugin the app loads, until Wave UI replaces it |
 
-The intuition.box brand (colours, Google Sans Flex, logomark) is applied in
-`apps/quest/brand.tailwind.ts`, `apps/quest/app/styles/globals.css` and
-`apps/quest/app/components/brand.tsx`. Logos and icons are in `apps/quest/public`.
+The intuition.box brand (colors, Google Sans Flex, logomark) is applied in
+`apps/web/src/globals.css` and `packages/ui/src/brand.tsx`. Logos and icons are in
+`apps/web/public`.
 
 ## Run locally
 
+You need bun 1.3 and Node 26 (see `.nvmrc`). bun installs the packages and starts the scripts. The
+app's tools (React Router, Vitest, TypeScript) run on Node, and the testnet scripts in
+`packages/core` run on bun.
+
 ```sh
 bun install
-cp .env.example apps/quest/.env   # then fill it in (NODE_ENV=development, DEPLOY_ENV=development for testnet)
+cp .env.example apps/web/.env     # then fill it in (NODE_ENV=development, DEPLOY_ENV=development for testnet)
 bun dev                           # http://localhost:8080
 ```
 
-`bun run build` builds the app, `bun run typecheck` runs TypeScript.
+`bun run build` builds the app, `bun run typecheck` generates the route types and runs TypeScript.
 
 ## Deploy (Coolify)
 
-- Build pack: **Dockerfile**, base directory `/`, Dockerfile location `/Dockerfile`.
+- Build pack: **Dockerfile**, base directory `/`, Dockerfile location `/Dockerfile`. The image
+  installs with bun and serves the app with Node 26.
 - Port: **8080**.
 - Domain: `https://quest.dao.intuition.box`.
 - Environment variables: see [`.env.example`](./.env.example).
@@ -85,7 +91,7 @@ bun dev                           # http://localhost:8080
     publisher (ADR 0027): the server shares signed delegations from an OWS wallet, so owners
     only sign. Mount the OWS vault as a persistent volume at `OWS_VAULT_PATH`, and give the
     server an OWS API key scoped to that one wallet and the Intuition chain, never the key
-    itself. The wallet must be the `publisher` of `apps/quest/deployments/<chainId>.json`
+    itself. The wallet must be the `publisher` of `packages/core/deployments/<chainId>.json`
     and hold a little TRUST (it refuses under 0.05 and the app falls back to the owner's
     wallet).
 

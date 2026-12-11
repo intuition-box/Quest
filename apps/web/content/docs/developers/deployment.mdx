@@ -1,0 +1,198 @@
+---
+title: Deployment
+description: How Quest is built into a Docker image and deployed, which variables are set at build time and at run time, and the Coolify settings.
+---
+
+Quest is deployed as one Docker container, built from the `Dockerfile` at the repository root. The live app is at `https://quest.dao.intuition.box`, deployed with Coolify.
+
+<Facts>
+  <Fact value="8080" label="port the container listens on" />
+  <Fact value="1.3.13" label="bun, the BUN_VERSION build argument by default" />
+  <Fact value="30 s" label="between two health checks on /app" />
+</Facts>
+
+## Build and run the image locally
+
+<Steps>
+<Step>
+
+### Build the image
+
+From the repository root.
+
+```bash
+docker build -t quest .
+```
+
+</Step>
+<Step>
+
+### Run it with an environment file
+
+```bash
+docker run -p 8080:8080 --env-file .env quest
+```
+
+</Step>
+</Steps>
+
+## The Dockerfile stages
+
+The image is built with bun and served with bun. The bun version is the same as `packageManager` in `package.json`.
+
+| Stage     | What it does                                                                                                                                                                                    |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `deps`    | Copies the root `package.json`, `bun.lock` and each workspace's `package.json`, then runs `bun install --frozen-lockfile`. Development dependencies are included, because the build needs them. |
+| `build`   | Copies `tsconfig.base.json`, `packages` and `apps/quest`, sets the `VITE_` build arguments, and runs `bun run build` in `apps/quest`.                                                           |
+| `runtime` | Starts from a clean bun image, installs production dependencies only, and copies `apps/quest/build` from the build stage. Runs as the `bun` user.                                               |
+
+<Compare>
+<Side title="In the image" tone="good">
+
+- The deployment manifests in `apps/quest/deployments`.
+- The documentation in `apps/quest/content/docs`.
+
+Both are compiled into the build, because the build stage copies the whole `apps/quest` folder.
+
+</Side>
+<Side title="Not in the image" tone="plain">
+
+- The `contracts` and `spec` folders.
+- `node_modules`, build output, `.git` and every `.env` file (except `.env.example`), kept out by `.dockerignore`.
+
+</Side>
+</Compare>
+
+The container starts `remix-serve` on the built server:
+
+```text
+bun node_modules/@remix-run/serve/dist/cli.js ./build/server/index.js
+```
+
+## The port
+
+- The runtime stage sets `PORT=8080` and `HOST=0.0.0.0` and exposes 8080.
+- The health check fetches `/app` on the local port and fails when the answer is not OK.
+
+## Build-time and run-time variables
+
+This is the part that goes wrong most often.
+
+<Compare>
+<Side title="Build time: the VITE_ ones" tone="warn">
+
+- `VITE_DEPLOY_ENV`
+- `VITE_IPFS_GATEWAY`
+- `VITE_QUEST_ADMINS`
+
+The Dockerfile declares them as build arguments and Vite compiles them into the browser bundle. Changing one needs a new build, not a restart. They are public: never pass a secret this way.
+
+</Side>
+<Side title="Run time: everything else" tone="plain">
+
+- `DEPLOY_ENV`
+- `ORIGIN_URL`
+- `INTUITION_PIN_API_KEY`
+- `WALLETCONNECT_PROJECT_ID`
+- the Quest publisher's variables
+- the optional ones
+
+The server reads them when the container starts. They are never baked into the image.
+
+</Side>
+</Compare>
+
+The build stage also sets `NODE_ENV=production`. The full list is in [Environment variables](/docs/developers/environment).
+
+<Callout type="warn">
+  `VITE_DEPLOY_ENV` (build time) and `DEPLOY_ENV` (run time) must name the same
+  environment. `production` means Intuition mainnet. Any other value means
+  testnet.
+</Callout>
+
+## Coolify settings
+
+| Setting             | Value                             |
+| ------------------- | --------------------------------- |
+| Build pack          | Dockerfile                        |
+| Base directory      | `/`                               |
+| Dockerfile location | `/Dockerfile`                     |
+| Port                | 8080                              |
+| Domain              | `https://quest.dao.intuition.box` |
+
+| Variable                | What to do                       | Why                                                                                              |
+| ----------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Every `VITE_` variable  | Mark it as a **Build Variable**. | So Coolify passes it to the build.                                                               |
+| `VITE_QUEST_ADMINS`     | Set it.                          | Without it, every quest stays a proposal.                                                        |
+| `INTUITION_PIN_API_KEY` | Set it as a run-time variable.   | Without it nothing can be published: proposals, entries and schedules all pin their atoms first. |
+
+## Deploying the Quest publisher
+
+The Quest publisher is optional. Without it the app still works, and each wallet publishes its own delegations with two extra transactions.
+
+<Steps>
+<Step>
+
+### Set the variables
+
+`QUEST_PUBLISHER_WALLET`, `QUEST_PUBLISHER_OWS_TOKEN` and `OWS_VAULT_PATH`, as run-time variables.
+
+</Step>
+<Step>
+
+### Mount the OWS vault
+
+As a **persistent volume** at `OWS_VAULT_PATH` (the Dockerfile suggests `/data/ows`).
+
+</Step>
+<Step>
+
+### Give the server a scoped key
+
+An OWS API key scoped to that one wallet and to the Intuition chain. Never give it the private key itself.
+
+</Step>
+<Step>
+
+### Check the manifest
+
+The wallet must be the `publisher` of `apps/quest/deployments/<chainId>.json`. The server refuses to sign with any other wallet.
+
+</Step>
+<Step>
+
+### Fund the wallet
+
+With a little TRUST. Under 0.05 it refuses, and the app falls back to the owner's wallet.
+
+</Step>
+</Steps>
+
+<Callout type="warn">
+  The publisher's wallet is a hot key: fund it, watch its balance, and rotate it
+  by changing the manifest. Its rate limit and its transaction queue live in the
+  server's memory, so run a single instance of the app.
+</Callout>
+
+## Before you deploy to a new chain
+
+The delegation features need a manifest for the chain in `apps/quest/deployments`. Only `13579.json` (testnet) exists today.
+
+A build with `VITE_DEPLOY_ENV=production` runs on mainnet:
+
+<Compare>
+<Side title="Works on mainnet" tone="good">
+
+- Quests
+- Entries
+- Direct votes
+
+</Side>
+<Side title='Reports "not deployed"' tone="warn">
+
+- The delegation features, until the enforcer is deployed there and its manifest is added. See [Contracts](/docs/developers/contracts).
+
+</Side>
+</Compare>
+
+Sources: `Dockerfile`, `.dockerignore`, `README.md`, `.env.example`, `apps/quest/package.json`, `apps/quest/app/.server/publisher.ts`, `apps/quest/app/lib/delegation/deployments.ts`, `spec/adr/0027`, `spec/plan/quest-rework.md`.

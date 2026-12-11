@@ -10,21 +10,21 @@ import {
   TextVariant,
   Trunctacular,
   useSidebarLayoutContext,
-} from 'components'
-import { Button, ButtonSize, ButtonVariant } from 'components/Button'
+} from '..'
+import { Button, ButtonSize, ButtonVariant } from '../Button'
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuTrigger,
-} from 'components/ContextMenu'
-import { Icon, IconName } from 'components/Icon'
-import { IdentityTag, IdentityTagSize } from 'components/IdentityTag'
-import { StakeButton } from 'components/StakeButton'
-import { StakeTVL } from 'components/StakeTVL'
-import { TagWithValueProps } from 'components/Tags'
-import { cn } from 'styles'
-import { CurrencyType, Identity, IdentityType } from 'types'
+} from '../ContextMenu'
+import { Icon, IconName } from '../Icon'
+import { IdentityTag, IdentityTagSize } from '../IdentityTag'
+import { StakeButton } from '../StakeButton'
+import { StakeTVL } from '../StakeTVL'
+import { TagWithValueProps } from '../Tags'
+import { cn } from '../../styles'
+import { CurrencyType, Identity, IdentityType } from '../../types'
 
 export interface IdentityRowProps extends React.HTMLAttributes<HTMLDivElement> {
   variant?: IdentityType
@@ -81,7 +81,7 @@ const IdentityRow = ({
           isFirst && 'rounded-t-xl',
           userPosition &&
             userPosition !== '0' &&
-            'bg-gradient-to-r from-transparent to-primary/10',
+            'bg-linear-to-r from-transparent to-primary/10',
         )}
       >
         <div className="flex w-full items-start md:items-center gap-1">
@@ -170,7 +170,7 @@ const IdentityRow = ({
         </div>
       </div>
       {userPosition && userPosition !== '0' && (
-        <div className="flex flex-row justify-center md:justify-end px-4 py-0.5 w-full items-center gap-1.5 h-14 md:h-9  text-primary/70 font-medium bg-gradient-to-r from-transparent to-primary/10">
+        <div className="flex flex-row justify-center md:justify-end px-4 py-0.5 w-full items-center gap-1.5 h-14 md:h-9  text-primary/70 font-medium bg-linear-to-r from-transparent to-primary/10">
           <Icon name={IconName.arrowUp} className="h-4 w-4" />
           <Text variant={TextVariant.caption} className="text-inherit">
             You have staked {userPosition} {currency}

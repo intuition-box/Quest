@@ -1,4 +1,4 @@
-import { Identity, IdentityType } from 'types'
+import { Identity, IdentityType } from '../../../types'
 
 import { Avatar, Copy, Trunctacular } from '../..'
 

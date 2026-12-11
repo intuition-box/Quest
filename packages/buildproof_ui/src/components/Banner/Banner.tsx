@@ -1,9 +1,9 @@
 import * as React from 'react'
 
 import { cva, VariantProps } from 'class-variance-authority'
-import { Icon, IconName, IconNameType } from 'components/Icon'
-import { Text, TextVariant } from 'components/Text'
-import { cn } from 'styles'
+import { Icon, IconName, IconNameType } from '../Icon'
+import { Text, TextVariant } from '../Text'
+import { cn } from '../../styles'
 
 export const BannerVariant = {
   info: 'info',
@@ -12,7 +12,7 @@ export const BannerVariant = {
 }
 
 const bannerVariants = cva(
-  'flex w-full justify-between items-center rounded-tl-lg rounded-tr-lg bg-gradient-to-r max-sm:flex-col max-sm:gap-3',
+  'flex w-full justify-between items-center rounded-tl-lg rounded-tr-lg bg-linear-to-r max-sm:flex-col max-sm:gap-3',
   {
     variants: {
       variant: {

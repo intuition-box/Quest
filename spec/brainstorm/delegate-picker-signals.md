@@ -119,7 +119,7 @@ minted on each network).
 
 Code: `lib/delegation/voices-carried.ts`, `lib/delegation/atlas-signals.ts`,
 `delegationLinksThroughManager` in `published-delegations.ts` (the links read through the delegation
-managers, ADR 0047), `lib/hooks/useDelegateReputation.ts`,
+accounts, ADR 0047), `lib/hooks/useDelegateReputation.ts`,
 `components/profile/DelegateReputation.tsx`.
 
 Choices made on the open points, each to confirm:

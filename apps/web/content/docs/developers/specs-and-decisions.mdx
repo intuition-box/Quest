@@ -1,0 +1,171 @@
+---
+title: Specs and decisions
+description: How the spec folder is organised, how to find why the code is the way it is, and the rule for adding a document.
+---
+
+The reasons behind the code are written down in `spec/`, at the repository root. Before you change how something works, look there: most choices that look odd have a decision record that explains them.
+
+## The folders
+
+<Files>
+  <Folder name="spec" defaultOpen>
+    <File name="README.md" />
+    <File name="CONTEXT.md" />
+    <Folder name="brainstorm" />
+    <Folder name="plan" />
+    <Folder name="adr" />
+    <Folder name="research" />
+  </Folder>
+</Files>
+
+| Path               | What goes there                                                          |
+| ------------------ | ------------------------------------------------------------------------ |
+| `spec/README.md`   | The index: every document, with its status. Start here.                  |
+| `spec/CONTEXT.md`  | The glossary: the project's terms, and for each the words to avoid.      |
+| `spec/brainstorm/` | Ideas being explored, with open points not settled.                      |
+| `spec/plan/`       | What is decided: ready to build, being built, or done.                   |
+| `spec/adr/`        | Decision records, one decision per file.                                 |
+| `spec/research/`   | Background reading the decisions draw on. Not a decision and not a plan. |
+
+<Callout type="info">
+  A brainstorm moves to `plan/` once its open points are settled. A plan that is
+  done stays in `plan/`: it explains why the code looks the way it does.
+</Callout>
+
+## The glossary
+
+`spec/CONTEXT.md` defines the words used in the code, the interface and these docs. Each entry also lists the words to avoid, for example "entry", not "submission".
+
+<Accordions>
+<Accordion title="The terms it defines">
+
+Quest, proposal, scheduled quest, admin, session, delegation window, entry, member, participant, delegate, voice, voting account, delegation, Quest publisher, browser key, relay, domain.
+
+</Accordion>
+</Accordions>
+
+- Use these terms in code, in comments and in the docs.
+- When a new concept needs a name, add it to the glossary first.
+
+## Decision records
+
+An ADR (architecture decision record) is a file named `spec/adr/NNNN-<decision>.md`, with a four-digit number given in order. The file name states the decision:
+
+```text
+0011-the-scheduling-admin-stakes-the-minimum-and-redeems-the-old-schedule.md
+```
+
+Each record has the same parts:
+
+| Part                        | What it says                                                                             |
+| --------------------------- | ---------------------------------------------------------------------------------------- |
+| Header                      | **Status**, **Date**, and **Details** pointing to the plan and the code files concerned. |
+| **Context**                 | What forced a choice.                                                                    |
+| **Decision**                | What was chosen.                                                                         |
+| **Alternatives considered** | What was rejected, and why.                                                              |
+| **Consequences**            | What follows, including the costs.                                                       |
+
+<Callout type="warn">
+  A decision is never edited away. When a later one replaces it, the old record
+  stays and the index marks it as superseded or amended, in whole or in part. So
+  read the status in `spec/README.md` before you rely on an ADR.
+</Callout>
+
+For example, ADR 0022 chose the resolution script's snapshot block, and ADR 0076 later replaced that one rule.
+
+Code comments cite the records by number ("ADR 0027"). To find where a decision is applied, search the code for its number.
+
+## Find the reason for something
+
+<Steps>
+<Step>
+
+### Look for an ADR number
+
+In the comments around the code.
+
+</Step>
+<Step>
+
+### Otherwise, scan the index
+
+Open `spec/README.md`: each line summarises its document.
+
+</Step>
+<Step>
+
+### Read the ADR, then check its status
+
+The status is in the index. Follow any "superseded by" to the newer one.
+
+</Step>
+<Step>
+
+### Read the plan for the wider picture
+
+The ADR's **Details** line points to it.
+
+</Step>
+</Steps>
+
+## The rule for adding a document
+
+Plans and design notes live in `spec/`, never at the repository root.
+
+| You have                 | It goes in                                               |
+| ------------------------ | -------------------------------------------------------- |
+| An idea with open points | `spec/brainstorm/<topic>.md`                             |
+| Something decided        | `spec/plan/<topic>.md`                                   |
+| One decision             | `spec/adr/NNNN-<decision>.md`, with the next free number |
+
+Then, every time:
+
+<Steps>
+<Step>
+
+### Add the document to the index
+
+In `spec/README.md`, with its status.
+
+</Step>
+<Step>
+
+### Move a settled brainstorm
+
+When a brainstorm's open points are settled, move it to `plan/`.
+
+</Step>
+<Step>
+
+### Update the status
+
+When the work is done, update its status in the index.
+
+</Step>
+</Steps>
+
+By the practice the existing records follow, an ADR that replaces another says so in its header ("Supersedes"), and the index line of the old one is updated.
+
+<Callout type="info">
+  The same rule is in `CLAUDE.md` at the repository root, so coding agents
+  working in the repository follow it too.
+</Callout>
+
+## Specs and these docs
+
+<Compare>
+<Side title="The specs" tone="plain">
+
+- Record decisions as they were made, in order, including the ones later replaced.
+
+</Side>
+<Side title="These docs" tone="plain">
+
+- Describe the system as it is now.
+
+</Side>
+</Compare>
+
+When the two disagree, the code and the newest ADR win, and the docs page should be fixed. See [Writing docs](/docs/developers/writing-docs).
+
+Sources: `CLAUDE.md`, `spec/README.md`, `spec/CONTEXT.md`, the files under `spec/adr`, `spec/plan` and `spec/brainstorm`.

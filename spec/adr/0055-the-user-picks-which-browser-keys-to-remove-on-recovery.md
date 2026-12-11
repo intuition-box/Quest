@@ -7,12 +7,12 @@
 
 ## Context
 
-A DM can hold several browser keys, one per device. A browser that has lost its key cannot tell
-which of the DM's other keys is lost, copied or still in use on another device.
+A DA can hold several browser keys, one per device. A browser that has lost its key cannot tell
+which of the DA's other keys is lost, copied or still in use on another device.
 
 ## Decision
 
-- Recovery lists the DM's keys (`getSigners` less the wallet), with the one this browser holds
+- Recovery lists the DA's keys (`getSigners` less the wallet), with the one this browser holds
   marked "this device", and the user picks the keys to remove.
 - The new key is added and the picked keys are removed in the same user operation the wallet
   signs, so removing keys adds no popup.

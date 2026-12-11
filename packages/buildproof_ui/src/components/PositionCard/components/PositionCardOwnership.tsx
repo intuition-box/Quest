@@ -2,8 +2,8 @@ import {
   PieChart,
   PieChartSize,
   PieChartVariantType,
-} from 'components/PieChart'
-import { Text } from 'components/Text'
+} from '../../PieChart'
+import { Text } from '../../Text'
 
 interface PositionCardOwnershipProps
   extends React.HTMLAttributes<HTMLDivElement> {

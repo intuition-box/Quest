@@ -1,6 +1,6 @@
 import * as React from 'react'
 
-import { Currency, CurrencyType, Identity, IdentityType } from 'types'
+import { Currency, CurrencyType, Identity, IdentityType } from '../../types'
 
 import {
   Avatar,

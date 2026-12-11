@@ -1,0 +1,20 @@
+{
+  "name": "@intuition-box/ui",
+  "version": "0.0.0",
+  "private": true,
+  "description": "intuition.box's components on Wave UI.",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "typescript": "^5.1.6"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
+  }
+}
