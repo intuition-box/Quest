@@ -183,13 +183,15 @@ The browser key is stored in the browser as a plain private key, so a script run
 
 The key is lost, or known to be copied, and the wallet is still a signer.
 
-- **Action:** recovery. The wallet replaces the key in the same delegation account and removes the keys the owner picks.
-- **Effect:** every delegation the removed key signed is void at once. The owner ticks which ones the new key signs again, so a thief's delegations are not brought back.
+- **Action:** the wallet removes the key, in the same delegation account. From a browser whose key still signs, with "Declare lost" on another device's key or "Remove this browser's key". From a browser with no usable key, with "Add this browser", ticking the key under "Also remove a key".
+- **Effect:** every delegation the removed key signed is void at once. The owner ticks which ones are signed again, so a thief's delegations are not brought back.
+
+See [When the key is lost](/docs/how-it-works/delegation-account#when-the-key-is-lost).
 
 </Tab>
 <Tab value="Copy suspected">
 
-- **Action:** revoke everything. The wallet disables the manager link.
+- **Action:** revoke everything, when the owner no longer knows who controls the delegation account. The wallet disables the manager link.
 - **Effect:** every chain through the link stops: own votes by the key, the owner's delegations, and the voices delegated to the owner. The owner sets up again.
 
 </Tab>
@@ -323,7 +325,7 @@ These are not enforced by any contract. A different client could behave differen
 <Accordion title="Admins for scheduling and membership in the app">
 
 - **Why it is the app's:** the app reads `VITE_QUEST_ADMINS`; the contract has its own list.
-- **If the lists differ:** an admin is meant to be in both lists. A wallet in only one of them schedules quests the other side does not recognise.
+- **If the lists differ:** an admin is meant to be in both lists. A wallet in only one of them schedules quests the other side does not recognize.
 
 </Accordion>
 </Accordions>
@@ -365,7 +367,7 @@ The contract was reviewed in four passes, each ending with a pass verdict and no
 | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | The delegate-link check does nothing when given a wrong hash                | Handled in the app: the hash is computed from the delegate's verified manager link.                              |
 | A disabled link can be re-enabled by its delegator                          | Handled in the app: it never re-enables.                                                                         |
-| No continuous integration runs the contract tests or the static analyser    | Open; planned before mainnet.                                                                                    |
+| No continuous integration runs the contract tests or the static analyzer    | Open; planned before mainnet.                                                                                    |
 | Scheduling must leave the admin with shares, or the schedule does not count | Handled: scheduling deposits the minimum on each schedule claim.                                                 |
 | Duplicate schedules held for one quest                                      | Handled in the app by withdrawing the old schedule; another admin's later schedule is named to the acting admin. |
 | Removing a browser key voids every delegation it signed                     | By design; recovery signs the chosen ones again under the same hash.                                             |
@@ -394,4 +396,4 @@ The contract was reviewed in four passes, each ending with a pass verdict and no
 </Side>
 </Compare>
 
-Sources: `contracts/SECURITY_REVIEW.md`; `contracts/src/QuestVoteEnforcer.sol`; ADRs 0005, 0008, 0011, 0012, 0027, 0031, 0032, 0033, 0036, 0037, 0038, 0039, 0051, 0057, 0060, 0065, 0073; `spec/plan/delegation-account.md`; `spec/plan/delegation-account-scenarios.md`; `packages/core/src/delegation/manager-key.ts`, `manager-link.ts`, `chain-verification.ts`, `revocation.ts`.
+Sources: `contracts/SECURITY_REVIEW.md`; `contracts/src/QuestVoteEnforcer.sol`; ADRs 0005, 0008, 0011, 0012, 0027, 0031, 0032, 0033, 0036, 0037, 0038, 0039, 0051, 0057, 0060, 0065, 0073, 0081, 0083, 0088, 0094; `spec/plan/delegation-account.md`; `spec/plan/delegation-account-scenarios.md`; `packages/core/src/delegation/manager-key.ts`, `manager-link.ts`, `manager-recovery.ts`, `chain-verification.ts`, `revocation.ts`; `apps/web/src/delegation/manager-security.tsx`.

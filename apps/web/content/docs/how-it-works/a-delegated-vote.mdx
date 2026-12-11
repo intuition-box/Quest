@@ -33,7 +33,7 @@ The example: Max has delegated his voice to Saulo for every quest, with a cap of
 The chain Saulo redeems for Max, leaf first:
 
 ```text
-[ delegation: Max's manager -> Saulo's manager ,  manager link: Max's voting account -> Max's manager ]
+[ delegation: Max's delegation account -> Saulo's delegation account ,  manager link: Max's voting account -> Max's delegation account ]
 ```
 
 ## Before anything is sent
@@ -239,7 +239,7 @@ The outer transaction succeeds even if the inner call reverted. The app reads th
 </Step>
 <Step>
 
-### How the vote reads afterwards
+### How the vote reads afterward
 
 - The position is Max's. In the activity feed and in each profile's history the deposit appears as Max's vote, "cast by" Saulo.
 - Saulo's history lists it among the votes he cast for others.

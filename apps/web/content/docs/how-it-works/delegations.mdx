@@ -90,7 +90,7 @@ Leaf to root, the way the contract receives them:
 The app's verifier accepts these two caveat sets and nothing else. There is no default expiry: a delegation lasts until it is revoked.
 
 <Callout type="info">
-  The delegation services support the expiry and the chain reader honours it.
+  The delegation services support the expiry and the chain reader honors it.
   The delegation plan records the expiry input in the app's screens as not
   built.
 </Callout>
@@ -298,7 +298,7 @@ The only state that changes after deployment is the list of admins and the use f
 - The contract compares ids: the domain must be the collection or equal the quest voted on. No other domain passes, whatever triples exist on the graph.
 - A relay keeps its parent's domain or narrows the collection to one quest.
 - A wallet may give several delegations, each with its own domain and cap. Overlapping delegations add up: a collection-wide delegation to one delegate and a one-quest delegation to another both apply on that quest, each within its own cap.
-- There is no opt-out of a collection-wide delegation for one quest; the owner revokes it, or votes and adjusts afterwards.
+- There is no opt-out of a collection-wide delegation for one quest; the owner revokes it, or votes and adjusts afterward.
 
 <Accordions>
 <Accordion title="An earlier domain rule, removed">

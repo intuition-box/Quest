@@ -4,13 +4,13 @@ description: A reader's guide to the architecture decision records behind Quest,
 ---
 
 <Facts>
-  <Fact value="77" label="architecture decision records, one decision each" />
+  <Fact value="104" label="architecture decision records, one decision each" />
   <Fact
-    value="0001 to 0079"
+    value="0001 to 0106"
     label="their numbers (0029 and 0030 are not used)"
   />
   <Fact value="3" label="stages the design went through" />
-  <Fact value="9" label="themes on this page" />
+  <Fact value="12" label="themes on this page" />
 </Facts>
 
 Each record gives one decision with its context, the alternatives considered and its consequences. They live in the Quest repository under `spec/adr/`. Many amend or replace earlier ones, because the design changed quickly: this page groups them by theme and gives the current standing of each.
@@ -23,6 +23,8 @@ Each record gives one decision with its context, the alternatives considered and
 | Accepted, amended by N  | In force, with the changes record N makes             |
 | Superseded in part by N | Still in force except for the point record N replaces |
 | Superseded by N         | No longer in force; record N replaces it              |
+| Accepted, refined by N | In force, with the detail record N settles |
+| Proposed | Written down, not accepted yet |
 
 When two records disagree, the later one wins. The other pages of this section describe the current design only.
 
@@ -45,7 +47,7 @@ Owners voted from the wallet; only delegates used the voting account. Delegation
 </Step>
 <Step>
 
-### The delegation account (0032 onwards)
+### The delegation account (0032 onward)
 
 A separate account per wallet signs delegations and votes, driven by a browser key, and holds nothing. Own votes go through it too. This is the current design.
 
@@ -123,7 +125,7 @@ A separate account per wallet signs delegations and votes, driven by a browser k
 
 | ADR  | Title                                                                                     | Decision in one line                                                                                                        | Status                                        |
 | ---- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| 0015 | The delegation UI and the resolution output                                               | One profile page: voting account, delegates, voices carried, history; one JSON file per quest                               | Accepted, amended by 0034                     |
+| 0015 | The delegation UI and the resolution output                                               | One profile page: voting account, delegates, voices carried, history; one JSON file per quest                               | Accepted, amended by 0034 and 0096 |
 | 0016 | Delegation UI: implementation choices                                                     | The choices made while building that page                                                                                   | Accepted, superseded in part by 0019 and 0020 |
 | 0020 | Delegated votes in the activity feed and the profile History                              | A delegated vote reads as the owner's, "cast by" the delegate                                                               | Accepted; supersedes 0016 and 0019 in part    |
 | 0021 | The signal on a delegate: its whole split on the last 5 ended quests, at each quest's end | What the delegate picker shows about a delegate                                                                             | Accepted, amended by 0034                     |
@@ -132,33 +134,66 @@ A separate account per wallet signs delegations and votes, driven by a browser k
 | 0025 | The Activity feeds group a delegated cast into one block                                  | The same grouping in the global and per-quest feeds                                                                         | Accepted                                      |
 | 0034 | Onboarding and the delegate picker with the delegation account                            | Quest pages readable during onboarding; member search and attestations in the picker                                        | Accepted                                      |
 | 0042 | The setup runs in one sequence at the first action                                        | No part of the setup is deferred                                                                                            | Accepted                                      |
-| 0072 | A vote tops up the key in an editable field; the setup stays blocking                     | Top-up pre-filled with 1 TRUST; cancelling the setup sends nothing                                                          | Accepted; its open point settled by 0073      |
+| 0072 | A vote tops up the key in an editable field; the setup stays blocking                     | Top-up pre-filled with 1 TRUST; canceling the setup sends nothing                                                          | Accepted; its open point settled by 0073      |
 | 0074 | A lost key shows the recovery; a blocked schedule stays open                              | Recovery replaces the setup when the key is lost; the schedule screen stays open while another admin holds a later schedule | Accepted                                      |
 | 0078 | A Docs page shows the delegated-vote flow                                                 | A diagram of the flow and the setup steps in the app                                                                        | Accepted                                      |
 | 0079 | The picker refuses the own wallet, and relayed voices nest under their carrier            | One cannot pick oneself as delegate; relayed voices show nested                                                             | Accepted                                      |
 
 </Accordion>
-<Accordion title="Delegation account and keys (17)">
+<Accordion title="Delegation account and keys (25)">
 
 | ADR  | Title                                                                                          | Decision in one line                                                                             | Status                                                |
 | ---- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
 | 0028 | The browser key signs for the voting account                                                   | A non-extractable P-256 key as second signer of the voting account                               | Superseded by 0032                                    |
-| 0032 | Each wallet has a delegation account, driven by a browser key                                  | A separate account that signs and holds nothing; a secp256k1 key that pays its own gas           | Accepted, amended by 0036                             |
+| 0032 | Each wallet has a delegation account, driven by a browser key                                  | A separate account that signs and holds nothing; a secp256k1 key that pays its own gas           | Accepted, amended by 0036 and 0098 |
 | 0035 | The manager-link enforcer is deployed on 13579 before the app uses it                          | The contract with the manager link went to testnet and was stress-tested before the services     | Accepted                                              |
 | 0036 | Delegation accounts are versioned; the live manager link names the active one                  | A versioned salt; the active one is named by the wallet-signed link                              | Accepted; one consequence corrected by 0037           |
 | 0037 | Delegations to a taken-over delegation account stay live until revoked                         | Corrects 0036: such voices stay usable until revoked                                             | Accepted, superseded in part by 0038, amended by 0039 |
 | 0038 | Delegations follow their delegate to its new delegation account                                | On app open, the browser key revokes and signs again to the delegate's active delegation account | Accepted; corrected by 0049, amended by 0039          |
-| 0044 | Readers recognise delegation account versions 1 to 5                                           | A bound on the versions derived when mapping an account to its wallet                            | Accepted                                              |
+| 0044 | Readers recognize delegation account versions 1 to 5                                           | A bound on the versions derived when mapping an account to its wallet                            | Accepted                                              |
 | 0045 | The setup saves two popups when the fork confirms them                                         | Float before the key is added; the delegation account deployed by its first operation            | Accepted                                              |
 | 0048 | The setup stops on a taken-over or ambiguous delegation account                                | Two stop reasons rather than a guess                                                             | Accepted                                              |
 | 0049 | A follow costs one revocation and runs only when the float covers all                          | One operation per follow, all or nothing                                                         | Accepted                                              |
-| 0051 | A lost browser key is replaced in the same delegation account                                  | Same account, same manager link; delegators do nothing                                           | Accepted; corrected by 0054, amended by 0055 and 0057 |
+| 0051 | A lost browser key is replaced in the same delegation account                                  | Same account, same manager link; delegators do nothing                                           | Accepted; corrected by 0054, amended by 0055 and 0057, refined by 0088 |
 | 0054 | A re-signed delegation keeps its salt and hash                                                 | So relays below it stay valid                                                                    | Accepted                                              |
 | 0055 | The user picks which browser keys to remove on recovery                                        | Listed per device, removed in the same operation that adds the new key                           | Accepted                                              |
 | 0056 | The fork confirms both setup popup savers                                                      | Six popups for a fresh wallet instead of eight                                                   | Accepted                                              |
-| 0057 | The user picks which delegations the new key re-signs                                          | Nothing is signed again without a tick; recent ones start unticked                               | Accepted                                              |
+| 0057 | The user picks which delegations the new key re-signs                                          | Nothing is signed again without a tick; recent ones start unticked                               | Accepted, refined by 0088 and 0094 |
 | 0060 | A suspected copied key is handled by "revoke everything"                                       | No dedicated entry for a copied key                                                              | Accepted                                              |
 | 0065 | Two more setup savers: the key deploys the voting account, one transfer funds budget and float | Four popups for a fresh wallet                                                                   | Accepted; confirmed on testnet                        |
+| 0081 | A browser that holds its key can declare another device's key lost | "Declare lost": the wallet signs the removal in one popup and this browser's key sends it; what the removed key signed is signed again from the ticked list | Accepted |
+| 0083 | A browser can remove its own key | The wallet signs the removal; the key pays for it, sends its gas back to the wallet and is forgotten | Accepted |
+| 0085 | A recovery sends a removed key's gas back first | A removed key the browser still holds sends its gas back to the wallet before a new key replaces it | Accepted |
+| 0088 | A browser without a key is added, not recovered | The form reads "Add this browser"; its flow does not change | Accepted; refined by 0089 and 0094, amended by 0095 (the keys to remove) |
+| 0089 | Adding a browser is named the same everywhere | The success line and the removal texts say "added" and "added again", not "recovery" | Accepted |
+| 0094 | Adding a browser re-signs only what a removed key signed | A delegation is listed only when its signature is already refused or its key is ticked for removal; adding a key voids nothing | Accepted |
+| 0095 | The keys to remove are shown, and the steps name what was picked | The other keys show unticked, not behind a disclosure; the progress lists only the steps that run | Accepted |
+| 0098 | The delegation manager is renamed "delegation account" | The multisig is the "delegation account" everywhere outside `contracts/`; `DelegationManager` only means the framework's contract; on-chain names keep the old word | Accepted |
+
+</Accordion>
+<Accordion title="The profile and its cards (8)">
+
+| ADR | Title | Decision in one line | Status |
+| --- | --- | --- | --- |
+| 0080 | The profile shows who controls what, as one card per account | The top of the profile is one card per account (wallet, browser account, agent, voting account, delegation account); the Security section is split across the cards | Accepted; superseded in part by 0082 (settings opening in place), amended by 0096 and 0097 |
+| 0082 | A card's settings open in a modal | Each card's "Manage" opens its settings in a modal, one at a time | Accepted, refined by 0087 |
+| 0084 | A person is shown by the onboarding's delegate card | Every person in "Voices I carry" and on the Members page is the onboarding's `DelegateCard`, with its Atlas stats | Accepted, refined by 0086 |
+| 0086 | The choosing advice shows only where one chooses | "Choosing someone else too keeps more people deciding." shows only on a card that can be chosen | Accepted |
+| 0087 | The card modals share one layout | Title, intro, "Details", one section per group of actions, then a "Danger zone" where an action cannot be undone | Accepted, refined by 0088 |
+| 0096 | The profile is tabs, and holds its place while it loads | Four tabs (Accounts, My delegates, Voices I carry, History) with the tab in the address; placeholders while the accounts are read | Accepted |
+| 0097 | The control band follows the account pointed at | Pointing at a card lights the accounts that control it; the band names them and what their control allows | Accepted |
+| 0100 | The MultiVault permission is shown with the voting account, and can be removed | A "MultiVault, deposit only" card whose settings remove the permission or give it back; the voting account is not rotated | Accepted |
+
+</Accordion>
+<Accordion title="A member's agent (5)">
+
+| ADR | Title | Decision in one line | Status |
+| --- | --- | --- | --- |
+| 0101 | The agent delegation account is a smart account the wallet owns alone | One per wallet: a `HybridDeleGator` the wallet owns alone, at an address that follows from the wallet | Accepted |
+| 0102 | The agent works under a ceiling signed in a terminal and an agent link signed in the profile | A ceiling per kind of action, usable by the agent key only, and an agent link that can only tighten it | Accepted |
+| 0103 | The profile hands out a prompt, and takes a setup code back | The agent card gives the prompt for the terminal, takes the setup code, and gives a link code after each change of limits | Accepted, amended by 0104 |
+| 0104 | The agent and the profile hand their codes over without pasting | The agent opens the profile with the setup code and a return address on the member's computer, and the profile sends the link code there; pasting stays as the fallback | Accepted |
+| 0105 | The agent key can be a signer of the delegation account | The member adds the agent key as one more signer, from the delegation account's card; it then signs delegations, relays and votes as a browser key does | Accepted |
 
 </Accordion>
 <Accordion title="Resolution (4)">
@@ -169,6 +204,18 @@ A separate account per wallet signs delegations and votes, driven by a browser k
 | 0022 | The resolution script: snapshot block, members, output file | How members, positions and delegated parts are read, and the JSON schema | Accepted; its snapshot block superseded by 0076, its search range by 0068 |
 | 0068 | The snapshot search reaches below the deployment block      | A quest that ended before the deployment is read at its own end          | Accepted                                                                  |
 | 0076 | The snapshot is the last block at or before the end second  | Replaces the first block at or after the end                             | Accepted                                                                  |
+
+</Accordion>
+<Accordion title="The app's stack and the docs (6)">
+
+| ADR | Title | Decision in one line | Status |
+| --- | --- | --- | --- |
+| 0090 | One app and two packages, one folder per module | The app is `apps/web` with one folder per module, the rules with no React are `packages/core`, the components are `packages/ui`; kebab-case names, one `@/` alias, no barrels | Accepted |
+| 0091 | oxlint and oxfmt check every pull request | oxlint (type-aware) and oxfmt replace Prettier; CI runs lint, format, typecheck, tests and build on every pull request | Accepted |
+| 0092 | React Router 8, React 19, Vite 8 and Tailwind CSS 4, served by Node | Every URL in `src/routes.ts`; the image serves with Node 26 and installs with bun | Accepted |
+| 0093 | Pages are rendered on the server | Every page renders on the server; wagmi keeps its state in cookies, so the server renders the wallet the browser holds | Accepted |
+| 0099 | The docs run on Fumadocs 16, as routes of the app | The documentation at `/docs`, wired as Fumadocs' React Router example, rendered on the server, with its own stylesheet | Accepted |
+| 0106 | The docs' utilities sit in their own layer, above the app's | On `/docs` the docs' Tailwind utilities go in a `docs` layer above the app's and `<body>` clips its overflow, so the sidebar and the table of contents stay in view | Proposed |
 
 </Accordion>
 <Accordion title="Delivery and working rules (9)">
@@ -184,7 +231,7 @@ These records are about how the work was sequenced and reviewed, not about the d
 | 0063 | How PRs #32-#34 are reconciled with the delegation account model | The same, in more detail                                          | Accepted, superseded in part by 0064 |
 | 0064 | The two manager designs are shown side by side to Jérémy         | Both designs compared before porting                              | Accepted, superseded in part by 0070 |
 | 0066 | The PR #21 review fixes stack on PR #35                          | Where the review fixes are made                                   | Accepted                             |
-| 0070 | Step 5 is built on the #27 screens now                           | The screens were built without waiting                            | Accepted                             |
+| 0070 | Step 5 is built on the #27 screens now                           | The screens were built without waiting                            | Accepted, superseded in part by 0080 (the profile's layout) |
 | 0077 | Hex literal casts need no comment                                | A code style rule                                                 | Accepted                             |
 
 </Accordion>
@@ -208,6 +255,11 @@ These records are about how the work was sequenced and reviewed, not about the d
   />
   <Card title="Publication" href="/docs/how-it-works/publication" />
   <Card title="Results" href="/docs/how-it-works/resolution" />
+  <Card
+    title="Project structure"
+    href="/docs/developers/project-structure"
+  />
+  <Card title="Writing docs" href="/docs/developers/writing-docs" />
 </Cards>
 
-Sources: `spec/README.md` (the index and statuses); `spec/adr/0001` to `0079`; `spec/CONTEXT.md`.
+Sources: `spec/README.md` (the index and statuses); `spec/adr/0001` to `0106`; `spec/CONTEXT.md`.
