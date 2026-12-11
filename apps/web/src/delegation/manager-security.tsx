@@ -15,6 +15,7 @@ import { maxUint256, type Address, type Hex } from "viem";
 import { shortAddress } from "@/components/account";
 import { DEFAULT_FLOAT, fmtTrust, parseAmount } from "@/components/amount";
 import { Field, SubmitButton, TxError } from "@/components/forms";
+import { StepMark } from "@/components/step-mark";
 import { useTxAction } from "@/components/use-tx-action";
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 
@@ -389,25 +390,25 @@ function Recovery({
           {steps.map((s) => (
             <li
               key={s}
-              className={
-                progress[s] === "done"
-                  ? "text-primary"
-                  : progress[s] === "start"
-                    ? "text-contrast"
-                    : "text-muted"
-              }
+              className={`flex items-start gap-2 ${progress[s] ? "text-contrast" : "text-muted"}`}
             >
-              <span aria-hidden>
-                {progress[s] === "done"
-                  ? "✓ "
-                  : progress[s] === "start"
-                    ? "● "
-                    : "○ "}
+              <span className="mt-0.5 flex">
+                <StepMark
+                  state={
+                    progress[s] === "done"
+                      ? "done"
+                      : progress[s] === "start"
+                        ? "running"
+                        : "todo"
+                  }
+                />
               </span>
-              <span className="sr-only">
-                {STEP_STATUS[progress[s] ?? "waiting"]}:{" "}
+              <span>
+                <span className="sr-only">
+                  {STEP_STATUS[progress[s] ?? "waiting"]}:{" "}
+                </span>
+                {stepTitle(s, remove.size)}
               </span>
-              {stepTitle(s, remove.size)}
             </li>
           ))}
         </ol>

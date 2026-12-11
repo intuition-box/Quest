@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "@waveso/ui/dialog";
 
+import { StepMark, type StepState } from "@/components/step-mark";
 import { BLOCK_EXPLORER_URL } from "@/lib/constants";
 
 /** How long the finished state stays visible before the modal closes itself. */
@@ -95,37 +96,14 @@ const STATUS_TEXT: Record<OpStatus, string> = {
 const active = (status: OpStatus) =>
   status === "signing" || status === "confirming";
 
-const StatusIcon = ({
-  status,
-  small = false,
-}: {
-  status: OpStatus;
-  small?: boolean;
-}) => {
-  const size = small ? "h-3.5 w-3.5" : "h-4 w-4";
-  if (active(status)) {
-    return (
-      <span
-        aria-hidden
-        className={`inline-block ${size} shrink-0 animate-spin rounded-full border-2 border-line border-t-line`}
-      />
-    );
-  }
-  const glyph: Record<string, [string, string]> = {
-    queued: ["○", "text-subtle"],
-    done: ["✓", "text-primary"],
-    failed: ["✕", "text-danger"],
-    skipped: ["–", "text-subtle"],
-  };
-  const [g, cls] = glyph[status];
-  return (
-    <span
-      aria-hidden
-      className={`inline-flex ${size} shrink-0 items-center justify-center text-sm ${cls}`}
-    >
-      {g}
-    </span>
-  );
+/** An operation's status as a step's mark; its words are shown beside it. */
+const STEP_STATE: Record<OpStatus, StepState> = {
+  queued: "todo",
+  signing: "running",
+  confirming: "running",
+  done: "done",
+  failed: "failed",
+  skipped: "skipped",
 };
 
 const lineColor = (kind: OpLine["kind"]) =>
@@ -182,7 +160,7 @@ export function OpStepBlock({
       <div className="flex items-start gap-2">
         {live && (
           <span className="mt-1">
-            <StatusIcon status={step.status} />
+            <StepMark state={STEP_STATE[step.status]} />
           </span>
         )}
         <span className="font-medium text-contrast">
@@ -215,7 +193,7 @@ export function OpStepBlock({
               <div className="flex items-start gap-2">
                 {live && (
                   <span className="mt-0.5">
-                    <StatusIcon status={sub.status} small />
+                    <StepMark state={STEP_STATE[sub.status]} nested />
                   </span>
                 )}
                 <span className="text-sm text-contrast">
@@ -255,7 +233,7 @@ export function OpStepBlock({
                       <div className="flex items-start gap-2">
                         {live && (
                           <span className="mt-0.5">
-                            <StatusIcon status={child.status} small />
+                            <StepMark state={STEP_STATE[child.status]} nested />
                           </span>
                         )}
                         <span className="text-xs text-contrast">
