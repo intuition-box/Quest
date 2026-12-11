@@ -1,6 +1,7 @@
 import { getAddress, type Hex } from "viem";
 import { describe, expect, it, vi } from "vitest";
 
+import type { GraphqlRequest } from "../quests/schedule";
 import {
   readDelegateShares,
   readQuestSnapshot,
@@ -50,7 +51,9 @@ const holdings: Record<string, bigint> = {
 
 function fakeChain() {
   const multicalls: Array<{ blockNumber?: bigint; calls: number }> = [];
-  const getBlock = vi.fn(async ({ blockNumber }: { blockNumber: bigint }) => ({
+  const getBlock = vi.fn<
+    (call: { blockNumber: bigint }) => Promise<{ timestamp: bigint }>
+  >(async ({ blockNumber }) => ({
     timestamp: BigInt(T0) + blockNumber * BigInt(BLOCK_TIME),
   }));
   const client = {
@@ -76,7 +79,7 @@ function fakeChain() {
   return { client, multicalls, getBlock };
 }
 
-const gql = vi.fn(
+const gql = vi.fn<GraphqlRequest>(
   async (_query: string, _variables: Record<string, unknown>) => ({
     triples: entries,
   }),

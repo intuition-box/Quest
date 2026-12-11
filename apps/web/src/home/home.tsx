@@ -1,8 +1,13 @@
-import { ChangeEvent, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 
-import { Input } from "@0xintuition/buildproof_ui";
 import { Logomark } from "@intuition-box/ui/brand";
+import { Badge } from "@waveso/ui/badge";
+import { buttonVariants } from "@waveso/ui/button";
+import { Card, CardDescription, CardHeader, CardTitle } from "@waveso/ui/card";
+import { Input } from "@waveso/ui/input";
+import { Skeleton } from "@waveso/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@waveso/ui/toggle-group";
 
 import { OnboardingBanner } from "@/onboarding/onboarding-banner";
 import { QuestCard } from "@/quests/quest-card";
@@ -17,6 +22,9 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "past", label: "Ended" },
   { value: "proposed", label: "Proposals" },
 ];
+
+const isFilter = (value: unknown): value is Filter =>
+  FILTERS.some((f) => f.value === value);
 
 const HOW = [
   {
@@ -57,44 +65,37 @@ export function Home() {
       <OnboardingBanner />
 
       <section className="mt-12" aria-labelledby="quests-title">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-end @4xl:justify-between">
           <h2
             id="quests-title"
-            className="text-2xl font-semibold tracking-tight text-white"
+            className="text-2xl font-semibold tracking-tight text-contrast"
           >
             Quests
           </h2>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div
-              className="flex rounded-full border border-white/10 bg-ib-card p-1"
-              role="radiogroup"
+          <div className="flex flex-col gap-3 @2xl:flex-row @2xl:items-center">
+            <ToggleGroup
               aria-label="Filter quests by status"
+              size="sm"
+              // five filters are wider than a phone: they wrap instead of overflowing
+              className="max-w-full flex-wrap"
+              value={[filter]}
+              // pressing the current filter again would leave none: it stays on
+              onValueChange={([next]) => {
+                if (isFilter(next)) setFilter(next);
+              }}
             >
               {FILTERS.map((f) => (
-                <button
-                  key={f.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={filter === f.value}
-                  onClick={() => setFilter(f.value)}
-                  className={`rounded-full px-3.5 py-1.5 text-sm transition-colors ${
-                    filter === f.value
-                      ? "bg-white/10 text-white"
-                      : "text-white/55 hover:text-white"
-                  }`}
-                >
+                <ToggleGroupItem key={f.value} value={f.value}>
                   {f.label}
-                </button>
+                </ToggleGroupItem>
               ))}
-            </div>
-            <div className="sm:w-64">
+            </ToggleGroup>
+            <div className="@2xl:w-64">
               <Input
                 type="search"
                 placeholder="Search quests…"
                 value={search}
-                onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                  setSearch(e.target.value)
-                }
+                onChange={(e) => setSearch(e.target.value)}
                 aria-label="Search quests"
               />
             </div>
@@ -103,12 +104,9 @@ export function Home() {
 
         <div className="mt-6">
           {loading ? (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-5 @xl:grid-cols-2 @4xl:grid-cols-3">
               {[0, 1, 2].map((i) => (
-                <div
-                  key={i}
-                  className="h-80 animate-pulse rounded-2xl border border-white/10 bg-ib-card"
-                />
+                <Skeleton key={i} className="h-80 rounded-lg" />
               ))}
             </div>
           ) : error ? (
@@ -125,7 +123,7 @@ export function Home() {
             <Empty
               title="No quest scheduled yet"
               body="Proposals are open: vote for the one you want to see next."
-              action={{ to: "/app/proposals", label: "See the proposals" }}
+              action={{ to: "/proposals", label: "See the proposals" }}
             />
           ) : visible.length === 0 ? (
             <Empty
@@ -133,17 +131,16 @@ export function Home() {
               body="Try another filter or search term."
             />
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-5 @xl:grid-cols-2 @4xl:grid-cols-3">
               {visible.map((quest) => (
                 <Link
                   key={quest.id}
-                  to={`/app/quest/${quest.id}/overview`}
-                  className="block rounded-2xl focus-visible:ring-2 focus-visible:ring-ib-brand/60 focus-visible:outline-hidden"
+                  to={`/quests/${quest.id}/overview`}
+                  className="block rounded-lg focus-visible:ring-3 focus-visible:ring-focus/50 focus-visible:outline-hidden"
                 >
                   <QuestCard quest={quest} />
                 </Link>
               ))}
-              {!search && <ProposeCard />}
             </div>
           )}
         </div>
@@ -152,99 +149,45 @@ export function Home() {
   );
 }
 
-/** Last card of the grid: invites anyone to propose the next quest. */
-function ProposeCard() {
-  return (
-    <Link
-      to="/app/propose"
-      className="group relative isolate flex min-h-80 flex-col justify-between overflow-hidden rounded-2xl border border-dashed border-ib-brand/35 bg-ib-brand/[0.04] p-6 transition-colors hover:border-ib-brand/70 hover:bg-ib-brand/[0.08] focus-visible:ring-2 focus-visible:ring-ib-brand/60 focus-visible:outline-hidden md:p-7"
-    >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-24 -right-24 -z-10 h-72 w-72 rounded-full bg-ib-brand/20 blur-3xl transition-opacity group-hover:opacity-80"
-      />
-      <span className="grid h-14 w-14 place-items-center rounded-2xl bg-ib-brand text-ib-brand-dark shadow-lg shadow-ib-brand/20 transition-transform group-hover:scale-105">
-        <svg
-          aria-hidden
-          viewBox="0 0 24 24"
-          className="h-7 w-7"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-        >
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-      </span>
-      <div className="mt-10">
-        <h3 className="text-2xl font-semibold tracking-tight text-white md:text-[28px]">
-          Propose the next quest
-        </h3>
-        <p className="mt-3 max-w-[38ch] text-[15px] leading-relaxed text-ib-text">
-          From quest 3 on, the community decides. Link a brief, members vote,
-          and the most supported proposal runs next, with $250 for three
-          winners.
-        </p>
-        <span className="mt-6 inline-flex items-center gap-2 rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors group-hover:bg-ib-brand/85">
-          Propose a quest
-          <span
-            aria-hidden
-            className="transition-transform group-hover:translate-x-0.5"
-          >
-            →
-          </span>
-        </span>
-      </div>
-    </Link>
-  );
-}
-
 function Hero() {
   return (
     <header className="relative isolate">
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 -top-24 -z-10 h-[900px] bg-hero-glow-mint [mask-image:linear-gradient(to_bottom,black_55%,transparent)]"
+        className="pointer-events-none absolute inset-x-0 -top-24 -z-10 h-225 bg-hero-glow-mint mask-b-from-55%"
       />
       <div className="mx-auto max-w-3xl pt-10 text-center md:pt-16">
-        <Logomark size={44} className="mx-auto text-white" />
+        <Logomark size={44} className="mx-auto text-contrast" />
         <h1 className="mt-6 ib-title pb-2 text-5xl leading-tight font-bold tracking-tight md:text-6xl">
           Intuition.box Quest
         </h1>
-        <p className="mx-auto mt-3 max-w-xl text-lg leading-relaxed text-ib-text">
+        <p className="mx-auto mt-3 max-w-xl text-lg leading-relaxed text-muted">
           One quest every week, $250 for three winners. Take it on, and let the
           community decide who wins.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <a
-            href="#quests-title"
-            className="rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85"
-          >
+          {/* links that look like buttons: Wave UI's Button would make them role="button" */}
+          <a href="#quests-title" className={buttonVariants({ size: "lg" })}>
             See the quests
           </a>
-          <Link
-            to="/app/propose"
-            className="rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/5"
-          >
-            Propose a quest
-          </Link>
         </div>
       </div>
 
-      <ol className="mx-auto mt-10 grid max-w-4xl gap-4 md:grid-cols-3">
+      <ol className="mx-auto mt-10 grid max-w-4xl gap-4 @3xl:grid-cols-3">
         {HOW.map((step, i) => (
-          <li
-            key={step.title}
-            className="rounded-2xl border border-white/10 bg-ib-card/80 p-5 backdrop-blur"
-          >
-            <span className="grid h-7 w-7 place-items-center rounded-full bg-ib-brand/10 text-sm font-semibold text-ib-brand">
-              {i + 1}
-            </span>
-            <h3 className="mt-3 font-semibold text-white">{step.title}</h3>
-            <p className="mt-1 text-sm leading-relaxed text-ib-text">
-              {step.body}
-            </p>
-          </li>
+          <Card key={step.title} size="sm" render={<li />}>
+            <CardHeader>
+              <Badge>{i + 1}</Badge>
+              <CardTitle
+                render={({ children, ...props }) => (
+                  <h3 {...props}>{children}</h3>
+                )}
+              >
+                {step.title}
+              </CardTitle>
+              <CardDescription>{step.body}</CardDescription>
+            </CardHeader>
+          </Card>
         ))}
       </ol>
     </header>
@@ -261,13 +204,13 @@ function Empty({
   action?: { to: string; label: string };
 }) {
   return (
-    <div className="rounded-2xl border border-dashed border-white/10 px-6 py-14 text-center">
-      <p className="text-lg font-semibold text-white">{title}</p>
-      <p className="mt-1 text-sm text-ib-text">{body}</p>
+    <div className="rounded-lg border border-dashed border-edge px-6 py-14 text-center">
+      <p className="text-lg font-semibold text-contrast">{title}</p>
+      <p className="mt-1 text-sm text-muted">{body}</p>
       {action && (
         <Link
           to={action.to}
-          className="mt-4 inline-flex rounded-full border border-white/15 px-4 py-2 text-sm text-white hover:bg-white/5"
+          className={buttonVariants({ variant: "outline", className: "mt-4" })}
         >
           {action.label}
         </Link>

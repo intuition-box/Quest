@@ -7,6 +7,7 @@ import {
   parseEther,
   sliceHex,
   type Address,
+  type Hex,
   type PublicClient,
 } from "viem";
 import { describe, expect, it, vi } from "vitest";
@@ -111,24 +112,20 @@ describe("buildApproveCall", () => {
 describe("buildWithdrawBudgetUserOp", () => {
   const reads = (nonce: bigint) =>
     ({
-      readContract: vi.fn(
-        async ({
-          address,
-          functionName,
-          args,
-        }: {
+      readContract: vi.fn<
+        (call: {
           address: Address;
           functionName: string;
           args: readonly unknown[];
-        }) => {
-          expect([address, functionName, args]).toEqual([
-            FRAMEWORK.entryPoint,
-            "getNonce",
-            [VA, 0n],
-          ]);
-          return nonce;
-        },
-      ),
+        }) => Promise<unknown>
+      >(async ({ address, functionName, args }) => {
+        expect([address, functionName, args]).toEqual([
+          FRAMEWORK.entryPoint,
+          "getNonce",
+          [VA, 0n],
+        ]);
+        return nonce;
+      }),
     }) as unknown as PublicClient; // only `readContract` is reached
 
   it("is the voting account’s single execution sending the amount to the wallet, at its nonce, with no fee", async () => {
@@ -180,7 +177,7 @@ function mockClient({
   balance: bigint;
   approvals: number[];
 }) {
-  const getLogs = vi.fn(async () =>
+  const getLogs = vi.fn<() => Promise<unknown[]>>(async () =>
     approvals.map((approvalType, i) => ({
       blockNumber: BigInt(i + 1),
       logIndex: 0,
@@ -191,8 +188,8 @@ function mockClient({
   );
   return {
     client: {
-      getCode: vi.fn(async () => code),
-      getBalance: vi.fn(async () => balance),
+      getCode: vi.fn<() => Promise<Hex | undefined>>(async () => code),
+      getBalance: vi.fn<() => Promise<bigint>>(async () => balance),
       getLogs,
     } as unknown as PublicClient, // the three methods the service calls
     getLogs,

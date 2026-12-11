@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import type { Relation } from "@intuition-box/core/delegation/atlas-signals";
 import {
@@ -9,8 +9,11 @@ import {
   type FilterOption,
   type FilterOptions,
 } from "@intuition-box/core/delegation/delegate-filters";
+import { Button } from "@waveso/ui/button";
+import { Checkbox } from "@waveso/ui/checkbox";
+import { Slider } from "@waveso/ui/slider";
 
-import { PROOF_ORDER } from "@/delegation/delegate-card";
+import { PROOF_ORDER } from "@/delegation/proof-order";
 
 /** The sliders, named and ordered as the counts on a card. */
 const SLIDER_TEXT: Record<Relation, string> = {
@@ -32,41 +35,36 @@ function ProofSlider({
   min: number;
   onChange: (min: number) => void;
 }) {
-  const id = useId();
   const on = min > 0;
   // a minimum set while the list was longer stays reachable
   const end = Math.max(max, min, 1);
   return (
     <div className={max === 0 && !on ? "opacity-40" : ""}>
       <div className="flex items-baseline justify-between gap-2 text-sm">
-        <label htmlFor={id} className={on ? "text-white" : "text-white/70"}>
+        <span className={on ? "text-contrast" : "text-muted"}>
           {SLIDER_TEXT[relation]}
-        </label>
+        </span>
         <output
-          htmlFor={id}
-          className={`font-mono text-xs tabular-nums ${on ? "text-ib-brand" : "text-white/40"}`}
+          className={`font-mono text-xs tabular-nums ${on ? "text-primary" : "text-subtle"}`}
         >
           {on ? `${min} or more` : "any"}
         </output>
       </div>
-      <input
-        id={id}
-        type="range"
+      <Slider
+        className="mt-2.5"
         min={0}
         max={end}
         step={1}
         value={min}
         disabled={max === 0 && !on}
-        onChange={(e) => onChange(Number(e.target.value))}
-        aria-valuetext={on ? `${min} or more` : "any"}
-        className="mt-1.5 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/10 accent-ib-brand disabled:cursor-not-allowed"
-        style={{
-          background: `linear-gradient(to right, rgb(255 255 255 / 0.45) ${(min / end) * 100}%, rgb(255 255 255 / 0.1) ${(min / end) * 100}%)`,
-        }}
+        onValueChange={(value) =>
+          onChange(Array.isArray(value) ? value[0] : value)
+        }
+        getThumbAriaLabel={() => SLIDER_TEXT[relation]}
       />
       <div
         aria-hidden
-        className="mt-1 flex justify-between font-mono text-[10px] text-white/30"
+        className="mt-1 flex justify-between font-mono text-xs text-subtle"
       >
         <span>0</span>
         <span>{end}</span>
@@ -99,11 +97,11 @@ function Group<T extends string>({
     : options.filter((o, i) => i < SHOWN || ticked.includes(o.value));
   return (
     <fieldset>
-      <legend className="text-[11px] font-medium tracking-[0.14em] text-white/45 uppercase">
+      <legend className="text-xs font-medium tracking-widest text-subtle uppercase">
         {title}
       </legend>
       {options.length === 0 ? (
-        <p className="mt-2 text-xs text-white/35">{empty}</p>
+        <p className="mt-2 text-xs text-subtle">{empty}</p>
       ) : (
         <ul className="mt-2 space-y-0.5">
           {listed.map((o) => {
@@ -111,36 +109,16 @@ function Group<T extends string>({
             return (
               <li key={o.value}>
                 <label
-                  className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-white/5 ${on ? "text-white" : "text-white/70"} ${o.accounts === 0 && !on ? "opacity-40" : ""}`}
+                  className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm motion-color hover:bg-highlighted ${on ? "text-contrast" : "text-muted"} ${o.accounts === 0 && !on ? "opacity-40" : ""}`}
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={on}
-                    onChange={() => onToggle(o.value)}
-                    className="peer sr-only"
+                    onCheckedChange={() => onToggle(o.value)}
                   />
-                  <span
-                    aria-hidden
-                    className={`grid h-4 w-4 shrink-0 place-items-center rounded border peer-focus-visible:ring-2 peer-focus-visible:ring-ib-brand/60 ${on ? "border-ib-brand bg-ib-brand text-ib-brand-dark" : "border-white/25"}`}
-                  >
-                    {on && (
-                      <svg
-                        viewBox="0 0 12 12"
-                        className="h-2.5 w-2.5"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M2.5 6.5 5 9l4.5-5.5" />
-                      </svg>
-                    )}
-                  </span>
                   <span className="min-w-0 flex-1 truncate">
                     {text(o.value)}
                   </span>
-                  <span className="font-mono text-xs text-white/40 tabular-nums">
+                  <span className="font-mono text-xs text-subtle tabular-nums">
                     {o.accounts}
                   </span>
                 </label>
@@ -153,7 +131,7 @@ function Group<T extends string>({
         <button
           type="button"
           onClick={() => setAll(!all)}
-          className="mt-1.5 ml-2 text-xs text-white/50 underline-offset-4 hover:text-white hover:underline focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
+          className="mt-1.5 ml-2 text-xs text-muted underline-offset-4 hover:text-contrast hover:underline focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-hidden"
         >
           {all ? "Show fewer" : `Show all ${options.length}`}
         </button>
@@ -184,34 +162,34 @@ export function DelegateFilters({
   return (
     <aside
       aria-label="Filters"
-      className="lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto lg:pr-1"
+      className="@3xl:sticky @3xl:top-4 @3xl:max-h-[calc(100vh-2rem)] @3xl:self-start @3xl:overflow-y-auto @3xl:pr-1"
     >
       <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
+        <Button
+          variant="outline"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className="rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden lg:hidden"
+          className="@3xl:hidden"
         >
           Filters{active > 0 ? ` (${active})` : ""}
-        </button>
-        <h3 className="hidden text-sm font-medium text-white lg:block">
+        </Button>
+        <h3 className="hidden text-sm font-medium text-contrast @3xl:block">
           Filter by Atlas data
         </h3>
         {active > 0 && (
           <button
             type="button"
             onClick={() => onChange(NO_FILTERS)}
-            className="text-xs text-white/55 underline-offset-4 hover:text-white hover:underline focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
+            className="text-xs text-muted underline-offset-4 hover:text-contrast hover:underline focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-hidden"
           >
             Clear {active}
           </button>
         )}
       </div>
-      <div className={`mt-4 space-y-6 ${open ? "" : "hidden"} lg:block`}>
-        {loading && <p className="text-xs text-white/45">Reading Atlas…</p>}
+      <div className={`mt-4 space-y-6 ${open ? "" : "hidden"} @3xl:block`}>
+        {loading && <p className="text-xs text-subtle">Reading Atlas…</p>}
         <fieldset>
-          <legend className="text-[11px] font-medium tracking-[0.14em] text-white/45 uppercase">
+          <legend className="text-xs font-medium tracking-widest text-subtle uppercase">
             Social proof, at least
           </legend>
           <div className="mt-3 space-y-4 px-2">

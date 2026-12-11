@@ -149,9 +149,9 @@ How it went:
 
 ### 6. Wave UI
 
-- [ ] `@waveso/ui` and `lucide-react` added, and `globals.css` importing Tailwind, Wave UI's
+- [x] `@waveso/ui` and `lucide-react` added, and `globals.css` importing Tailwind, Wave UI's
   styles and `packages/ui/src/theme.css`
-- [ ] Every primitive of the old kit replaced, and the sidebar marking the current page
+- [x] Every primitive of the old kit replaced, and the sidebar marking the current page
 
 | Old kit | Wave UI |
 |---|---|
@@ -171,20 +171,38 @@ How it went:
 | `EmptyStateCard`, `ClaimRow` | components in `packages/ui` built on `card` and `item` |
 | `Icon` and its 14 icons | `lucide-react` |
 
-- [ ] `packages/buildproof_ui` deleted (`packages/1ui` went in step 5), with
+- [x] `packages/buildproof_ui` deleted (`packages/1ui` went in step 5), with
   `apps/web/tailwind.config.ts`, `tailwindcss-animate` and what `globals.css` keeps from
   Tailwind 3 for it
 
-Notes for this step:
+How it went:
 
-- Wave UI's theme and the old kit's cannot share one stylesheet. Both define `--primary`, `--muted`,
-  `--radius`, the shadows and the dark variant, with other meanings. Every primitive is swapped
-  in one go.
-- The theme code goes with the kit (client hints, `/actions/set-theme`, the root loader's
-  `requestInfo`): Wave UI follows the system with a class on `<html>`.
-- The mobile "Connect" pill has no padding: `AuthButton` asks the kit's `Button` for a size `sm`
-  it does not have. Wave UI's button fixes it.
-- The kit's sidebar starts in its desktop layout on the server, so phones show it for a moment.
+- **One swap.** Wave UI's theme and the old kit's could not share one stylesheet, so every
+  control moved in one commit, and the kit was deleted in the next.
+- **Wave UI 0.20 is patched.** Its `useIsMobile` reads the window while it first renders, so the
+  server and the browser drew different sidebars. `patches/@waveso%2Fui@0.20.0.patch` starts it at
+  not mobile, and its effect reads the width after hydration. Redo the patch or drop it with each
+  upgrade. Two more gaps are worked around in the app. `SidebarMenuButton` drops its `render`
+  when given a `tooltip`, so `RootLayout` puts the link and the tooltip together, and
+  `PaginationLink` only renders a link, so the voting list pages with buttons.
+- **The theme.** `packages/ui/src/theme.css` is a first draft of the brand on Wave UI's tokens
+  (see Design, alongside). `<html>` is pinned to Graphite, and FOR and AGAINST keep stand-in
+  colors (`--color-for`, `--color-against`), until step 7 moves every module onto the tokens.
+  The theme cookie, `/actions/set-theme`, the client hints and the root loader's `requestInfo`
+  are gone. Nothing read them, since `<html>` pinned the dark theme whatever they held.
+- **The shell.** Wave UI's sidebar folds to icons with each label as a tooltip, marks the current
+  page, and is a drawer on phones that closes once a link is chosen. Its open state is kept in a
+  cookie the root loader reads, so the server draws it as the visitor left it. The mobile Connect
+  button has its padding back.
+- **Voting keeps its own components.** `ClaimRow` and `StakeSlider` live in `voting/`, not in
+  `packages/ui` as the table planned, since only voting shows them. `StakeSlider` is built on
+  Base UI's `Slider`, because Wave UI's fills from its start and a stake fills from the center.
+  `EmptyStateCard` and `SegmentedControl` needed no replacement, since no page used them any more.
+- **Tests.** jsdom has no `PointerEvent`, which Base UI creates, so `vitest.setup.ts` provides one.
+  The tests that stood in for the kit's controls now drive Wave UI's.
+- **Checks.** `dev` came in first, around its format commit (ADR 0091). No type errors, 862 tests
+  pass in `packages/core` and 205 in `apps/web`, the format check and the build pass, and lint has
+  no errors and 215 warnings, so its ceiling went down from 242.
 
 ### 7. Modules on tokens
 
@@ -192,29 +210,30 @@ One commit per module. Its classes move onto Wave UI's tokens by role, its arbit
 radii onto Wave UI's, its lint findings are fixed, and what several modules show moves into
 `packages/ui`.
 
-- [ ] `home`
-- [ ] `onboarding`
-- [ ] `quests`
-- [ ] `voting`, where the redeemed amount is also parsed with `parseEther` instead of
+- [x] `home`
+- [x] `onboarding`
+- [x] `quests`
+- [x] `voting`, where the redeemed amount is also parsed with `parseEther` instead of
   `parseFloat`
-- [ ] `delegation`, with `DelegateCard` (ADR 0084) moving into `packages/ui` once it needs
+- [x] `delegation`, with `DelegateCard` (ADR 0084) moving into `packages/ui` once it needs
   nothing from the app
-- [ ] `profile`, with `ModalLayout` (ADR 0087) moving into `packages/ui`
-- [ ] `members`
-- [ ] `activity`
-- [ ] `docs`
-- [ ] The shell
+- [x] `profile`, with `ModalLayout` (ADR 0087) moving into `packages/ui`
+- [x] `members`
+- [x] `activity`
+- [x] `docs`
+- [x] The shell
 
 Also in this step:
 
-- The auth helpers (`requireUser` and the rest) build `redirectTo` from `request.url`, which ends
-  in `.data` on a client navigation. Before any page loader calls them, switch them to the
+- [x] The auth helpers (`requireUser` and the rest) build `redirectTo` from `request.url`, which
+  ends in `.data` on a client navigation. Before any page loader calls them, switch them to the
   loader's `url`. Today only the get-vault-details endpoint does.
-- wagmi's keys are now `wagmi.*` cookies (its state, the last connector, the disconnect flags),
-  and the loaders still read `bp-wallet`. They can share one source once the reconnect grace
-  period of `WalletCookieSync` is checked again.
-- `env.server.ts` checks the environment with zod in `init()`, but nothing calls it. Call it when
-  the server starts.
+- [x] wagmi's keys are now `wagmi.*` cookies (its state, the last connector, the disconnect flags),
+  and the loaders still read `bp-wallet`. Checked again with a WalletConnect wallet on
+  2026-12-11, and they stay two, since wagmi clears its cookie at once when a reconnect fails
+  (ADR 0101, proposed).
+- [x] `env.server.ts` checks the environment with zod in `init()`, but nothing calls it. Call it
+  when the server starts.
 
 | Role | Today | Token |
 |---|---|---|
@@ -228,13 +247,57 @@ Also in this step:
 | Caution, AGAINST | `ib-orange`, `text-amber-400` | `warning` |
 | Error, what cannot be undone | `ib-red`, `text-red-400` | `danger` |
 
+How it went:
+
+- **One commit per module,** in the order above, then the core tests, the spelling, the auth
+  redirect and the environment. Each passed lint, the format check, typecheck, the tests and the
+  build, and was checked 375 px wide and on desktop, in both themes, and with the keyboard.
+- **Tokens by role.** Colors follow the table, arbitrary sizes and radii take Wave UI's scale,
+  and transitions its durations. Brand fills take `primary`; glows that must stay the exact mint
+  take `accent`. Charts and the delegation graph draw with Wave UI's palette variables.
+- **Controls.** What each page built by hand is a Wave UI component now: filters are
+  `ToggleGroup`s, pickers `Select`s and `Combobox`es, the operations panel a `Dialog`, pills
+  `Button`s and `Badge`s. Links that look like buttons take `buttonVariants` on a real `<a>`,
+  since Wave UI's `Button` rendered as a link adds `role="button"`. The account picker is
+  Wave UI's `Combobox`: it keeps what is typed, so an address the indexer doesn't know still
+  counts, and shows a picked account's name with its short address beside it.
+- **`packages/ui`.** `ModalLayout` moved there. `DelegateCard` stays in the app: it needs the
+  account helpers and the reputation view.
+- **Themes.** `<html>` is no longer pinned to Graphite: Paper follows a light system. The
+  browser bar's color follows the theme, and so does RainbowKit's modal. The `ib-*` colors and
+  the FOR and AGAINST stand-ins left `globals.css`.
+- **Lint.** The warnings went from 242 to none, and lint denies them now. In the app the fixes
+  were refactors: state read with `useSyncExternalStore` (the media query, the stored choice, the
+  hydration flag, one shared clock), state adjusted while rendering instead of in an effect,
+  `useEffectEvent`, and helpers moved out of component files. In `packages/core`'s tests every
+  mock is typed, every `toThrow` names its error, and the fake chains throw on a read with
+  unexpected arguments instead of asserting inside a `switch`.
+- **Also in this step.** `requireUserWallet` takes the loader's `request` and `url`, and the
+  helpers nothing called are gone. The environment is checked when the server loads
+  `env.server.ts`, which a built server does as it starts. The old `init()` would have failed every
+  start, and the variables nothing read are gone. The wallet cookies stay two (ADR 0101).
+  `wagmi.store` keeps the connection through a WalletConnect reconnect, but wagmi clears it at
+  once when a reconnect fails, and a wallet that answers late fails before it connects back. The
+  five seconds of grace on `bp-wallet` absorb that.
+- **Spelling.** Comments, docs and one variable moved to American spelling (color, behavior). The
+  comment in `contracts/` waits for a `forge test` run.
+- **Checks.** No type errors, 862 tests pass in `packages/core` and 213 in `apps/web`, the format
+  check and the build pass, and lint passes with no warning.
+
 ### 8. Finish
+
+Jeremie's pull requests 47, 49 and 50 (profile tabs and browser keys, the docs on Fumadocs 16,
+the rename to "delegation account") and 22 (research on LiquidFeedback) were merged into `uxui`
+ahead of `dev` on 2026-12-11, each moved onto Wave UI and the tokens in the commits after it. The
+same day 47, 49 and 50 landed on `dev` as merge commits, and `dev` merged into `uxui` without
+changing a file. 22 and 39 were closed: 22 is in `uxui`, and 49 replaces 39 (ADR 0099). Pull
+requests keep landing on `dev` as merge commits, never squashed or rebased, so each merge of `dev`
+into `uxui` brings nothing twice.
 
 - [ ] `dev` merged one last time
 - [x] The whole repo formatted with oxfmt in one commit, listed in `.git-blame-ignore-revs`. Done
-  ahead of the other steps (2026-12-10), so that CI passes from the first merge into `dev`: a
-  branch started before it merges `dev`, keeps its own side of each conflict and runs
-  `bun run format`.
+  ahead of the other steps (2026-12-10), so that CI passes from the first merge into `dev`. A
+  branch started before it merges `dev` around it, as ADR 0091 says.
 - [ ] Every check in `CLAUDE.md` passes, and connect, vote, delegate, propose and schedule run on
   testnet 13579
 - [ ] `uxui` pushed and opened as one pull request into `dev`
@@ -245,7 +308,13 @@ Step 6 needs the first item. The others land in step 7 or after the merge.
 
 - [ ] `theme.css`, the brand on Wave UI's tokens for Paper and Graphite. `primary` is a mint that
   carries white text, since Wave UI's chosen items keep white text and today's mint gives 1.35
-  to 1.
+  to 1. A first draft is in (2026-12-10). Still open:
+  - Graphite's surfaces are mid gray, and the brand's dark is near black (#09090B).
+  - Mint text on Graphite reads at 2.4 to 3.2 to 1, and Wave UI has no token for it.
+  - Wave UI's `subtle` text reads at 4.37 to 1 on Paper's cards and 3.12 to 1 on Graphite's,
+    under the 4.5 to 1 `CLAUDE.md` asks. The app uses it in 99 places (measured 2026-12-11).
+  - AGAINST in Wave UI's orange 500 (#BF5801) or the brand's #FC7840.
+  - Whether success stays mint.
 - [ ] Google Sans Flex served from the app's own files instead of Google Fonts
 - [ ] Logo rules for the mark and the wordmark (clear space, minimum sizes, each theme)
 - [ ] The voice, how the product writes, on top of `spec/CONTEXT.md`

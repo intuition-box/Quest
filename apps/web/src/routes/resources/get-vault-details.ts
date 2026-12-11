@@ -4,11 +4,10 @@ import logger from "@/lib/logger";
 
 import type { Route } from "./+types/get-vault-details";
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function loader({ request, url }: Route.LoaderArgs) {
   logger("request", request);
-  const userWallet = await requireUserWallet(request);
+  const userWallet = requireUserWallet({ request, url });
   logger("userWallet", userWallet);
-  const url = new URL(request.url);
   const contract = url.searchParams.get("contract");
   const vaultId = url.searchParams.get("vaultId");
   logger("vaultId", vaultId);

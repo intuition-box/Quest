@@ -1,7 +1,8 @@
 import { Suspense, useState } from "react";
 import { Link, useOutletContext, useParams } from "react-router";
 
-import { Skeleton } from "@0xintuition/buildproof_ui";
+import { buttonVariants } from "@waveso/ui/button";
+import { Skeleton } from "@waveso/ui/skeleton";
 
 import { ActivityFeed } from "@/activity/activity-feed";
 import { Countdown } from "@/quests/countdown";
@@ -28,7 +29,7 @@ type QuestContext = {
 };
 
 export default function Overview() {
-  // `id` is the quest atom term_id (bytes32 hex) — never Number() it
+  // `id` is the quest atom term_id (bytes32 hex), never Number() it
   const { id } = useParams();
   const { userAddress } = useOutletContext<QuestContext>();
   const [isExpanded, setIsExpanded] = useState(false);
@@ -54,7 +55,7 @@ export default function Overview() {
 
   if (error) {
     return (
-      <div className="p-4 text-ib-red">
+      <div className="p-4 text-danger">
         Entries couldn’t be loaded: {String(error)}
       </div>
     );
@@ -71,15 +72,15 @@ export default function Overview() {
   return (
     <div className="w-full space-y-8">
       {/* Quest Preview */}
-      <section className="w-full rounded-2xl border border-white/10 bg-ib-card p-4 text-white shadow sm:p-6">
+      <section className="w-full rounded-lg border border-edge bg-surface p-4 text-contrast shadow sm:p-6">
         <Suspense
           fallback={
             <div className="space-y-6">
               <div className="flex items-center justify-between">
                 <div className="space-y-4">
-                  <Skeleton className="h-10 w-[600px]" />
-                  <Skeleton className="h-6 w-[400px]" />
-                  <Skeleton className="h-6 w-[300px]" />
+                  <Skeleton className="h-10 w-150" />
+                  <Skeleton className="h-6 w-100" />
+                  <Skeleton className="h-6 w-75" />
                 </div>
                 <Skeleton className="h-12 w-40" />
               </div>
@@ -96,7 +97,7 @@ export default function Overview() {
               onToggle={() => setIsExpanded(!isExpanded)}
             />
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-white/55">
+              <p className="text-sm text-muted">
                 {STATUS_LINE[status]}
                 {status === "ongoing" && timeZone === "UTC" && start && end && (
                   <>
@@ -111,7 +112,7 @@ export default function Overview() {
                     href={ipfs.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-white/80 hover:text-white"
+                    className="text-contrast hover:text-contrast"
                   >
                     Read the brief ↗
                   </a>
@@ -119,7 +120,7 @@ export default function Overview() {
                 <Link
                   to="../details"
                   relative="path"
-                  className="text-ib-brand hover:text-ib-brand/80"
+                  className="text-primary hover:text-primary/80"
                 >
                   Full details →
                 </Link>
@@ -141,16 +142,16 @@ export default function Overview() {
       )}
 
       {status === "upcoming" && start && (
-        <section className="relative isolate overflow-hidden rounded-2xl border border-ib-brand/25 bg-ib-card p-4 shadow sm:p-6">
+        <section className="relative isolate overflow-hidden rounded-lg border border-primary/25 bg-surface p-4 shadow sm:p-6">
           <div
             aria-hidden
-            className="pointer-events-none absolute -top-24 -right-24 -z-10 h-72 w-72 rounded-full bg-ib-brand/15 blur-3xl"
+            className="pointer-events-none absolute -top-24 -right-24 -z-10 h-72 w-72 rounded-full bg-primary/15 blur-3xl"
           />
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <h2 className="text-xl font-semibold text-white">
+            <h2 className="text-xl font-semibold text-contrast">
               Entries open in
             </h2>
-            <p className="text-sm text-white/55">
+            <p className="text-sm text-muted">
               {start.toLocaleDateString(undefined, {
                 weekday: "long",
                 month: "long",
@@ -166,7 +167,7 @@ export default function Overview() {
           <div className="mt-5">
             <Countdown target={start} onDone={() => setTick((t) => t + 1)} />
           </div>
-          <p className="mt-4 text-sm text-ib-text">
+          <p className="mt-4 text-sm text-muted">
             Read the brief now and get ready: you can submit your entry as soon
             as the quest starts.
           </p>
@@ -174,13 +175,13 @@ export default function Overview() {
       )}
 
       {status === "proposed" && (
-        <section className="rounded-2xl border border-ib-brand/25 bg-ib-card p-4 shadow sm:p-6">
+        <section className="rounded-lg border border-primary/25 bg-surface p-4 shadow sm:p-6">
           <ProposalSupport questId={id} userAddress={userAddress} />
         </section>
       )}
 
       {status === "ongoing" && atom && (
-        <section className="rounded-2xl border border-ib-brand/25 bg-ib-card p-4 shadow sm:p-6">
+        <section className="rounded-lg border border-primary/25 bg-surface p-4 shadow sm:p-6">
           <SubmitEntry
             questId={id}
             questName={atom.label || ipfs?.name || "this quest"}
@@ -190,7 +191,7 @@ export default function Overview() {
 
       {/* Vote Preview (a proposal has no entries yet; an ended quest shows its results above) */}
       {status !== "proposed" && status !== "past" && (
-        <section className="rounded-2xl border border-white/10 bg-ib-card p-4 text-white shadow sm:p-6">
+        <section className="rounded-lg border border-edge bg-surface p-4 text-contrast shadow sm:p-6">
           <Suspense
             fallback={
               <div className="space-y-8">
@@ -203,7 +204,10 @@ export default function Overview() {
                 </div>
 
                 {[1, 2, 3].map((i) => (
-                  <div key={i} className="space-y-8 rounded-lg bg-white/5 p-8">
+                  <div
+                    key={i}
+                    className="space-y-8 rounded-lg border border-edge bg-surface p-8"
+                  >
                     <div className="flex items-center justify-between">
                       <div className="mr-8 flex-1 space-y-6">
                         <Skeleton className="h-12 w-full max-w-4xl" />
@@ -232,14 +236,14 @@ export default function Overview() {
                   userAddress={userAddress}
                 />
               ) : (
-                <div className="py-8 text-center text-white/50">
+                <div className="py-8 text-center text-muted">
                   No entries for this quest yet.
                 </div>
               )}
               <div className="mt-6 flex justify-center">
                 <Link
-                  to={`/app/quest/${id}/vote`}
-                  className="rounded-full bg-white/5 px-8 py-2 text-white hover:bg-white/10"
+                  to={`/quests/${id}/vote`}
+                  className={buttonVariants({ variant: "secondary" })}
                 >
                   See all entries
                 </Link>
@@ -261,7 +265,7 @@ export default function Overview() {
 
       {/* Activity Log Preview */}
       {status !== "past" && (
-        <section className="rounded-2xl border border-white/10 bg-ib-card text-white shadow">
+        <section className="rounded-lg border border-edge bg-surface text-contrast shadow">
           <div className="p-4 sm:p-6">
             <Suspense
               fallback={
@@ -292,7 +296,7 @@ export default function Overview() {
                 <Link
                   to="../activity"
                   relative="path"
-                  className="text-sm text-ib-brand hover:text-ib-brand/80"
+                  className="text-sm text-primary hover:text-primary/80"
                 >
                   See full activity log →
                 </Link>

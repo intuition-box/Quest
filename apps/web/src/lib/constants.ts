@@ -19,7 +19,7 @@ export const MULTIVAULT_CONTRACT_ADDRESS = INTUITION.multivault;
 export const CURRENCY_SYMBOL = INTUITION.currencySymbol;
 
 // NOTE: atom/triple costs, the bonding curve id and the minimum deposit are
-// read on-chain at runtime — see `useProtocolConfig()` in `@/intuition/multivault`.
+// read on-chain at runtime (see `useProtocolConfig()` in `@/intuition/multivault`).
 
 // BLOCK EXPLORER URLS
 export const BLOCK_EXPLORER_URL = INTUITION.explorerUrl;

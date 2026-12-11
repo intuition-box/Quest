@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 
 import {
@@ -14,27 +13,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ControlDashboard } from "./control-dashboard";
 
-// the UI package's barrel pulls Remix-only components from outside the app: plain elements stand in for its modal
-vi.mock("@0xintuition/buildproof_ui", () => ({
-  Checkbox: () => null,
-  Dialog: ({ open, children }: { open: boolean; children: ReactNode }) =>
-    open ? <div role="dialog">{children}</div> : null,
-  DialogContent: ({ children }: { children: ReactNode }) => <>{children}</>,
-  DialogHeader: ({ children }: { children: ReactNode }) => <>{children}</>,
-  DialogTitle: ({ children }: { children: ReactNode }) => <h2>{children}</h2>,
-  DialogDescription: ({
-    children,
-    className,
-  }: {
-    children: ReactNode;
-    className?: string;
-  }) => <p className={className}>{children}</p>,
-}));
 vi.mock("@/lib/use-auth", () => ({
   useAuth: () => ({ authenticated: true, login: () => {} }),
 }));
-vi.mock("@/components/account-picker", () => ({
-  addressGradient: () => "",
+vi.mock("@/components/account", () => ({
   shortAddress: (a: string) => a,
 }));
 
@@ -67,9 +49,9 @@ const setupHook = (ready: boolean, approved = true) =>
         },
       },
     },
-    fundBudget: vi.fn(async () => {}),
-    withdraw: vi.fn(),
-    topUpKey: vi.fn(),
+    fundBudget: vi.fn<() => Promise<void>>(async () => {}),
+    withdraw: vi.fn<() => void>(),
+    topUpKey: vi.fn<() => void>(),
     setDepositApproval,
   }) as unknown as Props["setup"]; // the fields the cards read
 
@@ -96,11 +78,11 @@ const securityHook = (kind: string) =>
     },
     isLoading: false,
     error: null,
-    revokeEverything: vi.fn(),
+    revokeEverything: vi.fn<() => void>(),
     resignCandidates: async () => [],
-    recover: vi.fn(),
-    declareLost: vi.fn(),
-    resign: vi.fn(),
+    recover: vi.fn<() => void>(),
+    declareLost: vi.fn<() => void>(),
+    resign: vi.fn<() => void>(),
   }) as unknown as Props["security"]; // the fields the cards read
 
 const render_ = ({
@@ -110,7 +92,7 @@ const render_ = ({
   approved = true,
 } = {}) =>
   render(
-    <MemoryRouter initialEntries={["/app/profile"]}>
+    <MemoryRouter initialEntries={["/profile"]}>
       <ControlDashboard
         wallet={WALLET}
         walletName="zet.box"
@@ -204,37 +186,48 @@ describe("ControlDashboard: who controls what, one card per account (ADR 0080)",
     ).toBe("Coming soon");
   });
 
-  it("opens each card’s settings in a modal, one at a time (ADR 0082)", () => {
+  it("opens each card’s settings in a modal, one at a time (ADR 0082)", async () => {
     render_();
     expect(screen.queryByRole("dialog")).toBeNull();
+    // a modal hides the page behind it: each one is closed before the next card is reached
+    const closeDialog = async () => {
+      fireEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: "Close",
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    };
     fireEvent.click(
       within(card("Voting account")).getByRole("button", {
         name: "Manage Voting account",
       }),
     );
     expect(
-      within(screen.getByRole("dialog")).getByRole("button", {
+      within(await screen.findByRole("dialog")).getByRole("button", {
         name: "Top up",
       }),
     ).toBeTruthy();
+    await closeDialog();
     fireEvent.click(
       within(card("Browser account")).getByRole("button", {
         name: "Manage Browser account",
       }),
     );
-    expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(
-      within(screen.getByRole("dialog")).getByRole("button", {
+      within(await screen.findByRole("dialog")).getByRole("button", {
         name: `Declare lost: key ${OTHER}`,
       }),
     ).toBeTruthy();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    await closeDialog();
     fireEvent.click(
       within(card("Delegation account")).getByRole("button", {
         name: "Manage Delegation account",
       }),
     );
     expect(
-      within(screen.getByRole("dialog")).getByRole("button", {
+      within(await screen.findByRole("dialog")).getByRole("button", {
         name: "Revoke everything",
       }),
     ).toBeTruthy();
@@ -334,7 +327,7 @@ describe("ControlDashboard: every modal reads the same way (ADR 0087)", () => {
       name: "My delegates",
     });
     expect(delegates.getAttribute("href")).toBe(
-      "/app/profile?tab=delegates#my-delegates-title",
+      "/profile?tab=delegates#my-delegates-title",
     );
     fireEvent.click(delegates);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -343,7 +336,7 @@ describe("ControlDashboard: every modal reads the same way (ADR 0087)", () => {
       name: "Voices I carry",
     });
     expect(voices.getAttribute("href")).toBe(
-      "/app/profile?tab=voices#voices-title",
+      "/profile?tab=voices#voices-title",
     );
     fireEvent.click(voices);
     expect(screen.queryByRole("dialog")).toBeNull();

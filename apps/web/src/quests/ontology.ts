@@ -86,7 +86,14 @@ async function labelUri(label: string): Promise<{ id?: Hex; uri?: string }> {
 }
 
 export function useQuestWrites() {
-  const mv = useMultivault();
+  const {
+    ensureAtoms: ensureAtomsTx,
+    ensureTriples: ensureTriplesTx,
+    requireAccount,
+    atomIdFromUri,
+    depositBatch,
+    redeemBatch,
+  } = useMultivault();
   // wagmi's chain-generic client type; the reads are plain eth_calls
   const client = usePublicClient({ chainId: INTUITION.chain.id }) as
     | PublicClient
@@ -95,19 +102,19 @@ export function useQuestWrites() {
   const lastHash = useRef<Hex | undefined>(undefined);
   const ensureAtoms = useCallback(
     async (uris: string[]) => {
-      const r = await mv.ensureAtoms(uris);
+      const r = await ensureAtomsTx(uris);
       if (r.hash) lastHash.current = r.hash;
       return r;
     },
-    [mv.ensureAtoms],
+    [ensureAtomsTx],
   );
   const ensureTriples = useCallback(
-    async (...args: Parameters<typeof mv.ensureTriples>) => {
-      const r = await mv.ensureTriples(...args);
+    async (...args: Parameters<typeof ensureTriplesTx>) => {
+      const r = await ensureTriplesTx(...args);
       if (r.hash) lastHash.current = r.hash;
       return r;
     },
-    [mv.ensureTriples],
+    [ensureTriplesTx],
   );
 
   /**
@@ -179,14 +186,14 @@ export function useQuestWrites() {
       meta?: ScheduleTriple[] | null,
     ): Promise<ScheduleBlocker[]> => {
       if (!client) throw new Error(`No connection to ${INTUITION.chain.name}`);
-      const admin = await mv.requireAccount();
+      const admin = await requireAccount();
       const labels = await Promise.all(
         [META.startsOn, META.endsOn, META.reward, `${s.total} ${s.ticker}`].map(
           labelUri,
         ),
       );
       const [startsOnId, endsOnId, rewardId, amountId] = await Promise.all(
-        labels.map(async (l) => l.id ?? mv.atomIdFromUri(l.uri!)),
+        labels.map(async (l) => l.id ?? atomIdFromUri(l.uri!)),
       );
       const previous = await findHeldScheduleTriples(gqlRequest, {
         questId,
@@ -217,13 +224,13 @@ export function useQuestWrites() {
         { subjectId: questId, predicateId: rewardId, objectId: amountId },
       ]);
       if (plan.stakes.length) {
-        const r = await mv.depositBatch(
+        const r = await depositBatch(
           plan.stakes.map((termId) => ({ termId, assets: plan.stake })),
         );
         lastHash.current = r.hash;
       }
       if (plan.redeem.length) {
-        const r = await mv.redeemBatch(
+        const r = await redeemBatch(
           plan.redeem.map((termId) => ({ termId, shares: "max" as const })),
         );
         lastHash.current = r.hash;
@@ -232,10 +239,10 @@ export function useQuestWrites() {
     },
     [
       client,
-      mv.requireAccount,
-      mv.atomIdFromUri,
-      mv.depositBatch,
-      mv.redeemBatch,
+      requireAccount,
+      atomIdFromUri,
+      depositBatch,
+      redeemBatch,
       ensureAtoms,
       ensureTriples,
     ],

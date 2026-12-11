@@ -1,6 +1,4 @@
-import { invariant } from "./misc";
 import { RedirectOptions } from "./navigation";
-import { PATHS } from "./paths";
 
 const DEFAULT_REDIRECT_TO = "/";
 
@@ -16,7 +14,7 @@ const THIS_SITE = "http://this-site.invalid";
  */
 export function safeRedirectPath(
   target: string | null | undefined,
-  fallback: string = PATHS.APP,
+  fallback: string = DEFAULT_REDIRECT_TO,
 ): string {
   if (!target?.startsWith("/")) return fallback;
   let url: URL;
@@ -30,25 +28,18 @@ export function safeRedirectPath(
   return path.startsWith("//") ? fallback : path;
 }
 
-export async function getRedirectToUrl(
-  request: Request,
+/**
+ * `path` (the login page) asking to send the visitor back to `url`, the page
+ * they asked for. `url` is the loader's: `request.url` ends in `.data` on a
+ * client navigation, and coming back there would show the page's raw data.
+ */
+export function getRedirectToUrl(
+  url: URL,
   path: string = DEFAULT_REDIRECT_TO,
   options: RedirectOptions = {},
-) {
-  invariant(request, "Request is required");
-  const requestUrl = new URL(request.url);
-
-  // Determine the redirectTo value
-  const redirectTo =
-    options.redirectTo === null
-      ? null
-      : (options.redirectTo ?? `${requestUrl.pathname}${requestUrl.search}`);
-
-  // Create URLSearchParams if redirectTo is not null
-  const params = redirectTo ? new URLSearchParams({ redirectTo }) : null;
-
-  // Construct the final redirect URL
-  const redirectUrl = [path, params?.toString()].filter(Boolean).join("?");
-
-  return redirectUrl;
+): string {
+  const redirectTo = options.redirectTo ?? `${url.pathname}${url.search}`;
+  return redirectTo
+    ? `${path}?${new URLSearchParams({ redirectTo }).toString()}`
+    : path;
 }

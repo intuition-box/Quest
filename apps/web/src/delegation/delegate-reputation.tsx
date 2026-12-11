@@ -11,10 +11,12 @@ import {
   LOADED_SHARE,
   memberShare,
 } from "@intuition-box/core/delegation/voices-carried";
+import { AccountAvatar } from "@intuition-box/ui/account-avatar";
+import { NoValue } from "@intuition-box/ui/no-value";
 
-import { addressGradient } from "@/components/account-picker";
-import { useAccountNames } from "@/members/use-account-names";
-
+import { isAttested } from "./is-attested";
+import { namedFirst } from "./named-first";
+import { useAttesterNames } from "./use-attester-names";
 import type { DelegateReputation as Reputation } from "./use-delegate-reputation";
 
 const plural = (n: number, one: string, many: string) =>
@@ -25,7 +27,7 @@ const plural = (n: number, one: string, many: string) =>
  * ("I trust zet.box", as Atlas words its attestations), and the picker's short form.
  * The delegate is always named: nothing says whether it is a he, a she or a team.
  */
-export const RELATION_TEXT: Record<
+const RELATION_TEXT: Record<
   Relation,
   { stat: (n: number) => string; verb: string; chip: (n: number) => string }
 > = {
@@ -54,8 +56,7 @@ const ATTRIBUTES_SHOWN = 6;
 /** Faces stacked beside a count. */
 const FACES = 4;
 
-const eyebrow =
-  "text-[10px] font-medium uppercase tracking-[0.14em] text-white/40";
+const eyebrow = "text-xs font-medium uppercase tracking-widest text-subtle";
 
 /**
  * One compact line for a suggestion in the picker: voices carried, trust,
@@ -76,63 +77,25 @@ export function ReputationChips({ reputation }: { reputation: Reputation }) {
   }
   if (parts.length === 0) return null;
   return (
-    <span className="block truncate text-[11px] text-white/45">
+    <span className="block truncate text-xs text-subtle">
       {parts.join(" · ")}
     </span>
   );
 }
 
-/** A name that is only the address, shortened: the account has no name. */
-const isBareAddress = (name: string) =>
-  /^0x[0-9a-f]{2,}(\.{3}|…)[0-9a-f]+$/i.test(name) ||
-  /^0x[0-9a-f]{40}$/i.test(name);
-
-/** The accounts with a name first (user, 2026-12-08), each group in the order it came: members lead both. */
-export function namedFirst<T extends string>(
-  accounts: readonly T[],
-  nameOf: (address: string) => string,
-): T[] {
-  return [
-    ...accounts.filter((a) => !isBareAddress(nameOf(a))),
-    ...accounts.filter((a) => isBareAddress(nameOf(a))),
-  ];
-}
-
-/** An account as its colour: the same gradient as its avatar elsewhere, ringed in green for a member. */
-function Face({
-  address,
-  member,
-  size = 16,
-}: {
-  address: string;
-  member: boolean;
-  size?: number;
-}) {
-  return (
-    <span
-      aria-hidden
-      className={`inline-block shrink-0 rounded-full ring-2 ${member ? "ring-ib-brand" : "ring-ib-card"}`}
-      style={{
-        width: size,
-        height: size,
-        background: addressGradient(address),
-      }}
-    />
-  );
-}
-
 /** The first faces of a list, overlapping: who is behind a number, at a glance. */
-export function Faces({ who, size = 16 }: { who: Who; size?: number }) {
+export function Faces({ who }: { who: Who }) {
   const members = new Set(who.members);
   return (
-    <span
-      aria-hidden
-      className="inline-flex items-center"
-      style={{ paddingLeft: size / 4 }}
-    >
+    <span aria-hidden className="inline-flex items-center pl-1">
       {who.accounts.slice(0, FACES).map((a) => (
-        <span key={a} className="inline-flex" style={{ marginLeft: -size / 4 }}>
-          <Face address={a} member={members.has(a)} size={size} />
+        <span key={a} className="-ml-1 inline-flex">
+          <AccountAvatar
+            address={a}
+            size="inline"
+            member={members.has(a)}
+            stacked
+          />
         </span>
       ))}
     </span>
@@ -160,16 +123,16 @@ function People({
     <div>
       <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         {/* the claim these accounts made, as the triple it is on the graph */}
-        <span className="inline-flex items-center divide-x divide-white/10 overflow-hidden rounded-md border border-white/10 bg-white/[0.03] text-[11px]">
-          <span className="px-1.5 py-0.5 text-white/50">I</span>
-          <span className="px-1.5 py-0.5 text-white/70">{verb}</span>
-          <span className="px-1.5 py-0.5 font-medium text-white/90">
+        <span className="inline-flex items-center divide-x divide-line overflow-hidden rounded-md border border-edge bg-secondary/50 text-xs">
+          <span className="px-1.5 py-0.5 text-muted">I</span>
+          <span className="px-1.5 py-0.5 text-muted">{verb}</span>
+          <span className="px-1.5 py-0.5 font-medium text-contrast">
             {about}
           </span>
         </span>
-        <span className="font-mono text-white/60">{who.accounts.length}</span>
+        <span className="font-mono text-muted">{who.accounts.length}</span>
         {who.members.length > 0 && (
-          <span className="text-ib-brand/80">
+          <span className="text-primary/80">
             {plural(who.members.length, "member", "members")}
           </span>
         )}
@@ -177,10 +140,8 @@ function People({
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
         {shown.map((a) => (
           <li key={a} title={a} className="inline-flex items-center gap-1.5">
-            <Face address={a} member={members.has(a)} />
-            <span
-              className={members.has(a) ? "text-ib-brand" : "text-white/80"}
-            >
+            <AccountAvatar address={a} size="inline" member={members.has(a)} />
+            <span className={members.has(a) ? "text-primary" : "text-contrast"}>
               {nameOf(a)}
             </span>
           </li>
@@ -190,7 +151,7 @@ function People({
             <button
               type="button"
               onClick={() => setAll((v) => !v)}
-              className="rounded text-white/50 underline decoration-white/20 underline-offset-4 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
+              className="rounded text-muted underline decoration-line underline-offset-4 motion-color hover:text-contrast focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-hidden"
             >
               {all ? "Show fewer" : `Show all ${who.accounts.length}`}
             </button>
@@ -218,8 +179,8 @@ export function Named({
           title={a}
           className="inline-flex items-center gap-1.5 whitespace-nowrap"
         >
-          <Face address={a} member={members.has(a)} size={14} />
-          <span className={members.has(a) ? "text-ib-brand" : "text-white/70"}>
+          <AccountAvatar address={a} size="inline" member={members.has(a)} />
+          <span className={members.has(a) ? "text-primary" : "text-muted"}>
             {nameOf(a)}
           </span>
         </span>
@@ -248,7 +209,7 @@ export function Attributes({
     <div>
       <p className={eyebrow}>
         {title}{" "}
-        <span className="font-mono tracking-normal text-white/60">
+        <span className="font-mono tracking-normal text-muted">
           {list.length}
         </span>
       </p>
@@ -262,35 +223,35 @@ export function Attributes({
               className="col-span-3 grid grid-cols-subgrid items-center"
             >
               <span
-                className={`truncate font-medium ${endorsed > 0 ? "text-white/90" : "text-white/55"}`}
+                className={`truncate font-medium ${endorsed > 0 ? "text-contrast" : "text-muted"}`}
               >
                 {a.label}
               </span>
               {/* the tally: endorsements, then oppositions */}
-              <span className="font-mono text-[11px] whitespace-nowrap tabular-nums">
+              <span className="font-mono text-xs whitespace-nowrap tabular-nums">
                 {endorsed > 0 && (
-                  <span className="text-ib-brand">+{endorsed}</span>
+                  <span className="text-primary">+{endorsed}</span>
                 )}
                 {endorsed > 0 && opposed > 0 && (
-                  <span className="text-white/25"> / </span>
+                  <span className="text-subtle"> / </span>
                 )}
                 {opposed > 0 && (
-                  <span className="text-ib-orange">−{opposed}</span>
+                  <span className="text-warning">−{opposed}</span>
                 )}
                 {endorsed + opposed === 0 && (
-                  <span className="text-white/30">—</span>
+                  <span className="text-subtle">
+                    <NoValue />
+                  </span>
                 )}
               </span>
               <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                 {endorsed + opposed === 0 && (
-                  <span className="text-white/40">
-                    claimed, not endorsed yet
-                  </span>
+                  <span className="text-subtle">claimed, not endorsed yet</span>
                 )}
                 <Named who={a.for} nameOf={nameOf} />
                 {opposed > 0 && (
                   <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="text-[10px] tracking-[0.14em] text-ib-orange/80 uppercase">
+                    <span className="text-xs tracking-widest text-warning/80 uppercase">
                       against
                     </span>
                     <Named who={a.against} nameOf={nameOf} />
@@ -305,7 +266,7 @@ export function Attributes({
         <button
           type="button"
           onClick={() => setAll((v) => !v)}
-          className="mt-2 rounded text-white/50 underline decoration-white/20 underline-offset-4 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
+          className="mt-2 rounded text-muted underline decoration-line underline-offset-4 motion-color hover:text-contrast focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-hidden"
         >
           {all ? "Show fewer" : `Show all ${list.length}`}
         </button>
@@ -313,36 +274,6 @@ export function Attributes({
     </div>
   );
 }
-
-/**
- * The names of the accounts behind an account's attestations: the name this
- * network gives an attester, as everywhere else on the page; else the name
- * the attestation's own network gives it. Reads nothing without `atlas`.
- */
-export function useAttesterNames(
-  atlas: AtlasSignals | undefined,
-  names: Readonly<Record<string, string>>,
-) {
-  const everyone = atlas
-    ? [
-        ...RELATIONS.flatMap((r) => atlas[r].accounts),
-        ...[...atlas.skills, ...atlas.tools].flatMap((a) => [
-          ...a.for.accounts,
-          ...a.against.accounts,
-        ]),
-      ]
-    : [];
-  const local = useAccountNames(everyone);
-  return (a: string) =>
-    local.hasName(a) ? local.nameOf(a) : (names[a] ?? local.nameOf(a));
-}
-
-/** Atlas says something of this account: a relation, a skill or a tool. */
-export const isAttested = (
-  atlas: AtlasSignals | undefined,
-): atlas is AtlasSignals =>
-  (!!atlas && RELATIONS.some((r) => atlas[r].accounts.length > 0)) ||
-  (!!atlas && atlas.skills.length + atlas.tools.length > 0);
 
 /**
  * Every attestation on one account, opened: the people behind each relation
@@ -361,7 +292,7 @@ export function AtlasDetails({
   const nameOf = useAttesterNames(atlas, names);
   const relations = RELATIONS.filter((r) => atlas[r].accounts.length > 0);
   return (
-    <div className="grid gap-x-8 gap-y-5 rounded-xl border border-white/[0.07] bg-black/20 p-4 text-xs text-white/60 md:grid-cols-2">
+    <div className="grid gap-x-8 gap-y-5 rounded-lg border border-edge bg-foundation p-4 text-xs text-muted @2xl:grid-cols-2">
       {relations.length > 0 && (
         <div className="space-y-4">
           {relations.map((r) => (
@@ -381,7 +312,7 @@ export function AtlasDetails({
           <Attributes title="Tools" list={atlas.tools} nameOf={nameOf} />
         </div>
       )}
-      <p className="text-[11px] text-white/35 md:col-span-2">
+      <p className="text-xs text-subtle @2xl:col-span-2">
         Attestations minted on Intuition, mainnet and testnet together, as Atlas
         writes them. Those not minted yet show on atlas.box only. Anyone can
         make one; members are in green. +2 is two endorsements, −1 one
@@ -421,15 +352,17 @@ export function DelegateReputation({
   const stat = (count: number, label: string, faces?: Who, key?: string) => (
     <span key={key} className="inline-flex items-center gap-2">
       {faces && <Faces who={faces} />}
-      <span className="font-mono text-sm text-white tabular-nums">{count}</span>
-      <span className="text-white/50">{label}</span>
+      <span className="font-mono text-sm text-contrast tabular-nums">
+        {count}
+      </span>
+      <span className="text-muted">{label}</span>
     </span>
   );
   const strip = (
     <span className="flex flex-wrap items-center gap-x-5 gap-y-2">
       {carried &&
         (carried.voices === 0 ? (
-          <span className="text-white/45">Carries no voice yet</span>
+          <span className="text-subtle">Carries no voice yet</span>
         ) : (
           stat(
             carried.voices,
@@ -455,20 +388,20 @@ export function DelegateReputation({
         atlas.tools.length > 0 &&
         stat(atlas.tools.length, atlas.tools.length === 1 ? "tool" : "tools")}
       {atlas && !attested && (
-        <span className="text-white/40">No attestation on Atlas yet</span>
+        <span className="text-subtle">No attestation on Atlas yet</span>
       )}
     </span>
   );
 
   return (
-    <div className="space-y-2 text-xs text-white/60">
+    <div className="space-y-2 text-xs text-muted">
       {!attested ? (
         strip
       ) : (
         <details className="group">
-          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-hidden [&::-webkit-details-marker]:hidden">
             {strip}
-            <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-white/45 transition-colors group-hover:text-white/80">
+            <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-subtle motion-color group-hover:text-contrast">
               <span className="group-open:hidden">Who</span>
               <span className="hidden group-open:inline">Hide</span>
               <svg
@@ -491,7 +424,7 @@ export function DelegateReputation({
         </details>
       )}
       {carried && share > LOADED_SHARE && (
-        <p role="note" className="text-amber-400">
+        <p role="note" className="text-warning">
           Already carries the voices of {carried.members} of the {memberCount}{" "}
           members. Choosing someone else too keeps more people deciding.
         </p>

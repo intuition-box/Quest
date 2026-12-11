@@ -1089,7 +1089,7 @@ describe.skipIf(!RPC)(
       if (!recovered.ok) return;
       await recordGas("D6: Max removes the copied key", recovered.hash);
 
-      // both are void and listed; Max ticks only the delegation he recognises
+      // both are void and listed; Max ticks only the delegation he recognizes
       const plan = await planResign(
         { config, client },
         { manager: m.manager.address, signed: [mToS, mToP] },

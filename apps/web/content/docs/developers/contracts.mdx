@@ -184,13 +184,13 @@ The deployment script is `script/DeployQuestVoteEnforcer.s.sol`. It reads everyt
 
 ## Where deployed addresses are recorded
 
-Each deployment is recorded in a manifest inside the app: `apps/quest/deployments/<chainId>.json`.
+Each deployment is recorded in a manifest inside the app: `packages/core/deployments/<chainId>.json`.
 
 - Today there is one, `13579.json`, for the testnet.
 - A chain without a file is read as "not deployed", and the delegation features are off there.
 - The manifest is the single source for the app, the tests and the scripts, and the Docker build ships it with the app.
 - A redeployment is a change to this one file, reviewed like code.
-- The app loads the manifests in `app/lib/delegation/deployments.ts`.
+- The app loads the manifests in `packages/core/src/delegation/deployments.ts`.
 
 The app validates these fields and refuses a manifest that fails:
 
@@ -205,4 +205,4 @@ The app validates these fields and refuses a manifest that fails:
 
 The file also records the owner, the admins listed at deployment, the deployment transaction, the window offsets in seconds, and the predicate atoms the delegation account uses (`hasVotingAccountId`, `hasDelegationManagerId`).
 
-Sources: `contracts/foundry.toml`, `contracts/remappings.txt`, `contracts/.env.example`, `contracts/src/QuestVoteEnforcer.sol`, `contracts/script/DeployQuestVoteEnforcer.s.sol`, `contracts/SECURITY_REVIEW.md`, `apps/quest/deployments/13579.json`, `apps/quest/app/lib/delegation/deployments.ts`, `quest-vote-enforcer.ts`, `spec/adr/0014`, `spec/adr/0019`.
+Sources: `contracts/foundry.toml`, `contracts/remappings.txt`, `contracts/.env.example`, `contracts/src/QuestVoteEnforcer.sol`, `contracts/script/DeployQuestVoteEnforcer.s.sol`, `contracts/SECURITY_REVIEW.md`, `packages/core/deployments/13579.json`, `packages/core/src/delegation/deployments.ts`, `quest-vote-enforcer.ts`, `spec/adr/0014`, `spec/adr/0019`.

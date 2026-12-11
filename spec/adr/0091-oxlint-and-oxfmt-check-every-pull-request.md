@@ -52,12 +52,16 @@ type check was already red on `dev`. On Node 25 and later, 13 tests failed becau
 ## Update, 2026-12-10
 
 CI passes before the plan's steps 6 to 8, so that it can gate every merge into `dev` from the
-first one (Jérémie). What changed from the consequences above:
+first one (Jeremie). What changed from the consequences above:
 
 - The repo was formatted now, in one commit listed in `.git-blame-ignore-revs`. A branch started
-  before it merges `dev`, keeps its own side of each conflict and runs `bun run format`.
+  before it merges `dev` around that commit. It merges `08e6c953` first, runs `bun run format`
+  and commits, records the format commit with `git merge -s ours 9243436d`, then merges `dev`.
+  Keeping its own side of each conflict instead drops the lint fixes `dev` made in the files it
+  also changed.
 - The 66 lint findings that needed no refactor are fixed. The 242 left stay warnings under a
   ceiling, `maxWarnings` in `.oxlintrc.json`: CI fails on any error and on any warning above it.
   Step 7 lowers the ceiling with each module, and `denyWarnings` comes back when it reaches zero.
+  It reached zero on 2026-12-11, and `denyWarnings` is on.
 - The type check is green without deleting the old kit: its 142 imports by bare folder name are
   relative paths, and its own type check leaves out its spec files, which nothing runs.

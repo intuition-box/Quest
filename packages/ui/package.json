@@ -5,6 +5,7 @@
   "description": "intuition.box's components on Wave UI.",
   "type": "module",
   "exports": {
+    "./theme.css": "./src/theme.css",
     "./*": "./src/*.tsx"
   },
   "scripts": {

@@ -1,6 +1,6 @@
 # Onboarding and phase indicator
 
-Status: brainstorm. Owner: Jérémy (onboarding and the delegate-to-members default).
+Status: brainstorm. Owner: Jeremie (onboarding and the delegate-to-members default).
 
 ## Goal
 
@@ -66,7 +66,7 @@ Not built: the third step (budget and signature) inside the onboarding, which to
 profile's setup; the blocking setup on the first action and the carriers' screen (ADR 0034); the
 phase indicator below.
 
-## Open points [DRAFT - input wanted] (Jérémy)
+## Open points [DRAFT - input wanted] (Jeremie)
 
 1. Phase indicator: proposed, on the quest card and the quest page next to the UTC dates, three
    states: "Your vote", "Delegates vote (from <date>)", "Last day: owners only".

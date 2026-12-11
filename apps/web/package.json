@@ -18,7 +18,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@0xintuition/buildproof_ui": "workspace:^",
+    "@base-ui/react": "^1.9.0",
     "@intuition-box/core": "workspace:*",
     "@intuition-box/ui": "workspace:*",
     "@metamask/smart-accounts-kit": "0.3.0",
@@ -27,6 +27,7 @@
     "@react-router/node": "^8.5.3",
     "@react-router/serve": "^8.5.3",
     "@tanstack/react-query": "^5.32.0",
+    "@waveso/ui": "^0.20.0",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.1",
     "cookie": "^0.6.0",
@@ -35,6 +36,7 @@
     "fumadocs-ui": "^16.20.2",
     "graphql-ws": "^6.0.4",
     "isbot": "^5.2.5",
+    "lucide-react": "^1.89.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.3",
@@ -57,7 +59,6 @@
     "@types/react-dom": "^19.3.0",
     "jsdom": "^25",
     "tailwindcss": "^4.3.5",
-    "tailwindcss-animate": "^1.0.7",
     "typescript": "^5.1.6",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"

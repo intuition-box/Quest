@@ -4,15 +4,15 @@ import { safeRedirectPath } from "./redirect";
 
 describe("safeRedirectPath", () => {
   it("keeps a path on this site", () => {
-    expect(safeRedirectPath("/app/quest/0x01/vote?tab=mine")).toBe(
-      "/app/quest/0x01/vote?tab=mine",
+    expect(safeRedirectPath("/quests/0x01/vote?tab=mine")).toBe(
+      "/quests/0x01/vote?tab=mine",
     );
   });
 
   it("falls back when there is no target", () => {
-    expect(safeRedirectPath(null)).toBe("/app");
-    expect(safeRedirectPath(undefined)).toBe("/app");
-    expect(safeRedirectPath("")).toBe("/app");
+    expect(safeRedirectPath(null)).toBe("/");
+    expect(safeRedirectPath(undefined)).toBe("/");
+    expect(safeRedirectPath("")).toBe("/");
     expect(safeRedirectPath(null, "/login")).toBe("/login");
   });
 
@@ -27,7 +27,7 @@ describe("safeRedirectPath", () => {
       "/..//example.com",
       "app",
     ]) {
-      expect(safeRedirectPath(target), target).toBe("/app");
+      expect(safeRedirectPath(target), target).toBe("/");
     }
   });
 
@@ -37,6 +37,6 @@ describe("safeRedirectPath", () => {
   });
 
   it("resolves dot segments the way the browser would", () => {
-    expect(safeRedirectPath("/app/../login")).toBe("/login");
+    expect(safeRedirectPath("/quests/../login")).toBe("/login");
   });
 });

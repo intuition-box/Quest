@@ -518,3 +518,15 @@ export function useManagerSecurity() {
     removeOwnKey,
   };
 }
+
+/** Whether the security read calls for a recovery of this browser's key (ADRs 0051, 0054). */
+export const needsRecovery = (
+  security: ReturnType<typeof useManagerSecurity>,
+) => {
+  const kind = security.data?.recovery.kind;
+  return (
+    kind === "no-key" ||
+    kind === "key-not-signer" ||
+    kind === "pending-key-signer"
+  );
+};

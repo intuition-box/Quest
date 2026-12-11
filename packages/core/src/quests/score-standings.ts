@@ -29,7 +29,7 @@ export type Standing = {
   net: number;
   /** members who staked on this entry, either side */
   voters: number;
-  /** share of the reward, 0–1 (top 3 only) */
+  /** share of the reward, 0 to 1 (top 3 only) */
   split: number;
   rank: number;
   /** members' stakes on this entry, in wei, and how many members per side */

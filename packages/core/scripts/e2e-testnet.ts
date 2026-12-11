@@ -237,7 +237,7 @@ const PARTY_NAMES = Object.keys(PARTIES) as PartyName[];
 
 /**
  * The quest the votes are simulated on when no quest is named for deposits:
- * "Implement a feedback", created by Jérémy's 0x868f…Daf0, its schedule held by
+ * "Implement a feedback", created by Jeremie's 0x868f…Daf0, its schedule held by
  * the enforcer's admin 0x0478…0F74 (13579 indexer, 2026-12-08). Simulations
  * deposit nothing.
  */

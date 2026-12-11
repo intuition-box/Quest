@@ -3,17 +3,23 @@ import { Link } from "react-router";
 
 import { LOW_BALANCE_CASTS } from "@intuition-box/core/delegation/delegate-split";
 import { countPassedOn } from "@intuition-box/core/delegation/voices-passed-on";
+import {
+  Detail,
+  DetailList,
+  ModalSection,
+} from "@intuition-box/ui/modal-layout";
+import { NoValue } from "@intuition-box/ui/no-value";
+import { Button, buttonVariants } from "@waveso/ui/button";
+import { ArrowRight } from "lucide-react";
 import { formatEther, type Address, type Hex } from "viem";
 
-import { shortAddress } from "@/components/account-picker";
-import { AmountForm, DEFAULT_FLOAT, fmtTrust } from "@/components/amount-form";
-import {
-  BrowserKeys,
-  needsRecovery,
-  RevokeEverything,
-} from "@/delegation/manager-security";
+import { shortAddress } from "@/components/account";
+import { DEFAULT_FLOAT, fmtTrust } from "@/components/amount";
+import { AmountForm } from "@/components/amount-form";
+import { BrowserKeys, RevokeEverything } from "@/delegation/manager-security";
 import type { useAccountSetup } from "@/delegation/use-account-setup";
 import type { DelegationBudget } from "@/delegation/use-delegation-budget";
+import { needsRecovery } from "@/delegation/use-manager-security";
 import type { useManagerSecurity } from "@/delegation/use-manager-security";
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from "@/lib/constants";
 
@@ -25,7 +31,6 @@ import {
 } from "./account-card";
 import { ControlBand, Wire } from "./control-band";
 import { controlView, policyOf, type AccountId } from "./control-view";
-import { Detail, DetailList, ModalSection, pillCls } from "./modal-layout";
 import {
   MultiVaultCard,
   MultiVaultPermissionDialog,
@@ -46,7 +51,7 @@ const Explorer = ({ address }: { address: Address }) => (
     href={`${BLOCK_EXPLORER_URL}/address/${address}`}
     target="_blank"
     rel="noreferrer"
-    className="underline decoration-white/30 underline-offset-2 hover:text-white focus-visible:ring-2 focus-visible:ring-ib-brand/40 focus-visible:outline-hidden"
+    className="underline decoration-line underline-offset-2 hover:text-contrast focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-hidden"
   >
     {address} <span aria-hidden>↗</span>
   </a>
@@ -154,8 +159,14 @@ export function ControlDashboard({
     pointed !== null && (pointed === id || view.related.includes(id));
 
   return (
-    <div aria-label="Your accounts" role="group" className="space-y-0">
-      <div className="grid gap-4 md:grid-cols-3">
+    // the cards go side by side when this column is wide enough, not the
+    // screen, since the sidebar takes part of the screen (the band follows too)
+    <div
+      aria-label="Your accounts"
+      role="group"
+      className="@container/accounts"
+    >
+      <div className="grid gap-4 @3xl/accounts:grid-cols-3">
         <AccountCard
           title={walletName}
           emphasis={emphasis("wallet")}
@@ -209,7 +220,7 @@ export function ControlDashboard({
                   label={keyCount === 1 ? "key" : "keys"}
                 />
                 <Figure
-                  value={state ? fmtTrust(state.keyFloat) : "–"}
+                  value={state ? fmtTrust(state.keyFloat) : <NoValue />}
                   label="this key’s gas"
                 />
               </>
@@ -230,7 +241,7 @@ export function ControlDashboard({
                     )}
                   </Detail>
                   <Detail label="Its gas" mono>
-                    {state ? fmtTrust(state.keyFloat) : "–"}
+                    {state ? fmtTrust(state.keyFloat) : <NoValue />}
                   </Detail>
                   <Detail label="Keys" mono>
                     {keyCount}
@@ -264,20 +275,21 @@ export function ControlDashboard({
           state="coming-soon"
           note="An agent that votes and delegates for you, under the rules you set."
           action={
-            <button
-              type="button"
-              aria-disabled="true"
+            <Button
               title="Coming soon"
               aria-describedby="agent-coming-soon"
-              className="inline-flex cursor-not-allowed items-center rounded-full border border-white/15 px-3 py-1 font-medium text-white/60 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
+              variant="outline"
+              size="xs"
+              disabled
+              focusableWhenDisabled
             >
               Add
-            </button>
+            </Button>
           }
         />
       </div>
 
-      <div className="hidden grid-cols-3 md:grid" aria-hidden>
+      <div className="hidden grid-cols-3 @3xl/accounts:grid" aria-hidden>
         <Wire lit={lit("wallet")} />
         <Wire lit={lit("browser")} />
         <Wire lit={lit("agent")} dashed />
@@ -301,12 +313,12 @@ export function ControlDashboard({
         votingAccount={state?.votingAccount}
         setAllowed={setup.setDepositApproval}
       />
-      <div className="hidden grid-cols-2 md:grid" aria-hidden>
+      <div className="hidden grid-cols-2 @3xl/accounts:grid" aria-hidden>
         <Wire lit={lit("voting")} />
         <Wire lit={lit("manager")} />
       </div>
 
-      <div className="grid items-stretch gap-4 md:grid-cols-[1fr_auto_1fr]">
+      <div className="grid items-stretch gap-4 @3xl/accounts:grid-cols-[1fr_auto_1fr]">
         <AccountCard
           id={VOTING_ACCOUNT_ID}
           title="Voting account"
@@ -340,7 +352,13 @@ export function ControlDashboard({
                   tone={budget?.low ? "warn" : undefined}
                 />
                 <Figure
-                  value={budget?.casts != null ? budget.casts.toString() : "–"}
+                  value={
+                    budget?.casts != null ? (
+                      budget.casts.toString()
+                    ) : (
+                      <NoValue />
+                    )
+                  }
                   label={
                     budget?.casts != null
                       ? `casts at ${fmtTrust(budget.totalPerQuest)}`
@@ -376,21 +394,21 @@ export function ControlDashboard({
                 </DetailList>
               </ModalSection>
               <ModalSection title="MultiVault permission">
-                <p className="text-sm text-white/60">
+                <p className="text-sm text-muted">
                   {permission === "none"
                     ? "Your wallet does not let this account deposit on the MultiVault."
                     : "Your wallet lets this account deposit on the MultiVault in its name, never withdraw."}
                 </p>
-                <button
-                  type="button"
-                  className={pillCls}
+                <Button
+                  variant="outline"
+                  size="xs"
                   onClick={() => setOpen("multivault")}
                 >
-                  Manage the permission <span aria-hidden>→</span>
-                </button>
+                  Manage the permission <ArrowRight aria-hidden />
+                </Button>
               </ModalSection>
               <ModalSection title="Top up">
-                <p className="text-sm text-white/60">One wallet popup.</p>
+                <p className="text-sm text-muted">One wallet popup.</p>
                 <AmountForm
                   id="va-topup"
                   label={`Add ${CURRENCY_SYMBOL}`}
@@ -402,7 +420,7 @@ export function ControlDashboard({
               </ModalSection>
               {state.budget > 0n && (
                 <ModalSection title="Withdraw">
-                  <p className="text-sm text-white/60">
+                  <p className="text-sm text-muted">
                     Two wallet popups: a signature for the voting account, then
                     the transaction that runs it.
                   </p>
@@ -421,12 +439,12 @@ export function ControlDashboard({
         </AccountCard>
 
         <div
-          className={`flex items-center justify-center text-xs transition-colors ${view.link ? "text-ib-brand" : "text-white/55"}`}
+          className={`flex items-center justify-center text-xs motion-color ${view.link ? "text-primary" : "text-muted"}`}
         >
-          <span aria-hidden className="hidden md:inline">
+          <span aria-hidden className="hidden @3xl/accounts:inline">
             ── delegate ──▶
           </span>
-          <span className="md:sr-only">
+          <span className="@3xl/accounts:sr-only">
             The voting account delegates to the delegation account through your
             manager link.
           </span>
@@ -506,17 +524,23 @@ export function ControlDashboard({
                 <div className="flex flex-wrap gap-2">
                   <Link
                     to="?tab=delegates#my-delegates-title"
-                    className={pillCls}
+                    className={buttonVariants({
+                      variant: "outline",
+                      size: "xs",
+                    })}
                     onClick={() => setOpen(null)}
                   >
-                    My delegates <span aria-hidden>→</span>
+                    My delegates <ArrowRight aria-hidden />
                   </Link>
                   <Link
                     to="?tab=voices#voices-title"
-                    className={pillCls}
+                    className={buttonVariants({
+                      variant: "outline",
+                      size: "xs",
+                    })}
                     onClick={() => setOpen(null)}
                   >
-                    Voices I carry <span aria-hidden>→</span>
+                    Voices I carry <ArrowRight aria-hidden />
                   </Link>
                 </div>
               </ModalSection>

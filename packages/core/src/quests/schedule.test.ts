@@ -6,9 +6,11 @@ import {
   type PublicClient,
 } from "viem";
 import { describe, expect, it, vi } from "vitest";
+import { ZodError } from "zod";
 
 import {
   findHeldScheduleTriples,
+  type GraphqlRequest,
   parseTimestampAtomText,
   planDateSchedule,
   resolveQuestSchedule,
@@ -292,50 +294,48 @@ function vault(
   } = {},
 ) {
   const created = new Set(state.created ?? []);
-  const readContract = vi.fn(
-    async ({
-      address,
-      functionName,
-      args,
-    }: {
+  const readContract = vi.fn<
+    (call: {
       address: Address;
       functionName: string;
       args?: readonly unknown[];
-    }) => {
-      expect(address).toBe(MULTIVAULT);
-      // the casts below follow the ABI: each function's args are those bytes32 / address values
-      switch (functionName) {
-        case "calculateAtomId":
-          return atomIdOf(
-            Buffer.from((args![0] as Hex).slice(2), "hex").toString("utf8"),
-          );
-        case "calculateTripleId":
-          return tripleIdOf(...(args as [Hex, Hex, Hex]));
-        case "isTermCreated":
-          return created.has(args![0] as Hex);
-        case "getShares":
-          expect(args![2]).toBe(CURVE);
-          // `held`: another account's shares, keyed `account:term`; getShares(account, termId, curve): args[1] is a term id
-          return args![0] === SCHEDULER
-            ? (state.shares?.[args![1] as Hex] ?? 0n)
-            : (state.held?.[`${String(args![0])}:${String(args![1])}`] ?? 0n);
-        case "triple":
-          return (
-            state.triples?.[args![0] as Hex] ?? [
-              `0x${"0".repeat(64)}`,
-              `0x${"0".repeat(64)}`,
-              `0x${"0".repeat(64)}`,
-            ]
-          );
-        case "getGeneralConfig":
-          return { minDeposit: MIN_DEPOSIT };
-        case "getBondingCurveConfig":
-          return { registry: MULTIVAULT, defaultCurveId: CURVE };
-        default:
-          throw new Error(`unexpected read ${functionName}`);
-      }
-    },
-  );
+    }) => Promise<unknown>
+  >(async ({ address, functionName, args }) => {
+    expect(address).toBe(MULTIVAULT);
+    // the casts below follow the ABI: each function's args are those bytes32 / address values
+    switch (functionName) {
+      case "calculateAtomId":
+        return atomIdOf(
+          Buffer.from((args![0] as Hex).slice(2), "hex").toString("utf8"),
+        );
+      case "calculateTripleId":
+        return tripleIdOf(...(args as [Hex, Hex, Hex]));
+      case "isTermCreated":
+        return created.has(args![0] as Hex);
+      case "getShares":
+        // getShares(account, term, curve): only the default curve
+        if (args![2] !== CURVE)
+          throw new Error(`unexpected curve ${String(args![2])}`);
+        // `held`: another account's shares, keyed `account:term`; getShares(account, termId, curve): args[1] is a term id
+        return args![0] === SCHEDULER
+          ? (state.shares?.[args![1] as Hex] ?? 0n)
+          : (state.held?.[`${String(args![0])}:${String(args![1])}`] ?? 0n);
+      case "triple":
+        return (
+          state.triples?.[args![0] as Hex] ?? [
+            `0x${"0".repeat(64)}`,
+            `0x${"0".repeat(64)}`,
+            `0x${"0".repeat(64)}`,
+          ]
+        );
+      case "getGeneralConfig":
+        return { minDeposit: MIN_DEPOSIT };
+      case "getBondingCurveConfig":
+        return { registry: MULTIVAULT, defaultCurveId: CURVE };
+      default:
+        throw new Error(`unexpected read ${functionName}`);
+    }
+  });
   // only readContract is used: the plan never writes
   return { client: { readContract } as unknown as PublicClient, readContract };
 }
@@ -541,7 +541,7 @@ describe("findHeldScheduleTriples", () => {
   const T1: Hex = `0x${"a1".repeat(32)}`;
 
   it("asks the indexer for this quest's schedule triples the admin holds shares on", async () => {
-    const gql = vi.fn(
+    const gql = vi.fn<GraphqlRequest>(
       async (_query: string, _variables: Record<string, unknown>) => ({
         triples: [{ term_id: T1 }],
       }),
@@ -571,14 +571,14 @@ describe("findHeldScheduleTriples", () => {
           admin: SCHEDULER,
         },
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow(ZodError);
     await expect(
       findHeldScheduleTriples(async () => null, {
         questId: QUEST,
         predicateIds: [STARTS_ON],
         admin: SCHEDULER,
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(ZodError);
   });
 });
 

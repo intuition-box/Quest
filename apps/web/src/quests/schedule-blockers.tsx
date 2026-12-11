@@ -1,6 +1,6 @@
 import type { ScheduleBlocker } from "@intuition-box/core/quests/schedule";
 
-import { shortAddress } from "@/components/account-picker";
+import { shortAddress } from "@/components/account";
 
 const day = (seconds: number) =>
   new Date(seconds * 1000).toLocaleDateString(undefined, {
@@ -21,7 +21,7 @@ export function ScheduleBlockers({
 }) {
   if (blockers.length === 0) return null;
   return (
-    <div role="alert" className="space-y-1 text-sm text-ib-orange">
+    <div role="alert" className="space-y-1 text-sm text-warning">
       {blockers.map((b) => (
         <p key={b.tripleId}>
           <span className="font-mono" title={b.admin}>

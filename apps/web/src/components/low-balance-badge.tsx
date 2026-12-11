@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 
 import { LOW_BALANCE_CASTS } from "@intuition-box/core/delegation/delegate-split";
+import { Badge } from "@waveso/ui/badge";
 
 import { useDelegationBudget } from "@/delegation/use-delegation-budget";
 import { VOTING_ACCOUNT_ID } from "@/profile/control-dashboard";
@@ -14,13 +15,18 @@ export function LowBalanceBadge() {
   const budget = useDelegationBudget();
   if (!budget?.low) return null;
   return (
-    <Link
-      to={`/app/profile#${VOTING_ACCOUNT_ID}`}
-      className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-xs font-medium whitespace-nowrap text-amber-300 transition-colors hover:bg-amber-400/20 focus-visible:ring-2 focus-visible:ring-amber-400/40 focus-visible:outline-hidden"
-      title={`Your voting account covers fewer than ${LOW_BALANCE_CASTS.toString()} casts for your delegates`}
+    // outlined, with the warning in its dot: the words keep full contrast in both themes
+    <Badge
+      variant="outline"
+      render={
+        <Link
+          to={`/profile#${VOTING_ACCOUNT_ID}`}
+          title={`Your voting account covers fewer than ${LOW_BALANCE_CASTS.toString()} casts for your delegates`}
+        />
+      }
     >
-      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+      <span aria-hidden className="size-1.5 rounded-full bg-warning" />
       Low delegation budget
-    </Link>
+    </Badge>
   );
 }

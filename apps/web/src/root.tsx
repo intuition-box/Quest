@@ -9,18 +9,17 @@ import {
   ScrollRestoration,
 } from "react-router";
 
-import { Toaster } from "@0xintuition/buildproof_ui";
+import { Toaster } from "@waveso/ui/toast";
+import { parse } from "cookie";
 import { useAccount, useSwitchChain } from "wagmi";
 
 import { ErrorPage } from "@/components/error-page";
 import { Providers } from "@/components/providers";
-import RootLayout from "@/components/root-layout";
-import { ClientHintCheck, getHints } from "@/lib/client-hints";
+import { RootLayout, SIDEBAR_COOKIE } from "@/components/root-layout";
 import { CURRENT_ENV } from "@/lib/constants";
 import { getEnv } from "@/lib/env.server";
 import { getChainEnvConfig } from "@/lib/environment";
-import { useNonce } from "@/lib/nonce-provider";
-import { getTheme } from "@/lib/theme.server";
+import { RenderedAt } from "@/lib/use-now";
 import { readWalletState } from "@/lib/wallet-state.server";
 
 import type { Route } from "./+types/root";
@@ -39,7 +38,17 @@ export const meta: Route.MetaFunction = ({ loaderData }) => {
   return [
     { title: loaderData ? TITLE : `Error | ${TITLE}` },
     { name: "description", content: DESCRIPTION },
-    { name: "theme-color", content: "#09090b" },
+    // the browser's bar matches the page: Paper's white or Graphite's page
+    {
+      name: "theme-color",
+      media: "(prefers-color-scheme: light)",
+      content: "#ffffff",
+    },
+    {
+      name: "theme-color",
+      media: "(prefers-color-scheme: dark)",
+      content: "#28292e",
+    },
     { property: "og:type", content: "website" },
     { property: "og:url", content: SITE_URL },
     { property: "og:site_name", content: "Intuition.box" },
@@ -73,37 +82,37 @@ export const links: Route.LinksFunction = () => [
 ];
 
 export async function loader({ request }: Route.LoaderArgs) {
+  const cookies = parse(request.headers.get("Cookie") ?? "");
   return {
     env: getEnv(),
     // the wallet the browser is about to restore, checked; never the raw
     // Cookie header, which can hold HttpOnly cookies
     walletState: readWalletState(request),
-    requestInfo: {
-      hints: getHints(request),
-      userPrefs: {
-        theme: getTheme(request),
-      },
-    },
+    // open unless the visitor closed it
+    sidebarOpen: cookies[SIDEBAR_COOKIE] !== "false",
+    // the browser's first render reads this time too, so the two renders agree
+    renderedAt: Date.now(),
   };
 }
 
-/** The document around every page, the error page included. */
+/**
+ * The document around every page, the error page included. Paper and
+ * Graphite follow the system: Wave UI's themes read prefers-color-scheme.
+ * On /docs, Fumadocs' theme script puts its `light` or `dark` class on
+ * <html> before React hydrates, so that one element's attributes may differ
+ * from the server's: `suppressHydrationWarning` covers them, and only them.
+ */
 export function Layout({ children }: { children: ReactNode }) {
-  const nonce = useNonce();
-
   return (
-    <html lang="en" data-theme="dark">
+    <html lang="en" suppressHydrationWarning>
       <head>
-        {nonce && <ClientHintCheck nonce={nonce} />}
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <Meta />
         <Links />
       </head>
-      <body>
-        <main className="relative flex min-h-screen w-full flex-col justify-between antialiased">
-          <div className="z-10 flex-1">{children}</div>
-        </main>
+      <body className="bg-foundation text-contrast antialiased">
+        {children}
         <ScrollRestoration />
         <Scripts />
       </body>
@@ -113,19 +122,19 @@ export function Layout({ children }: { children: ReactNode }) {
 
 export default function App({ loaderData }: Route.ComponentProps) {
   return (
-    <>
+    <RenderedAt value={loaderData.renderedAt}>
       <Toaster position="top-right" />
       <Providers
         walletConnectProjectId={loaderData.env.WALLETCONNECT_PROJECT_ID}
         walletState={loaderData.walletState}
       >
-        <AppLayout />
+        <AppLayout sidebarOpen={loaderData.sidebarOpen} />
       </Providers>
-    </>
+    </RenderedAt>
   );
 }
 
-function AppLayout() {
+function AppLayout({ sidebarOpen }: { sidebarOpen: boolean }) {
   const { chain } = useAccount();
   const { switchChain } = useSwitchChain();
   const { pathname } = useLocation();
@@ -140,7 +149,7 @@ function AppLayout() {
   // the documentation has its own layout (Fumadocs): the app's menu and page width step aside
   if (pathname === "/docs" || pathname.startsWith("/docs/")) return <Outlet />;
   return (
-    <RootLayout>
+    <RootLayout sidebarOpen={sidebarOpen}>
       <Outlet />
     </RootLayout>
   );
@@ -163,12 +172,14 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
 
   return (
-    <ErrorPage
-      isAtRoot
-      routeName="root"
-      statusCode={statusCode}
-      title={title}
-      description={description}
-    />
+    <main>
+      <ErrorPage
+        isAtRoot
+        routeName="root"
+        statusCode={statusCode}
+        title={title}
+        description={description}
+      />
+    </main>
   );
 }

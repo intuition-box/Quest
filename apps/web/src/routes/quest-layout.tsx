@@ -12,7 +12,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
   return {
     userAddress: user?.wallet?.address ?? null,
-    // bytes32 term_id of the quest atom (V2) — never parse it as a number
+    // bytes32 term_id of the quest atom (V2), never parse it as a number
     atomId: params.id,
   };
 }

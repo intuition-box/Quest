@@ -34,7 +34,7 @@ describe("the browser key (ADR 0028)", () => {
     expect(key.x > 0n && key.y > 0n).toBe(true);
     await expect(
       globalThis.crypto.subtle.exportKey("pkcs8", key.privateKey),
-    ).rejects.toThrow();
+    ).rejects.toThrow("not extractable");
   });
 
   it("signs as the HybridDeleGator reads it: keccak(keyId), r, s with s ≤ n/2, over sha256(hash)", async () => {

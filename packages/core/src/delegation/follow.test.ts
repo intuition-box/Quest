@@ -23,6 +23,7 @@ import { entryPoint07Abi } from "viem/account-abstraction";
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 import { describe, expect, it, vi } from "vitest";
 
+import type { ManagerLinkReader } from "./active-manager";
 import {
   deriveDelegationAccount,
   type DelegationAccount,
@@ -189,22 +190,19 @@ function chainOf({
 }: { disabled?: Hex[]; balance?: bigint; revert?: Hex; now?: bigint } = {}) {
   const isDisabled = (hash: Hex) =>
     disabled.some((d) => d.toLowerCase() === hash.toLowerCase());
-  const readContract = vi.fn(
-    async ({
-      functionName,
-      args,
-    }: {
+  const readContract = vi.fn<
+    (call: {
       functionName: string;
       args?: readonly unknown[];
-    }) => {
-      if (functionName === "disabledDelegations")
-        return isDisabled(args![0] as Hex); // `disabledDelegations(bytes32)`
-      if (functionName === "getNonce") return 4n;
-      if (functionName === "getPackedUserOperationTypedDataHash") return DIGEST;
-      throw new Error(`unexpected read ${functionName}`);
-    },
-  );
-  const call = vi.fn(async () => {
+    }) => Promise<unknown>
+  >(async ({ functionName, args }) => {
+    if (functionName === "disabledDelegations")
+      return isDisabled(args![0] as Hex); // `disabledDelegations(bytes32)`
+    if (functionName === "getNonce") return 4n;
+    if (functionName === "getPackedUserOperationTypedDataHash") return DIGEST;
+    throw new Error(`unexpected read ${functionName}`);
+  });
+  const call = vi.fn<() => Promise<{ data: Hex }>>(async () => {
     if (revert)
       throw Object.assign(new Error("execution reverted"), { data: revert });
     return { data: "0x" as Hex };
@@ -212,13 +210,17 @@ function chainOf({
   const client = {
     readContract,
     call,
-    verifyTypedData: vi.fn(verifyTypedData),
-    estimateFeesPerGas: vi.fn(async () => ({
+    verifyTypedData: vi.fn<typeof verifyTypedData>(verifyTypedData),
+    estimateFeesPerGas: vi.fn<
+      () => Promise<{ maxFeePerGas: bigint; maxPriorityFeePerGas: bigint }>
+    >(async () => ({
       maxFeePerGas: 1_000_000_000n,
       maxPriorityFeePerGas: 0n,
     })),
-    getBalance: vi.fn(async () => balance),
-    getBlock: vi.fn(async () => ({ timestamp: now })),
+    getBalance: vi.fn<() => Promise<bigint>>(async () => balance),
+    getBlock: vi.fn<() => Promise<{ timestamp: bigint }>>(async () => ({
+      timestamp: now,
+    })),
   };
   // the follow reaches the chain only through these six methods
   return {
@@ -230,7 +232,9 @@ function chainOf({
 }
 
 const readerOf = (links: Record<Address, SignedDelegation[]>) => ({
-  managerLinksOf: vi.fn(async (wallet: Address) => links[wallet] ?? []),
+  managerLinksOf: vi.fn<ManagerLinkReader["managerLinksOf"]>(
+    async (wallet) => links[wallet] ?? [],
+  ),
 });
 
 /** The delegate moved: its v1 link disabled, a live link to v2. */
@@ -264,7 +268,7 @@ const opOf = (data: Hex): PackedUserOp => {
 function submitterOf(
   outcome: { success: boolean; reason?: Hex } = { success: true },
 ) {
-  const send = vi.fn(async ({ data }: { data: Hex }) => {
+  const send = vi.fn<Submitter["send"]>(async ({ data }) => {
     const op = opOf(data);
     const hash = userOpHash(CHAIN, op);
     const logs: Log[] = [];
@@ -565,7 +569,9 @@ describe("runFollow", () => {
     const { ctx, plan } = await planMoved();
     const submitter: Submitter = {
       address: KEY.address,
-      send: vi.fn(async () => Promise.reject(new Error("nonce too low"))),
+      send: vi.fn<Submitter["send"]>(async () =>
+        Promise.reject(new Error("nonce too low")),
+      ),
     };
     const [outcome] = await runFollow(ctx, plan, {
       key: KEY,

@@ -1,0 +1,82 @@
+/*
+ * intuition.box's brand on Wave UI's tokens. Import it right after Wave UI's
+ * stylesheet:
+ *
+ *   @import "tailwindcss";
+ *   @import "@waveso/ui/styles.css";
+ *   @import "@intuition-box/ui/theme.css";
+ *
+ * It uses Wave UI's own selectors, so it slots in after Wave's themes: Paper
+ * (light) and Graphite (dark) follow the system, a `.paper` or `.graphite`
+ * class pins one, and an app's own `:root` still wins over both. It adds no
+ * token: one not set here keeps Wave UI's value, surfaces, text and lines
+ * included.
+ */
+
+:where(:root) {
+  /*
+   * Mint, the brand. Grown from intuition.box's mint, #8DF1C9, kept exactly
+   * as its 200. The other steps sit on Wave UI's Light Curve, so each one has
+   * the luminance of the same step in every Wave palette: the 500 holds white
+   * text, as Wave Blue's does. Its hue drifts toward teal in the dark steps,
+   * as Wave Green's does. No `--color-` prefix: like Wave's palettes, it makes
+   * no utilities, and only the tokens below read it.
+   */
+  --mint-50: oklch(0.972 0.027 164.7); /* #E6FCF1 */
+  --mint-100: oklch(0.937 0.061 165); /* #C5F8E0 */
+  --mint-200: oklch(0.886 0.111 166.3); /* #8DF1C9, the brand mint */
+  --mint-300: oklch(0.788 0.141 168); /* #41D7A8 */
+  --mint-400: oklch(0.67 0.126 168.6); /* #25AE87 */
+  --mint-500: oklch(0.552 0.107 168.6); /* #118667 */
+  --mint-600: oklch(0.454 0.085 169.1); /* #12654E */
+  --mint-700: oklch(0.377 0.064 171.2); /* #134C3D */
+  --mint-800: oklch(0.309 0.049 172.5); /* #10382D */
+  --mint-900: oklch(0.25 0.036 174.4); /* #0C2720 */
+  --mint-950: oklch(0.197 0.026 177.4); /* #071915 */
+
+  /* The main action, chosen items, and FOR on a vote. White text reads on it
+   * at 4.55 to 1. AGAINST takes `warning`, Wave UI's orange. */
+  --primary: var(--mint-500);
+
+  /* The brand mint itself, for highlights. Never behind white text (1.35 to
+   * 1); dark text reads on it at 14.4 to 1. No Wave UI component uses it. */
+  --accent: var(--mint-200);
+
+  --font-sans: "Google Sans Flex", ui-sans-serif, system-ui, sans-serif;
+}
+
+/*
+ * Paper. The focus ring is the primary, at least 4.4 to 1 against Paper's
+ * surfaces. It is set again here so a Paper part inside a Graphite page gets
+ * its own.
+ *
+ * Success takes the mint: Wave Green's 500 has the same luminance and nearly
+ * the same hue (#008758 beside #118667), and two greens that close would read
+ * as one. Its words take the 600, at least 6.8 to 1 on Paper's surfaces.
+ */
+:where(:root),
+.paper {
+  --focus: var(--primary);
+  --success: var(--mint-500);
+  --success-text: var(--mint-600);
+}
+
+/*
+ * Graphite, by the system's choice and pinned. The mint's 500 reads at only
+ * 2.4 to 3.2 to 1 against Graphite's surfaces, under the 3 to 1 a focus ring
+ * needs, so the ring takes the 400, at least 3.9 to 1. Success words take the
+ * 300, at least 6 to 1.
+ */
+@media (prefers-color-scheme: dark) {
+  :where(:root:not(.paper):not(.graphite):not(.ink)) {
+    --focus: var(--mint-400);
+    --success: var(--mint-500);
+    --success-text: var(--mint-300);
+  }
+}
+
+.graphite {
+  --focus: var(--mint-400);
+  --success: var(--mint-500);
+  --success-text: var(--mint-300);
+}

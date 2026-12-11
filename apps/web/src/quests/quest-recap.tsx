@@ -1,14 +1,17 @@
 import { Link } from "react-router";
 
 import { wholePercents } from "@intuition-box/core/quests/score-standings";
+import { Badge } from "@waveso/ui/badge";
+
+import { useNow } from "@/lib/use-now";
 
 import { useQuestOutcome } from "./use-quest-outcome";
 
 const DAY = 24 * 60 * 60 * 1000;
-const BARS = ["bg-ib-brand", "bg-ib-brand/60", "bg-ib-brand/30"];
+const BARS = ["bg-primary", "bg-primary/60", "bg-primary/30"];
 const PLACES = ["1st", "2nd", "3rd"];
 const eyebrow =
-  "font-sans text-[11px] font-medium uppercase tracking-[0.14em] text-white/45";
+  "font-sans text-xs font-medium uppercase tracking-widest text-subtle";
 
 const fmt = (n: number) =>
   n.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -62,6 +65,7 @@ export function QuestRecap({
   timeZone?: string;
   reward: { amount: number; unit: string } | null;
 }) {
+  const now = useNow(60_000);
   const outcome = useQuestOutcome({ questId, end });
   const winners = outcome.standings.filter((s) => s.split > 0);
   const percents = wholePercents(winners.map((w) => w.split));
@@ -70,11 +74,11 @@ export function QuestRecap({
   return (
     <section
       aria-labelledby="recap-title"
-      className="relative isolate overflow-hidden rounded-2xl border border-ib-brand/25 bg-ib-card p-4 text-white shadow sm:p-6"
+      className="relative isolate overflow-hidden rounded-lg border border-primary/25 bg-surface p-4 text-contrast shadow sm:p-6"
     >
       <div
         aria-hidden
-        className="pointer-events-none absolute -top-24 -right-24 -z-10 h-72 w-72 rounded-full bg-ib-brand/10 blur-3xl"
+        className="pointer-events-none absolute -top-24 -right-24 -z-10 h-72 w-72 rounded-full bg-primary/10 blur-3xl"
       />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -82,24 +86,22 @@ export function QuestRecap({
             <h2 id="recap-title" className={eyebrow}>
               Results
             </h2>
-            <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-xs font-medium text-white/60">
-              Voting closed
-            </span>
+            <Badge variant="secondary">Voting closed</Badge>
           </div>
           <p className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-            Closed {ago(end, new Date(), timeZone)}
+            Closed {ago(end, new Date(now), timeZone)}
           </p>
-          <p className="mt-1 text-sm text-white/60">
+          <p className="mt-1 text-sm text-muted">
             Voting ran from{" "}
             {start && (
               <>
-                <span className="font-mono text-white/85 tabular-nums">
+                <span className="font-mono text-contrast tabular-nums">
                   {formatDate(start, timeZone)}
                 </span>{" "}
                 to{" "}
               </>
             )}
-            <span className="font-mono text-white/85 tabular-nums">
+            <span className="font-mono text-contrast tabular-nums">
               {formatDate(end, timeZone)}
             </span>
             {zone}.
@@ -110,7 +112,7 @@ export function QuestRecap({
             <div className={eyebrow}>Reward</div>
             <div className="mt-1 font-mono text-2xl font-semibold tabular-nums">
               {fmt(reward.amount)}{" "}
-              <span className="text-base font-normal text-white/60">
+              <span className="text-base font-normal text-muted">
                 {reward.unit}
               </span>
             </div>
@@ -119,59 +121,59 @@ export function QuestRecap({
       </div>
 
       {outcome.isLoading ? (
-        <p className="mt-6 text-sm text-white/50" role="status">
+        <p className="mt-6 text-sm text-muted" role="status">
           Reading the votes at the close…
         </p>
       ) : outcome.error ? (
-        <p className="mt-6 text-sm text-ib-red">
+        <p className="mt-6 text-sm text-danger">
           The votes couldn’t be counted. Refresh the page to try again.
         </p>
       ) : winners.length === 0 ? (
-        <p className="mt-6 rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-sm text-white/55">
+        <p className="mt-6 rounded-lg border border-dashed border-edge px-4 py-6 text-center text-sm text-muted">
           No member voted on this quest: there is no winner.
         </p>
       ) : (
         <>
           <div
-            className="mt-6 flex h-3 overflow-hidden rounded-full bg-white/10"
+            className="mt-6 flex h-3 overflow-hidden rounded-full bg-secondary"
             aria-hidden
           >
             {winners.map((w, i) => (
               <div
                 key={w.tripleId}
-                className={`${BARS[i]} border-r-2 border-ib-card last:border-r-0`}
+                className={`${BARS[i]} border-r-2 border-surface last:border-r-0`}
                 style={{ width: `${w.split * 100}%` }}
               />
             ))}
           </div>
-          <ol className="mt-4 grid gap-3 sm:grid-cols-3">
+          <ol className="mt-4 grid gap-3 @xl:grid-cols-3">
             {winners.map((w, i) => (
               <li
                 key={w.tripleId}
-                className="rounded-xl border border-white/10 bg-white/[0.03] p-4"
+                className="rounded-lg border border-edge bg-surface p-4"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-2 text-sm font-medium text-white/70">
+                  <span className="flex items-center gap-2 text-sm font-medium text-muted">
                     <span className={`h-2.5 w-2.5 rounded-full ${BARS[i]}`} />
                     {PLACES[i]}
                   </span>
-                  <span className="font-mono text-sm text-white/60 tabular-nums">
+                  <span className="font-mono text-sm text-muted tabular-nums">
                     {percents[i]}%
                   </span>
                 </div>
-                <p className="mt-2 font-medium break-words text-white/90">
+                <p className="mt-2 font-medium break-words text-contrast">
                   {w.label}
                 </p>
                 {reward && (
                   <p className="mt-2 font-mono text-xl font-semibold tabular-nums">
                     {fmt(reward.amount * w.split)}{" "}
-                    <span className="text-sm font-normal text-white/55">
+                    <span className="text-sm font-normal text-muted">
                       {reward.unit}
                     </span>
                   </p>
                 )}
                 <p
-                  className="mt-1 font-mono text-xs text-white/45 tabular-nums"
+                  className="mt-1 font-mono text-xs text-subtle tabular-nums"
                   title="Member votes (one member = 1)"
                 >
                   {fmt(w.score)} member vote{w.score === 1 ? "" : "s"}
@@ -183,7 +185,7 @@ export function QuestRecap({
       )}
 
       {!outcome.isLoading && !outcome.error && (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-white/55">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
           <p>
             {outcome.memberVoters} of {outcome.memberCount} members voted.{" "}
             {outcome.source === "snapshot" ? (
@@ -204,7 +206,7 @@ export function QuestRecap({
           <Link
             to="../vote"
             relative="path"
-            className="shrink-0 text-ib-brand hover:text-ib-brand/80"
+            className="shrink-0 text-primary hover:text-primary/80"
           >
             Full ranking →
           </Link>

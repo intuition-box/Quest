@@ -25,19 +25,19 @@ export const QuestNavbar = () => {
     <nav
       ref={navRef}
       aria-label="Quest sections"
-      className="inline-flex max-w-full [scrollbar-width:none] gap-1 overflow-x-auto rounded-full border border-white/10 bg-ib-card p-1 text-sm whitespace-nowrap [&::-webkit-scrollbar]:hidden"
+      className="inline-flex max-w-full [scrollbar-width:none] gap-1 overflow-x-auto rounded-full border border-edge bg-surface p-1 text-sm whitespace-nowrap [&::-webkit-scrollbar]:hidden"
     >
       {TABS.map((tab) => {
         const active = location.pathname.endsWith(`/${tab.path}`);
         return (
           <Link
             key={tab.path}
-            to={`/app/quest/${id}/${tab.path}`}
+            to={`/quests/${id}/${tab.path}`}
             aria-current={active ? "page" : undefined}
-            className={`rounded-full px-4 py-1.5 transition-colors ${
+            className={`rounded-full px-4 py-1.5 motion-color ${
               active
-                ? "bg-white/10 text-white"
-                : "text-white/55 hover:text-white"
+                ? "bg-selected text-white"
+                : "text-muted hover:bg-highlighted hover:text-contrast"
             }`}
           >
             {tab.label}

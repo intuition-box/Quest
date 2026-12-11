@@ -8,7 +8,7 @@ PR #35 review comments of 2026-12-08
 
 ## Context
 
-Jérémy tested PR #35 on 13579 with test accounts 6 and 7 and zet.box. Two display problems came out:
+Jeremie tested PR #35 on 13579 with test accounts 6 and 7 and zet.box. Two display problems came out:
 
 - After a wallet switch, "My delegates" kept account 6's row, so account 7 listed itself as its own
   delegate. The save refused it as a loop ("This delegation would close a loop"), after the user had

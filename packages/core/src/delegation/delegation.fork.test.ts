@@ -527,10 +527,10 @@ describe.skipIf(!RPC)(
         startsOn: "starts_on",
         endsOn: "ends_on",
       });
-      expect(candidates.startsOn.map((c) => c.admin)).toEqual([
-        impostor.address,
-        admin.address,
-      ]);
+      // the impostor's later start comes first: the read must still find the admin's
+      const order = candidates.startsOn.map((c) => c.admin);
+      if (order.join() !== [impostor.address, admin.address].join())
+        throw new Error(`Witness candidates out of order: ${order.join(", ")}`);
       window = await readDelegationWindow(client, {
         config,
         questId: quest,

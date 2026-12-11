@@ -19,7 +19,7 @@ export const SimpleQuestInfo = ({ questId }: SimpleQuestInfoProps) => {
   const name = atom?.label || ipfs?.name;
 
   return (
-    <div className="text-white">
+    <div className="text-contrast">
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-semibold">
@@ -30,7 +30,7 @@ export const SimpleQuestInfo = ({ questId }: SimpleQuestInfoProps) => {
                 : name || "No name available"}
           </h2>
         </div>
-        <div className="text-white/70">
+        <div className="text-muted">
           {isLoading
             ? "Loading..."
             : ipfs?.description ||

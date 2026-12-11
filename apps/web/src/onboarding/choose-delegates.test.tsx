@@ -32,8 +32,7 @@ vi.mock("@/delegation/use-delegate-reputation", () => ({
 vi.mock("@/members/use-account-names", () => ({
   useAccountNames: () => ({ nameOf: (a: string) => a, hasName: () => false }),
 }));
-vi.mock("@/components/account-picker", async (original) => ({
-  ...(await original<typeof import("@/components/account-picker")>()),
+vi.mock("@/components/account-picker", () => ({
   AccountPicker: ({
     id,
     value,
@@ -103,7 +102,7 @@ describe("ChooseDelegates", () => {
   });
 
   it("takes a delegate out when clicked again, and continues with the set", () => {
-    const onContinue = vi.fn();
+    const onContinue = vi.fn<() => void>();
     render(<Harness onContinue={onContinue} />);
     fireEvent.click(card("p1.box"));
     fireEvent.click(card("p2.box"));

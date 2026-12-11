@@ -1,9 +1,14 @@
-import { ClaimPosition } from "@0xintuition/buildproof_ui";
 import type { Hex } from "viem";
+
+/** Which side of a claim a position is on. */
+export const ClaimPosition = {
+  claimFor: "for",
+  claimAgainst: "against",
+} as const;
 
 /**
  * Display currency. Intuition V2 stakes are denominated in TRUST (tTRUST on
- * testnet) — see `CURRENCY_SYMBOL`. There is no USD conversion: the old
+ * testnet), see `CURRENCY_SYMBOL`. There is no USD conversion: the old
  * ETH/$ toggle used the ETH price, which says nothing about TRUST.
  */
 export type SupportedCurrency = string;

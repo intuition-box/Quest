@@ -5,8 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { VoicesICarry } from "./voices-i-carry";
 
-vi.mock("@/components/account-picker", () => ({
-  addressGradient: () => "",
+vi.mock("@/components/account", () => ({
   shortAddress: (a: string) => a,
 }));
 vi.mock("@/lib/use-auth", () => ({
@@ -77,7 +76,7 @@ const renderWith = (
       } // the fields the list reads
       domainLabel={() => "Every quest"}
       passOnPlan={passOnPlan}
-      passOn={vi.fn()}
+      passOn={vi.fn<(hash: Hex) => Promise<void>>()}
       publisher
     />,
   );

@@ -29,7 +29,7 @@ grouping in these feeds to the user (`docs/notes/FUTURE.md`); the user decided i
 - **No filter chips** in these feeds. A chip names a role relative to a profile's wallet (My
   votes, Cast for others, Cast for me), which a feed of every account does not have.
 - **The logic is ADR 0024's**: `groupHistory` with no wallet and no redeemed transactions, and
-  the same `CastRow`. The History's behaviour does not change.
+  the same `CastRow`. The History's behavior does not change.
 
 ## Alternatives considered
 

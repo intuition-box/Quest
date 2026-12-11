@@ -7,7 +7,8 @@ Quest is deployed as one Docker container, built from the `Dockerfile` at the re
 
 <Facts>
   <Fact value="8080" label="port the container listens on" />
-  <Fact value="1.3.13" label="bun, the BUN_VERSION build argument by default" />
+  <Fact value="26.7.0" label="Node, which builds and serves the app" />
+  <Fact value="1.3.13" label="bun, which installs the packages" />
   <Fact value="30 s" label="between two health checks on /app" />
 </Facts>
 
@@ -38,21 +39,22 @@ docker run -p 8080:8080 --env-file .env quest
 
 ## The Dockerfile stages
 
-The image is built with bun and served with bun. The bun version is the same as `packageManager` in `package.json`.
+bun installs the packages; Node builds and serves the app, as it does locally and in CI (ADR 0092). Both versions are build arguments, `BUN_VERSION` and `NODE_VERSION`.
 
-| Stage     | What it does                                                                                                                                                                                    |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `deps`    | Copies the root `package.json`, `bun.lock` and each workspace's `package.json`, then runs `bun install --frozen-lockfile`. Development dependencies are included, because the build needs them. |
-| `build`   | Copies `tsconfig.base.json`, `packages` and `apps/quest`, sets the `VITE_` build arguments, and runs `bun run build` in `apps/quest`.                                                           |
-| `runtime` | Starts from a clean bun image, installs production dependencies only, and copies `apps/quest/build` from the build stage. Runs as the `bun` user.                                               |
+| Stage     | What it does                                                                                                                                                                                                          |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `base`    | Node's slim image, with the bun binary copied in.                                                                                                                                                                     |
+| `deps`    | Copies the root `package.json`, `bun.lock`, the `patches` folder and each workspace's `package.json`, then runs `bun install --frozen-lockfile`. Development dependencies are included, because the build needs them. |
+| `build`   | Copies `tsconfig.base.json`, `packages` and `apps/web`, sets the `VITE_` build arguments, and runs `bun run build` in `apps/web`.                                                                                     |
+| `runtime` | Starts again from `base`, installs production dependencies only, and copies `apps/web/build` from the build stage. Runs as the `node` user.                                                                           |
 
 <Compare>
 <Side title="In the image" tone="good">
 
-- The deployment manifests in `apps/quest/deployments`.
-- The documentation in `apps/quest/content/docs`.
+- The deployment manifests in `packages/core/deployments`.
+- The documentation in `apps/web/content/docs`.
 
-Both are compiled into the build, because the build stage copies the whole `apps/quest` folder.
+Both are compiled into the build, because the build stage copies `packages` and the whole `apps/web` folder.
 
 </Side>
 <Side title="Not in the image" tone="plain">
@@ -63,16 +65,18 @@ Both are compiled into the build, because the build stage copies the whole `apps
 </Side>
 </Compare>
 
-The container starts `remix-serve` on the built server:
+The container starts `react-router-serve` on the built server, with Node:
 
 ```text
-bun node_modules/@remix-run/serve/dist/cli.js ./build/server/index.js
+node --no-experimental-webstorage node_modules/.bin/react-router-serve ./build/server/index.js
 ```
+
+Node 25 and later add an experimental `localStorage` global, which wagmi's store would probe on every request: the flag turns it off.
 
 ## The port
 
 - The runtime stage sets `PORT=8080` and `HOST=0.0.0.0` and exposes 8080.
-- The health check fetches `/app` on the local port and fails when the answer is not OK.
+- The health check fetches the home page (`/`) on the local port and fails when the answer is not OK.
 
 ## Build-time and run-time variables
 
@@ -90,14 +94,12 @@ The Dockerfile declares them as build arguments and Vite compiles them into the 
 </Side>
 <Side title="Run time: everything else" tone="plain">
 
-- `DEPLOY_ENV`
-- `ORIGIN_URL`
 - `INTUITION_PIN_API_KEY`
 - `WALLETCONNECT_PROJECT_ID`
 - the Quest publisher's variables
 - the optional ones
 
-The server reads them when the container starts. They are never baked into the image.
+The server reads them when the container starts, and refuses to start on a malformed one. They are never baked into the image.
 
 </Side>
 </Compare>
@@ -105,9 +107,9 @@ The server reads them when the container starts. They are never baked into the i
 The build stage also sets `NODE_ENV=production`. The full list is in [Environment variables](/docs/developers/environment).
 
 <Callout type="warn">
-  `VITE_DEPLOY_ENV` (build time) and `DEPLOY_ENV` (run time) must name the same
-  environment. `production` means Intuition mainnet. Any other value means
-  testnet.
+  `VITE_DEPLOY_ENV` picks the network at build time, for the browser and the
+  server alike: `production` means Intuition mainnet, any other value means
+  testnet. Changing the network needs a new build.
 </Callout>
 
 ## Coolify settings
@@ -156,7 +158,7 @@ An OWS API key scoped to that one wallet and to the Intuition chain. Never give 
 
 ### Check the manifest
 
-The wallet must be the `publisher` of `apps/quest/deployments/<chainId>.json`. The server refuses to sign with any other wallet.
+The wallet must be the `publisher` of `packages/core/deployments/<chainId>.json`. The server refuses to sign with any other wallet.
 
 </Step>
 <Step>
@@ -176,7 +178,7 @@ With a little TRUST. Under 0.05 it refuses, and the app falls back to the owner'
 
 ## Before you deploy to a new chain
 
-The delegation features need a manifest for the chain in `apps/quest/deployments`. Only `13579.json` (testnet) exists today.
+The delegation features need a manifest for the chain in `packages/core/deployments`. Only `13579.json` (testnet) exists today.
 
 A build with `VITE_DEPLOY_ENV=production` runs on mainnet:
 
@@ -195,4 +197,4 @@ A build with `VITE_DEPLOY_ENV=production` runs on mainnet:
 </Side>
 </Compare>
 
-Sources: `Dockerfile`, `.dockerignore`, `README.md`, `.env.example`, `apps/quest/package.json`, `apps/quest/app/.server/publisher.ts`, `apps/quest/app/lib/delegation/deployments.ts`, `spec/adr/0027`, `spec/plan/quest-rework.md`.
+Sources: `Dockerfile`, `.dockerignore`, `README.md`, `.env.example`, `apps/web/package.json`, `apps/web/src/lib/env.server.ts`, `apps/web/src/delegation/publisher.server.ts`, `packages/core/src/delegation/deployments.ts`, `spec/adr/0027`, `spec/adr/0092`, `spec/plan/quest-rework.md`.

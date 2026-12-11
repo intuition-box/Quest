@@ -1,11 +1,9 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
-import { useAuth } from "@/lib/use-auth";
+import { Button } from "@waveso/ui/button";
+import { Spinner } from "@waveso/ui/spinner";
 
-/** Small form kit for the quest forms (brand styling, accessible labels). */
-
-export const inputCls =
-  "w-full rounded-xl border border-white/10 bg-ib-black px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-ib-brand/50 focus:outline-hidden focus:ring-2 focus:ring-ib-brand/30";
+/** The forms' kit: labeled fields, the submit button and the error line. */
 
 export function Field({
   id,
@@ -20,59 +18,13 @@ export function Field({
 }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-white">
+      <label htmlFor={id} className="block text-sm font-medium text-contrast">
         {label}
       </label>
       {children}
-      {hint && <p className="text-xs leading-relaxed text-white/50">{hint}</p>}
+      {hint && <p className="text-xs leading-relaxed text-muted">{hint}</p>}
     </div>
   );
-}
-
-export const isHttpUrl = (value: string) => {
-  try {
-    const u = new URL(value);
-    return u.protocol === "https:" || u.protocol === "http:";
-  } catch {
-    return false;
-  }
-};
-
-type TxState =
-  | { kind: "idle" }
-  | { kind: "busy" }
-  | { kind: "done" }
-  | { kind: "error"; message: string };
-
-/**
- * Runs an on-chain action with a busy / done / error state. Asks to connect a
- * wallet first when none is connected.
- */
-export function useTxAction() {
-  const { authenticated, login } = useAuth();
-  const [state, setState] = useState<TxState>({ kind: "idle" });
-
-  const run = async (action: () => Promise<void>) => {
-    if (!authenticated) {
-      login();
-      return;
-    }
-    setState({ kind: "busy" });
-    try {
-      await action();
-      setState({ kind: "done" });
-    } catch (err) {
-      console.error(err);
-      const raw = err instanceof Error ? err.message : String(err);
-      // wallet rejections are long and noisy: keep the first line
-      const message = /user (rejected|denied)/i.test(raw)
-        ? "You cancelled the transaction in your wallet."
-        : raw.split("\n")[0];
-      setState({ kind: "error", message });
-    }
-  };
-
-  return { state, run, authenticated, reset: () => setState({ kind: "idle" }) };
 }
 
 export function SubmitButton({
@@ -90,26 +42,21 @@ export function SubmitButton({
   busyLabel?: string;
 }) {
   return (
-    <button
-      type="submit"
-      disabled={busy || disabled}
-      className="inline-flex items-center justify-center gap-2 rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:ring-2 focus-visible:ring-ib-brand/60 focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
-    >
-      {busy && (
-        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-ib-brand-dark border-t-transparent" />
-      )}
+    <Button type="submit" disabled={busy || disabled}>
+      {/* the label says it is busy: the spinner only shows it */}
+      {busy && <Spinner aria-hidden />}
       {busy
         ? busyLabel
         : authenticated
           ? children
           : "Connect wallet to continue"}
-    </button>
+    </Button>
   );
 }
 
 export function TxError({ message }: { message: string }) {
   return (
-    <p role="alert" className="text-sm text-ib-red">
+    <p role="alert" className="text-sm text-danger">
       {message}
     </p>
   );

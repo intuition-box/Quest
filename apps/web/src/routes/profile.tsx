@@ -4,7 +4,7 @@ import { Link, useLocation, useSearchParams } from "react-router";
 import type { Hex } from "viem";
 
 import { ActivityFeed } from "@/activity/activity-feed";
-import { shortAddress } from "@/components/account-picker";
+import { shortAddress } from "@/components/account";
 import { AccountSetup } from "@/delegation/account-setup";
 import { MyDelegates } from "@/delegation/my-delegates";
 import { useAccountSetup } from "@/delegation/use-account-setup";
@@ -84,10 +84,10 @@ export default function Profile() {
 
   return (
     <div className="w-full py-6">
-      <h1 className="text-3xl font-semibold tracking-tight text-white">
+      <h1 className="text-3xl font-semibold tracking-tight text-contrast">
         Profile
       </h1>
-      <p className="mt-2 max-w-[64ch] text-[15px] leading-relaxed text-ib-text">
+      <p className="mt-2 max-w-prose text-base leading-relaxed text-muted">
         Your accounts and who controls them, the people who vote for you when
         you don’t, the voices others gave you, and your history. Your own vote
         stays on each quest’s Vote page.
@@ -95,29 +95,26 @@ export default function Profile() {
 
       {/* a wallet known from the last visit is shown while it reconnects, not asked to connect again */}
       {!address || (ready && !authenticated) ? (
-        <div className="mt-8 rounded-xl border border-dashed border-white/10 px-5 py-8 text-center text-white/55">
+        <div className="mt-8 rounded-lg border border-dashed border-edge px-5 py-8 text-center text-muted">
           <p>
             Connect your wallet to see your voting account and your delegates.
           </p>
           <button
             type="button"
             onClick={login}
-            className="mt-3 text-sm text-ib-brand hover:text-ib-brand/80 focus-visible:ring-2 focus-visible:ring-ib-brand/40 focus-visible:outline-hidden"
+            className="mt-3 text-sm text-primary hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-hidden"
           >
             Connect wallet
           </button>
         </div>
       ) : !delegations.collectionId ? (
-        <p role="status" className="mt-8 text-sm text-white/55">
+        <p role="status" className="mt-8 text-sm text-muted">
           Delegation is not available on this network yet: its QuestVoteEnforcer
           is not deployed here.
         </p>
       ) : (
-        <>
-          <div className="mt-8">
-            <ProfileTabs active={tab} onSelect={selectTab} />
-          </div>
-          {tab === "accounts" && (
+        <div className="mt-8">
+          <ProfileTabs active={tab} onSelect={selectTab}>
             <ProfilePanel tab="accounts">
               <div className="space-y-6">
                 {!reading && <AccountSetup hook={setup} security={security} />}
@@ -139,30 +136,28 @@ export default function Profile() {
                 />
               </div>
             </ProfilePanel>
-          )}
-          {tab === "delegates" && (
             <ProfilePanel tab="delegates">
               <section aria-labelledby="my-delegates-title">
                 <h2
                   id="my-delegates-title"
-                  className="text-xl font-semibold text-white"
+                  className="text-xl font-semibold text-contrast"
                 >
                   My delegates
                 </h2>
-                <p className="mt-1 mb-4 max-w-[70ch] text-[15px] leading-relaxed text-ib-text">
+                <p className="mt-1 mb-4 max-w-prose text-base leading-relaxed text-muted">
                   From three days into a quest until its last day, each delegate
                   votes for you with their own split, up to their cap, from your
                   voting account. Your own vote always has the last word: you
                   can change or withdraw what they cast.{" "}
                   <Link
-                    to="/app/onboarding"
-                    className="text-ib-brand underline-offset-4 hover:underline"
+                    to="/onboarding"
+                    className="text-primary underline-offset-4 hover:underline"
                   >
                     How delegation works
                   </Link>
                 </p>
                 {delegations.error ? (
-                  <p role="alert" className="text-sm text-ib-red">
+                  <p role="alert" className="text-sm text-danger">
                     Your delegates couldn’t be read:{" "}
                     {
                       (delegations.error instanceof Error
@@ -183,13 +178,11 @@ export default function Profile() {
                 )}
               </section>
             </ProfilePanel>
-          )}
-          {tab === "voices" && (
             <ProfilePanel tab="voices">
               <section aria-labelledby="voices-title">
                 <h2
                   id="voices-title"
-                  className="mb-4 text-xl font-semibold text-white"
+                  className="mb-4 text-xl font-semibold text-contrast"
                 >
                   Voices I carry
                 </h2>
@@ -202,10 +195,8 @@ export default function Profile() {
                 />
               </section>
             </ProfilePanel>
-          )}
-          {tab === "history" && (
             <ProfilePanel tab="history">
-              <section className="rounded-2xl border border-white/10 bg-ib-card p-5 md:p-6">
+              <section className="rounded-lg border border-edge bg-surface p-5 md:p-6">
                 <ActivityFeed
                   title="History"
                   account={address}
@@ -214,8 +205,8 @@ export default function Profile() {
                 />
               </section>
             </ProfilePanel>
-          )}
-        </>
+          </ProfileTabs>
+        </div>
       )}
     </div>
   );

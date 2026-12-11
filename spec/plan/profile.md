@@ -7,7 +7,7 @@ decisions in ADRs 0004, 0012, 0015. Owner of the UI: Maxime.
 
 One profile page groups everything a wallet manages, separate from the personal vote: its voting
 account ([voting-account.md](voting-account.md)), its delegates (choose, set what each may spend
-per quest, revoke), the voices it carries, and its history. Mock-up: Jérémy's "Choose your delegates" (a slider
+per quest, revoke), the voices it carries, and its history. Mock-up: Jeremie's "Choose your delegates" (a slider
 per delegate, percentage and TRUST per quest).
 
 ## What exists
@@ -45,7 +45,7 @@ per delegate, percentage and TRUST per quest).
 ## Decided (2026-12-06)
 
 1. Amounts: a total per quest first, then one slider per delegate (shares sum to 100 %); a
-   delegate's cap per quest = total × its share (Jérémy's mock-up).
+   delegate's cap per quest = total × its share (Jeremie's mock-up).
 2. Signal on a delegate: its whole split (FOR and AGAINST, each entry with its percentage of its
    stake) on the last 5 ended quests, read at each quest's snapshot block, with the entries that
    ended in the top 3 marked; no top-3 rate (ADR 0021).

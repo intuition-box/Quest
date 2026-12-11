@@ -6,26 +6,20 @@ import {
   type ReactNode,
 } from "react";
 
-import { Checkbox } from "@0xintuition/buildproof_ui";
+import { DangerZone, ModalSection } from "@intuition-box/ui/modal-layout";
+import { Button } from "@waveso/ui/button";
+import { Checkbox } from "@waveso/ui/checkbox";
+import { Input } from "@waveso/ui/input";
 import { maxUint256, type Address, type Hex } from "viem";
 
-import { shortAddress } from "@/components/account-picker";
-import { DEFAULT_FLOAT, fmtTrust, parseAmount } from "@/components/amount-form";
-import {
-  Field,
-  inputCls,
-  SubmitButton,
-  TxError,
-  useTxAction,
-} from "@/components/forms";
+import { shortAddress } from "@/components/account";
+import { DEFAULT_FLOAT, fmtTrust, parseAmount } from "@/components/amount";
+import { Field, SubmitButton, TxError } from "@/components/forms";
+import { StepMark } from "@/components/step-mark";
+import { useTxAction } from "@/components/use-tx-action";
 import { CURRENCY_SYMBOL } from "@/lib/constants";
-import {
-  DangerZone,
-  dangerPillCls,
-  ModalSection,
-  pillCls,
-} from "@/profile/modal-layout";
 
+import { needsRecovery } from "./use-manager-security";
 import type {
   OwnKeyOutcome,
   ResignCandidate,
@@ -57,16 +51,6 @@ const STEP_STATUS = {
   waiting: "to do",
 } as const;
 
-/** Whether the security read calls for a recovery of this browser's key (ADRs 0051, 0054). */
-export const needsRecovery = (security: SecurityHook) => {
-  const kind = security.data?.recovery.kind;
-  return (
-    kind === "no-key" ||
-    kind === "key-not-signer" ||
-    kind === "pending-key-signer"
-  );
-};
-
 /** "Revoke everything" (ADR 0039), the delegation account's danger zone (ADR 0087): says what stops before the one wallet popup. */
 function RevokeEverythingButton({
   security,
@@ -97,10 +81,10 @@ function RevokeEverythingButton({
     >
       {asking ? (
         <div className="flex flex-wrap items-center gap-2">
-          <button
+          <Button
             ref={confirm}
-            type="button"
-            className={dangerPillCls}
+            variant="danger"
+            size="xs"
             disabled={state.kind === "busy"}
             onClick={() =>
               run(async () => {
@@ -112,24 +96,20 @@ function RevokeEverythingButton({
             {state.kind === "busy"
               ? "Confirm in your wallet…"
               : "Yes, revoke everything"}
-          </button>
-          <button
-            type="button"
-            className={pillCls}
+          </Button>
+          <Button
+            variant="outline"
+            size="xs"
             disabled={state.kind === "busy"}
             onClick={() => setAsking(false)}
           >
             Cancel
-          </button>
+          </Button>
         </div>
       ) : (
-        <button
-          type="button"
-          className={dangerPillCls}
-          onClick={() => setAsking(true)}
-        >
+        <Button variant="danger" size="xs" onClick={() => setAsking(true)}>
           Revoke everything
-        </button>
+        </Button>
       )}
       {state.kind === "error" && <TxError message={state.message} />}
     </DangerZone>
@@ -154,10 +134,10 @@ function ResignList({
 }) {
   return (
     <fieldset className="space-y-2">
-      <legend className="text-sm font-medium text-white">
+      <legend className="text-sm font-medium text-contrast">
         Delegations to re-sign
       </legend>
-      <p className="text-xs text-white/50">
+      <p className="text-xs text-muted">
         This browser’s key signs again only the ones you tick; the others stay
         void.
       </p>
@@ -166,11 +146,11 @@ function ResignList({
           message={`Your published delegations couldn’t be read: ${readError}`}
         />
       ) : candidates === null ? (
-        <p className="text-sm text-white/50">
+        <p className="text-sm text-muted">
           Reading your published delegations…
         </p>
       ) : candidates.length === 0 ? (
-        <p className="text-sm text-white/50">
+        <p className="text-sm text-muted">
           No published delegation from this delegation account: nothing to
           re-sign.
         </p>
@@ -178,7 +158,7 @@ function ResignList({
         candidates.map((c) => (
           <div
             key={c.hash}
-            className="flex items-start gap-2 text-sm text-white/80"
+            className="flex items-start gap-2 text-sm text-contrast"
           >
             <Checkbox
               id={`resign-${c.hash}`}
@@ -212,7 +192,7 @@ function ResignList({
               )}{" "}
               · {day(c.publishedAt)}
               {c.recent && (
-                <span className="block text-xs text-amber-400">
+                <span className="block text-xs text-warning">
                   Created recently: check it
                 </span>
               )}
@@ -322,9 +302,9 @@ function Recovery({
   return (
     <form
       onSubmit={onSubmit}
-      className="space-y-4 rounded-xl border border-amber-400/30 p-4"
+      className="space-y-4 rounded-lg border border-warning/30 p-4"
     >
-      <p role="alert" className="text-sm text-amber-400">
+      <p role="alert" className="text-sm text-warning">
         {recovery?.kind === "pending-key-signer"
           ? "Adding this browser stopped after its new key was added: finish it."
           : recovery?.kind === "key-not-signer"
@@ -334,17 +314,17 @@ function Recovery({
 
       {!pending && otherKeys.length > 0 && (
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium text-white">
+          <legend className="text-sm font-medium text-contrast">
             Also remove a key
           </legend>
-          <p className="text-xs text-white/50">
+          <p className="text-xs text-muted">
             Tick a key only if you lost it or no longer trust it: what it signed
             stops counting. Leave it unticked to keep that browser.
           </p>
           {otherKeys.map((k) => (
             <div
               key={k.address}
-              className="flex items-start gap-2 text-sm text-white/80"
+              className="flex items-start gap-2 text-sm text-contrast"
             >
               <Checkbox
                 id={`remove-${k.address}`}
@@ -357,7 +337,7 @@ function Recovery({
                   {shortAddress(k.address)}
                 </span>
                 {k.addedAt !== null && (
-                  <span className="text-xs text-white/50">
+                  <span className="text-xs text-muted">
                     {" "}
                     · added at block{" "}
                     <span className="font-mono">{k.addedAt.toString()}</span>
@@ -375,10 +355,10 @@ function Recovery({
             id="recovery-float"
             label={`Gas for its key (${CURRENCY_SYMBOL})`}
           >
-            <input
+            <Input
               id="recovery-float"
               inputMode="decimal"
-              className={`${inputCls} font-mono`}
+              className="font-mono"
               value={float}
               onChange={(e) => setFloat(e.target.value)}
               aria-invalid={!!floatParsed.problem}
@@ -388,7 +368,7 @@ function Recovery({
             />
           </Field>
           {floatParsed.problem && (
-            <p id="recovery-float-hint" className="mt-1 text-xs text-white/50">
+            <p id="recovery-float-hint" className="mt-1 text-xs text-muted">
               {floatParsed.problem}
             </p>
           )}
@@ -410,32 +390,32 @@ function Recovery({
           {steps.map((s) => (
             <li
               key={s}
-              className={
-                progress[s] === "done"
-                  ? "text-ib-brand"
-                  : progress[s] === "start"
-                    ? "text-white"
-                    : "text-white/50"
-              }
+              className={`flex items-start gap-2 ${progress[s] ? "text-contrast" : "text-muted"}`}
             >
-              <span aria-hidden>
-                {progress[s] === "done"
-                  ? "✓ "
-                  : progress[s] === "start"
-                    ? "● "
-                    : "○ "}
+              <span className="mt-0.5 flex">
+                <StepMark
+                  state={
+                    progress[s] === "done"
+                      ? "done"
+                      : progress[s] === "start"
+                        ? "running"
+                        : "todo"
+                  }
+                />
               </span>
-              <span className="sr-only">
-                {STEP_STATUS[progress[s] ?? "waiting"]}:{" "}
+              <span>
+                <span className="sr-only">
+                  {STEP_STATUS[progress[s] ?? "waiting"]}:{" "}
+                </span>
+                {stepTitle(s, remove.size)}
               </span>
-              {stepTitle(s, remove.size)}
             </li>
           ))}
         </ol>
       )}
 
       {!pending && (
-        <p className="text-sm text-white/70">Your wallet confirms twice.</p>
+        <p className="text-sm text-muted">Your wallet confirms twice.</p>
       )}
       <SubmitButton
         busy={state.kind === "busy"}
@@ -454,7 +434,7 @@ export function RevokeEverything({ security }: { security: SecurityHook }) {
   const [revoked, setRevoked] = useState(false);
   if (revoked && !security.data?.revocable) {
     return (
-      <p role="status" className="text-sm text-white/80">
+      <p role="status" className="text-sm text-contrast">
         Revoked: your delegations and the voices entrusted to you no longer
         count.
       </p>
@@ -513,13 +493,13 @@ function DeclareLost({
 
   if (phase === "removed") {
     return (
-      <div className="mt-2 space-y-3 rounded-xl border border-white/10 p-3">
-        <p role="status" className="text-sm text-white/80">
+      <div className="mt-2 space-y-3 rounded-lg border border-edge p-3">
+        <p role="status" className="text-sm text-contrast">
           Key <span className="font-mono">{shortAddress(address)}</span>{" "}
           removed: what it signed no longer counts.
         </p>
         {done ? (
-          <p role="status" className="text-sm text-ib-brand">
+          <p role="status" className="text-sm text-primary">
             Re-signed and shared.
           </p>
         ) : (
@@ -531,9 +511,9 @@ function DeclareLost({
               onToggle={(hash) => setTicked((s) => toggleIn(s, hash))}
             />
             {candidates !== null && candidates.length > 0 && (
-              <button
-                type="button"
-                className={pillCls}
+              <Button
+                variant="outline"
+                size="xs"
                 disabled={state.kind === "busy"}
                 onClick={() =>
                   run(async () => {
@@ -545,7 +525,7 @@ function DeclareLost({
                 {state.kind === "busy"
                   ? "Re-signing…"
                   : `Re-sign ${ticked.size} ticked`}
-              </button>
+              </Button>
             )}
           </>
         )}
@@ -555,44 +535,44 @@ function DeclareLost({
   }
   return phase === "asking" ? (
     <div className="mt-2 space-y-2">
-      <p className="text-sm text-white/60">
+      <p className="text-sm text-muted">
         Remove this key from your delegation account? What it signed stops
         counting; you then pick what to re-sign. Your wallet signs the removal;
         this browser’s key pays the gas.
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <button
+        <Button
           ref={confirm}
-          type="button"
-          className={dangerPillCls}
+          variant="danger"
+          size="xs"
           disabled={state.kind === "busy"}
           onClick={declare}
         >
           {state.kind === "busy"
             ? "Confirm in your wallet…"
             : "Yes, declare it lost"}
-        </button>
-        <button
-          type="button"
-          className={pillCls}
+        </Button>
+        <Button
+          variant="outline"
+          size="xs"
           disabled={state.kind === "busy"}
           onClick={() => setPhase("idle")}
         >
           Cancel
-        </button>
+        </Button>
       </div>
       {state.kind === "error" && <TxError message={state.message} />}
     </div>
   ) : (
-    <button
+    <Button
       ref={ask}
-      type="button"
-      className={pillCls}
+      variant="outline"
+      size="xs"
       aria-label={`Declare lost: key ${address}`}
       onClick={() => setPhase("asking")}
     >
       Declare lost
-    </button>
+    </Button>
   );
 }
 
@@ -639,7 +619,7 @@ function RemoveOwnKey({
     const returned =
       outcome?.kind === "removed" ? (outcome.returned?.amount ?? 0n) : 0n;
     return (
-      <p role="status" className="text-sm text-white/80">
+      <p role="status" className="text-sm text-contrast">
         This browser’s key is removed
         {returned > 0n ? (
           <>
@@ -655,29 +635,29 @@ function RemoveOwnKey({
   }
   if (phase === "idle") {
     return (
-      <button
+      <Button
         ref={ask}
-        type="button"
-        className={dangerPillCls}
+        variant="danger"
+        size="xs"
         onClick={() => open("asking")}
       >
         Remove this browser’s key
-      </button>
+      </Button>
     );
   }
   return (
     <div className="space-y-2">
-      <p className="text-sm text-white/60">
+      <p className="text-sm text-muted">
         Remove this browser’s key from your delegation account? What it signed
         stops counting; another device’s key can re-sign it. Your wallet signs
         the removal, the key pays its gas and sends the rest back to your
         wallet. This browser then needs to be added again to vote and delegate.
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <button
+        <Button
           ref={confirm}
-          type="button"
-          className={dangerPillCls}
+          variant="danger"
+          size="xs"
           disabled={state.kind === "busy"}
           onClick={() =>
             run(async () => {
@@ -687,15 +667,15 @@ function RemoveOwnKey({
           }
         >
           {state.kind === "busy" ? "Confirm in your wallet…" : "Yes, remove it"}
-        </button>
-        <button
-          type="button"
-          className={pillCls}
+        </Button>
+        <Button
+          variant="outline"
+          size="xs"
           disabled={state.kind === "busy"}
           onClick={() => open("idle")}
         >
           Cancel
-        </button>
+        </Button>
       </div>
       {state.kind === "error" && <TxError message={state.message} />}
     </div>
@@ -724,7 +704,7 @@ export function BrowserKeys({
   if (error) {
     return (
       <>
-        <p role="alert" className="text-sm text-ib-red">
+        <p role="alert" className="text-sm text-danger">
           Your delegation account couldn’t be read:{" "}
           {error.message.replace(/\.+$/, "")}. Refresh the page to retry.
         </p>
@@ -737,7 +717,7 @@ export function BrowserKeys({
   return (
     <>
       {recovered ? (
-        <p role="status" className="text-sm text-ib-brand">
+        <p role="status" className="text-sm text-primary">
           Added: this browser’s key signs for your delegation account. Vote and
           delegate from here.
         </p>
@@ -754,20 +734,20 @@ export function BrowserKeys({
       {children}
       {data.keys.length > 0 && (
         <ModalSection title="Browser keys">
-          <ul className="divide-y divide-white/5" aria-label="Browser keys">
+          <ul className="divide-y divide-line" aria-label="Browser keys">
             {data.keys.map((k) => (
               <li key={k.address} className="py-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <span className="text-sm text-white/60">
+                  <span className="text-sm text-muted">
                     {k.thisDevice ? "This browser" : "Another device"}
                   </span>
                   <span
-                    className="font-mono text-sm text-white/90"
+                    className="font-mono text-sm text-contrast"
                     title={k.address}
                   >
                     {shortAddress(k.address)}
                     {k.addedAt !== null && (
-                      <span className="text-white/50">
+                      <span className="text-muted">
                         {" "}
                         · block {k.addedAt.toString()}
                       </span>
@@ -775,12 +755,12 @@ export function BrowserKeys({
                   </span>
                 </div>
                 {/* a key's gas only comes back from its own browser: the amount says if it is worth it */}
-                <p className="mt-1 text-right text-xs text-white/50">
+                <p className="mt-1 text-right text-xs text-muted">
                   {k.gas === null ? (
                     "Gas not read"
                   ) : (
                     <>
-                      <span className="font-mono text-white/80">
+                      <span className="font-mono text-contrast">
                         {fmtTrust(k.gas)}
                       </span>{" "}
                       of gas
