@@ -1,0 +1,17 @@
+{
+  "title": "Developers",
+  "pages": [
+    "index",
+    "project-structure",
+    "environment",
+    "reading-the-graph",
+    "writing-to-the-graph",
+    "scripts",
+    "testing",
+    "contracts",
+    "admin",
+    "deployment",
+    "writing-docs",
+    "specs-and-decisions"
+  ]
+}

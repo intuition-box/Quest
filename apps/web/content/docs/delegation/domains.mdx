@@ -1,0 +1,63 @@
+---
+title: Domains
+description: A delegation covers every quest or one quest only, and the two kinds add up.
+---
+
+The **domain** of a delegation is what it covers. There are two, and nothing in between.
+
+<Compare>
+<Side title="Every quest" tone="plain">
+
+- This week's quest and the following ones
+- For the people you trust in general
+- You sign once
+
+</Side>
+<Side title="One quest" tone="plain">
+
+- That quest only
+- For someone who knows its subject well
+
+</Side>
+</Compare>
+
+Choose it in "My delegates", in the "Quests" list of each row. A delegate chosen in the onboarding starts with "Every quest".
+
+## The two add up
+
+A delegation for one quest does not replace those for every quest. On that quest both delegates stake for you, each within its own cap and once.
+
+| Delegate | Domain      | Cap     | On quest 5    | On other quests |
+| -------- | ----------- | ------- | ------------- | --------------- |
+| Zet      | Every quest | 2 TRUST | Stakes        | Stakes          |
+| Saulo    | Quest 5     | 1 TRUST | Stakes        | Cannot          |
+| Together |             |         | Up to 3 TRUST | Only Zet        |
+
+- **No switch-off for one quest.** Revoke the delegate, or vote yourself and change or withdraw its positions.
+- **The same person can appear twice**, once per domain. Twice with the same domain is refused.
+- **All rows share one total and 100 % of shares.** On the other quests, the share of a one-quest row is not spent.
+
+## When a voice is passed on
+
+The domain you set is kept all the way down the [chain](/docs/delegation/chains). It can be narrowed from every quest to one quest, never widened.
+
+## Expiry
+
+| Domain      | Ends                                                                          |
+| ----------- | ----------------------------------------------------------------------------- |
+| Every quest | When you revoke it. Nothing to sign again from week to week.                  |
+| One quest   | With the quest in practice: delegates vote only inside its delegation window. |
+
+<Callout type="info">
+  The contracts accept an optional expiry date, but the app has no field for it
+  in this version. [Revoking](/docs/delegation/revoke-and-recover) is the way
+  out.
+</Callout>
+
+A delegate gets no notice: a voice that was revoked, or that does not cover the quest it looks at, is no longer in its list.
+
+## Seeing the domains at work
+
+On the "Delegations" page of the app, the "Perspective" list switches between the delegations for every quest and one quest: those for every quest plus those signed for that quest alone.
+
+Sources: spec/CONTEXT.md; spec/plan/quest-delegation.md; spec/plan/profile.md; spec/plan/delegate-phase.md; ADRs 0004, 0012, 0017, 0018, 0031; the app (MyDelegates.tsx, routes/app+/delegations.tsx, routes/app+/profile.tsx, VoteFlowScene.tsx, lib/delegation/delegate-split.ts).

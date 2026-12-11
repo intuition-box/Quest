@@ -68,7 +68,7 @@ const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
             <Link to="/app/onboarding">
               <SidebarNavItem iconName={IconName.rocket} label="Get started" />
             </Link>
-            <Link to="/app/docs">
+            <Link to="/docs">
               <SidebarNavItem iconName={IconName.book} label="Docs" />
             </Link>
             <Link to="/app/profile">
