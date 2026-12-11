@@ -84,6 +84,8 @@ export interface AgentRead {
   linkCode: string | null;
   /** The setup code as pasted, to read the record back. */
   setupCode: string | null;
+  /** What the agent key holds to pay its gas and how many transactions it sent: null without a setup. */
+  key: { balance: bigint; transactions: number } | null;
 }
 
 /** A link in force: not disabled, not expired, under a ceiling in the same state. */
@@ -124,6 +126,7 @@ export function useAgentAccount() {
         links: [],
         linkCode: null,
         setupCode: null,
+        key: null,
       };
       if (!kept) return none;
       const decoded = await decodeSetupCode(kept.setupCode, {
@@ -138,7 +141,7 @@ export function useAgentAccount() {
       const keptLinks = kept.linkCode
         ? (decodeLinkCode(kept.linkCode, setup) ?? [])
         : [];
-      const [ceilings, links] = await Promise.all([
+      const [ceilings, links, balance, transactions] = await Promise.all([
         Promise.all(
           setup.ceilings.map(async (ceiling) => ({
             ...ceiling,
@@ -151,6 +154,8 @@ export function useAgentAccount() {
             ...(await readPermissionState(client, link.delegation)),
           })),
         ),
+        client.getBalance({ address: setup.agent }),
+        client.getTransactionCount({ address: setup.agent }),
       ]);
       const live = links.filter((link) => isInForce(link, block.timestamp));
       return {
@@ -166,6 +171,7 @@ export function useAgentAccount() {
               )
             : null,
         setupCode: kept.setupCode,
+        key: { balance, transactions },
       };
     },
   });

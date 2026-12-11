@@ -58,11 +58,19 @@ vi.mock("@/delegation/use-delegation-env", () => ({
   DELEGATION_QUERY: { retry: false },
   useDelegationEnv: () => ({
     wallet: wallet.address,
-    client: { getBlock: async () => ({ timestamp: NOW }) },
+    client: {
+      getBlock: async () => ({ timestamp: NOW }),
+      getBalance: async () => 0n,
+      getTransactionCount: async () => 0,
+    },
     keys: storage,
     ready: async () => ({
       wallet: wallet.address,
-      client: { getBlock: async () => ({ timestamp: NOW }) },
+      client: {
+        getBlock: async () => ({ timestamp: NOW }),
+        getBalance: async () => 0n,
+        getTransactionCount: async () => 0,
+      },
       walletClient: {
         ...walletClient,
         signTypedData: async (

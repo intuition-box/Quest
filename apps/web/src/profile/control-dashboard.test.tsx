@@ -159,6 +159,8 @@ const agentHook = (kind: "none" | "set-up" | "active"): AgentHook => {
         : [],
     linkCode: kind === "active" ? "quest-agent-link.v1.abc" : null,
     setupCode: kind === "none" ? null : "quest-agent-setup.v1.abc",
+    key:
+      kind === "none" ? null : { balance: parseEther("0.25"), transactions: 7 },
   };
   return {
     read,
@@ -323,10 +325,13 @@ describe("ControlDashboard: who controls what, one card per account (ADR 0080)",
     render_({ agent: "set-up" });
     // set up, and unable to act until limits are signed
     expect(within(card("Agent")).getByText(/no limits in force/)).toBeTruthy();
-    const dialog = manage("Agent");
-    expect(detail(dialog, "Deposit and withdraw")).toBe(
-      "No limits set: the agent cannot use it",
-    );
+    // the limits are set in the agent delegation account, not in the agent's card
+    const dialog = manage("Agent delegation account");
+    expect(
+      section(dialog, "Limits in force").getByText("Deposit and withdraw", {
+        selector: "dt",
+      }).nextElementSibling?.textContent,
+    ).toBe("No limits set: the agent cannot use it");
     // 1 of the ceiling's 5 is spent: 4 are left to hand out
     fireEvent.change(dialog.getByLabelText(/^Cap/), { target: { value: "9" } });
     expect(dialog.getByText(/At most 4 t?TRUST/)).toBeTruthy();
@@ -349,25 +354,23 @@ describe("ControlDashboard: who controls what, one card per account (ADR 0080)",
     );
   });
 
-  it("shows an active agent: its limits, the code to hand it, and how to stop it", async () => {
+  it("shows an active agent: what its key holds, what it sent, and how to stop it", async () => {
     render_({ agent: "active" });
     const closed = within(card("Agent"));
     const figure = (label: string) =>
       closed.getByText(label, { selector: "dt" }).nextElementSibling
         ?.textContent;
-    expect(figure("permission in force")).toBe("1");
-    expect(figure("days left")).toBe("20");
+    expect(figure("for its gas")).toMatch(/^0\.25 t?TRUST$/);
+    expect(figure("transactions")).toBe("7");
+    // no limits here: they are in the agent delegation account
+    expect(closed.queryByText("days left")).toBeNull();
     const dialog = manage("Agent");
     expect(detail(dialog, "Agent key")).toBe(AGENT_KEY);
-    expect(detail(dialog, "Deposit and withdraw")).toMatch(
-      /^0\.5 of 2 t?TRUST spent · until .* · deposits only$/,
-    );
+    expect(detail(dialog, "Transactions sent")).toBe("7");
+    expect(dialog.queryByText("Give the limits to your agent")).toBeNull();
     expect(
-      section(
-        dialog,
-        "Give the limits to your agent",
-      ).getByLabelText<HTMLTextAreaElement>("Prompt").value,
-    ).toContain("quest-agent-link.v1.abc");
+      dialog.queryByRole("button", { name: "Sign the limits" }),
+    ).toBeNull();
 
     // stopping is asked twice
     fireEvent.click(dialog.getByRole("button", { name: "Stop the agent" }));
@@ -382,11 +385,27 @@ describe("ControlDashboard: who controls what, one card per account (ADR 0080)",
     render_({ agent: "active" });
     const closed = within(card("Agent delegation account"));
     expect(closed.getByText(/Only your wallet owns it/)).toBeTruthy();
-    expect(
-      closed.getByText("ceiling", { selector: "dt" }).nextElementSibling
-        ?.textContent,
-    ).toBe("1");
+    const figure = (label: string) =>
+      closed.getByText(label, { selector: "dt" }).nextElementSibling
+        ?.textContent;
+    expect(figure("limit in force")).toBe("1");
+    expect(figure("days left")).toBe("20");
     const dialog = manage("Agent delegation account");
+    // the limits in force, and the code to hand the agent
+    expect(
+      section(dialog, "Limits in force").getByText("Deposit and withdraw", {
+        selector: "dt",
+      }).nextElementSibling?.textContent,
+    ).toMatch(/^0\.5 of 2 t?TRUST spent · until .* · deposits only$/);
+    expect(
+      section(
+        dialog,
+        "Give the limits to your agent",
+      ).getByLabelText<HTMLTextAreaElement>("Prompt").value,
+    ).toContain("quest-agent-link.v1.abc");
+    expect(
+      dialog.getByRole("button", { name: "Sign the new limits" }),
+    ).toBeTruthy();
     expect(detail(dialog, "Address")).toContain(AGENT_ACCOUNT);
     expect(detail(dialog, "Owner")).toBe("Your wallet, alone");
     expect(detail(dialog, "On chain")).toBe("Created");
@@ -403,7 +422,9 @@ describe("ControlDashboard: who controls what, one card per account (ADR 0080)",
     const dialog = manage("Delegation account");
     const mine = section(dialog, "Your agent");
     // what a signer can do is said before the wallet is asked
-    expect(mine.getByText(/including adding or removing signers/)).toBeTruthy();
+    expect(
+      mine.getByText(/spend your whole voting budget as votes/),
+    ).toBeTruthy();
     fireEvent.click(
       mine.getByRole("button", { name: "Add my agent as a signer" }),
     );
