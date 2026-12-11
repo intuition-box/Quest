@@ -202,12 +202,10 @@ export const VotingPageView = ({
 
   return (
     <div className="min-w-0 flex-1">
-      <div
-        className={cn(
-          "relative mx-auto max-w-4xl min-w-0",
-          !embedded && "min-h-screen",
-        )}
-      >
+      {/* as tall as its claims: the submit bar below sticks to the screen's
+          bottom while the list runs past it, and sits under the last claim
+          when it doesn't */}
+      <div className="relative mx-auto max-w-4xl min-w-0">
         {/* Main content */}
         <div className="space-y-6 px-0 py-4 sm:p-4">
           {/* Currency Toggle et Reset */}
