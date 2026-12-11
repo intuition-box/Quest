@@ -22,7 +22,7 @@ Quest shows what happens on chain as a list of lines, newest first: entries subm
 | **Activity** page in the menu                                           | Every quest      | The last 100    |
 | **Activity** tab of a quest                                             | That quest only  | The last 100    |
 | "Activity Log" on a quest's Overview tab, while the quest has not ended | That quest only  | The last 5      |
-| "History" at the bottom of your **Profile**                             | Your wallet only | The last 50     |
+| "History" tab of your **Profile**                                       | Your wallet only | The last 50     |
 
 <Accordions>
 <Accordion title="The badge beside the title: how fresh the list is">
@@ -41,20 +41,20 @@ Quest shows what happens on chain as a list of lines, newest first: entries subm
 
 A line names an account, what it did, and on which entry. The account shows by its name on Intuition when it has one, otherwise by a shortened address.
 
-| Line                                         | What happened                                                    |
-| -------------------------------------------- | ---------------------------------------------------------------- |
-| _account_ submitted _entry_                  | The account submitted an entry to a quest.                       |
-| _account_ voted FOR _entry_                  | The account staked on the FOR side of the entry.                 |
-| _account_ voted AGAINST _entry_              | The account staked on the AGAINST side of the entry.             |
-| _account_ flipped their vote on _entry_      | The account moved its stake to the other side of the same entry. |
-| _account_ withdrew their FOR vote on _entry_ | The account withdrew a stake. The line names the side it was on. |
+| Line                                         | What happened                                                                                                                 |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| _account_ submitted _entry_                  | The account submitted an entry to a quest.                                                                                    |
+| _account_ voted FOR _entry_                  | The account staked on the FOR side of the entry.                                                                              |
+| _account_ voted AGAINST _entry_              | The account staked on the AGAINST side of the entry.                                                                          |
+| _account_ flipped their vote on _entry_      | The account moved its stake to the other side of the same entry. The line ends with the two sides, for example FOR → AGAINST. |
+| _account_ withdrew their FOR vote on _entry_ | The account withdrew a stake. The line names the side it was on.                                                              |
 
 <Accordions>
 <Accordion title="What else a line shows">
 
 | With the line                  | Detail                                                                                           |
 | ------------------------------ | ------------------------------------------------------------------------------------------------ |
-| The amount in TRUST            | When there is one. On a "submitted" line it is labelled "initial stake".                         |
+| The amount in TRUST            | When there is one. On a "submitted" line it is labeled "initial stake".                          |
 | How long ago                   | A link that opens the transaction in the block explorer.                                         |
 | "in" and the name of the quest | A link to the quest, on the Activity page and in your History. A quest's own feed leaves it out. |
 
@@ -132,4 +132,4 @@ The Overview tab of a running or ended quest has a "Participation" section built
 - A chart of the activity over the session.
 - A chart of each entry's share of the members' vote over time.
 
-Sources: ADR 0020, ADR 0023, ADR 0024, ADR 0025, spec/plan/profile.md, `ActivityFeed.tsx`, `history-casts.ts`, `QuestParticipation.tsx`.
+Sources: ADR 0020, ADR 0023, ADR 0024, ADR 0025, ADR 0096, `spec/plan/profile.md`, `apps/web/src/activity/activity-feed.tsx`, `apps/web/src/activity/use-activity-feed.ts`, `packages/core/src/delegation/history-casts.ts`, `apps/web/src/quests/quest-participation.tsx`, `apps/web/src/routes/activity.tsx`, `apps/web/src/routes/quest-activity.tsx`, `apps/web/src/routes/quest-overview.tsx`, `apps/web/src/routes/profile.tsx`.
