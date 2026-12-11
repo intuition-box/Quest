@@ -226,7 +226,7 @@ async function main() {
     fromBlock: deployBlock,
     toBlock: block,
   });
-  // a redeemer is a delegation manager: the members' DMs name the wallet behind it
+  // a redeemer is a delegation account: the members' DAs name the wallet behind it
   const managers = await deriveManagers(chainId, memberAddresses);
   const casts = matchDelegatedCasts({
     delegationManager: FRAMEWORK.delegationManager,

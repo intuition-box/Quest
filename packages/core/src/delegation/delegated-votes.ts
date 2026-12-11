@@ -17,12 +17,12 @@ import { REDEEMED_DELEGATION } from "./redeemed-votes";
 
 /**
  * Who a vote paid by a voting account belongs to and who cast it (ADR 0020,
- * spec/plan/delegation-manager.md "Reading and attribution"). For such a
+ * spec/plan/delegation-account.md "Reading and attribution"). For such a
  * deposit the indexer's `signals.account_id` and `deposit.sender_id` are the
  * owner's voting account and `deposit.receiver_id` is the owner's wallet. The
  * transaction is sent by a browser key, so its sender names no one: the
- * redeemer is the DM in the DelegationManager's `RedeemedDelegation` log, and
- * the wallet behind it is the delegate. When that DM is the owner's own, the
+ * redeemer is the DA in the DelegationManager's `RedeemedDelegation` log, and
+ * the wallet behind it is the delegate. When that DA is the owner's own, the
  * deposit is the owner's own vote through its manager link (ADR 0033).
  */
 
@@ -42,7 +42,7 @@ export type DelegatedSignal = {
 /**
  * A deposit paid by someone other than its receiver: a voting account's, redeemed by a delegate.
  * @deprecated TODO(2026-12-08, Wieedze): removed when the hooks switch in step 5 (ADR 0047).
- * Through the delegation manager the owner's own votes are paid by its voting account too: use `signalCast`.
+ * Through the delegation account the owner's own votes are paid by its voting account too: use `signalCast`.
  */
 export function isDelegated(signal: Pick<DelegatedSignal, "deposit">): boolean {
   const deposit = signal.deposit;
@@ -76,7 +76,7 @@ export function delegatedTxHashes(
 
 /**
  * @deprecated TODO(2026-12-08, Wieedze): removed when the hooks switch in step 5 (ADR 0047).
- * Through the delegation manager the sender is the browser key: use `readRedemptions`.
+ * Through the delegation account the sender is the browser key: use `readRedemptions`.
  *
  * Transaction hash → the delegate who sent it. One `getTransaction` per hash,
  * folded into one JSON-RPC batch by the delegation client; a failed read
@@ -97,20 +97,20 @@ export async function readRedeemers(
   return redeemers;
 }
 
-// ------------------------------------------------------------------ through the delegation manager
+// ------------------------------------------------------------------ through the delegation account
 
-/** One `RedeemedDelegation` log: the chain's root (a voting account) and the DM that redeemed it. */
+/** One `RedeemedDelegation` log: the chain's root (a voting account) and the DA that redeemed it. */
 export type Redemption = {
   txHash: Hex;
   rootDelegator: Address;
   redeemer: Address;
 };
 
-/** How a signal was cast: from the wallet, by the owner through its own DM, or by a delegate. */
+/** How a signal was cast: from the wallet, by the owner through its own DA, or by a delegate. */
 export type SignalCast =
   | { kind: "direct" }
   | { kind: "own" }
-  /** `delegate` is the wallet behind the redeeming DM, the DM itself when no candidate owns it, null when unread */
+  /** `delegate` is the wallet behind the redeeming DA, the DA itself when no candidate owns it, null when unread */
   | { kind: "delegated"; delegate: Address | null };
 
 const paidByVotingAccount = (
@@ -130,7 +130,7 @@ export function votingAccountTxHashes(
   return [...hashes];
 }
 
-/** Each receiver of such a deposit once: the candidate wallets whose DMs tell an own vote apart. */
+/** Each receiver of such a deposit once: the candidate wallets whose DAs tell an own vote apart. */
 export function ownerWallets(signals: readonly DelegatedSignal[]): Address[] {
   const wallets = new Map<string, Address>();
   for (const s of signals) {
@@ -176,9 +176,9 @@ export async function readRedemptions(
 
 /**
  * How `signal` was cast, from its transaction's redemptions (undefined while
- * unread) and the DMs of candidate wallets. A redemption rooted at the paying
- * voting account by a DM of another wallet makes it delegated, as in the
- * resolution's `matchDelegatedCasts`; one by the receiver's own DM only makes
+ * unread) and the DAs of candidate wallets. A redemption rooted at the paying
+ * voting account by a DA of another wallet makes it delegated, as in the
+ * resolution's `matchDelegatedCasts`; one by the receiver's own DA only makes
  * it the receiver's own vote.
  */
 export function signalCast(
@@ -206,7 +206,7 @@ export function signalCast(
   };
 }
 
-/** A vote a delegate cast for the signal's receiver; false for the receiver's own vote through its DM. */
+/** A vote a delegate cast for the signal's receiver; false for the receiver's own vote through its DA. */
 export function isDelegatedVote(
   signal: Pick<DelegatedSignal, "deposit">,
   redemptions: readonly Redemption[] | undefined,

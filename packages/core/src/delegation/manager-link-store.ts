@@ -10,8 +10,8 @@ import {
 import type { SignedDelegation } from "./signing";
 
 /**
- * The manager link this browser had the wallet sign, kept beside the manager
- * key (spec/plan/delegation-manager.md "Setup"). Readers find a wallet's DM
+ * The manager link this browser had the wallet sign, kept beside the delegation account
+ * key (spec/plan/delegation-account.md "Setup"). Readers find a wallet's DA
  * through its published link (ADR 0053), and the indexer serves it some
  * seconds after publication, or never if publishing failed: kept here, the
  * link counts at once, so a setup interrupted after the signature resumes

@@ -91,7 +91,7 @@ To delegate again, run the setup again and save your delegates.
 
 ## A lost browser key
 
-Clearing the site's data, or switching browser or device, loses the key. Nothing is lost for good: your wallet is still a signer of your delegation manager. The "Voting account" card shows the recovery instead of the setup, and until then your wallet signs your votes.
+Clearing the site's data, or switching browser or device, loses the key. Nothing is lost for good: your wallet is still a signer of your delegation account. The "Voting account" card shows the recovery instead of the setup, and until then your wallet signs your votes.
 
 <Steps>
 <Step>
@@ -165,9 +165,9 @@ A copied key cannot withdraw your positions or take the budget out. See [limits 
 <Accordions>
 <Accordion title="If the app says your wallet is no longer a signer">
 
-Someone holding a copy of your key can remove your wallet from your delegation manager. The card then tells you to revoke everything, then set up again. Do exactly that.
+Someone holding a copy of your key can remove your wallet from your delegation account. The card then tells you to revoke everything, then set up again. Do exactly that.
 
-"Revoke everything" is signed through your voting account, which only your wallet controls, so it still works. After it, nothing signed through the old delegation manager counts.
+"Revoke everything" is signed through your voting account, which only your wallet controls, so it still works. After it, nothing signed through the old delegation account counts.
 
 A similar message shows if two links name your wallet at once. Same answer.
 
@@ -180,4 +180,4 @@ A similar message shows if two links name your wallet at once. Same answer.
 
 It does not revoke your delegations, but a delegate cannot stake for you from an empty voting account.
 
-Sources: spec/plan/delegation-manager.md; spec/plan/profile.md; spec/plan/delegation-manager-scenarios.md; ADRs 0012, 0016, 0018, 0036, 0038, 0039, 0048, 0051, 0054, 0055, 0057, 0060, 0070, 0074; the app (MyDelegates.tsx, ManagerSecurity.tsx, VotingAccountSetup.tsx, VoicesICarry.tsx, hooks/useOwnVote.ts).
+Sources: spec/plan/delegation-account.md; spec/plan/profile.md; spec/plan/delegation-account-scenarios.md; ADRs 0012, 0016, 0018, 0036, 0038, 0039, 0048, 0051, 0054, 0055, 0057, 0060, 0070, 0074; the app (MyDelegates.tsx, ManagerSecurity.tsx, VotingAccountSetup.tsx, VoicesICarry.tsx, hooks/useOwnVote.ts).

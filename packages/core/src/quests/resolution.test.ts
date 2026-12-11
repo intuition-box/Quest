@@ -69,7 +69,7 @@ describe("matchDelegatedCasts", () => {
   const member = addr(1);
   const va = addr(0x101);
   const memberManager = addr(0x201);
-  // the delegate is a member too: its wallet and its delegation managers v1 and v2
+  // the delegate is a member too: its wallet and its delegation accounts v1 and v2
   const delegate = addr(0xde);
   const delegateV1 = addr(0x2de);
   const delegateV2 = addr(0x3de);
@@ -192,7 +192,7 @@ describe("matchDelegatedCasts", () => {
 });
 
 describe("deriveManagers", () => {
-  // pinned by delegation-manager.test.ts (ADR 0036)
+  // pinned by delegation-account.test.ts (ADR 0036)
   const W1: Address = "0x0478C3b20204AB3ab93241dFF3a04fA178Ae0F74";
   const W2: Address = "0x0b1754E829c428aA90b29a6aAf1f5E1E444Cd827";
 

@@ -1,15 +1,15 @@
-# 0034 — Onboarding and the delegate picker with the delegation manager
+# 0034 — Onboarding and the delegate picker with the delegation account
 
 **Status:** Accepted (user, 2026-12-08)
 **Date:** 2026-12-08
 **Amends:** 0021 (the delegate signal is hidden from the picker for now), 0015 ("My delegates")
-**Details:** `spec/plan/delegation-manager.md`, `spec/brainstorm/delegate-picker-signals.md`, `spec/brainstorm/onboarding.md`
+**Details:** `spec/plan/delegation-account.md`, `spec/brainstorm/delegate-picker-signals.md`, `spec/brainstorm/onboarding.md`
 
 ## Context
 
 The brief of 2026-12-08 makes delegation mandatory before using the service, adds a free search
 and Atlas-based suggestions to the delegate picker, and asks for a special path for members who
-receive voices. ADR 0032 adds the delegation manager to the setup. The onboarding gate built on
+receive voices. ADR 0032 adds the delegation account to the setup. The onboarding gate built on
 `feat/onboarding` (not on `dev`) blocks the whole app on the first wallet connection until the
 wallet has live delegations.
 
@@ -17,7 +17,7 @@ wallet has live delegations.
 
 - **Quest pages stay readable** during onboarding, behind a banner "Connect and set up your
   account to vote". The blocking setup opens on any action: vote, delegate, submit.
-- **The setup steps** are those of `spec/plan/delegation-manager.md` "Setup", in #27's step
+- **The setup steps** are those of `spec/plan/delegation-account.md` "Setup", in #27's step
   list; the budget and the gas float are typed by the user.
 - **One more screen for carriers**: when the wallet carries at least one voice, it chooses between
   voting itself and passing the voices on, with the split.
@@ -53,6 +53,6 @@ checked on both indexers 2026-12-08):
 
 ## Consequences
 
-- `feat/onboarding` is rebased onto the delegation-manager branch and changed to this ADR.
+- `feat/onboarding` is rebased onto the delegation-account branch and changed to this ADR.
 - The `I` atom of the "follows" triple is read from Atlas's configuration before the picker is
   built.

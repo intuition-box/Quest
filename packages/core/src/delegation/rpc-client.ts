@@ -56,7 +56,7 @@ export function delegationClient(): PublicClient {
 }
 
 /**
- * The browser key as `handleOps` sender (spec/plan/delegation-manager.md
+ * The browser key as `handleOps` sender (spec/plan/delegation-account.md
  * "Accounts"): it signs and sends its own transactions on the active
  * Intuition chain and pays their gas from its float; no wallet popup.
  */

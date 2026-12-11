@@ -37,7 +37,7 @@ const delegation: Delegation = {
   signature: "0x",
 };
 
-describe("the manager key (ADR 0032)", () => {
+describe("the delegation account key (ADR 0032)", () => {
   it("is a fresh secp256k1 key whose address is its own", () => {
     const a = createManagerKey();
     const b = createManagerKey();

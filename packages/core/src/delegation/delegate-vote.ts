@@ -41,7 +41,7 @@ export type { CounterStake } from "./counter-stake";
  * A delegate's vote for the voices it carries (spec/plan/quest-delegation.md
  * "The delegate's vote in the app", ADRs 0012, 0013): every delegation
  * still usable on the quest, in one `redeemDelegations` its delegation
- * manager runs (spec/plan/delegation-manager.md, "Vote"), each with the
+ * account runs (spec/plan/delegation-account.md, "Vote"), each with the
  * delegate's own split scaled down, keeping the percentages, to its chain's
  * cap and to its voting account's balance. A voice with a line under the
  * vault's minimum deposit is left out whole, its split never altered
@@ -57,7 +57,7 @@ export type SplitLine = { termId: Hex; assets: bigint };
 
 /**
  * A chain the delegate carries, verified (`verifyChain`): leaf to root, the
- * delegate's DM as the leaf's delegate, the owner's manager link at the root.
+ * delegate's DA as the leaf's delegate, the owner's manager link at the root.
  */
 export type CarriedChain = { chain: Delegation[]; owner: Address };
 
@@ -125,7 +125,7 @@ export type CarriedCast = {
 
 export type DelegateVoteInput = {
   config: QuestVoteEnforcerConfig;
-  /** The delegate's wallet; its DM, the leaf's delegate of every chain, redeems them. */
+  /** The delegate's wallet; its DA, the leaf's delegate of every chain, redeems them. */
   wallet: Address;
   slippageBps: bigint;
   /** The delegate's own split, repeated on each carried vote. */
@@ -145,7 +145,7 @@ export type DelegateVoteInput = {
 };
 
 export type DelegateVote = {
-  /** The DM's redemption; null when no carried voice is cast. */
+  /** The DA's redemption; null when no carried voice is cast. */
   call: RedeemCall | null;
   /** The vault's default curve, read live: every line of the vote uses it. */
   curveId: bigint;
@@ -179,7 +179,7 @@ const managerAbi = parseAbi([
   "function disabledDelegations(bytes32 hash) view returns (bool)",
 ]);
 
-/** `call`, when the client has it, simulates the plan's redemption from the DM (PR #21 review, finding 2). */
+/** `call`, when the client has it, simulates the plan's redemption from the DA (PR #21 review, finding 2). */
 type Reads = Pick<PublicClient, "readContract" | "getBalance"> &
   Partial<Pick<PublicClient, "call">>;
 
@@ -281,7 +281,7 @@ async function chainState(
  * earlier deposit leaves in the vault, which raises the share price by at most
  * `(den - protocol) / (den - entry - protocol)` per deposit.
  *
- * With a client that can `call`, the redemption is simulated from the DM: an
+ * With a client that can `call`, the redemption is simulated from the DA: an
  * owner whose voting account the vault refuses as not approved is left out
  * (`not-approved`) and the rest planned again, so one withdrawn approval does
  * not block every other voice (PR #21 review, finding 2).
@@ -325,7 +325,7 @@ export async function planDelegateVote(
   }
 }
 
-/** Whether the DM's redemption reverts with the vault's `MultiVault_SenderNotApproved`. */
+/** Whether the DA's redemption reverts with the vault's `MultiVault_SenderNotApproved`. */
 async function refusesApproval(
   client: Pick<PublicClient, "call" | "getBalance">,
   call: RedeemCall,

@@ -61,7 +61,7 @@ Each link is pinned as a document whose description is this JSON, the version 2 
 | `delegation` | The signed delegation, without its `args` (they belong to whoever redeems) and without its hash (readers recompute it).     |
 
 - The pinned document is named `Quest delegation <hash>`, `Quest relay <hash>` or `Quest manager link <hash>`.
-- `from` and `to` are wallets, although the signed delegation names delegation managers: the app's readers work by wallet (the delegate picker, the loop warning and the list of voices carried are all keyed by wallet). Readers check both fields against the signed delegation; see [What readers check](/docs/how-it-works/publication#what-readers-check).
+- `from` and `to` are wallets, although the signed delegation names delegation accounts: the app's readers work by wallet (the delegate picker, the loop warning and the list of voices carried are all keyed by wallet). Readers check both fields against the signed delegation; see [What readers check](/docs/how-it-works/publication#what-readers-check).
 
 ## The claims and their predicates
 
@@ -71,8 +71,8 @@ Each link is pinned as a document whose description is this JSON, the version 2 
 | Manager link        | `(wallet, has delegation manager, payload)`    | `has delegation manager`, its term id in the deployment manifest | `0xbc43dff9e1f9a03ac5a2d97fe35794c6178ccc68e240f11645b24a71ba507a87` |
 | Voting account      | `(wallet, has voting account, voting account)` | `has voting account`, its term id in the deployment manifest     | `0x91f97f294ff358ba6a5111ead8b145313e35721b58b1fa71c90a6d738085595e` |
 
-- The object of a delegation's claim is the delegate's **wallet**, not its delegation manager. A delegate who has not set anything up yet is named by its wallet all the same.
-- The manager link's claim reads "this wallet has this delegation manager" and the atom carries the proof. There is no separate claim naming the delegation manager's address.
+- The object of a delegation's claim is the delegate's **wallet**, not its delegation account. A delegate who has not set anything up yet is named by its wallet all the same.
+- The manager link's claim reads "this wallet has this delegation account" and the atom carries the proof. There is no separate claim naming the delegation account's address.
 - The voting account claim is written together with the manager link.
 
 <Callout type="info">
@@ -126,14 +126,14 @@ It decodes as a version 2 Quest payload for this chain.
 
 ### Asker
 
-The account asking signs for the delegator: it is a signer of the delegation manager that gave the delegation or relay, or the wallet itself for its manager link.
+The account asking signs for the delegator: it is a signer of the delegation account that gave the delegation or relay, or the wallet itself for its manager link.
 
 </Step>
 <Step>
 
 ### Consistency
 
-The payload says what the signed delegation is: the delegator is a delegation manager of `from` and accepts the signature, the delegate is a delegation manager of `to`, the terms are this deployment's.
+The payload says what the signed delegation is: the delegator is a delegation account of `from` and accepts the signature, the delegate is a delegation account of `to`, the terms are this deployment's.
 
 </Step>
 <Step>
@@ -174,7 +174,7 @@ A refusal on points 1 to 5 is final and shown to the owner as is.
 | ------------------------------------------ | --------------------------------------------------------------------------- |
 | Which voices does this wallet carry?       | Every `delegates to` claim whose object is the wallet's account atom        |
 | What did this wallet sign?                 | Its own claims, and the publisher's claims whose payload names it as `from` |
-| Which is this wallet's delegation manager? | The objects of its `has delegation manager` claims                          |
+| Which is this wallet's delegation account? | The objects of its `has delegation manager` claims                          |
 | Who points at whom (for the loop warning)? | Every live delegation and relay, wallet to wallet                           |
 
 Readers page through every matching row, 250 at a time, until a page comes back short. Publishing is open to anyone, so a fixed limit would let a flood of junk claims push a real publication out of view.
@@ -185,16 +185,16 @@ A row is used only if all of this holds:
 
 | #   | Check                        | Rule                                                                                                                                                                                          |
 | --- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Readable                     | The description is a version 2 payload. Version 1 payloads, from the format before delegation managers, are unreadable.                                                                       |
+| 1   | Readable                     | The description is a version 2 payload. Version 1 payloads, from the format before delegation accounts, are unreadable.                                                                       |
 | 2   | For this chain               |                                                                                                                                                                                               |
 | 3   | Addressed correctly          | `to` is the wallet the claim names.                                                                                                                                                           |
 | 4   | Published by the right party | The claim was created by `from`, or by the Quest publisher while it still holds its position. A claim created by anyone else is reported `not-published-by-signer` and never used.            |
-| 5   | Consistent                   | The delegator is one of `from`'s delegation managers (versions 1 to 5) and accepts the signature; the delegate is one of `to`'s delegation managers.                                          |
+| 5   | Consistent                   | The delegator is one of `from`'s delegation accounts (versions 1 to 5) and accepts the signature; the delegate is one of `to`'s delegation accounts.                                          |
 | 6   | Chain rebuilt                | A relay's parents are found among the publications to its carrier, up to 8 links; a delegation stands on the manager link its owner published. A missing parent is reported `parent-missing`. |
 | 7   | Verified on chain            | The whole chain is checked as the contracts will check it: signatures, authorities, the root at the owner's voting account, no disabled link, no disabled delegate link.                      |
 
 - Rows that fail come back with their fault, so the app can explain them, but they never carry a vote.
-- For a manager link, the reader also requires the wallet's own signature and that the link is not disabled. That result decides which delegation manager is the wallet's active one; see [The delegation manager](/docs/how-it-works/delegation-manager).
+- For a manager link, the reader also requires the wallet's own signature and that the link is not disabled. That result decides which delegation account is the wallet's active one; see [The delegation account](/docs/how-it-works/delegation-account).
 
 ## Revocation
 
@@ -232,7 +232,7 @@ It leaves the publisher's position until someone asks. The claim is still never 
 </Accordion>
 <Accordion title="A re-signed delegation (after a lost browser key)">
 
-It keeps its hash and is published again under the same hash. Readers keep the publication whose signature the delegation manager accepts. The publisher does not treat a void signature as a revocation: only a disabled hash is.
+It keeps its hash and is published again under the same hash. Readers keep the publication whose signature the delegation account accepts. The publisher does not treat a void signature as a revocation: only a disabled hash is.
 
 </Accordion>
 <Accordion title="Changing the ontology">
@@ -242,4 +242,4 @@ Because the claims are an index that can be rebuilt from the payloads, the publi
 </Accordion>
 </Accordions>
 
-Sources: ADRs 0014, 0027, 0041, 0047, 0050, 0053, 0054, 0067, 0071; `spec/plan/delegation-manager.md` ("Ontology", "Reading and attribution"); `spec/plan/quest-delegation.md` (open point 1); `contracts/SECURITY_REVIEW.md` ("The publisher fallback", "Not proven on 13579"); `apps/quest/app/lib/delegation/publication.ts`, `published-delegations.ts`, `publisher-client.ts`; `apps/quest/app/.server/publisher.ts`; `apps/quest/deployments/13579.json`.
+Sources: ADRs 0014, 0027, 0041, 0047, 0050, 0053, 0054, 0067, 0071; `spec/plan/delegation-account.md` ("Ontology", "Reading and attribution"); `spec/plan/quest-delegation.md` (open point 1); `contracts/SECURITY_REVIEW.md` ("The publisher fallback", "Not proven on 13579"); `apps/quest/app/lib/delegation/publication.ts`, `published-delegations.ts`, `publisher-client.ts`; `apps/quest/app/.server/publisher.ts`; `apps/quest/deployments/13579.json`.

@@ -238,8 +238,8 @@ describe("filterHistory: the chips of the History (ADR 0024)", () => {
     expect(filterHistory(items, "for-me", DELEGATE)).toHaveLength(1);
   });
 
-  it('a delegate’s DM that votes its own and casts for others in one transaction: the own vote is a personal row, the rest a block (plan "Reading and attribution")', () => {
-    // castBy holds the wallet behind the redeeming DM (delegated-votes.ts castByOf), never the browser key that sent the transaction
+  it('a delegate’s DA that votes its own and casts for others in one transaction: the own vote is a personal row, the rest a block (plan "Reading and attribution")', () => {
+    // castBy holds the wallet behind the redeeming DA (delegated-votes.ts castByOf), never the browser key that sent the transaction
     const ownThroughDm = vote(
       "own-dm",
       { id: DELEGATE, label: "", image: null },

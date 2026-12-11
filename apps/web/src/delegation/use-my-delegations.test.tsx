@@ -82,7 +82,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-/** OWNER set up as the setup leaves it (voting account approved and funded, DM and key), its key holding gas. */
+/** OWNER set up as the setup leaves it (voting account approved and funded, DA and key), its key holding gas. */
 const funded = async () => {
   const member = await onboard(config, OWNER);
   net.approvalLogs = [
@@ -188,7 +188,7 @@ describe("useMyDelegations: the delegations a wallet gives (spec/plan/profile.md
     expect(net.sent).toEqual([]);
   });
 
-  it("refuses to sign when this browser holds no key for the delegation manager", async () => {
+  it("refuses to sign when this browser holds no key for the delegation account", async () => {
     await funded();
     net.stored.clear();
     const { result } = await loaded();
@@ -226,7 +226,7 @@ describe("useMyDelegations: the delegations a wallet gives (spec/plan/profile.md
     ).rejects.toThrow("The shares add up to 60 %");
   });
 
-  it("signs a new delegation with the browser key, DM to the delegate’s DM, and the wallet publishes it when the publisher is unreachable", async () => {
+  it("signs a new delegation with the browser key, DA to the delegate’s DA, and the wallet publishes it when the publisher is unreachable", async () => {
     const owner = await funded();
     const delegate = await onboard(config, DELEGATE);
     net.reads.isTermCreated = () => false;
@@ -301,7 +301,7 @@ describe("useMyDelegations: the delegations a wallet gives (spec/plan/profile.md
     expect(net.sent).toEqual([]);
   });
 
-  it("edits a cap by revoking the old delegation in a DM operation the key sends, then signing a new one", async () => {
+  it("edits a cap by revoking the old delegation in a DA operation the key sends, then signing a new one", async () => {
     await funded();
     const old = await publishDelegation(config, OWNER, DELEGATE.address, {
       cap: parseEther("1"),
@@ -349,7 +349,7 @@ describe("useMyDelegations: the delegations a wallet gives (spec/plan/profile.md
     );
   });
 
-  it("revokes one delegation by a DM operation the browser key signs and sends: no wallet popup", async () => {
+  it("revokes one delegation by a DA operation the browser key signs and sends: no wallet popup", async () => {
     await funded();
     await publishDelegation(config, OWNER, DELEGATE.address);
     const { result } = await loaded();
@@ -507,7 +507,7 @@ describe("useMyDelegations: passing on the voices the wallet carries (ADR 0017)"
     ]);
   });
 
-  it("a changed split revokes the changed relay by a DM operation the key sends, then signs the new one", async () => {
+  it("a changed split revokes the changed relay by a DA operation the key sends, then signs the new one", async () => {
     await funded();
     const carried = await publishDelegation(config, OTHER, OWNER.address, {
       cap: parseEther("10"),
@@ -534,7 +534,7 @@ describe("useMyDelegations: passing on the voices the wallet carries (ADR 0017)"
         ],
       }),
     );
-    // the delegation's revocation, then the relay's: both DM operations the key sends
+    // the delegation's revocation, then the relay's: both DA operations the key sends
     expect(net.sent.slice(0, 2).map((s) => s.to)).toEqual([
       FRAMEWORK.entryPoint,
       FRAMEWORK.entryPoint,

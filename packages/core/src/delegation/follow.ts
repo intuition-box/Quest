@@ -15,9 +15,9 @@ import {
   type ActiveManagerContext,
 } from "./active-manager";
 import {
-  deriveDelegationManager,
-  type DelegationManager,
-} from "./delegation-manager";
+  deriveDelegationAccount,
+  type DelegationAccount,
+} from "./delegation-account";
 import {
   buildDelegation,
   buildRelay,
@@ -44,11 +44,11 @@ import {
 
 /**
  * The automatic follow (ADR 0038, amended by ADR 0039): when the app opens,
- * each live delegation or relay the user's DM signed is compared with the
- * active DM of its delegate's wallet (ADR 0036) and the delegate's live
+ * each live delegation or relay the user's DA signed is compared with the
+ * active DA of its delegate's wallet (ADR 0036) and the delegate's live
  * manager link. On a mismatch the browser key, with no popup, disables the
  * old delegation, then signs the same one (same domain, cap, authority and
- * expiry, a fresh salt) to the active DM and its link. Publishing the new
+ * expiry, a fresh salt) to the active DA and its link. Publishing the new
  * delegation is the publisher's (ADR 0027), not this module's.
  *
  * The order is fixed: revoke first, sign only once the revoke succeeded, so
@@ -76,14 +76,14 @@ export type FollowContext = ActiveManagerContext & {
     | "getBalance"
     | "getBlock"
   >;
-  /** The user's live manager link: its DM signed the delegations, its hash is their authority. */
+  /** The user's live manager link: its DA signed the delegations, its hash is their authority. */
   managerLink: Delegation;
 };
 
-/** A delegation or relay the user's DM signed, and what the app knows of its delegate. */
+/** A delegation or relay the user's DA signed, and what the app knows of its delegate. */
 export type FollowInput = {
   delegation: SignedDelegation;
-  /** The wallet whose DM is the delegate (ADR 0041); null when the app does not know it. */
+  /** The wallet whose DA is the delegate (ADR 0041); null when the app does not know it. */
   delegateWallet: Address | null;
   /** For a relay, the delegation it hangs below (its hash is the relay's authority). */
   parent?: Delegation;
@@ -97,9 +97,9 @@ export type FollowPlanEntry =
         | "disabled"
         /** Its expiry has passed on chain: a replacement would be dead too, nothing is revoked or signed. */
         | "expired"
-        /** The delegate wallet is unknown, or the delegate DM is not one of its DMs v1..`MANAGER_VERSIONS`. */
+        /** The delegate wallet is unknown, or the delegate DA is not one of its DAs v1..`MANAGER_VERSIONS`. */
         | "unknown-wallet"
-        /** The delegate has several live manager links: no DM is picked, the app warns (step 4 plan, Q4). */
+        /** The delegate has several live manager links: no DA is picked, the app warns (step 4 plan, Q4). */
         | "ambiguous"
         /** The delegate has no live manager link and the delegation names another: wait for its new link (ADR 0039). */
         | "unlinked";
@@ -108,10 +108,10 @@ export type FollowPlanEntry =
   | {
       kind: "follow";
       delegation: SignedDelegation;
-      /** The unsigned replacement to the active DM. */
+      /** The unsigned replacement to the active DA. */
       next: Delegation;
-      /** The delegate's active DM. */
-      manager: DelegationManager;
+      /** The delegate's active DA. */
+      manager: DelegationAccount;
     };
 
 export type FollowItem = Extract<FollowPlanEntry, { kind: "follow" }>;
@@ -147,7 +147,7 @@ export type FollowOutcome =
 /**
  * What the follow would do for each of `mine`, read from the chain and the
  * delegates' published manager links; nothing is signed or sent.
- * Throws for a delegation the user's DM did not sign below its manager link,
+ * Throws for a delegation the user's DA did not sign below its manager link,
  * a relay handed in without its parent, or caveats the app never signs.
  */
 export async function planFollow(
@@ -222,7 +222,7 @@ async function planOne(
   };
 }
 
-/** Whether `manager` is one of `wallet`'s DMs v1..`MANAGER_VERSIONS`. */
+/** Whether `manager` is one of `wallet`'s DAs v1..`MANAGER_VERSIONS`. */
 async function ownsManager(
   chainId: number,
   wallet: Address,
@@ -230,7 +230,7 @@ async function ownsManager(
 ): Promise<boolean> {
   const managers = await Promise.all(
     Array.from({ length: MANAGER_VERSIONS }, (_, i) =>
-      deriveDelegationManager(chainId, wallet, i + 1),
+      deriveDelegationAccount(chainId, wallet, i + 1),
     ),
   );
   return managers.some((dm) => isAddressEqual(dm.address, manager));
@@ -238,7 +238,7 @@ async function ownsManager(
 
 /**
  * Checks `delegation` is one the follow can rebuild exactly, and returns how
- * to rebuild it to another DM: a delegation below the user's manager link, or
+ * to rebuild it to another DA: a delegation below the user's manager link, or
  * a relay below `parent`, with only `QuestVoteEnforcer` and an expiry.
  */
 function rebuilderOf(
@@ -249,7 +249,7 @@ function rebuilderOf(
   const { config, managerLink } = ctx;
   if (!isAddressEqual(delegation.delegator, managerLink.delegate)) {
     throw new Error(
-      `The delegation's delegator ${delegation.delegator} is not the user's delegation manager`,
+      `The delegation's delegator ${delegation.delegator} is not the user's delegation account`,
     );
   }
   const terms = delegationTerms(delegation, config);
@@ -310,7 +310,7 @@ function rebuilderOf(
  * key's user operation), then, only when that succeeded, signs the
  * replacement with the key. With `enabled` off, or a float that cannot pay
  * every revoke, nothing is sent and each mismatch comes back as a warning.
- * Entries run one after another: each user operation reads the DM's nonce.
+ * Entries run one after another: each user operation reads the DA's nonce.
  */
 export async function runFollow(
   ctx: FollowContext,

@@ -28,8 +28,8 @@ The scripts are TypeScript files run with bun from `apps/quest`. They import the
 | `resolve-quest.ts`     | Resolves a quest: snapshots its members' positions at the quest's end and writes the result as JSON.                                                                  | A quest term id. An RPC that serves historical state for a quest long past. `VITE_QUEST_ADMINS`, or the manifest's admins when it is unset.                           |
 | `seed-testnet.ts`      | Seeds the testnet with Quest data. Re-runnable: existing atoms and triples are reused.                                                                                | `INTUITION_PIN_API_KEY`. Ten OWS wallets named with `OWS_PREFIX` and a number from 1 to 10. Wallet 1 acts as the quest admin: put its address in `VITE_QUEST_ADMINS`. |
 | `seed-quest2.ts`       | Seeds quest 2 ("Implement a feedback"). Re-runnable.                                                                                                                  | The same as `seed-testnet.ts`, which must have run first: the quest must already be on the list.                                                                      |
-| `e2e-testnet.ts`       | End-to-end run of the delegation manager services with real transactions. Each step asserts an on-chain outcome. Re-runnable through a state file.                    | `INTUITION_PIN_API_KEY`. The OWS wallets. `--state` pointing at a file outside the repository.                                                                        |
-| `scenarios-testnet.ts` | Runs the delegation manager scenarios of `spec/plan/delegation-manager-scenarios.md` (A1 to E4) on the testnet, as the fork test suites run them on a fork.           | `INTUITION_PIN_API_KEY`. The OWS wallets. `--state`. For the R steps, `--app` pointing at the app served locally against 13579.                                       |
+| `e2e-testnet.ts`       | End-to-end run of the delegation account services with real transactions. Each step asserts an on-chain outcome. Re-runnable through a state file.                    | `INTUITION_PIN_API_KEY`. The OWS wallets. `--state` pointing at a file outside the repository.                                                                        |
+| `scenarios-testnet.ts` | Runs the delegation account scenarios of `spec/plan/delegation-account-scenarios.md` (A1 to E4) on the testnet, as the fork test suites run them on a fork.           | `INTUITION_PIN_API_KEY`. The OWS wallets. `--state`. For the R steps, `--app` pointing at the app served locally against 13579.                                       |
 | `testnet-harness.ts`   | Not run on its own: the module `scenarios-testnet.ts` imports. It sends transactions only through the script that imports it, and refuses any chain other than 13579. | Nothing by itself.                                                                                                                                                    |
 
 <Accordions>
@@ -54,7 +54,7 @@ It does not touch the schedule, the rewards or quest 1.
 </Accordion>
 <Accordion title="What e2e-testnet.ts runs">
 
-Setup, manager links, own votes, a delegation and a relay, revocation, lost-key recovery, moving to a new manager.
+Setup, manager links, own votes, a delegation and a relay, revocation, lost-key recovery, moving to a new delegation account.
 
 </Accordion>
 <Accordion title="What testnet-harness.ts holds">

@@ -28,7 +28,7 @@ description: What each key can do, what a stolen browser key can and cannot do, 
 <Tabs items={['Wallet', 'Browser key', "Delegate's browser key", 'Quest publisher', 'Enforcer owner', 'Admin']}>
 <Tab value="Wallet">
 
-**Controls:** the wallet, the voting account, and (as one signer) the delegation manager.
+**Controls:** the wallet, the voting account, and (as one signer) the delegation account.
 
 <Compare>
 <Side title="Can" tone="good">
@@ -38,7 +38,7 @@ description: What each key can do, what a stolen browser key can and cannot do, 
 </Side>
 <Side title="Cannot" tone="warn">
 
-- Recover a delegation manager from which a stolen key removed it. It can only stop it and move to the next version.
+- Recover a delegation account from which a stolen key removed it. It can only stop it and move to the next version.
 
 </Side>
 </Compare>
@@ -46,14 +46,14 @@ description: What each key can do, what a stolen browser key can and cannot do, 
 </Tab>
 <Tab value="Browser key">
 
-**Controls:** the delegation manager, alone (threshold 1), and its own gas float.
+**Controls:** the delegation account, alone (threshold 1), and its own gas float.
 
 <Compare>
 <Side title="Can" tone="good">
 
 - Sign delegations and relays, and revoke them.
 - Vote the owner's own voice and carried voices.
-- Change the delegation manager's signers.
+- Change the delegation account's signers.
 
 </Side>
 <Side title="Cannot" tone="warn">
@@ -69,7 +69,7 @@ description: What each key can do, what a stolen browser key can and cannot do, 
 </Tab>
 <Tab value="Delegate's browser key">
 
-**Controls:** the delegate's delegation manager.
+**Controls:** the delegate's delegation account.
 
 <Compare>
 <Side title="Can" tone="good">
@@ -160,18 +160,18 @@ The browser key is stored in the browser as a plain private key, so a script run
 - **Sign delegations and relays in the owner's name**, for example to an account the thief controls. Each is still bound by the enforcer: deposits only, for the owner's wallet, in the window, once per quest, within its cap.
 - **Vote the voices other people delegated to the owner**, within each voice's own cap, domain and window.
 - **Revoke the owner's delegations**, and spend the key's gas float.
-- **Take the delegation manager over**, by removing the wallet from its signers. Confirmed on a fork and on testnet.
+- **Take the delegation account over**, by removing the wallet from its signers. Confirmed on a fork and on testnet.
 - **Take the budget during setup**, in the few seconds when it sits on the browser key between the transfer and the forward to the voting account. This trade-off was accepted to save wallet popups.
 
 </Side>
 <Side title="What it cannot do" tone="good">
 
 - **Move TRUST out.** A transfer to another address, a deposit for another receiver and a deposit on a term outside a quest are each refused by the enforcer (`InvalidTarget`, `InvalidReceiver`, `NotAQuestEntry`).
-- **Withdraw positions.** The enforcer refuses a redeem through the delegation manager, and the voting account is approved for deposits only.
+- **Withdraw positions.** The enforcer refuses a redeem through the delegation account, and the voting account is approved for deposits only.
 - **Touch the voting account.** It is not one of its signers.
-- **Sign or move the manager link.** Signing as the voting account fails the signature check; signing as the delegation manager fails `ManagerLinkNotFromVotingAccount`.
+- **Sign or move the manager link.** Signing as the voting account fails the signature check; signing as the delegation account fails `ManagerLinkNotFromVotingAccount`.
 - **Re-enable a disabled manager link.** Only the owner's wallet, through its voting account, controls it.
-- **Make delegators follow it.** The active delegation manager is named by a manager link only the wallet can sign.
+- **Make delegators follow it.** The active delegation account is named by a manager link only the wallet can sign.
 
 </Side>
 </Compare>
@@ -183,7 +183,7 @@ The browser key is stored in the browser as a plain private key, so a script run
 
 The key is lost, or known to be copied, and the wallet is still a signer.
 
-- **Action:** recovery. The wallet replaces the key in the same delegation manager and removes the keys the owner picks.
+- **Action:** recovery. The wallet replaces the key in the same delegation account and removes the keys the owner picks.
 - **Effect:** every delegation the removed key signed is void at once. The owner ticks which ones the new key signs again, so a thief's delegations are not brought back.
 
 </Tab>
@@ -195,7 +195,7 @@ The key is lost, or known to be copied, and the wallet is still a signer.
 </Tab>
 <Tab value="Wallet removed by the key">
 
-The key removed the wallet from the delegation manager.
+The key removed the wallet from the delegation account.
 
 - **Action:** the wallet disables the manager link and moves to the next version.
 - **Effect:** the stolen account can no longer use the owner's budget, and every voice naming the disabled link stops, relays included.
@@ -208,9 +208,9 @@ In every case the wallet can also vote directly, and withdraw whatever was place
 <Callout type="warn" title="The remaining exposure">
   A delegation signed before its delegate had set up names no manager link, so
   disabling the delegate's link does not stop it. If that delegate's delegation
-  manager is taken over, the voice stays usable by the thief, within its cap,
+  account is taken over, the voice stays usable by the thief, within its cap,
   domain and window, until the delegator's app follows the delegate to its new
-  delegation manager or the delegator revokes. The follow runs when the
+  delegation account or the delegator revokes. The follow runs when the
   delegator next opens the app.
 </Callout>
 
@@ -256,7 +256,7 @@ A delegate, honest or not, is bound by the contract on every vote.
 </Tab>
 <Tab value="MultiSigDeleGator">
 
-- The delegation manager accepts a signature only from a current signer.
+- The delegation account accepts a signature only from a current signer.
 
 </Tab>
 </Tabs>
@@ -266,7 +266,7 @@ A delegate, honest or not, is bound by the contract on every vote.
 These are not enforced by any contract. A different client could behave differently, within the on-chain rules above.
 
 <Accordions>
-<Accordion title="The manager link's delegate is the delegation manager its terms name">
+<Accordion title="The manager link's delegate is the delegation account its terms name">
 
 - **Why it is the app's:** the enforcer cannot see a link's delegate.
 - **If a client skipped it:** a manager link signed to another delegate, or to anyone, could be redeemed repeatedly with no use flag, in the window, always for the wallet, until the budget is spent. The app builds the link in one place and refuses to sign anything else.
@@ -290,7 +290,7 @@ These are not enforced by any contract. A different client could behave differen
 - **If a client skipped it:** with two schedules held, a redeemer may present either, so the widest window applies.
 
 </Accordion>
-<Accordion title="Which delegation manager is a wallet's active one">
+<Accordion title="Which delegation account is a wallet's active one">
 
 - **Why it is the app's:** no on-chain registry.
 - **How:** decided from the wallet-signed manager link only, never from a signer list.
@@ -344,7 +344,7 @@ The contract was reviewed in four passes, each ending with a pass verdict and no
 
 | Finding                                                                        | Status                                                                                                                                                                                                                      |
 | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A stolen browser key controls the delegation manager and can remove the wallet | Open as a property of threshold 1; mitigated by versioned delegation managers, the wallet-signed manager link naming the active one, the delegate link that stops voices when a link is disabled, and the automatic follow. |
+| A stolen browser key controls the delegation account and can remove the wallet | Open as a property of threshold 1; mitigated by versioned delegation accounts, the wallet-signed manager link naming the active one, the delegate link that stops voices when a link is disabled, and the automatic follow. |
 
 </Accordion>
 <Accordion title="Low (6): accepted, handled or fixed">
@@ -353,7 +353,7 @@ The contract was reviewed in four passes, each ending with a pass verdict and no
 | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A stolen key spends the budget as own votes (Low, design)                                                                             | Accepted. Bounded by the budget; deposits stay on the wallet.                                                                                                              |
 | Anyone can call the hook and emit a `DelegationUsed` event with chosen values                                                         | Handled off chain: the resolution script keeps only events emitted under the canonical DelegationManager and pairs each with its `RedeemedDelegation`. No contract change. |
-| A manager link signed to the wrong delegate, or to anyone, is redeemable with no use flag                                             | Handled in the app: the link is built in one place with its delegate equal to the named delegation manager.                                                                |
+| A manager link signed to the wrong delegate, or to anyone, is redeemable with no use flag                                             | Handled in the app: the link is built in one place with its delegate equal to the named delegation account.                                                                |
 | The voting account address derivation could drift with a dependency update                                                            | Handled: a test pins the derivation, so an update that moves it fails. A drift would make manager links revert, not lose funds.                                            |
 | Terms of 160 bytes used for a manager link were only partly tested                                                                    | Fixed by tests; such links are allowed and behave like 128-byte ones.                                                                                                      |
 | Test and documentation gaps (a mock's error type, an invariant test that did not prove it reached the delegated path, stale comments) | Fixed.                                                                                                                                                                     |
@@ -394,4 +394,4 @@ The contract was reviewed in four passes, each ending with a pass verdict and no
 </Side>
 </Compare>
 
-Sources: `contracts/SECURITY_REVIEW.md`; `contracts/src/QuestVoteEnforcer.sol`; ADRs 0005, 0008, 0011, 0012, 0027, 0031, 0032, 0033, 0036, 0037, 0038, 0039, 0051, 0057, 0060, 0065, 0073; `spec/plan/delegation-manager.md`; `spec/plan/delegation-manager-scenarios.md`; `apps/quest/app/lib/delegation/manager-key.ts`, `manager-link.ts`, `chain-verification.ts`, `revocation.ts`.
+Sources: `contracts/SECURITY_REVIEW.md`; `contracts/src/QuestVoteEnforcer.sol`; ADRs 0005, 0008, 0011, 0012, 0027, 0031, 0032, 0033, 0036, 0037, 0038, 0039, 0051, 0057, 0060, 0065, 0073; `spec/plan/delegation-account.md`; `spec/plan/delegation-account-scenarios.md`; `apps/quest/app/lib/delegation/manager-key.ts`, `manager-link.ts`, `chain-verification.ts`, `revocation.ts`.

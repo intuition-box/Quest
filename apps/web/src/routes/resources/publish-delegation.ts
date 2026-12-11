@@ -14,7 +14,7 @@ const bodySchema = z.object({
   /** The publication's JSON, as `encodeManagerPublication` (or, deprecated, `encodePublication`) writes it in the pinned Thing's description. */
   payload: z.string().min(2).max(20_000),
   /**
-   * 2: a link of a chain through the delegation manager (ADRs 0041, 0050,
+   * 2: a link of a chain through the delegation account (ADRs 0041, 0050,
    * 0053). Absent: the wallet model, for today's hooks.
    * TODO(2026-12-08, Wieedze): the version-1 path goes when the hooks switch in step 5 (ADR 0047).
    */

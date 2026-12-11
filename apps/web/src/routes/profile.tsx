@@ -1,5 +1,5 @@
-import { useCallback } from "react";
-import { Link } from "react-router";
+import { useCallback, useEffect } from "react";
+import { Link, useLocation, useSearchParams } from "react-router";
 
 import type { Hex } from "viem";
 
@@ -17,17 +17,43 @@ import { useCurveId } from "@/intuition/multivault";
 import { useAuth } from "@/lib/use-auth";
 import { useAccountNames } from "@/members/use-account-names";
 import { ControlDashboard } from "@/profile/control-dashboard";
+import {
+  profileTabOf,
+  profileTabOfHash,
+  type ProfileTab,
+} from "@/profile/profile-tab";
+import { ProfilePanel, ProfileTabs } from "@/profile/profile-tabs";
 import { useQuestMembers } from "@/quests/standings";
 import { useQuests } from "@/quests/use-quests";
 
 /**
  * The profile page (spec/plan/profile.md, ADR 0015): everything a wallet
- * manages, apart from its personal vote. On top, the setup while it is not
- * done, then its accounts as cards with who controls what (ADR 0080); below,
- * its delegates, the voices it carries and its history.
+ * manages, apart from its personal vote, in four tabs (ADR 0096). Accounts:
+ * the setup while it is not done, then its accounts as cards with who
+ * controls what (ADR 0080). My delegates. Voices I carry. History: what it
+ * did. The tab is in the address (`?tab=`), so a
+ * link can open one.
  */
 export default function Profile() {
-  const { address, authenticated, login } = useAuth();
+  const { address, authenticated, ready, login } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const { hash } = useLocation();
+  const tab = profileTabOf(params.get("tab"));
+  const selectTab = useCallback(
+    (next: ProfileTab) =>
+      setParams(next === "accounts" ? {} : { tab: next }, {
+        replace: true,
+        preventScrollReset: true,
+      }),
+    [setParams],
+  );
+  // a link written before the tabs names only the element: open the tab that holds it
+  const hashTab = params.has("tab") ? null : profileTabOfHash(hash);
+  useEffect(() => {
+    if (hashTab)
+      setParams({ tab: hashTab }, { replace: true, preventScrollReset: true });
+  }, [hashTab, setParams]);
+
   const setup = useAccountSetup();
   const delegations = useMyDelegations();
   const carried = useCarriedVoices();
@@ -53,6 +79,8 @@ export default function Profile() {
       : (quests.find((q) => q.id.toLowerCase() === id.toLowerCase())?.title ??
         shortAddress(id));
   const funded = setup.status.kind === "read" && setup.status.setup.ready;
+  // the setup panel waits for both reads: shown on one alone, it flashes for a wallet already set up
+  const reading = setup.status.kind === "loading" || security.isLoading;
 
   return (
     <div className="w-full py-6">
@@ -65,7 +93,8 @@ export default function Profile() {
         stays on each quest’s Vote page.
       </p>
 
-      {!authenticated || !address ? (
+      {/* a wallet known from the last visit is shown while it reconnects, not asked to connect again */}
+      {!address || (ready && !authenticated) ? (
         <div className="mt-8 rounded-xl border border-dashed border-white/10 px-5 py-8 text-center text-white/55">
           <p>
             Connect your wallet to see your voting account and your delegates.
@@ -85,91 +114,107 @@ export default function Profile() {
         </p>
       ) : (
         <>
-          <div className="mt-8 space-y-6">
-            <AccountSetup hook={setup} security={security} />
-            <ControlDashboard
-              wallet={address}
-              walletName={nameOf(address)}
-              setup={setup}
-              budget={budget}
-              security={security}
-              given={
-                delegations.data?.kind === "found"
-                  ? {
-                      delegations: delegations.data.delegations.length,
-                      voices: delegations.data.voices,
-                      relays: delegations.data.relays,
-                    }
-                  : null
-              }
-            />
+          <div className="mt-8">
+            <ProfileTabs active={tab} onSelect={selectTab} />
           </div>
-
-          <section className="mt-10" aria-labelledby="my-delegates-title">
-            <h2
-              id="my-delegates-title"
-              className="text-xl font-semibold text-white"
-            >
-              My delegates
-            </h2>
-            <p className="mt-1 mb-4 max-w-[70ch] text-[15px] leading-relaxed text-ib-text">
-              From three days into a quest until its last day, each delegate
-              votes for you with their own split, up to their cap, from your
-              voting account. Your own vote always has the last word: you can
-              change or withdraw what they cast.{" "}
-              <Link
-                to="/app/onboarding"
-                className="text-ib-brand underline-offset-4 hover:underline"
-              >
-                How delegation works
-              </Link>
-            </p>
-            {delegations.error ? (
-              <p role="alert" className="text-sm text-ib-red">
-                Your delegates couldn’t be read:{" "}
-                {
-                  (delegations.error instanceof Error
-                    ? delegations.error.message
-                    : String(delegations.error)
-                  ).split("\n")[0]
-                }
-              </p>
-            ) : (
-              <MyDelegates
-                hook={delegations}
-                funded={funded}
-                quests={openQuests}
-                isMember={isMember}
-                memberCount={members.length}
-                signalSource={{ quests, curveId }}
-              />
-            )}
-          </section>
-
-          <section className="mt-10" aria-labelledby="voices-title">
-            <h2
-              id="voices-title"
-              className="mb-4 text-xl font-semibold text-white"
-            >
-              Voices I carry
-            </h2>
-            <VoicesICarry
-              hook={carried}
-              domainLabel={domainLabel}
-              passOnPlan={delegations.passOnPlan}
-              passOn={delegations.passOn}
-              publisher={!!delegations.publisher}
-            />
-          </section>
-
-          <section className="mt-10 rounded-2xl border border-white/10 bg-ib-card p-5 md:p-6">
-            <ActivityFeed
-              title="History"
-              account={address}
-              compact
-              limit={50}
-            />
-          </section>
+          {tab === "accounts" && (
+            <ProfilePanel tab="accounts">
+              <div className="space-y-6">
+                {!reading && <AccountSetup hook={setup} security={security} />}
+                <ControlDashboard
+                  wallet={address}
+                  walletName={nameOf(address)}
+                  setup={setup}
+                  budget={budget}
+                  security={security}
+                  given={
+                    delegations.data?.kind === "found"
+                      ? {
+                          delegations: delegations.data.delegations.length,
+                          voices: delegations.data.voices,
+                          relays: delegations.data.relays,
+                        }
+                      : null
+                  }
+                />
+              </div>
+            </ProfilePanel>
+          )}
+          {tab === "delegates" && (
+            <ProfilePanel tab="delegates">
+              <section aria-labelledby="my-delegates-title">
+                <h2
+                  id="my-delegates-title"
+                  className="text-xl font-semibold text-white"
+                >
+                  My delegates
+                </h2>
+                <p className="mt-1 mb-4 max-w-[70ch] text-[15px] leading-relaxed text-ib-text">
+                  From three days into a quest until its last day, each delegate
+                  votes for you with their own split, up to their cap, from your
+                  voting account. Your own vote always has the last word: you
+                  can change or withdraw what they cast.{" "}
+                  <Link
+                    to="/app/onboarding"
+                    className="text-ib-brand underline-offset-4 hover:underline"
+                  >
+                    How delegation works
+                  </Link>
+                </p>
+                {delegations.error ? (
+                  <p role="alert" className="text-sm text-ib-red">
+                    Your delegates couldn’t be read:{" "}
+                    {
+                      (delegations.error instanceof Error
+                        ? delegations.error.message
+                        : String(delegations.error)
+                      ).split("\n")[0]
+                    }
+                  </p>
+                ) : (
+                  <MyDelegates
+                    hook={delegations}
+                    funded={funded}
+                    quests={openQuests}
+                    isMember={isMember}
+                    memberCount={members.length}
+                    signalSource={{ quests, curveId }}
+                  />
+                )}
+              </section>
+            </ProfilePanel>
+          )}
+          {tab === "voices" && (
+            <ProfilePanel tab="voices">
+              <section aria-labelledby="voices-title">
+                <h2
+                  id="voices-title"
+                  className="mb-4 text-xl font-semibold text-white"
+                >
+                  Voices I carry
+                </h2>
+                <VoicesICarry
+                  hook={carried}
+                  domainLabel={domainLabel}
+                  passOnPlan={delegations.passOnPlan}
+                  passOn={delegations.passOn}
+                  publisher={!!delegations.publisher}
+                />
+              </section>
+            </ProfilePanel>
+          )}
+          {tab === "history" && (
+            <ProfilePanel tab="history">
+              <section className="rounded-2xl border border-white/10 bg-ib-card p-5 md:p-6">
+                <ActivityFeed
+                  title="History"
+                  account={address}
+                  compact
+                  limit={50}
+                />
+              </section>
+            </ProfilePanel>
+          )}
         </>
       )}
     </div>

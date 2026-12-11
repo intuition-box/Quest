@@ -29,12 +29,12 @@ import {
 import { freshSalt } from "./signing";
 
 /**
- * Delegations and relays (spec/plan/delegation-manager.md "Chains", ADRs
+ * Delegations and relays (spec/plan/delegation-account.md "Chains", ADRs
  * 0004, 0012, 0031, 0039).
  *
- * A delegation goes from the owner's delegation manager to the delegate's
+ * A delegation goes from the owner's delegation account to the delegate's
  * active one, below the owner's manager link (its `authority`); a relay from
- * a carrier's DM to the next DM, its parent's hash as authority. Every link
+ * a carrier's DA to the next DA, its parent's hash as authority. Every link
  * carries `QuestVoteEnforcer` with 160-byte terms naming the owner's wallet,
  * the domain, the cap per quest, no manager, and the hash of the delegate's
  * manager link (zero while the delegate has not onboarded), so the voice dies
@@ -45,7 +45,7 @@ import { freshSalt } from "./signing";
  *
  * The wallet-model builders (voting account to wallet, 96-byte terms, spec
  * plan quest-delegation.md) stay as overloads for the callers not yet moved
- * to the delegation manager: the hooks (`useMyDelegations`), their test
+ * to the delegation account: the hooks (`useMyDelegations`), their test
  * harness, `scripts/e2e-testnet.ts` and the step 1 tests and fork suites.
  */
 
@@ -157,12 +157,12 @@ type ExpiryAndCap = {
   expiresAt?: bigint;
 };
 
-/** A delegation from the owner's DM (spec/plan/delegation-manager.md "Chains"). */
+/** A delegation from the owner's DA (spec/plan/delegation-account.md "Chains"). */
 export type ManagerDelegationParams = ExpiryAndCap & {
   config: QuestVoteEnforcerConfig;
-  /** The owner's live manager link: its DM is the delegator, its hash the authority. */
+  /** The owner's live manager link: its DA is the delegator, its hash the authority. */
   managerLink: Delegation;
-  /** The delegate's active delegation manager (ADR 0036). */
+  /** The delegate's active delegation account (ADR 0036). */
   delegateManager: Address;
   /** The hash of the delegate's live manager link, from `delegateLinkOf`; null while the delegate has not onboarded (ADR 0039). */
   delegateLink: DelegateLink | null;
@@ -182,10 +182,10 @@ export type WalletDelegationParams = ExpiryAndCap & {
 /**
  * The unsigned delegation of the wallet model: the owner's voting account to
  * the delegate's wallet, at the root, 96-byte terms.
- * @deprecated TODO(2026-12-08, Wieedze): removed once the hooks switch to the delegation manager (step 5).
+ * @deprecated TODO(2026-12-08, Wieedze): removed once the hooks switch to the delegation account (step 5).
  */
 export function buildDelegation(params: WalletDelegationParams): Delegation;
-/** The unsigned delegation: the owner's DM to the delegate's active DM, below the owner's manager link. */
+/** The unsigned delegation: the owner's DA to the delegate's active DA, below the owner's manager link. */
 export function buildDelegation(params: ManagerDelegationParams): Delegation;
 export function buildDelegation(
   params: ManagerDelegationParams | WalletDelegationParams,
@@ -253,11 +253,11 @@ type RelayNarrowing = {
   expiresAt?: bigint;
 };
 
-/** A relay from a carrier's DM (spec/plan/delegation-manager.md "Chains"). */
+/** A relay from a carrier's DA (spec/plan/delegation-account.md "Chains"). */
 export type ManagerRelayParams = RelayNarrowing & {
-  /** The carrier's DM, the parent's delegate. */
+  /** The carrier's DA, the parent's delegate. */
   carrierManager: Address;
-  /** The next delegate's active DM (ADR 0036). */
+  /** The next delegate's active DA (ADR 0036). */
   nextManager: Address;
   /** The hash of the next delegate's live manager link, from `delegateLinkOf`; null while it has not onboarded (ADR 0039). */
   delegateLink: DelegateLink | null;
@@ -272,7 +272,7 @@ export type WalletRelayParams = RelayNarrowing & {
 /**
  * The unsigned relay of the wallet model: the carrier's wallet to the next
  * wallet, 96-byte terms. A self-delegation is never relayed.
- * @deprecated TODO(2026-12-08, Wieedze): removed once the hooks switch to the delegation manager (step 5).
+ * @deprecated TODO(2026-12-08, Wieedze): removed once the hooks switch to the delegation account (step 5).
  */
 export function buildRelay(params: WalletRelayParams): Delegation;
 /**

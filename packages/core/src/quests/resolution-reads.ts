@@ -175,7 +175,7 @@ export type DelegationEvents = {
  * The delegation events the quest's votes can be attributed from (ADR 0008),
  * `fromBlock` (the enforcer's deployment) to `toBlock`, in chunks the RPC
  * accepts: the enforcer's `DelegationUsed` under the canonical manager for
- * this quest, the manager's `RedeemedDelegation` rooted in a member's voting
+ * this quest, the delegation account's `RedeemedDelegation` rooted in a member's voting
  * account, and the MultiVault's `Deposited` paid by one.
  */
 export async function readDelegationEvents(

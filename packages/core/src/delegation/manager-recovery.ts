@@ -8,6 +8,8 @@ import {
   hashTypedData,
   isAddressEqual,
   parseAbi,
+  recoverAddress,
+  size,
   type Account,
   type Address,
   type Chain,
@@ -24,8 +26,8 @@ import {
   readManagerState,
   removeSignerCallData,
   replaceSignerCallData,
-  type DelegationManager,
-} from "./delegation-manager";
+  type DelegationAccount,
+} from "./delegation-account";
 import { expiryOf } from "./delegations";
 import { FRAMEWORK } from "./framework";
 import {
@@ -58,8 +60,8 @@ import {
 
 /**
  * A lost browser key (ADR 0051): the browser storage was cleared or the user
- * changed device, and the wallet is still a signer of its delegation manager.
- * The wallet replaces the old key by a new one in the same DM (or adds the new
+ * changed device, and the wallet is still a signer of its delegation account.
+ * The wallet replaces the old key by a new one in the same DA (or adds the new
  * one when the old is unknown), with a user operation it signs; the new key
  * re-signs, with no popup, the delegations and relays the old one had signed,
  * each with its own salt, so its hash and the relays below it stay.
@@ -69,34 +71,34 @@ import {
  * become the key in use.
  *
  * The manager link is kept: this module never builds, signs, enables or
- * disables a delegation on the DelegationManager. A DM a key took over (the
+ * disables a delegation on the DelegationManager. A DA a key took over (the
  * wallet removed) is ADR 0036's path, only reported here.
  */
 
 export type RecoveryContext = {
   config: QuestVoteEnforcerConfig;
-  /** The DM's code and signers, the manager link's signature and liveness. */
+  /** The DA's code and signers, the manager link's signature and liveness. */
   client: Pick<PublicClient, "getCode" | "readContract" | "verifyTypedData">;
-  /** Where this browser keeps its manager key. */
+  /** Where this browser keeps its delegation account key. */
   keys: KeyStorage;
   /** The wallet's published manager links, as `activeManager` reads them. */
   links: ManagerLinkReader;
 };
 
 export type RecoveryState =
-  /** The browser holds a key the DM counts a signer: nothing to recover. */
-  | { kind: "healthy"; manager: DelegationManager; key: Address }
-  /** No key in this browser's store; the DM exists and the wallet still signs for it. */
-  | { kind: "no-key"; manager: DelegationManager }
-  /** The browser's stored key is not a signer of the DM (removed, or never added). */
-  | { kind: "key-not-signer"; manager: DelegationManager; storedKey: Address }
+  /** The browser holds a key the DA counts a signer: nothing to recover. */
+  | { kind: "healthy"; manager: DelegationAccount; key: Address }
+  /** No key in this browser's store; the DA exists and the wallet still signs for it. */
+  | { kind: "no-key"; manager: DelegationAccount }
+  /** The browser's stored key is not a signer of the DA (removed, or never added). */
+  | { kind: "key-not-signer"; manager: DelegationAccount; storedKey: Address }
   /** An earlier recovery's pending key is already a signer (its operation landed, the promotion did not): promote it, no new operation. */
-  | { kind: "pending-key-signer"; manager: DelegationManager; key: ManagerKey }
-  /** The DM exists and the wallet is no longer its signer: ADR 0036's move to a new DM, not handled here. */
-  | { kind: "taken-over"; manager: DelegationManager }
-  /** No live manager link, or its DM not deployed: the setup (account-setup.ts) finishes it, not a recovery. */
-  | { kind: "not-set-up"; manager: DelegationManager }
-  /** Two or more live manager links: no DM is picked until the tie is settled (`activeManager`, ADR 0048). */
+  | { kind: "pending-key-signer"; manager: DelegationAccount; key: ManagerKey }
+  /** The DA exists and the wallet is no longer its signer: ADR 0036's move to a new DA, not handled here. */
+  | { kind: "taken-over"; manager: DelegationAccount }
+  /** No live manager link, or its DA not deployed: the setup (account-setup.ts) finishes it, not a recovery. */
+  | { kind: "not-set-up"; manager: DelegationAccount }
+  /** Two or more live manager links: no DA is picked until the tie is settled (`activeManager`, ADR 0048). */
   | { kind: "ambiguous-manager-link" };
 
 /** A state the key replacement applies to. */
@@ -105,7 +107,7 @@ export type RecoverableState = Extract<
   { kind: "no-key" | "key-not-signer" }
 >;
 
-/** A browser that holds a key the DM counts a signer: it may declare other keys lost (ADR 0081). */
+/** A browser that holds a key the DA counts a signer: it may declare other keys lost (ADR 0081). */
 export type HealthyState = Extract<RecoveryState, { kind: "healthy" }>;
 
 /** Where the wallet's recovery stands; which other keys to remove is the user's pick (`listManagerKeys`, ADR 0055). */
@@ -148,7 +150,7 @@ export async function detectRecovery(
   return { kind: "no-key", manager };
 }
 
-/** One of the DM's browser keys, as the recovery lists them for the user to pick (ADR 0055). */
+/** One of the DA's browser keys, as the recovery lists them for the user to pick (ADR 0055). */
 export type ListedKey = {
   address: Address;
   /** The key this browser holds. */
@@ -158,14 +160,14 @@ export type ListedKey = {
 };
 
 /**
- * The DM's signers less the wallet (`getSigners`), the one this browser
- * holds marked. With `fromBlock` (the DM's deployment block, or the
- * enforcer's), each key's date is read from the DM's signer events in one
+ * The DA's signers less the wallet (`getSigners`), the one this browser
+ * holds marked. With `fromBlock` (the DA's deployment block, or the
+ * enforcer's), each key's date is read from the DA's signer events in one
  * `getLogs`; without it, or when the RPC refuses the range, dates are null.
  */
 export async function listManagerKeys(
   client: Pick<PublicClient, "readContract" | "getLogs">,
-  dm: DelegationManager,
+  dm: DelegationAccount,
   {
     thisDeviceKey,
     fromBlock,
@@ -232,7 +234,7 @@ export type KeyReplacement = {
    * from a browser that keeps its own (ADR 0081).
    */
   kind: "add-signer" | "replace-and-remove" | "remove";
-  /** The DM's user operation callData. */
+  /** The DA's user operation callData. */
   callData: Hex;
   /** The keys the operation removes, in order. */
   removed: Address[];
@@ -255,19 +257,19 @@ export async function prepareNewKey(
   return key;
 }
 
-/** `DeleGatorCore.execute(ModeCode, bytes)` v1.3.0: `onlyEntryPoint`, each call made by the DM itself. */
+/** `DeleGatorCore.execute(ModeCode, bytes)` v1.3.0: `onlyEntryPoint`, each call made by the DA itself. */
 const executeAbi = parseAbi([
   "function execute(bytes32 _mode, bytes _executionCalldata) payable",
 ]);
 
 /**
- * The DM's call that adds `newKey` and removes the keys the user picked (ADR
+ * The DA's call that adds `newKey` and removes the keys the user picked (ADR
  * 0055), in one operation the wallet signs. With nothing picked it is
  * `addSigner(new)`. Otherwise it is one batch execution (`execute` in batch
- * mode, every call to the DM itself, so the signer functions'
+ * mode, every call to the DA itself, so the signer functions'
  * `onlyEntryPointOrSelf` passes): `replaceSigner(first, new)`, then
  * `removeSigner` of each other. The new key is in before anything is removed,
- * and the wallet is never removed, so the DM always keeps the wallet and the
+ * and the wallet is never removed, so the DA always keeps the wallet and the
  * new key. A batch reverts whole.
  */
 export function planKeyReplacement(
@@ -280,7 +282,7 @@ export function planKeyReplacement(
   for (const key of remove) {
     if (isAddressEqual(key, dm.wallet))
       throw new Error(
-        "The wallet is never removed from its delegation manager",
+        "The wallet is never removed from its delegation account",
       );
     if (isAddressEqual(key, newKey))
       throw new Error("The new key cannot be one of the keys removed");
@@ -289,7 +291,7 @@ export function planKeyReplacement(
   }
   if (remove.length > MAX_SIGNERS)
     throw new Error(
-      `A delegation manager holds at most ${MAX_SIGNERS} signers`,
+      `A delegation account holds at most ${MAX_SIGNERS} signers`,
     );
   const [first, ...others] = remove;
   if (!first)
@@ -320,10 +322,10 @@ export function planKeyReplacement(
 }
 
 /**
- * The DM's call that removes keys declared lost (ADR 0081), from a browser
+ * The DA's call that removes keys declared lost (ADR 0081), from a browser
  * whose own key stays: `removeSigner(key)` for one, else one batch execution of
- * `removeSigner` calls to the DM itself. The wallet and this browser's key are
- * never removed, so the DM keeps both.
+ * `removeSigner` calls to the DA itself. The wallet and this browser's key are
+ * never removed, so the DA keeps both.
  */
 export function planKeyRemoval(
   state: HealthyState,
@@ -335,7 +337,7 @@ export function planKeyRemoval(
   for (const key of remove) {
     if (isAddressEqual(key, dm.wallet))
       throw new Error(
-        "The wallet is never removed from its delegation manager",
+        "The wallet is never removed from its delegation account",
       );
     if (isAddressEqual(key, state.key))
       throw new Error(
@@ -346,7 +348,7 @@ export function planKeyRemoval(
   }
   if (remove.length > MAX_SIGNERS)
     throw new Error(
-      `A delegation manager holds at most ${MAX_SIGNERS} signers`,
+      `A delegation account holds at most ${MAX_SIGNERS} signers`,
     );
   if (remove.length === 1)
     return {
@@ -384,7 +386,7 @@ function callGasOf(replacement: KeyReplacement): bigint {
   return SIGNER_CHANGE_CALL_GAS + REMOVAL_CALL_GAS * further;
 }
 
-/** The DM's unsigned operation for the replacement; the DM exists, so no initCode. */
+/** The DA's unsigned operation for the replacement; the DA exists, so no initCode. */
 export function buildKeyReplacementUserOp(
   client: Pick<PublicClient, "readContract">,
   {
@@ -393,7 +395,7 @@ export function buildKeyReplacementUserOp(
     replacement,
   }: {
     chainId: number;
-    manager: DelegationManager;
+    manager: DelegationAccount;
     replacement: KeyReplacement;
   },
 ): Promise<PackedUserOp> {
@@ -429,7 +431,7 @@ export type RecoveryResult =
     };
 
 /**
- * Runs the replacement: the wallet signs the DM's user operation (EIP-712 on
+ * Runs the replacement: the wallet signs the DA's user operation (EIP-712 on
  * the MultiSigDeleGator domain), `submitter` sends `handleOps`, and the new
  * key, which must be the pending one (`prepareNewKey`), is promoted to the key
  * in use only once the operation succeeded: an interrupted recovery never
@@ -490,7 +492,7 @@ export async function recoverKey({
     return {
       ok: false,
       reason: "not-a-signer",
-      message: `${notSigner} is not a key of this delegation manager`,
+      message: `${notSigner} is not a key of this delegation account`,
     };
   if (isAddressEqual(submitter.address, newKey.address)) {
     const float = await floatCovers(client, {
@@ -541,7 +543,7 @@ export type RemovalResult =
   | { ok: false; reason: string; message: string; hash?: Hex };
 
 /**
- * Declares other devices' keys lost (ADR 0081): the wallet signs the DM's
+ * Declares other devices' keys lost (ADR 0081): the wallet signs the DA's
  * operation removing them, this browser's key submits it from its float. What
  * the removed keys signed is void from then on; `planResign` lists it for this
  * browser's key to re-sign. Nothing is stored or promoted: this browser's key
@@ -583,7 +585,7 @@ export async function removeLostKeys({
     return {
       ok: false,
       reason: "not-a-signer",
-      message: `${notSigner} is not a key of this delegation manager`,
+      message: `${notSigner} is not a key of this delegation account`,
     };
   const float = await floatCovers(client, {
     key: submitter.address,
@@ -657,7 +659,7 @@ export async function returnKeyGas({
 }
 
 /**
- * Removes this browser's own key (ADR 0083): the wallet signs the DM's
+ * Removes this browser's own key (ADR 0083): the wallet signs the DA's
  * operation calling `removeSigner(key)`, the key submits it and pays its gas,
  * then sends what it has left back to the wallet, and is forgotten. The removal
  * runs first because the key pays for it. If the gas cannot go back, the key
@@ -739,20 +741,20 @@ export async function removeOwnKey({
 
 export type ResignContext = {
   config: QuestVoteEnforcerConfig;
-  /** The DM's ERC-1271 answer, the DelegationManager's disabled set, the latest block's time. */
+  /** The DA's ERC-1271 answer, the DelegationManager's disabled set, the latest block's time. */
   client: Pick<PublicClient, "readContract" | "getBlock">;
 };
 
 export type ResignSkip = {
   hash: Hex;
   reason:
-    /** Its delegator is not this DM: not the key's to re-sign. */
+    /** Its delegator is not this DA: not the key's to re-sign. */
     | "other-delegator"
     /** Its `TimestampEnforcer` expiry has passed. */
     | "expired"
     /** Disabled on the DelegationManager: the delegator meant it dead. */
     | "disabled"
-    /** The DM still accepts its signature (signed by a key still a signer): nothing to redo. */
+    /** The DA still accepts its signature (signed by a key still a signer): nothing to redo. */
     | "still-valid";
 };
 
@@ -774,7 +776,7 @@ const readAbi = parseAbi([
  * those `manager` gave whose signature it no longer accepts (ERC-1271), skipping
  * the expired and the disabled ones. Each copy keeps every field, the salt
  * included, and drops only the signature: the hash is unchanged, so the relays
- * other DMs built below it (their authority) stay valid, and only the new
+ * other DAs built below it (their authority) stay valid, and only the new
  * signature differs. The old signature is void once its key is no longer a
  * signer; nothing is disabled.
  *
@@ -847,7 +849,23 @@ function unsignedCopy(old: SignedDelegation): Delegation {
   };
 }
 
-/** Whether the delegator DM accepts the delegation's signature now; a revert is a refusal. */
+/**
+ * The key whose signature a delegation carries, or null when it is not one
+ * key's signature (a delegation account with a threshold of one takes exactly one). A
+ * delegation stays valid as long as this key is a signer of its delegator.
+ */
+export async function signerOf(
+  delegation: SignedDelegation,
+  chainId: number,
+): Promise<Address | null> {
+  if (size(delegation.signature) !== 65) return null;
+  return recoverAddress({
+    hash: hashTypedData(delegationTypedData(delegation, chainId)),
+    signature: delegation.signature,
+  }).catch(() => null);
+}
+
+/** Whether the delegator DA accepts the delegation's signature now; a revert is a refusal. */
 async function signatureAccepted(
   ctx: ResignContext,
   delegation: SignedDelegation,

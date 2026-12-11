@@ -5,8 +5,11 @@ const SETUP_STEPS: ReadonlyArray<{ label: string; signer: Signer }> = [
   { label: "The key deploys the voting account", signer: "key" },
   { label: "The key sends the budget to the account", signer: "key" },
   { label: "Deposit approval on the MultiVault", signer: "wallet" },
-  { label: "Sign adding the key to the manager", signer: "wallet" },
-  { label: "The key deploys the manager and adds itself", signer: "key" },
+  { label: "Sign adding the key to the delegation account", signer: "wallet" },
+  {
+    label: "The key deploys the delegation account and adds itself",
+    signer: "key",
+  },
   { label: "Sign the manager link", signer: "wallet" },
 ];
 
@@ -36,7 +39,7 @@ const BOXES: ReadonlyArray<{
     x: 300,
     y: 200,
     w: 190,
-    title: "Your manager",
+    title: "Your delegation account",
     sub: "signers: wallet + key",
     key: true,
   },
@@ -52,7 +55,7 @@ const BOXES: ReadonlyArray<{
     x: 860,
     y: 200,
     w: 200,
-    title: "Sub-delegate's manager",
+    title: "Sub-delegate's delegation account",
     sub: "one relay further",
     key: true,
   },
@@ -79,7 +82,7 @@ function FlowDiagram() {
     <svg
       viewBox="0 0 1100 470"
       role="img"
-      aria-label="Your wallet signs once the link from your voting account to your manager; your manager's key delegates to the delegate's manager, which relays or votes; the vote deposits from your voting account and the shares go to your wallet."
+      aria-label="Your wallet signs once the link from your voting account to your delegation account; your delegation account's key delegates to the delegate's delegation account, which relays or votes; the vote deposits from your voting account and the shares go to your wallet."
       className="block h-auto w-full text-white"
     >
       <defs>
@@ -333,12 +336,13 @@ export function DelegationFlowDoc() {
           </div>
         </div>
         <p className="mt-4 max-w-[80ch] text-sm leading-relaxed text-ib-text">
-          The wallet signs the link to its manager once. That link goes through{" "}
+          The wallet signs the link to its delegation account once. That link
+          goes through{" "}
           <code className="font-mono text-white/80">QuestVoteEnforcer</code>: it
           only allows deposits on the collection&apos;s entries, credited to the
           wallet. Everything drawn in mint (thick line) is signed by the browser
-          key, with no popup. For your own vote, your manager uses that link
-          alone.
+          key, with no popup. For your own vote, your delegation account uses
+          that link alone.
         </p>
         <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/80">
           <li className="inline-flex items-center gap-2">

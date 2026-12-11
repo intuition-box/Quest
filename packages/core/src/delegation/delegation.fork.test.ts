@@ -4,7 +4,7 @@ import { getDelegationHashOffchain } from "@metamask/smart-accounts-kit/utils";
 /**
  * Fork test: Quest delegations end to end (spec/plan/quest-delegation.md step 4,
  * ADRs 0004, 0005, 0008, 0012-0014) on an anvil fork of Intuition testnet 13579,
- * against the real MultiVault, DelegationManager, EntryPoint, HybridDeleGator and
+ * against the real MultiVault, DelegationAccount, EntryPoint, HybridDeleGator and
  * TimestampEnforcer, with `QuestVoteEnforcer` compiled from `contracts/` and
  * deployed on the fork.
  *

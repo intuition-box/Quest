@@ -2,12 +2,12 @@
 
 **Status:** Accepted (user, 2026-12-08)
 **Date:** 2026-12-08
-**Details:** `apps/quest/app/lib/delegation/own-vote.ts`, `delegate-vote.ts`, `vote.ts`; `spec/plan/delegation-manager-scenarios.md` (B3)
+**Details:** `apps/quest/app/lib/delegation/own-vote.ts`, `delegate-vote.ts`, `vote.ts`; `spec/plan/delegation-account-scenarios.md` (B3)
 
 ## Context
 
 A member who carries other members' voices also votes its own. Both go through its delegation
-manager with no popup. The fork scenario B3 showed the contract accepts the carrier's own vote
+account with no popup. The fork scenario B3 showed the contract accepts the carrier's own vote
 (the manager link alone) and its carried votes in one `redeemDelegations` call, but no planner
 combines them: `planDelegateVote` leaves the carrier's own voice out.
 

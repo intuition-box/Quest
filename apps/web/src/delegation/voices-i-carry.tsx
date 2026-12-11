@@ -14,6 +14,7 @@ import { addressGradient, shortAddress } from "@/components/account-picker";
 import { TxError, useTxAction } from "@/components/forms";
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from "@/lib/constants";
 import { usePeople } from "@/members/use-people";
+import { VoicesSkeleton } from "@/profile/profile-skeleton";
 
 import { DelegateCard } from "./delegate-card";
 import type { useCarriedVoices } from "./use-carried-voices";
@@ -239,10 +240,7 @@ export function VoicesICarry({
       </p>
     );
   }
-  if (!data)
-    return (
-      <p className="text-sm text-white/50">Loading the voices you carry…</p>
-    );
+  if (!data) return <VoicesSkeleton />;
   if (data.kind === "predicate-missing" || data.voices.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-white/10 px-5 py-6 text-center text-sm text-white/55">

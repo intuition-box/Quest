@@ -31,11 +31,11 @@ For how the pieces work inside, see [how it works](/docs/how-it-works).
 | Piece              | What it is                                                                                                                | Holds                           |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
 | Voting account     | A smart account your wallet owns, approved for deposits only, in your wallet's name                                       | Your budget                     |
-| Delegation manager | A second smart account tied to your wallet. Delegations are signed in its name. No power over the voting account's funds. | Nothing                         |
-| Browser key        | A key created and kept in your browser. It signs for your delegation manager, in place of wallet popups.                  | A little TRUST for network fees |
+| Delegation account | A second smart account tied to your wallet. Delegations are signed in its name. No power over the voting account's funds. | Nothing                         |
+| Browser key        | A key created and kept in your browser. It signs for your delegation account, in place of wallet popups.                  | A little TRUST for network fees |
 
 - Both addresses follow from your wallet's address: someone can name you as a delegate before you set anything up.
-- Your wallet stays in charge: it owns the voting account and remains a signer of the delegation manager.
+- Your wallet stays in charge: it owns the voting account and remains a signer of the delegation account.
 
 <Callout type="warn">
   The browser key belongs to one browser. Another browser or device needs its
@@ -134,7 +134,7 @@ This is also what someone could do with a copy of it. See [limits and risks](/do
 - Sign and revoke delegations in your name
 - Stake your budget on quest entries, for or against
 - Spend its own gas balance
-- Act on the delegation manager as a full signer
+- Act on the delegation account as a full signer
 
 </Side>
 <Side title="It cannot" tone="good">
@@ -149,4 +149,4 @@ This is also what someone could do with a copy of it. See [limits and risks](/do
 
 The "Security" section of the "Voting account" card lists this browser's key and the keys of your other devices.
 
-Sources: spec/plan/delegation-manager.md; spec/plan/voting-account.md; ADRs 0012, 0027, 0032, 0033, 0042, 0045, 0056, 0065, 0070, 0072, 0073; the app (VotingAccountSetup.tsx, ManagerSecurity.tsx, MyDelegates.tsx, StakeDistribution.tsx, hooks/useOwnVote.ts, lib/delegation/account-setup.ts, routes/app+/onboarding.tsx).
+Sources: spec/plan/delegation-account.md; spec/plan/voting-account.md; ADRs 0012, 0027, 0032, 0033, 0042, 0045, 0056, 0065, 0070, 0072, 0073; the app (VotingAccountSetup.tsx, ManagerSecurity.tsx, MyDelegates.tsx, StakeDistribution.tsx, hooks/useOwnVote.ts, lib/delegation/account-setup.ts, routes/app+/onboarding.tsx).

@@ -17,7 +17,7 @@ import {SimpleFactory} from "@delegation-framework/utils/SimpleFactory.sol";
 import {QuestVoteEnforcer} from "../../src/QuestVoteEnforcer.sol";
 import {IMultiVault} from "../../src/interfaces/IMultiVault.sol";
 
-/// @notice Fork suite of the delegation manager (spec/plan/delegation-manager.md, ADRs 0032-0034)
+/// @notice Fork suite of the delegation manager (spec/plan/delegation-account.md, ADRs 0032-0034)
 ///         on Intuition testnet 13579: voting accounts and delegation managers deployed by the
 ///         canonical SimpleFactory at their derived addresses, browser keys that sign delegations
 ///         and submit their DM's user operations themselves, the manager link, own votes, the

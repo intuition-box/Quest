@@ -19,7 +19,7 @@ revocation is a user operation. A few cases also needed a rule.
   warning with the amount needed and held.
 - **Not followed**: an expired delegation (block time at or past its expiry), a disabled one, a
   delegate with no live manager link while the delegation names one (`unlinked`, re-signed once
-  the delegate links again, ADR 0039), and a delegate whose active DM is ambiguous.
+  the delegate links again, ADR 0039), and a delegate whose active DA is ambiguous.
 
 ## Consequences
 

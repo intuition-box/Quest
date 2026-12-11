@@ -2,11 +2,11 @@
 
 **Status:** Accepted (user, 2026-12-08)
 **Date:** 2026-12-08
-**Details:** `spec/plan/delegation-manager.md` ("Setup"); ADR 0034 (the setup opens on any action)
+**Details:** `spec/plan/delegation-account.md` ("Setup"); ADR 0034 (the setup opens on any action)
 
 ## Context
 
-The setup has three parts: the voting account, the delegation manager with its browser key and
+The setup has three parts: the voting account, the delegation account with its browser key and
 gas float, and the manager link. They could run together, or each part could wait for the first
 action that needs it (the manager link at the first delegation, for instance).
 
@@ -24,6 +24,6 @@ delegate, submit). No part is deferred to a later action.
 
 - `account-setup.ts` plans the parts in the plan's order and reports which are already done, so a
   sequence interrupted midway resumes where it stopped.
-- Which popups the sequence can save (the gas float sent before `addSigner`, the DM deployed
+- Which popups the sequence can save (the gas float sent before `addSigner`, the DA deployed
   through the user operation's `initCode`) is a separate question for the user, measured on the
   fork.

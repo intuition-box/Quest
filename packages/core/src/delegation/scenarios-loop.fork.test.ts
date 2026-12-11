@@ -3,10 +3,10 @@ import { getDelegationHashOffchain } from "@metamask/smart-accounts-kit/utils";
 // @vitest-environment node
 /**
  * Fork scenarios A (the loop) and B (chain shapes) of
- * spec/plan/delegation-manager-scenarios.md, run through the step 4 services
+ * spec/plan/delegation-account-scenarios.md, run through the step 4 services
  * on an anvil fork of Intuition testnet 13579, against the deployed
  * `QuestVoteEnforcer` (`deployments/13579.json`), the real MultiVault,
- * DelegationManager, EntryPoint and DeleGators. Every call is built by the
+ * DelegationAccount, EntryPoint and DeleGators. Every call is built by the
  * app's services; nothing here hand-builds calldata.
  *
  *   anvil --fork-url https://testnet.rpc.intuition.systems/http --port 8573
@@ -57,7 +57,7 @@ import { castCarrierVote, planCarrierVote } from "./carrier-vote";
 import { findCycle } from "./cycles";
 import { planDelegateVote, type CarriedChain } from "./delegate-vote";
 import { readRedemptions, signalCast } from "./delegated-votes";
-import type { DelegationManager } from "./delegation-manager";
+import type { DelegationAccount } from "./delegation-account";
 import {
   readDelegationWindow,
   type DelegationWindow,
@@ -178,14 +178,14 @@ type Wallet = ReturnType<
   >
 >;
 
-/** A user once set up: its wallet, browser key, DM and signed manager link. */
+/** A user once set up: its wallet, browser key, DA and signed manager link. */
 type Party = {
   name: string;
   address: Address;
   wallet: Wallet;
   votingAccount: Address;
   key: ManagerKey;
-  manager: DelegationManager;
+  manager: DelegationAccount;
   link: SignedDelegation;
 };
 
@@ -213,7 +213,7 @@ const flatten = (frame: Frame): Frame[] => [
   ...(frame.calls ?? []).flatMap(flatten),
 ];
 
-/** What a redemption's user operation used: the whole transaction, and the DM's execution against its call limit. */
+/** What a redemption's user operation used: the whole transaction, and the DA's execution against its call limit. */
 type GasLine = {
   label: string;
   txGasUsed: bigint;
@@ -222,7 +222,7 @@ type GasLine = {
 };
 
 describe.skipIf(!RPC)(
-  "delegation manager scenarios A and B on a 13579 fork",
+  "delegation account scenarios A and B on a 13579 fork",
   { timeout: 1_800_000 },
   () => {
     let client: PublicClient;
@@ -396,7 +396,7 @@ describe.skipIf(!RPC)(
       return result.delegateLink;
     };
 
-    /** `owner`'s DM delegates to `delegate`'s DM, signed by the owner's browser key. */
+    /** `owner`'s DA delegates to `delegate`'s DA, signed by the owner's browser key. */
     const delegate = async (
       owner: Party,
       to: Party,
@@ -415,7 +415,7 @@ describe.skipIf(!RPC)(
         CHAIN,
       );
 
-    /** `carrier` passes the voice of `parent` on to `next`'s DM, signed by the carrier's browser key. */
+    /** `carrier` passes the voice of `parent` on to `next`'s DA, signed by the carrier's browser key. */
     const relay = async (
       carrier: Party,
       parent: SignedDelegation,
@@ -504,7 +504,7 @@ describe.skipIf(!RPC)(
       });
     };
 
-    /** The DM of `redeemer` runs `call` through its browser key: the app's `redeemThroughManager`. */
+    /** The DA of `redeemer` runs `call` through its browser key: the app's `redeemThroughManager`. */
     const redeem = (redeemer: Party, call: RedeemCall) =>
       redeemThroughManager(client, {
         chainId: CHAIN,
@@ -570,7 +570,7 @@ describe.skipIf(!RPC)(
       expect(await balance(owner.votingAccount)).toBe(budget);
     };
 
-    /** The owner's own vote through its DM, popup-free: the transaction hash. */
+    /** The owner's own vote through its DA, popup-free: the transaction hash. */
     const ownVote = async (
       owner: Party,
       quest: Quest,
@@ -649,7 +649,7 @@ describe.skipIf(!RPC)(
       }).map((c) => [c.member, c.delegate, c.txHash.toLowerCase()]);
     };
 
-    /** The DM's execution in `hash` against the call limit it was sent with, from a `callTracer` trace. */
+    /** The DA's execution in `hash` against the call limit it was sent with, from a `callTracer` trace. */
     const recordGas = async (label: string, hash: Hex): Promise<GasLine> => {
       const [tx, receipt] = await Promise.all([
         client.getTransaction({ hash }),
@@ -1198,7 +1198,7 @@ describe.skipIf(!RPC)(
       );
     });
 
-    it("B5. cycle: Max → Saulo → Max’s DM is redeemable, lands on Max’s wallet, and cycles.ts flags it", async () => {
+    it("B5. cycle: Max → Saulo → Max’s DA is redeemable, lands on Max’s wallet, and cycles.ts flags it", async () => {
       const [owner, carrier] = [await setUp("B5 Max"), await setUp("B5 Saulo")];
       const toSaulo = await delegate(owner, carrier);
       expect(
@@ -1221,7 +1221,7 @@ describe.skipIf(!RPC)(
       expect(planned.call).toBeNull();
       expect(planned.notCast.map((n) => n.reason)).toEqual(["own-voice"]);
 
-      // the chain itself is valid: Max's DM redeems it as a delegated vote (window, cap, flag)
+      // the chain itself is valid: Max's DA redeems it as a delegated vote (window, cap, flag)
       const [before, budget] = await Promise.all([
         shares(owner.address, quest.entryA),
         balance(owner.votingAccount),
@@ -1229,11 +1229,11 @@ describe.skipIf(!RPC)(
       const hash = await redeemOk(
         owner,
         await forcedCall(owner, chain, quest),
-        "B5 Max’s DM redeems the cycle (3 links)",
+        "B5 Max’s DA redeems the cycle (3 links)",
       );
       expect(await shares(owner.address, quest.entryA)).toBeGreaterThan(before);
       expect(await balance(owner.votingAccount)).toBe(budget - VOTE);
-      // redeemed by the owner's own DM: the readers count it as his own vote, not a delegated one
+      // redeemed by the owner's own DA: the readers count it as his own vote, not a delegated one
       expect(await castOf(owner, hash)).toEqual({ kind: "own" });
       expect(await castsOn(quest, [owner])).toEqual([]);
       // it still spent the flags: Saulo can no longer vote Max's voice on this quest

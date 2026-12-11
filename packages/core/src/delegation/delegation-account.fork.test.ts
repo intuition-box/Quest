@@ -1,15 +1,15 @@
 import { getDelegationHashOffchain } from "@metamask/smart-accounts-kit/utils";
 // @vitest-environment node
 /**
- * Fork test: the delegation manager's services end to end
- * (spec/plan/delegation-manager.md, ADRs 0032-0047) on an anvil fork of
+ * Fork test: the delegation account's services end to end
+ * (spec/plan/delegation-account.md, ADRs 0032-0047) on an anvil fork of
  * Intuition testnet 13579, against the deployed `QuestVoteEnforcer`
- * (`deployments/13579.json`), the real MultiVault, DelegationManager,
+ * (`deployments/13579.json`), the real MultiVault, DelegationAccount,
  * EntryPoint, HybridDeleGator and MultiSigDeleGator. Every call is built by
  * the app's services; nothing here hand-builds calldata.
  *
  *   anvil --fork-url https://testnet.rpc.intuition.systems/http --port 8572
- *   FORK_RPC_URL=http://127.0.0.1:8572 bunx vitest run delegation-manager.fork
+ *   FORK_RPC_URL=http://127.0.0.1:8572 bunx vitest run delegation-account.fork
  *
  * FORK_GAS_REPORT=<path> writes the gas each user operation used against its
  * limits as JSON (ADRs 0045, 0046).
@@ -66,10 +66,10 @@ import { planDelegateVote, type CarriedChain } from "./delegate-vote";
 import { readRedemptions, signalCast } from "./delegated-votes";
 import {
   buildDeployManagerCall,
-  deriveDelegationManager,
+  deriveDelegationAccount,
   readManagerState,
-  type DelegationManager,
-} from "./delegation-manager";
+  type DelegationAccount,
+} from "./delegation-account";
 import {
   readDelegationWindow,
   type DelegationWindow,
@@ -180,13 +180,13 @@ type Wallet = ReturnType<
   >
 >;
 
-/** A user once set up: its wallet, browser key, DM and signed manager link. */
+/** A user once set up: its wallet, browser key, DA and signed manager link. */
 type Party = {
   address: Address;
   wallet: Wallet;
   votingAccount: Address;
   key: ManagerKey;
-  manager: DelegationManager;
+  manager: DelegationAccount;
   link: SignedDelegation;
 };
 
@@ -244,7 +244,7 @@ const flatten = (frame: Frame): Frame[] => [
 ];
 
 describe.skipIf(!RPC)(
-  "delegation manager services on a 13579 fork",
+  "delegation account services on a 13579 fork",
   { timeout: 900_000 },
   () => {
     let client: PublicClient;
@@ -644,7 +644,7 @@ describe.skipIf(!RPC)(
         new Set(
           setupRuns.filter((r) => r.options === options).map((r) => r.popups),
         );
-      // the plan's order: VA deploy, approve, fund, DM deploy, sign addSigner, submit it, float, link
+      // the plan's order: VA deploy, approve, fund, DA deploy, sign addSigner, submit it, float, link
       expect([...popupsOf(COMBINATIONS[0])]).toEqual([8]);
       expect([...popupsOf(COMBINATIONS[1])]).toEqual([7]);
       expect([...popupsOf(COMBINATIONS[2])]).toEqual([7]);
@@ -665,7 +665,7 @@ describe.skipIf(!RPC)(
       }
     });
 
-    it("2. a wallet-signed manager link makes its DM active; a link signed by another key does not", async () => {
+    it("2. a wallet-signed manager link makes its DA active; a link signed by another key does not", async () => {
       const ctx = { config, client, links };
       for (const party of parties) {
         const active = await activeManager(ctx, party.address);
@@ -680,7 +680,7 @@ describe.skipIf(!RPC)(
           config,
           wallet: stranger.account.address,
           capPerQuest: LINK_CAP,
-          manager: await deriveDelegationManager(
+          manager: await deriveDelegationAccount(
             CHAIN,
             stranger.account.address,
           ),
@@ -948,7 +948,7 @@ describe.skipIf(!RPC)(
         CHAIN,
       );
 
-      // two other devices' keys on D's DM, each added by a wallet-signed addSigner
+      // two other devices' keys on D's DA, each added by a wallet-signed addSigner
       const others = [createManagerKey(), createManagerKey()];
       for (const other of others) {
         const op = await buildAddSignerUserOp(client, {
@@ -1079,9 +1079,9 @@ describe.skipIf(!RPC)(
       expect(await shares(d.address, quest.entryA)).toBeGreaterThan(before);
     });
 
-    it("7. B moves to DM v2: A’s follow revokes the old delegation and re-signs it to v2, which votes", async () => {
+    it("7. B moves to DA v2: A’s follow revokes the old delegation and re-signs it to v2, which votes", async () => {
       const [a, b] = [A(), B()];
-      const v2 = await deriveDelegationManager(CHAIN, b.address, 2);
+      const v2 = await deriveDelegationAccount(CHAIN, b.address, 2);
       await send(b.wallet, buildDeployManagerCall(v2));
       const addSigner = await signAddSignerUserOp(
         b.wallet,
@@ -1100,7 +1100,7 @@ describe.skipIf(!RPC)(
       });
       expect(added).toMatchObject({ ok: true });
       walletSigned.MultiSigDeleGator.push(added.hash);
-      await recordGas("addSigner on B’s DM v2", added.hash);
+      await recordGas("addSigner on B’s DA v2", added.hash);
       const linkV2 = await signManagerLink(
         b.wallet,
         await buildManagerLink({
