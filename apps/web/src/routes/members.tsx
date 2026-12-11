@@ -61,7 +61,7 @@ export default function Members({ loaderData }: Route.ComponentProps) {
         they stake. Anyone can say who should be a member.
       </p>
 
-      <aside className="mt-6 rounded-lg border border-warning/25 bg-amber-400/[0.05] p-4 text-sm leading-relaxed text-muted sm:p-5">
+      <aside className="mt-6 rounded-lg border border-warning/25 bg-warning/5 p-4 text-sm leading-relaxed text-muted sm:p-5">
         <p className="font-medium text-warning">Interim rule</p>
         <p className="mt-1 max-w-2xl">
           Until we agree on clear membership rules, a small group of long-term

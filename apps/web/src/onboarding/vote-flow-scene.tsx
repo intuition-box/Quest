@@ -328,7 +328,7 @@ export function VoteFlowScene({ step }: { step: number }) {
             y={QUEST.y - 79}
             textAnchor="middle"
             fontSize={13}
-            className="fill-white/70 font-mono"
+            className="fill-muted font-mono"
           >
             {s.quest.note}
           </text>

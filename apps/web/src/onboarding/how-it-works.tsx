@@ -799,7 +799,7 @@ function Timeline({
                         <span
                           className={`absolute top-1/2 left-0 h-1 w-1 translate-x-1 -translate-y-1/2 rounded-full group-focus-visible:h-2 group-focus-visible:w-2 group-focus-visible:ring-2 group-focus-visible:ring-focus/50 ${
                             b.i < at || (b.i === at && into > 0.08)
-                              ? "bg-white/60"
+                              ? "bg-muted"
                               : "bg-subtle"
                           }`}
                         />
