@@ -20,6 +20,7 @@ reached from "Docs" in the menu. Then (2026-12-10): the same documentation, on t
 | `/app/docs` redirects to `/docs` | old links keep working |
 | Search is Fumadocs' built-in index (Orama), served by `/api/docs-search` | no outside service |
 | The docs' stylesheet is its own Tailwind build, linked on `/docs` only | Fumadocs' base styles would otherwise restyle the app's pages |
+| The docs' utilities are in a `docs` layer above the app's, and cover Fumadocs and the diagrams; `<body>` clips its overflow on `/docs` (ADR 0106) | two builds have no common order, and a body that hides its overflow is a scroll container nothing can stick in: the sidebar and the table of contents scrolled away |
 
 ## Where it lives
 
@@ -45,6 +46,8 @@ more, and none was ported.
   account" as the new name of the delegation manager).
 - The app's stylesheet is loaded on the docs too; the docs' stylesheet sets borders back to
   Fumadocs' colour (`docs.css`).
+- A component an MDX page uses lives in `apps/web/src/docs/`, which the docs' stylesheet scans
+  (ADR 0106).
 
 ## Sections
 
