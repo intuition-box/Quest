@@ -9,6 +9,7 @@ import {
 import { forgetKeptManagerLink } from "@intuition-box/core/delegation/manager-link-store";
 import {
   detectRecovery,
+  addAgentSigner,
   listManagerKeys,
   planResign,
   prepareNewKey,
@@ -468,6 +469,44 @@ export function useManagerSecurity() {
   );
 
   /**
+   * "Add my agent as a signer" (ADR 0105): the wallet signs the delegation
+   * account's `addSigner(agent)` (one popup) and this browser's key submits
+   * it. The agent then signs delegations, relays and votes as a browser key
+   * does. It is removed as a lost key is (`declareLost`).
+   */
+  const addAgent = useCallback(
+    async (agent: Address) => {
+      const { wallet: owner, client: c, walletClient } = await ready();
+      if (deployment.kind !== "deployed")
+        throw new Error("Delegation is not available on this network");
+      const state = await detectRecovery(
+        {
+          config: deployment.config,
+          client: c,
+          keys,
+          links: await managerLinks(),
+        },
+        owner,
+      );
+      const key = await loadManagerKey(DELEGATION_CHAIN_ID, owner, keys);
+      if (state.kind !== "healthy" || !key)
+        throw new Error("This browser has no working key: recover it first");
+      const result = await addAgentSigner({
+        config: deployment.config,
+        client: c,
+        wallet: walletClient,
+        state,
+        agent,
+        submitter: keySubmitter(key),
+      });
+      if (!result.ok)
+        throw new Error(`Adding your agent failed: ${result.message}`);
+      await refresh();
+    },
+    [ready, deployment, keys, managerLinks, keySubmitter, refresh],
+  );
+
+  /**
    * "Remove this browser's key" (ADR 0083): the wallet signs the delegation account's
    * operation removing it, the key submits it, sends its gas back to the
    * wallet and is forgotten; this browser then shows the recovery.
@@ -514,6 +553,7 @@ export function useManagerSecurity() {
     resignCandidates,
     recover,
     declareLost,
+    addAgent,
     resign,
     removeOwnKey,
   };

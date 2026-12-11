@@ -1,5 +1,11 @@
-/** The accounts of the dashboard; the agent is shown but not built. */
-export type AccountId = "wallet" | "browser" | "agent" | "voting" | "manager";
+/** The accounts of the dashboard. */
+export type AccountId =
+  | "wallet"
+  | "browser"
+  | "agent"
+  | "voting"
+  | "manager"
+  | "agentAccount";
 
 /** One account that has a hold on the focused one, and how. */
 export type ControlChip = {
@@ -29,11 +35,15 @@ export type ControlFacts = {
   takenOver: boolean;
   /** The delegation account's browser keys. */
   keys: number;
+  /** The member set up an agent (ADR 0101). */
+  agent: boolean;
+  /** The agent key is a signer of the delegation account (ADR 0105). */
+  agentSigns?: boolean;
 };
 
-/** The delegation account's signers: its browser keys, and the wallet unless it was removed. */
-export const signerCount = ({ takenOver, keys }: ControlFacts) =>
-  keys + (takenOver ? 0 : 1);
+/** The delegation account's signers: its browser keys, the agent when added, and the wallet unless it was removed. */
+export const signerCount = ({ takenOver, keys, agentSigns }: ControlFacts) =>
+  keys + (agentSigns ? 1 : 0) + (takenOver ? 0 : 1);
 
 /**
  * The delegation account's signing policy, "1 of 3": it is a multisig whose threshold
@@ -76,8 +86,12 @@ export function controlView(
   const agent: ControlChip = {
     account: "agent",
     label: "Agent",
-    verb: "later",
-    live: false,
+    verb: facts.agentSigns
+      ? "signs"
+      : facts.agent
+        ? "can be added"
+        : "not set up",
+    live: !!facts.agentSigns,
   };
 
   switch (focus) {
@@ -117,8 +131,12 @@ export function controlView(
       return {
         title: "Delegation account",
         chips: [policy, wallet("signs"), browser, agent],
-        text: `A multisig that needs 1 signature out of its ${signers.toString()} signers: your wallet or any browser key acts alone, which is why this browser votes without a popup. Each signer can sign delegations and relays, cast your votes, and add or remove a signer. Through the voting account’s link it can only stake on votes: it cannot withdraw.`,
-        related: ["wallet", "browser"],
+        text: `A multisig that needs 1 signature out of its ${signers.toString()} signers: your wallet or any browser key acts alone, which is why this browser votes without a popup.${facts.agentSigns ? " Your agent is one of the signers." : ""} Each signer can sign delegations and relays, cast your votes, and add or remove a signer. Through the voting account’s link it can only stake on votes: it cannot withdraw.`,
+        related: [
+          "wallet",
+          "browser",
+          ...(facts.agentSigns ? (["agent"] as const) : []),
+        ],
         link: true,
       };
     case "wallet":
@@ -137,9 +155,23 @@ export function controlView(
             verb: takenOver ? "removed" : "signed for",
             live: manager && !takenOver,
           },
+          ...(facts.agent
+            ? [
+                {
+                  account: "agentAccount" as const,
+                  label: "Agent delegation account",
+                  verb: "owned",
+                  live: true,
+                },
+              ]
+            : []),
         ],
         text: "It owns the voting account: only it withdraws and revokes everything. It also signs for the delegation account, with a popup each time.",
-        related: takenOver ? ["voting"] : ["voting", "manager"],
+        related: [
+          "voting",
+          ...(takenOver ? [] : (["manager"] as const)),
+          ...(facts.agent ? (["agentAccount"] as const) : []),
+        ],
         link: false,
       };
     case "browser":
@@ -159,17 +191,44 @@ export function controlView(
       };
     case "agent":
       return {
-        title: "Agent account",
+        title: "Agent",
         chips: [
           {
-            account: "manager",
-            label: "Delegation account",
-            verb: "later",
-            live: false,
+            account: "agentAccount",
+            label: "Agent delegation account",
+            verb: facts.agent ? "gives its limits" : "will give its limits",
+            live: facts.agent,
           },
+          wallet(facts.agent ? "signs them" : "will sign them", facts.agent),
+          ...(facts.agentSigns
+            ? [
+                {
+                  account: "manager" as const,
+                  label: "Delegation account",
+                  verb: "signed for",
+                  live: true,
+                },
+              ]
+            : []),
         ],
-        text: "Not available yet. An agent will sign for the delegation account under the rules you set.",
-        related: ["manager"],
+        text: facts.agent
+          ? `Your agent acts as your wallet on Intuition, inside the limits its agent delegation account gives it. Only your wallet signs those limits. It deposits, withdraws and creates for you, never for itself.${facts.agentSigns ? " It also signs for your delegation account: it relays the voices you carry, gives and revokes delegations, and casts votes." : ""}`
+          : "Not set up yet. Your agent will act as your wallet on Intuition, inside limits only your wallet signs.",
+        related: [
+          "agentAccount",
+          "wallet",
+          ...(facts.agentSigns ? (["manager"] as const) : []),
+        ],
+        link: false,
+      };
+    case "agentAccount":
+      return {
+        title: "Agent delegation account",
+        chips: [wallet(facts.agent ? "owns" : "will own", facts.agent)],
+        text: facts.agent
+          ? "A smart account only your wallet owns. The ceilings you signed in your terminal name it, and it gives your agent its limits: nothing your agent does can go past a ceiling. It holds no funds."
+          : "Not set up yet. It will stand between your wallet and your agent: your wallet owns it, and it gives your agent its limits.",
+        related: ["wallet", "agent"],
         link: false,
       };
   }

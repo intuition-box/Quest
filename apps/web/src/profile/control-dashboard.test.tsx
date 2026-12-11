@@ -7,6 +7,7 @@ import {
   screen,
   waitFor,
   within,
+  cleanup,
 } from "@testing-library/react";
 import { parseEther, type Address, type Hex } from "viem";
 import { describe, expect, it, vi } from "vitest";
@@ -25,6 +26,7 @@ const VA: Address = "0x00000000000000000000000000000000000000a1";
 const DA: Address = "0x00000000000000000000000000000000000000d1";
 const KEY: Address = "0x00000000000000000000000000000000000000c1";
 const OTHER: Address = "0x00000000000000000000000000000000000000c2";
+const AGENT_KEY: Address = "0x00000000000000000000000000000000000000f1";
 const h = (n: string): Hex => `0x${n.repeat(64)}`;
 
 type Props = Parameters<typeof ControlDashboard>[0];
@@ -55,7 +57,10 @@ const setupHook = (ready: boolean, approved = true) =>
     setDepositApproval,
   }) as unknown as Props["setup"]; // the fields the cards read
 
-const securityHook = (kind: string) =>
+const addAgent = vi.fn<(agent: Address) => Promise<void>>(async () => {});
+const declareLost = vi.fn<(remove: Address[]) => Promise<void>>(async () => {});
+
+const securityHook = (kind: string, agentSigns = false) =>
   ({
     data: {
       recovery:
@@ -73,6 +78,16 @@ const securityHook = (kind: string) =>
                 gas: 10n ** 18n,
               },
               { address: OTHER, thisDevice: false, addedAt: 2n, gas: 0n },
+              ...(agentSigns
+                ? [
+                    {
+                      address: AGENT_KEY,
+                      thisDevice: false,
+                      addedAt: 3n,
+                      gas: 0n,
+                    },
+                  ]
+                : []),
             ],
       revocable: kind !== "not-set-up",
     },
@@ -81,15 +96,88 @@ const securityHook = (kind: string) =>
     revokeEverything: vi.fn<() => void>(),
     resignCandidates: async () => [],
     recover: vi.fn<() => void>(),
-    declareLost: vi.fn<() => void>(),
+    declareLost,
+    addAgent,
     resign: vi.fn<() => void>(),
   }) as unknown as Props["security"]; // the fields the cards read
+
+const AGENT_ACCOUNT: Address = "0x00000000000000000000000000000000000000f2";
+const NOW = 1_800_000_000n;
+const DAY = 86_400n;
+
+type AgentHook = Props["agent"];
+type AgentRead = NonNullable<AgentHook["read"]>;
+
+const addSetup = vi.fn<AgentHook["addSetup"]>(async () => {});
+const setLimits = vi.fn<AgentHook["setLimits"]>(async () => {});
+const stopAgent = vi.fn<AgentHook["stop"]>(async () => {});
+const removeAgent = vi.fn<AgentHook["remove"]>(async () => {});
+
+/** The agent hook: `none` before any setup, `set-up` with a ceiling and no limits, `active` with an agent link in force. */
+const agentHook = (kind: "none" | "set-up" | "active"): AgentHook => {
+  // the cards read the limits, not the signed payloads
+  const delegation = {
+    hash: h("a"),
+  } as AgentRead["links"][number]["delegation"];
+  const setup: AgentRead["setup"] = {
+    chainId: 13579,
+    wallet: WALLET,
+    agent: AGENT_KEY,
+    account: AGENT_ACCOUNT,
+    ceilings: [
+      {
+        scope: "positions",
+        delegation,
+        cap: parseEther("5"),
+        expiresAt: NOW + 365n * DAY,
+      },
+    ],
+  };
+  const read: AgentRead = {
+    account: { wallet: WALLET, address: AGENT_ACCOUNT, factoryData: "0x" },
+    state: { deployed: kind === "active", isWalletOnly: true },
+    isUpgraded: true,
+    now: NOW,
+    setup: kind === "none" ? null : setup,
+    ceilings:
+      kind === "none"
+        ? []
+        : [{ ...setup.ceilings[0], isDisabled: false, spent: parseEther("1") }],
+    links:
+      kind === "active"
+        ? [
+            {
+              scope: "positions",
+              delegation,
+              cap: parseEther("2"),
+              expiresAt: NOW + 20n * DAY,
+              canWithdraw: false,
+              isDisabled: false,
+              spent: parseEther("0.5"),
+            },
+          ]
+        : [],
+    linkCode: kind === "active" ? "quest-agent-link.v1.abc" : null,
+    setupCode: kind === "none" ? null : "quest-agent-setup.v1.abc",
+  };
+  return {
+    read,
+    isLoading: false,
+    error: null,
+    addSetup,
+    setLimits,
+    stop: stopAgent,
+    remove: removeAgent,
+  };
+};
 
 const render_ = ({
   ready = true,
   recovery = "healthy",
   loading = false,
   approved = true,
+  agent = "none" as "none" | "set-up" | "active",
+  agentSigns = false,
 } = {}) =>
   render(
     <MemoryRouter initialEntries={["/app/profile"]}>
@@ -113,8 +201,9 @@ const render_ = ({
                 data: undefined,
                 isLoading: true,
               } as unknown as Props["security"])
-            : securityHook(recovery)
+            : securityHook(recovery, agentSigns)
         }
+        agent={agentHook(agent)}
         given={{
           delegations: 6,
           voices: [{ hash: h("a") }, { hash: h("b") }, { hash: h("c") }],
@@ -149,7 +238,7 @@ describe("ControlDashboard: who controls what, one card per account (ADR 0080)",
     for (const title of [
       "zet.box",
       "Browser account",
-      "Agent account",
+      "Agent",
       "Voting account",
       "Delegation account",
     ])
@@ -171,19 +260,199 @@ describe("ControlDashboard: who controls what, one card per account (ADR 0080)",
     ).toBeTruthy();
   });
 
-  it("greys the agent account, its Add disabled with “Coming soon”", () => {
+  it("adds an agent: the prompt for the terminal, then the setup code (ADR 0103)", async () => {
     render_();
-    const add = within(card("Agent account")).getByRole("button", {
-      name: "Add",
+    fireEvent.click(
+      within(card("Agent")).getByRole("button", {
+        name: "Add an agent",
+      }),
+    );
+    const dialog = within(screen.getByRole("dialog"));
+    // the prompt carries what the skill cannot know: the wallet and its agent account
+    const prompt = dialog.getByLabelText<HTMLTextAreaElement>("Prompt").value;
+    expect(prompt).toContain(
+      "https://github.com/intuition-box/dao-agent-skill",
+    );
+    expect(prompt).toContain(`My wallet: ${WALLET}`);
+    expect(prompt).toContain(`My agent delegation account: ${AGENT_ACCOUNT}`);
+    expect(prompt).toContain("Never ask me for my private key");
+    // the agent opens this page itself when it is done (ADR 0104)
+    expect(prompt).toContain(`Quest: ${window.location.origin}`);
+
+    // pasting the code is the way out when the agent cannot open the page
+    fireEvent.click(
+      dialog.getByRole("button", { name: "My agent could not open this page" }),
+    );
+    const check = dialog.getByRole("button", { name: "Check the code" });
+    expect(check).toHaveProperty("disabled", true);
+    fireEvent.change(dialog.getByLabelText("Setup code"), {
+      target: { value: "quest-agent-setup.v1.abc" },
     });
-    expect(add.getAttribute("aria-disabled")).toBe("true");
-    // reachable by keyboard, and described by the visible “Coming soon”
-    add.focus();
-    expect(document.activeElement).toBe(add);
+    fireEvent.click(check);
+    await waitFor(() =>
+      expect(addSetup).toHaveBeenCalledWith("quest-agent-setup.v1.abc"),
+    );
+  });
+
+  it("says why a setup code is refused", async () => {
+    addSetup.mockRejectedValueOnce(
+      new Error(
+        "This setup code is for another wallet than the one connected.",
+      ),
+    );
+    render_();
+    fireEvent.click(
+      within(card("Agent")).getByRole("button", {
+        name: "Add an agent",
+      }),
+    );
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.click(
+      dialog.getByRole("button", { name: "My agent could not open this page" }),
+    );
+    fireEvent.change(dialog.getByLabelText("Setup code"), {
+      target: { value: "quest-agent-setup.v1.other" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Check the code" }));
+    expect((await dialog.findByRole("alert")).textContent).toBe(
+      "This setup code is for another wallet than the one connected.",
+    );
+  });
+
+  it("asks for limits once set up: the wallet signs them under the ceiling", async () => {
+    render_({ agent: "set-up" });
+    // set up, and unable to act until limits are signed
+    expect(within(card("Agent")).getByText(/no limits in force/)).toBeTruthy();
+    const dialog = manage("Agent");
+    expect(detail(dialog, "Deposit and withdraw")).toBe(
+      "No limits set: the agent cannot use it",
+    );
+    // 1 of the ceiling's 5 is spent: 4 are left to hand out
+    fireEvent.change(dialog.getByLabelText(/^Cap/), { target: { value: "9" } });
+    expect(dialog.getByText(/At most 4 t?TRUST/)).toBeTruthy();
     expect(
-      document.getElementById(add.getAttribute("aria-describedby") ?? "")
+      dialog.getByRole("button", { name: "Sign the limits" }),
+    ).toHaveProperty("disabled", true);
+
+    fireEvent.change(dialog.getByLabelText(/^Cap/), { target: { value: "2" } });
+    fireEvent.change(dialog.getByLabelText("Days"), { target: { value: "7" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Sign the limits" }));
+    await waitFor(() =>
+      expect(setLimits).toHaveBeenCalledWith({
+        positions: {
+          cap: parseEther("2"),
+          expiresAt: NOW + 7n * DAY,
+          // withdrawals are left out unless the member ticks them
+          canWithdraw: false,
+        },
+      }),
+    );
+  });
+
+  it("shows an active agent: its limits, the code to hand it, and how to stop it", async () => {
+    render_({ agent: "active" });
+    const closed = within(card("Agent"));
+    const figure = (label: string) =>
+      closed.getByText(label, { selector: "dt" }).nextElementSibling
+        ?.textContent;
+    expect(figure("permission in force")).toBe("1");
+    expect(figure("days left")).toBe("20");
+    const dialog = manage("Agent");
+    expect(detail(dialog, "Agent key")).toBe(AGENT_KEY);
+    expect(detail(dialog, "Deposit and withdraw")).toMatch(
+      /^0\.5 of 2 t?TRUST spent · until .* · deposits only$/,
+    );
+    expect(
+      section(
+        dialog,
+        "Give the limits to your agent",
+      ).getByLabelText<HTMLTextAreaElement>("Prompt").value,
+    ).toContain("quest-agent-link.v1.abc");
+
+    // stopping is asked twice
+    fireEvent.click(dialog.getByRole("button", { name: "Stop the agent" }));
+    expect(stopAgent).not.toHaveBeenCalled();
+    fireEvent.click(
+      dialog.getByRole("button", { name: "Yes, stop the agent" }),
+    );
+    await waitFor(() => expect(stopAgent).toHaveBeenCalledOnce());
+  });
+
+  it("shows the agent delegation account between the wallet and the agent (ADR 0101)", () => {
+    render_({ agent: "active" });
+    const closed = within(card("Agent delegation account"));
+    expect(closed.getByText(/Only your wallet owns it/)).toBeTruthy();
+    expect(
+      closed.getByText("ceiling", { selector: "dt" }).nextElementSibling
         ?.textContent,
-    ).toBe("Coming soon");
+    ).toBe("1");
+    const dialog = manage("Agent delegation account");
+    expect(detail(dialog, "Address")).toContain(AGENT_ACCOUNT);
+    expect(detail(dialog, "Owner")).toBe("Your wallet, alone");
+    expect(detail(dialog, "On chain")).toBe("Created");
+    // the ceiling, not the limits in force
+    expect(
+      section(dialog, "Ceilings").getByText("Deposit and withdraw", {
+        selector: "dt",
+      }).nextElementSibling?.textContent,
+    ).toMatch(/^1 of 5 t?TRUST spent · until /);
+  });
+
+  it("adds the agent as a signer of the delegation account, asked twice (ADR 0105)", async () => {
+    render_({ agent: "active" });
+    const dialog = manage("Delegation account");
+    const mine = section(dialog, "Your agent");
+    // what a signer can do is said before the wallet is asked
+    expect(mine.getByText(/including adding or removing signers/)).toBeTruthy();
+    fireEvent.click(
+      mine.getByRole("button", { name: "Add my agent as a signer" }),
+    );
+    expect(addAgent).not.toHaveBeenCalled();
+    fireEvent.click(mine.getByRole("button", { name: "Yes, add my agent" }));
+    await waitFor(() => expect(addAgent).toHaveBeenCalledWith(AGENT_KEY));
+  });
+
+  it("counts an agent that signs apart from the browser keys, and removes it", async () => {
+    render_({ agent: "active", agentSigns: true });
+    // two browser keys, the agent and the wallet
+    expect(
+      within(card("Delegation account")).getByText("Multisig 1 of 4"),
+    ).toBeTruthy();
+    expect(
+      within(card("Browser account")).getByText("keys", { selector: "dt" })
+        .nextElementSibling?.textContent,
+    ).toBe("2");
+    const dialog = manage("Delegation account");
+    expect(detail(dialog, "Signers")).toBe(
+      "your wallet · 2 browser keys · your agent",
+    );
+    const mine = section(dialog, "Your agent");
+    fireEvent.click(
+      mine.getByRole("button", { name: "Remove my agent as a signer" }),
+    );
+    fireEvent.click(mine.getByRole("button", { name: "Yes, remove my agent" }));
+    await waitFor(() => expect(declareLost).toHaveBeenCalledWith([AGENT_KEY]));
+  });
+
+  it("offers no signer step without an agent", () => {
+    render_();
+    const dialog = manage("Delegation account");
+    expect(dialog.queryByText("Your agent")).toBeNull();
+  });
+
+  it("says the agent delegation account comes with the first limits", () => {
+    render_({ agent: "set-up" });
+    expect(
+      within(card("Agent delegation account")).getByText(
+        /signing your agent’s first limits creates it/,
+      ),
+    ).toBeTruthy();
+    cleanup();
+    render_();
+    // without an agent the account is not shown at all
+    expect(
+      screen.queryByRole("region", { name: "Agent delegation account" }),
+    ).toBeNull();
   });
 
   it("opens each card’s settings in a modal, one at a time (ADR 0082)", async () => {
@@ -456,7 +725,7 @@ describe("ControlDashboard: the control band follows the pointer (ADR 0097)", ()
     point(card("Delegation account"), true);
     expect(emphasis("zet.box")).toBe("related");
     expect(emphasis("Browser account")).toBe("related");
-    expect(emphasis("Agent account")).toBe("dim");
+    expect(emphasis("Agent")).toBe("dim");
     expect(emphasis("Voting account")).toBe("dim");
     expect(screen.getByText("2 browser keys")).toBeTruthy();
     // a multisig of the wallet and the two keys, where one signature is enough

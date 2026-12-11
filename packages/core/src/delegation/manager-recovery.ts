@@ -615,6 +615,100 @@ export async function removeLostKeys({
   });
 }
 
+/**
+ * Adds the member's agent key as a signer of the DA (ADR 0105): the wallet
+ * signs the DA's `addSigner(agent)`, this browser's key submits it. From then
+ * on the agent signs for the DA as a browser key does: delegations, relays
+ * and votes. The agent is removed as a lost key is (`removeLostKeys`).
+ */
+export async function addAgentSigner({
+  config,
+  client,
+  wallet,
+  state,
+  agent,
+  submitter,
+}: {
+  config: QuestVoteEnforcerConfig;
+  client: Pick<
+    PublicClient,
+    "readContract" | "estimateFeesPerGas" | "getBalance" | "getCode"
+  >;
+  wallet: WalletClient<Transport, Chain | undefined, Account>;
+  state: HealthyState;
+  agent: Address;
+  /** This browser's key, which pays the gas. */
+  submitter: Submitter;
+}): Promise<RemovalResult> {
+  const dm = state.manager;
+  if (isAddressEqual(agent, dm.wallet))
+    return {
+      ok: false,
+      reason: "agent-is-wallet",
+      message:
+        "The agent key is your wallet: it already signs for this account",
+    };
+  const [signers, code] = await Promise.all([
+    client.readContract({
+      address: dm.address,
+      abi: multiSigDeleGatorAbi,
+      functionName: "getSigners",
+    }),
+    client.getCode({ address: agent }),
+  ]);
+  if (signers.some((signer) => isAddressEqual(signer, agent)))
+    return {
+      ok: false,
+      reason: "already-a-signer",
+      message: "Your agent already signs for this delegation account",
+    };
+  // addSigner would revert InvalidSignerAddress: a signer is a plain key
+  if (code && code !== "0x")
+    return {
+      ok: false,
+      reason: "agent-has-code",
+      message:
+        "The agent key is a smart account: only a plain key can sign for a delegation account",
+    };
+  if (signers.length >= MAX_SIGNERS)
+    return {
+      ok: false,
+      reason: "too-many-signers",
+      message: `A delegation account holds at most ${MAX_SIGNERS} signers`,
+    };
+  const addition: KeyReplacement = {
+    kind: "add-signer",
+    callData: addSignerCallData(agent),
+    removed: [],
+  };
+  const float = await floatCovers(client, {
+    key: submitter.address,
+    gas: keyReplacementGas(addition),
+  });
+  if (!float.ok) {
+    return {
+      ok: false,
+      reason: "float-too-low",
+      message: `This browser’s key holds ${float.have} wei; it needs ${float.need}. Top up its gas first.`,
+    };
+  }
+  const op = await buildKeyReplacementUserOp(client, {
+    chainId: config.chainId,
+    manager: dm,
+    replacement: addition,
+  });
+  return runUserOp({
+    chainId: config.chainId,
+    op,
+    sign: (unsigned) =>
+      signUserOpWithWallet(wallet, unsigned, {
+        chainId: config.chainId,
+        accountName: "MultiSigDeleGator",
+      }),
+    submitter,
+  });
+}
+
 export type OwnKeyRemovalResult =
   /** Removed and forgotten; `returned` is the gas sent back to the wallet, null when too little was left to send. */
   | { ok: true; hash: Hex; returned: { amount: bigint; hash: Hex } | null }
