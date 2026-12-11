@@ -103,8 +103,10 @@ export function RootLayout({ children, sidebarOpen }: RootLayoutProps) {
           </div>
         </header>
         {/* one centered column for every page, as tall as the page or the
-            screen under the header; min-w-0 lets pages shrink to the screen */}
-        <div className="mx-auto flex w-full max-w-300 min-w-0 flex-1 flex-col px-4">
+            screen under the header; min-w-0 lets pages shrink to the screen.
+            Pages lay out by its width (`@3xl:` and the rest), not the
+            screen's, since the sidebar takes part of the screen. */}
+        <div className="@container mx-auto flex w-full max-w-300 min-w-0 flex-1 flex-col px-4">
           {children}
         </div>
       </SidebarInset>

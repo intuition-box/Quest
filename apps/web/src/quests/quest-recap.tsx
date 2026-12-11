@@ -146,7 +146,7 @@ export function QuestRecap({
               />
             ))}
           </div>
-          <ol className="mt-4 grid gap-3 sm:grid-cols-3">
+          <ol className="mt-4 grid gap-3 @xl:grid-cols-3">
             {winners.map((w, i) => (
               <li
                 key={w.tripleId}

@@ -162,18 +162,18 @@ export function DelegateFilters({
   return (
     <aside
       aria-label="Filters"
-      className="lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto lg:pr-1"
+      className="@3xl:sticky @3xl:top-4 @3xl:max-h-[calc(100vh-2rem)] @3xl:self-start @3xl:overflow-y-auto @3xl:pr-1"
     >
       <div className="flex items-center justify-between gap-3">
         <Button
           variant="outline"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className="lg:hidden"
+          className="@3xl:hidden"
         >
           Filters{active > 0 ? ` (${active})` : ""}
         </Button>
-        <h3 className="hidden text-sm font-medium text-contrast lg:block">
+        <h3 className="hidden text-sm font-medium text-contrast @3xl:block">
           Filter by Atlas data
         </h3>
         {active > 0 && (
@@ -186,7 +186,7 @@ export function DelegateFilters({
           </button>
         )}
       </div>
-      <div className={`mt-4 space-y-6 ${open ? "" : "hidden"} lg:block`}>
+      <div className={`mt-4 space-y-6 ${open ? "" : "hidden"} @3xl:block`}>
         {loading && <p className="text-xs text-subtle">Reading Atlas…</p>}
         <fieldset>
           <legend className="text-xs font-medium tracking-widest text-subtle uppercase">

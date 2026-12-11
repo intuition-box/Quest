@@ -67,14 +67,14 @@ export function ClaimRow({
     >
       <div
         className={cn(
-          "flex w-full flex-col items-center justify-between p-4 max-sm:gap-6 md:flex-row md:items-stretch md:gap-6",
+          "flex w-full flex-col items-center justify-between p-4 max-sm:gap-6 @2xl:flex-row @2xl:items-stretch @2xl:gap-6",
           held && heldTint(positionDirection),
         )}
       >
         <div className="flex w-full items-start gap-1 md:items-center">
           {children}
         </div>
-        <Separator className="md:hidden" />
+        <Separator className="@2xl:hidden" />
         {/* the actions pinned top right; the stake summary centered in the rest */}
         <div className="flex shrink-0 flex-col items-end gap-2 max-sm:w-full">
           {actions}

@@ -46,7 +46,7 @@ export default function Proposals({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="w-full py-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div className="flex flex-col gap-4 @2xl:flex-row @2xl:items-end @2xl:justify-between">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight text-contrast">
             Quest proposals

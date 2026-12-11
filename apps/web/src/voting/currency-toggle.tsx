@@ -25,7 +25,7 @@ export const CurrencyToggle = ({
   };
 
   return (
-    <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2 md:gap-8">
+    <div className="grid w-full grid-cols-1 gap-4 @2xl:grid-cols-2 @2xl:gap-8">
       <div className="flex min-w-0 items-center gap-2 rounded-lg border border-line p-4">
         <span className="text-sm text-contrast">
           Your total stake,

@@ -156,7 +156,7 @@ function ScheduleForm() {
           </Select>
         </Field>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 @xl:grid-cols-2">
           <Field id="s-start" label="Starts on">
             <Input
               id="s-start"
@@ -186,7 +186,7 @@ function ScheduleForm() {
           </Field>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
+        <div className="grid gap-4 @xl:grid-cols-[1fr_8rem]">
           <Field id="s-total" label="Total reward">
             <Input
               id="s-total"

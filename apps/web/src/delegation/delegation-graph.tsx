@@ -169,7 +169,7 @@ export function DelegationGraph({
         .dg-fade { transition: opacity 0.2s ease; }
       `}</style>
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 @xl:grid-cols-4">
         {(
           [
             ["Wallets delegating", delegating],
@@ -509,7 +509,7 @@ export function DelegationGraph({
                 {selected.member ? "Member" : "Not a member"}
               </span>
             </p>
-            <div className="mt-3 grid gap-4 md:grid-cols-2">
+            <div className="mt-3 grid gap-4 @2xl:grid-cols-2">
               <div>
                 <p className={eyebrow}>Hands a voice to ({outgoing.length})</p>
                 {outgoing.length === 0 ? (

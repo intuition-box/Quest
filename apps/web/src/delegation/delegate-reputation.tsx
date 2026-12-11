@@ -289,7 +289,7 @@ export function AtlasDetails({
   const nameOf = useAttesterNames(atlas, names);
   const relations = RELATIONS.filter((r) => atlas[r].accounts.length > 0);
   return (
-    <div className="grid gap-x-8 gap-y-5 rounded-lg border border-edge bg-foundation p-4 text-xs text-muted md:grid-cols-2">
+    <div className="grid gap-x-8 gap-y-5 rounded-lg border border-edge bg-foundation p-4 text-xs text-muted @2xl:grid-cols-2">
       {relations.length > 0 && (
         <div className="space-y-4">
           {relations.map((r) => (
@@ -309,7 +309,7 @@ export function AtlasDetails({
           <Attributes title="Tools" list={atlas.tools} nameOf={nameOf} />
         </div>
       )}
-      <p className="text-xs text-subtle md:col-span-2">
+      <p className="text-xs text-subtle @2xl:col-span-2">
         Attestations minted on Intuition, mainnet and testnet together, as Atlas
         writes them. Those not minted yet show on atlas.box only. Anyone can
         make one; members are in green. +2 is two endorsements, −1 one

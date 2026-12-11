@@ -178,7 +178,7 @@ export function DelegateCard({
 
   return (
     <li
-      className={`flex min-w-0 flex-col rounded-lg border motion-color ${open ? "xl:col-span-2" : ""} ${chosen ? "border-primary/60 bg-primary/6" : "border-edge bg-surface hover:border-line"}`}
+      className={`flex min-w-0 flex-col rounded-lg border motion-color ${open ? "@2xl:col-span-2" : ""} ${chosen ? "border-primary/60 bg-primary/6" : "border-edge bg-surface hover:border-line"}`}
     >
       {onToggle ? (
         <button
@@ -213,7 +213,7 @@ export function DelegateCard({
 
       <div id={detailsId} className="space-y-3 px-4 pt-3 pb-3">
         <dl
-          className={`grid grid-cols-2 gap-2 ${open ? "items-start xl:grid-cols-4" : ""}`}
+          className={`grid grid-cols-2 gap-2 ${open ? "items-start @2xl:grid-cols-4" : ""}`}
         >
           {PROOF_ORDER.map((r) => {
             const who = atlas?.[r] ?? NOBODY;
@@ -247,11 +247,11 @@ export function DelegateCard({
           })}
         </dl>
         {open && atlas ? (
-          <div className="grid gap-x-8 gap-y-4 pt-1 text-xs text-muted md:grid-cols-2">
+          <div className="grid gap-x-8 gap-y-4 pt-1 text-xs text-muted @2xl:grid-cols-2">
             <Attributes title="Skills" list={atlas.skills} nameOf={nameOf} />
             <Attributes title="Tools" list={atlas.tools} nameOf={nameOf} />
             {loaded && (
-              <p role="note" className="text-warning md:col-span-2">
+              <p role="note" className="text-warning @2xl:col-span-2">
                 Already carries the voices of {carried.members} of the{" "}
                 {memberCount} members.
                 {/* the advice is for choosing: only where one chooses (ADR 0086) */}
@@ -259,7 +259,7 @@ export function DelegateCard({
                   " Choosing someone else too keeps more people deciding."}
               </p>
             )}
-            <p className="text-xs text-subtle md:col-span-2">
+            <p className="text-xs text-subtle @2xl:col-span-2">
               Attestations minted on Intuition, mainnet and testnet together, as
               Atlas writes them. Members are in green. +2 is two endorsements,
               −1 one opposition.

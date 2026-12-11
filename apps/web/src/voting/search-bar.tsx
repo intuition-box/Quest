@@ -70,14 +70,14 @@ export const SearchBar = ({ onSearch, initialValues }: SearchBarProps) => {
   const active = PARTS.some((p) => value[p.key]);
 
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
-      <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_1fr_auto_1fr] sm:items-stretch sm:gap-0">
+    <div className="flex flex-col gap-2 @xl:flex-row @xl:items-stretch">
+      <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 @xl:grid-cols-[1fr_auto_1fr_auto_1fr] @xl:items-stretch @xl:gap-0">
         {PARTS.map((p, i) => (
           <div key={p.key} className="contents">
             {i > 0 && (
               <span
                 aria-hidden
-                className="mb-4.5 hidden w-4 self-end border-t border-line sm:block"
+                className="mb-4.5 hidden w-4 self-end border-t border-line @xl:block"
               />
             )}
             <ClaimPartPicker

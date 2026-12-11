@@ -213,7 +213,7 @@ export function ChooseDelegates({
 
   return (
     <section aria-labelledby="choose-title">
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between lg:gap-10">
+      <div className="flex flex-col gap-6 @4xl:flex-row @4xl:items-start @4xl:justify-between @4xl:gap-10">
         <div className="min-w-0">
           <h2
             id="choose-title"
@@ -227,7 +227,7 @@ export function ChooseDelegates({
             is signed here, and you can change the list at any time.
           </p>
         </div>
-        <div className="w-full shrink-0 lg:w-104">
+        <div className="w-full shrink-0 @4xl:w-104">
           <ChoiceMeter count={count} />
           <p
             role="status"
@@ -252,7 +252,7 @@ export function ChooseDelegates({
         </div>
       </div>
 
-      <div className="mt-5 grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <div className="mt-5 grid gap-6 @3xl:grid-cols-[15rem_minmax(0,1fr)]">
         <DelegateFilters
           options={options}
           value={filters}
@@ -262,7 +262,8 @@ export function ChooseDelegates({
           }}
           loading={reputation.isLoading}
         />
-        <div className="min-w-0">
+        {/* the list goes two-up by its own width, beside the filters */}
+        <div className="@container min-w-0">
           <InputGroup size="lg">
             <InputGroupAddon>
               <Search aria-hidden />
@@ -358,7 +359,7 @@ export function ChooseDelegates({
               </div>
             )
           ) : (
-            <ul className="mt-4 grid grid-flow-dense items-start gap-3 xl:grid-cols-2">
+            <ul className="mt-4 grid grid-flow-dense items-start gap-3 @2xl:grid-cols-2">
               {visible.map((c) => (
                 <DelegateCard
                   key={c.account}

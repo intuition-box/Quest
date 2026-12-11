@@ -253,7 +253,7 @@ export function VoicesICarry({
   return (
     <ul
       aria-label="Voices you carry"
-      className="grid grid-flow-dense items-start gap-3 xl:grid-cols-2"
+      className="grid grid-flow-dense items-start gap-3 @2xl:grid-cols-2"
     >
       {tree.map((node) => {
         return (

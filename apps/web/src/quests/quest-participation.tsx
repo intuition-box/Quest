@@ -173,7 +173,7 @@ export function QuestParticipation({
         </p>
       ) : (
         <>
-          <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <dl className="mt-5 grid grid-cols-2 gap-3 @xl:grid-cols-4">
             {tiles.map((t) => (
               <div
                 key={t.label}

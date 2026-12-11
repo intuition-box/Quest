@@ -118,8 +118,8 @@ function DetailsSkeleton() {
       <Skeleton className="h-10 w-2/3" />
       <Skeleton className="h-5 w-1/2" />
       <Skeleton className="h-36 w-full rounded-lg" />
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Skeleton className="h-56 w-full rounded-lg lg:col-span-2" />
+      <div className="grid gap-6 @4xl:grid-cols-3">
+        <Skeleton className="h-56 w-full rounded-lg @4xl:col-span-2" />
         <Skeleton className="h-56 w-full rounded-lg" />
       </div>
     </div>
@@ -223,7 +223,7 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
               {chip.label}
             </Badge>
           </div>
-          <div className="mt-3 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div className="mt-3 flex flex-col gap-4 @2xl:flex-row @2xl:items-end @2xl:justify-between">
             <h1 className="text-3xl font-semibold tracking-tight md:text-5xl">
               {name}
             </h1>
@@ -325,10 +325,10 @@ export const QuestInfos = ({ questId }: QuestInfosProps) => {
         )}
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 @4xl:grid-cols-3">
         {/* ------------------------------------------------ prize pool */}
         <section
-          className={`${card} lg:col-span-2`}
+          className={`${card} @4xl:col-span-2`}
           aria-labelledby="reward-title"
         >
           <h2 id="reward-title" className={eyebrow}>

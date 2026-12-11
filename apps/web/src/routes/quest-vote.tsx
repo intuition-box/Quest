@@ -228,7 +228,7 @@ export default function VotePage({ loaderData }: Route.ComponentProps) {
           </Link>
         </div>
       )}
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-2 @xl:flex-row @xl:items-center @xl:justify-between">
         <p className="text-sm text-muted">
           {closed ? (
             perspective === "mine" ? (

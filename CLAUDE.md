@@ -153,6 +153,9 @@ spec/                      glossary, plans, ADRs, research
 - **Motion.** Wave UI's durations and springs, behind `motion-safe:`, so nothing moves under
   `prefers-reduced-motion`.
 - **Mobile first.** Every screen works 375 px wide before it is laid out for larger screens.
+- **Layout by the column.** A page lays out by the width of its column, with container queries
+  (`@xl:`, `@3xl:` and the rest), never the screen's, since the sidebar takes part of the screen.
+  A layout inside a dialog, which renders outside the column, keeps the screen's breakpoints.
 - **Inline styles** only for values computed at runtime.
 
 ## Branches and pull requests

@@ -66,14 +66,14 @@ export function Home() {
       <OnboardingBanner />
 
       <section className="mt-12" aria-labelledby="quests-title">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-end @4xl:justify-between">
           <h2
             id="quests-title"
             className="text-2xl font-semibold tracking-tight text-contrast"
           >
             Quests
           </h2>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-3 @2xl:flex-row @2xl:items-center">
             <ToggleGroup
               aria-label="Filter quests by status"
               size="sm"
@@ -91,7 +91,7 @@ export function Home() {
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            <div className="sm:w-64">
+            <div className="@2xl:w-64">
               <Input
                 type="search"
                 placeholder="Search quests…"
@@ -105,7 +105,7 @@ export function Home() {
 
         <div className="mt-6">
           {loading ? (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-5 @xl:grid-cols-2 @4xl:grid-cols-3">
               {[0, 1, 2].map((i) => (
                 <Skeleton key={i} className="h-80 rounded-lg" />
               ))}
@@ -132,7 +132,7 @@ export function Home() {
               body="Try another filter or search term."
             />
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-5 @xl:grid-cols-2 @4xl:grid-cols-3">
               {visible.map((quest) => (
                 <Link
                   key={quest.id}
@@ -217,7 +217,7 @@ function Hero() {
         </div>
       </div>
 
-      <ol className="mx-auto mt-10 grid max-w-4xl gap-4 md:grid-cols-3">
+      <ol className="mx-auto mt-10 grid max-w-4xl gap-4 @3xl:grid-cols-3">
         {HOW.map((step, i) => (
           <Card key={step.title} size="sm" render={<li />}>
             <CardHeader>

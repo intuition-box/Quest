@@ -100,7 +100,7 @@ export default function Members({ loaderData }: Route.ComponentProps) {
         ) : (
           <ul
             aria-label="Approved members"
-            className="mt-4 grid grid-flow-dense items-start gap-3 xl:grid-cols-2"
+            className="mt-4 grid grid-flow-dense items-start gap-3 @2xl:grid-cols-2"
           >
             {members.map((a) => (
               <DelegateCard

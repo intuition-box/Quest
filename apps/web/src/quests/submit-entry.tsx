@@ -86,7 +86,7 @@ export function SubmitEntry({
           Intuition graph that members vote on.
         </p>
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 @2xl:grid-cols-2">
         <Field id="e-name" label="Entry title">
           <Input
             id="e-name"

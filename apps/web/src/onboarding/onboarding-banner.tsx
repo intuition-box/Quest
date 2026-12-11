@@ -23,7 +23,7 @@ export function OnboardingBanner() {
   return (
     <aside
       aria-labelledby="onboarding-banner-title"
-      className="mx-auto mt-10 flex max-w-4xl flex-col gap-4 rounded-lg border border-primary/30 bg-primary/6 p-5 sm:flex-row sm:items-center"
+      className="mx-auto mt-10 flex max-w-4xl flex-col gap-4 rounded-lg border border-primary/30 bg-primary/6 p-5 @xl:flex-row @xl:items-center"
     >
       <div className="min-w-0 flex-1">
         <h2

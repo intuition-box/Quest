@@ -180,7 +180,7 @@ function Limits() {
     </div>
   );
   return (
-    <div className="grid gap-6 sm:grid-cols-2">
+    <div className="grid gap-6 @xl:grid-cols-2">
       {list(
         "A delegate can",
         [
@@ -323,7 +323,7 @@ function ClassicWays() {
     </div>
   );
   return (
-    <div className="grid gap-6 sm:grid-cols-2">
+    <div className="grid gap-6 @xl:grid-cols-2">
       {way(
         "Direct",
         "Everyone votes on everything.",
@@ -889,7 +889,7 @@ export function HowItWorks({ onDone }: { onDone: () => void }) {
         className={
           screen.wide
             ? "grid gap-6"
-            : "grid items-center gap-8 lg:min-h-76 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
+            : "grid items-center gap-8 @4xl:min-h-76 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
         }
       >
         <div>
