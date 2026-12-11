@@ -40,8 +40,9 @@ The user chose the full signer.
 ## Consequences
 
 - As for a browser key (ADR 0036): a signer of a 1-of-N multisig can do everything the account
-  can, **including adding and removing signers**. A leaked agent key can misdirect the member's
-  votes and the voices they carry, and take the account over. It cannot withdraw, cannot touch
+  can, **including adding and removing signers**. A leaked agent key can spend the member's
+  whole voting budget as own votes (no cap, no window), misdirect the voices they carry, sign
+  delegations to anyone, and take the account over. It cannot withdraw, cannot touch
   the voting account, and deposits only land for the owners' wallets. The wallet's answer stays
   "revoke everything".
 - The agent's holder is the member's own machine (OWS). The card says to add only an agent the

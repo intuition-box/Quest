@@ -109,7 +109,8 @@ export function ControlDashboard({
   const [welcomed, setWelcomed] = useState(false);
   if (handoff?.arrived && !welcomed) {
     setWelcomed(true);
-    setOpen("agent");
+    // the limits are signed in the agent delegation account; the setup is taken in the agent's card
+    setOpen(agent.read?.setup ? "agentAccount" : "agent");
   }
   // the account under the pointer or the focus: the band explains it, its controllers light up
   const [pointed, setPointed] = useState<AccountId | null>(null);
@@ -207,10 +208,6 @@ export function ControlDashboard({
     !!agentSetup &&
     agentRead.state.deployed &&
     !agentRead.state.isWalletOnly;
-  const agentCeilings = agentRead
-    ? agentRead.ceilings.filter((ceiling) => isInForce(ceiling, agentRead.now))
-        .length
-    : 0;
   const agentAccountState: CardState =
     !agentSetup || !agentRead?.state.deployed
       ? "not-set-up"
@@ -241,6 +238,8 @@ export function ControlDashboard({
           : "dim";
   const lit = (id: AccountId) =>
     pointed !== null && (pointed === id || view.related.includes(id));
+
+  const agentAccountShown = agentSetup && Boolean(agentRead);
 
   return (
     <div aria-label="Your accounts" role="group" className="space-y-0">
@@ -357,7 +356,7 @@ export function ControlDashboard({
               : agentBroken
                 ? "Your agent cannot act safely: open it to see why."
                 : agentLinks.length === 0
-                  ? "Your agent has no limits in force: set them for it to act."
+                  ? "Your agent has no limits in force: set them in its agent delegation account."
                   : "Your agent acts as your wallet on Intuition, inside the limits you signed."
           }
           noteInModal={!agentBroken}
@@ -365,25 +364,19 @@ export function ControlDashboard({
             agentSetup && (
               <>
                 <Figure
-                  value={agentLinks.length}
-                  label={
-                    agentLinks.length === 1
-                      ? "permission in force"
-                      : "permissions in force"
-                  }
-                  tone={agentLinks.length === 0 ? "warn" : undefined}
+                  value={agentRead?.key ? fmtTrust(agentRead.key.balance) : "–"}
+                  label="for its gas"
                 />
                 <Figure
-                  value={agentDaysLeft ?? "–"}
-                  label={agentDaysLeft === 1 ? "day left" : "days left"}
+                  value={agentRead?.key?.transactions ?? "–"}
+                  label={
+                    agentRead?.key?.transactions === 1
+                      ? "transaction"
+                      : "transactions"
+                  }
                 />
               </>
             )
-          }
-          summary={
-            agentLinks.length > 0
-              ? agentLinks.map((link) => SCOPE_LABEL[link.scope]).join(" · ")
-              : undefined
           }
           open={open === "agent"}
           onToggle={toggle("agent")}
@@ -429,306 +422,322 @@ export function ControlDashboard({
         votingAccount={state?.votingAccount}
         setAllowed={setup.setDepositApproval}
       />
-      <div className="grid gap-4">
-        <div className="flex flex-col">
-          <div className="hidden grid-cols-2 md:grid" aria-hidden>
-            <Wire lit={lit("voting")} />
-            <Wire lit={lit("manager")} />
-          </div>
-
-          <div className="grid flex-1 items-stretch gap-4 md:grid-cols-[1fr_auto_1fr]">
-            <AccountCard
-              id={VOTING_ACCOUNT_ID}
-              title="Voting account"
-              emphasis={emphasis("voting")}
-              onPoint={point("voting")}
-              account={state?.votingAccount}
-              state={
-                approvalRemoved || (ready && budget?.low)
-                  ? "attention"
-                  : ready
-                    ? "live"
-                    : "not-set-up"
-              }
-              loading={loading}
-              note={
-                approvalRemoved && !loading
-                  ? "Your wallet no longer lets it deposit on the MultiVault: your delegates cannot vote for you. Allow deposits again under “MultiVault permission”."
-                  : !ready && !loading
-                    ? "Not set up yet: the setup above creates it. It will hold the TRUST your delegates vote with."
-                    : budget?.low
-                      ? `Covers fewer than ${LOW_BALANCE_CASTS.toString()} casts at ${fmtTrust(budget.totalPerQuest)} per quest: top it up so your delegates keep voting for you.`
-                      : "Holds the TRUST your votes and your delegates’ votes use. Every vote lands on your wallet."
-              }
-              figures={
-                ready &&
-                state && (
-                  <>
-                    <Figure
-                      value={fmtTrust(state.budget)}
-                      label="budget"
-                      tone={budget?.low ? "warn" : undefined}
-                    />
-                    <Figure
-                      value={
-                        budget?.casts != null ? budget.casts.toString() : "–"
-                      }
-                      label={
-                        budget?.casts != null
-                          ? `casts at ${fmtTrust(budget.totalPerQuest)}`
-                          : "no delegates yet"
-                      }
-                    />
-                  </>
-                )
-              }
-              open={open === "voting"}
-              onToggle={toggle("voting")}
-            >
-              {ready && state && (
-                <>
-                  <ModalSection title="Details">
-                    <DetailList>
-                      <Detail label="Address" mono>
-                        <Explorer address={state.votingAccount} />
-                      </Detail>
-                      <Detail label="Budget" mono>
-                        {fmtTrust(state.budget)}
-                      </Detail>
-                      {budget && (
-                        <Detail label="Per quest, all delegates" mono>
-                          {fmtTrust(budget.totalPerQuest)}
-                        </Detail>
-                      )}
-                      <Detail label="Casts left" mono={budget?.casts != null}>
-                        {budget?.casts != null
-                          ? budget.casts.toString()
-                          : "No delegates yet"}
-                      </Detail>
-                    </DetailList>
-                  </ModalSection>
-                  <ModalSection title="MultiVault permission">
-                    <p className="text-sm text-muted">
-                      {permission === "none"
-                        ? "Your wallet does not let this account deposit on the MultiVault."
-                        : "Your wallet lets this account deposit on the MultiVault in its name, never withdraw."}
-                    </p>
-                    <Button
-                      variant="outline"
-                      size="xs"
-                      onClick={() => setOpen("multivault")}
-                    >
-                      Manage the permission <ArrowRight aria-hidden />
-                    </Button>
-                  </ModalSection>
-                  <ModalSection title="Top up">
-                    <p className="text-sm text-muted">One wallet popup.</p>
-                    <AmountForm
-                      id="va-topup"
-                      label={`Add ${CURRENCY_SYMBOL}`}
-                      defaultAmount=""
-                      cta="Top up"
-                      success="Voting account topped up."
-                      action={setup.fundBudget}
-                    />
-                  </ModalSection>
-                  {state.budget > 0n && (
-                    <ModalSection title="Withdraw">
-                      <p className="text-sm text-muted">
-                        Two wallet popups: a signature for the voting account,
-                        then the transaction that runs it.
-                      </p>
-                      <AmountForm
-                        id="va-withdraw"
-                        label={`Withdraw ${CURRENCY_SYMBOL}`}
-                        defaultAmount={formatEther(state.budget)}
-                        cta="Withdraw"
-                        success="Withdrawn to your wallet."
-                        action={setup.withdraw}
-                      />
-                    </ModalSection>
-                  )}
-                </>
-              )}
-            </AccountCard>
-
-            <div
-              className={`flex items-center justify-center text-xs motion-color ${view.link ? "text-primary" : "text-muted"}`}
-            >
-              <span aria-hidden className="hidden md:inline">
-                ── delegate ──▶
-              </span>
-              <span className="md:sr-only">
-                The voting account delegates to the delegation account through
-                your manager link.
-              </span>
-            </div>
-
-            <AccountCard
-              title="Delegation account"
-              emphasis={emphasis("manager")}
-              onPoint={point("manager")}
-              badge={manager ? `Multisig ${policyOf(facts)}` : undefined}
-              account={manager ?? undefined}
-              state={managerState}
-              loading={loading}
-              note={
-                managerState === "attention"
-                  ? "Your wallet no longer signs for this delegation account: a browser key removed it. Revoke everything, then set up again."
-                  : "Signs your delegations and relays, and casts your own votes, under the link from your voting account."
-              }
-              figures={
-                manager &&
-                given &&
-                voices && (
-                  <>
-                    <Figure
-                      value={given.delegations}
-                      label={
-                        given.delegations === 1
-                          ? "delegation given"
-                          : "delegations given"
-                      }
-                    />
-                    <Figure
-                      value={given.voices.length}
-                      label={
-                        given.voices.length === 1
-                          ? "voice carried"
-                          : "voices carried"
-                      }
-                    />
-                  </>
-                )
-              }
-              summary={
-                manager && voices && given && given.voices.length > 0 ? (
-                  <>
-                    <span className="font-mono">{voices.passedOn}</span> passed
-                    on · <span className="font-mono">{voices.kept}</span> you
-                    cast yourself
-                  </>
-                ) : undefined
-              }
-              open={open === "manager"}
-              onToggle={toggle("manager")}
-            >
-              {manager && (
-                <>
-                  <ModalSection title="Details">
-                    <DetailList>
-                      <Detail label="Address" mono>
-                        <Explorer address={manager} />
-                      </Detail>
-                      <Detail label="Signers">
-                        {facts.takenOver ? "" : "your wallet · "}
-                        <span className="font-mono">
-                          {keyCount}
-                        </span> browser{" "}
-                        {keyCount === 1 ? "key" : "keys"}
-                        {agentSigns ? " · your agent" : ""}
-                      </Detail>
-                      {/* the delegation account is a MultiSigDeleGator of threshold 1: any one signer suffices (ADR 0032) */}
-                      <Detail label="Policy">
-                        Multisig,{" "}
-                        <span className="font-mono">{policyOf(facts)}</span>:
-                        one signature is enough, from any signer.
-                      </Detail>
-                    </DetailList>
-                  </ModalSection>
-                  {agentKey && !facts.takenOver && (
-                    <ModalSection title="Your agent">
-                      {agentSigns ? (
-                        <>
-                          <p className="max-w-prose text-sm leading-relaxed text-contrast">
-                            Your agent signs for this account: it can relay the
-                            voices you carry, give and revoke delegations, and
-                            cast votes.
-                          </p>
-                          <Confirmed
-                            label="Remove my agent as a signer"
-                            confirmLabel="Yes, remove my agent"
-                            explanation="What your agent signed for this account stops counting: delegations and relays it signed need a new signature. Your wallet signs, this browser sends."
-                            action={() => security.declareLost([agentKey])}
-                          />
-                        </>
-                      ) : (
-                        <Confirmed
-                          label="Add my agent as a signer"
-                          confirmLabel="Yes, add my agent"
-                          explanation="Lets your agent relay the voices you carry, give and revoke delegations, and cast votes, without you. A signer can do everything this account can, including adding or removing signers: add only an agent you run yourself. It cannot withdraw, and your wallet can revoke everything at any time. Your wallet signs, this browser sends."
-                          action={() => security.addAgent(agentKey)}
-                        />
-                      )}
-                    </ModalSection>
-                  )}
-                  <ModalSection title="Go to">
-                    {/* each has its own tab: the modal closes as the page goes there */}
-                    <div className="flex flex-wrap gap-2">
-                      <Link
-                        to="?tab=delegates#my-delegates-title"
-                        className={buttonVariants({
-                          variant: "outline",
-                          size: "xs",
-                        })}
-                        onClick={() => setOpen(null)}
-                      >
-                        My delegates <ArrowRight aria-hidden />
-                      </Link>
-                      <Link
-                        to="?tab=voices#voices-title"
-                        className={buttonVariants({
-                          variant: "outline",
-                          size: "xs",
-                        })}
-                        onClick={() => setOpen(null)}
-                      >
-                        Voices I carry <ArrowRight aria-hidden />
-                      </Link>
-                    </div>
-                  </ModalSection>
-                  <RevokeEverything security={security} />
-                </>
-              )}
-            </AccountCard>
-          </div>
+      <div className="flex flex-col">
+        <div className="hidden grid-cols-3 md:grid" aria-hidden>
+          <Wire lit={lit("voting")} />
+          <Wire lit={lit("manager")} />
+          {agentAccountShown && <Wire lit={lit("agentAccount")} />}
         </div>
 
-        {/* the account between the wallet and its agent: shown once an agent is set up */}
-        {agentSetup && agentRead && (
-          <div className="flex flex-col">
-            <div className="grid flex-1">
-              <AccountCard
-                title="Agent delegation account"
-                emphasis={emphasis("agentAccount")}
-                onPoint={point("agentAccount")}
-                badge="Smart account"
-                account={agentRead.account.address}
-                state={agentAccountState}
-                loading={agent.isLoading}
-                note={
-                  agentAccountBroken
-                    ? "Someone else than your wallet can sign for it: open it to see what to do."
-                    : !agentRead.state.deployed
-                      ? "Not created yet: signing your agent’s first limits creates it."
-                      : "Only your wallet owns it. It gives your agent its limits, under the ceilings you signed."
-                }
-                noteInModal={!agentAccountBroken}
-                figures={
+        <div className="relative grid flex-1 items-stretch gap-4 md:grid-cols-3">
+          <AccountCard
+            id={VOTING_ACCOUNT_ID}
+            title="Voting account"
+            emphasis={emphasis("voting")}
+            onPoint={point("voting")}
+            account={state?.votingAccount}
+            state={
+              approvalRemoved || (ready && budget?.low)
+                ? "attention"
+                : ready
+                  ? "live"
+                  : "not-set-up"
+            }
+            loading={loading}
+            note={
+              approvalRemoved && !loading
+                ? "Your wallet no longer lets it deposit on the MultiVault: your delegates cannot vote for you. Allow deposits again under “MultiVault permission”."
+                : !ready && !loading
+                  ? "Not set up yet: the setup above creates it. It will hold the TRUST your delegates vote with."
+                  : budget?.low
+                    ? `Covers fewer than ${LOW_BALANCE_CASTS.toString()} casts at ${fmtTrust(budget.totalPerQuest)} per quest: top it up so your delegates keep voting for you.`
+                    : "Holds the TRUST your votes and your delegates’ votes use. Every vote lands on your wallet."
+            }
+            figures={
+              ready &&
+              state && (
+                <>
                   <Figure
-                    value={agentCeilings}
-                    label={agentCeilings === 1 ? "ceiling" : "ceilings"}
-                    tone={agentCeilings === 0 ? "warn" : undefined}
+                    value={fmtTrust(state.budget)}
+                    label="budget"
+                    tone={budget?.low ? "warn" : undefined}
                   />
-                }
-                open={open === "agentAccount"}
-                onToggle={toggle("agentAccount")}
-              >
-                <AgentDelegationAccountSettings read={agentRead} />
-              </AccountCard>
-            </div>
-          </div>
-        )}
+                  <Figure
+                    value={
+                      budget?.casts != null ? budget.casts.toString() : "–"
+                    }
+                    label={
+                      budget?.casts != null
+                        ? `casts at ${fmtTrust(budget.totalPerQuest)}`
+                        : "no delegates yet"
+                    }
+                  />
+                </>
+              )
+            }
+            open={open === "voting"}
+            onToggle={toggle("voting")}
+          >
+            {ready && state && (
+              <>
+                <ModalSection title="Details">
+                  <DetailList>
+                    <Detail label="Address" mono>
+                      <Explorer address={state.votingAccount} />
+                    </Detail>
+                    <Detail label="Budget" mono>
+                      {fmtTrust(state.budget)}
+                    </Detail>
+                    {budget && (
+                      <Detail label="Per quest, all delegates" mono>
+                        {fmtTrust(budget.totalPerQuest)}
+                      </Detail>
+                    )}
+                    <Detail label="Casts left" mono={budget?.casts != null}>
+                      {budget?.casts != null
+                        ? budget.casts.toString()
+                        : "No delegates yet"}
+                    </Detail>
+                  </DetailList>
+                </ModalSection>
+                <ModalSection title="MultiVault permission">
+                  <p className="text-sm text-muted">
+                    {permission === "none"
+                      ? "Your wallet does not let this account deposit on the MultiVault."
+                      : "Your wallet lets this account deposit on the MultiVault in its name, never withdraw."}
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    onClick={() => setOpen("multivault")}
+                  >
+                    Manage the permission <ArrowRight aria-hidden />
+                  </Button>
+                </ModalSection>
+                <ModalSection title="Top up">
+                  <p className="text-sm text-muted">One wallet popup.</p>
+                  <AmountForm
+                    id="va-topup"
+                    label={`Add ${CURRENCY_SYMBOL}`}
+                    defaultAmount=""
+                    cta="Top up"
+                    success="Voting account topped up."
+                    action={setup.fundBudget}
+                  />
+                </ModalSection>
+                {state.budget > 0n && (
+                  <ModalSection title="Withdraw">
+                    <p className="text-sm text-muted">
+                      Two wallet popups: a signature for the voting account,
+                      then the transaction that runs it.
+                    </p>
+                    <AmountForm
+                      id="va-withdraw"
+                      label={`Withdraw ${CURRENCY_SYMBOL}`}
+                      defaultAmount={formatEther(state.budget)}
+                      cta="Withdraw"
+                      success="Withdrawn to your wallet."
+                      action={setup.withdraw}
+                    />
+                  </ModalSection>
+                )}
+              </>
+            )}
+          </AccountCard>
+
+          {/* over the gap between the two cards, only while one of them is pointed */}
+          <span
+            aria-hidden
+            className={`bg-background pointer-events-none absolute top-1/2 left-[calc(100%/3-0.167rem)] z-10 hidden -translate-x-1/2 -translate-y-1/2 rounded-full border px-2 py-0.5 text-xs whitespace-nowrap transition-opacity md:inline ${view.link ? "border-primary/40 text-primary" : "border-line text-muted"} ${pointed === "voting" || pointed === "manager" ? "opacity-100" : "opacity-0"}`}
+          >
+            delegate ▶
+          </span>
+          <span className="text-center text-xs text-muted md:sr-only">
+            The voting account delegates to the delegation account through your
+            manager link.
+          </span>
+
+          <AccountCard
+            title="Delegation account"
+            emphasis={emphasis("manager")}
+            onPoint={point("manager")}
+            badge={manager ? `Multisig ${policyOf(facts)}` : undefined}
+            account={manager ?? undefined}
+            state={managerState}
+            loading={loading}
+            note={
+              managerState === "attention"
+                ? "Your wallet no longer signs for this delegation account: a browser key removed it. Revoke everything, then set up again."
+                : "Signs your delegations and relays, and casts your own votes, under the link from your voting account."
+            }
+            figures={
+              manager &&
+              given &&
+              voices && (
+                <>
+                  <Figure
+                    value={given.delegations}
+                    label={
+                      given.delegations === 1
+                        ? "delegation given"
+                        : "delegations given"
+                    }
+                  />
+                  <Figure
+                    value={given.voices.length}
+                    label={
+                      given.voices.length === 1
+                        ? "voice carried"
+                        : "voices carried"
+                    }
+                  />
+                </>
+              )
+            }
+            summary={
+              manager && voices && given && given.voices.length > 0 ? (
+                <>
+                  <span className="font-mono">{voices.passedOn}</span> passed on
+                  · <span className="font-mono">{voices.kept}</span> you cast
+                  yourself
+                </>
+              ) : undefined
+            }
+            open={open === "manager"}
+            onToggle={toggle("manager")}
+          >
+            {manager && (
+              <>
+                <ModalSection title="Details">
+                  <DetailList>
+                    <Detail label="Address" mono>
+                      <Explorer address={manager} />
+                    </Detail>
+                    <Detail label="Signers">
+                      {facts.takenOver ? "" : "your wallet · "}
+                      <span className="font-mono">{keyCount}</span> browser{" "}
+                      {keyCount === 1 ? "key" : "keys"}
+                      {agentSigns ? " · your agent" : ""}
+                    </Detail>
+                    {/* the delegation account is a MultiSigDeleGator of threshold 1: any one signer suffices (ADR 0032) */}
+                    <Detail label="Policy">
+                      Multisig,{" "}
+                      <span className="font-mono">{policyOf(facts)}</span>: one
+                      signature is enough, from any signer.
+                    </Detail>
+                  </DetailList>
+                </ModalSection>
+                {agentKey && !facts.takenOver && (
+                  <ModalSection title="Your agent">
+                    {agentSigns ? (
+                      <>
+                        <p className="max-w-prose text-sm leading-relaxed text-contrast">
+                          Your agent signs for this account: it can relay the
+                          voices you carry, give and revoke delegations, and
+                          cast votes.
+                        </p>
+                        <Confirmed
+                          label="Remove my agent as a signer"
+                          confirmLabel="Yes, remove my agent"
+                          explanation="What your agent signed for this account stops counting: delegations and relays it signed need a new signature. Your wallet signs, this browser sends."
+                          action={() => security.declareLost([agentKey])}
+                        />
+                      </>
+                    ) : (
+                      <Confirmed
+                        label="Add my agent as a signer"
+                        confirmLabel="Yes, add my agent"
+                        explanation="Lets your agent relay the voices you carry, give and revoke delegations, and cast votes, without you. A signer can do everything this account can: spend your whole voting budget as votes, sign delegations to anyone, and add or remove signers. Add only an agent you run yourself. It cannot withdraw: every vote lands on your wallet, and your wallet can revoke everything at any time. Your wallet signs, this browser sends."
+                        action={() => security.addAgent(agentKey)}
+                      />
+                    )}
+                  </ModalSection>
+                )}
+                <ModalSection title="Go to">
+                  {/* each has its own tab: the modal closes as the page goes there */}
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      to="?tab=delegates#my-delegates-title"
+                      className={buttonVariants({
+                        variant: "outline",
+                        size: "xs",
+                      })}
+                      onClick={() => setOpen(null)}
+                    >
+                      My delegates <ArrowRight aria-hidden />
+                    </Link>
+                    <Link
+                      to="?tab=voices#voices-title"
+                      className={buttonVariants({
+                        variant: "outline",
+                        size: "xs",
+                      })}
+                      onClick={() => setOpen(null)}
+                    >
+                      Voices I carry <ArrowRight aria-hidden />
+                    </Link>
+                  </div>
+                </ModalSection>
+                <RevokeEverything security={security} />
+              </>
+            )}
+          </AccountCard>
+
+          {/* the account between the wallet and its agent: shown once an agent is set up */}
+          {agentAccountShown && agentRead && (
+            <AccountCard
+              title="Agent delegation account"
+              emphasis={emphasis("agentAccount")}
+              onPoint={point("agentAccount")}
+              badge="Smart account"
+              account={agentRead.account.address}
+              state={agentAccountState}
+              loading={agent.isLoading}
+              note={
+                agentAccountBroken
+                  ? "Someone else than your wallet can sign for it: open it to see what to do."
+                  : !agentRead.state.deployed
+                    ? "Not created yet: signing your agent’s first limits creates it."
+                    : agentLinks.length === 0
+                      ? "No limits in force: set them here for your agent to act."
+                      : "Only your wallet owns it. It gives your agent its limits, under the ceilings you signed."
+              }
+              noteInModal={!agentAccountBroken}
+              figures={
+                <>
+                  <Figure
+                    value={agentLinks.length}
+                    label={
+                      agentLinks.length === 1
+                        ? "limit in force"
+                        : "limits in force"
+                    }
+                    tone={agentLinks.length === 0 ? "warn" : undefined}
+                  />
+                  <Figure
+                    value={agentDaysLeft ?? "–"}
+                    label={agentDaysLeft === 1 ? "day left" : "days left"}
+                  />
+                </>
+              }
+              summary={
+                agentLinks.length > 0
+                  ? agentLinks
+                      .map((link) => SCOPE_LABEL[link.scope])
+                      .join(" · ")
+                  : undefined
+              }
+              open={open === "agentAccount"}
+              onToggle={toggle("agentAccount")}
+            >
+              <AgentDelegationAccountSettings
+                agent={agent}
+                read={agentRead}
+                handoff={handoff}
+              />
+            </AccountCard>
+          )}
+        </div>
       </div>
     </div>
   );

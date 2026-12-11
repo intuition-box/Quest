@@ -22,7 +22,8 @@ The same pattern as signing in to a command-line tool through the browser.
   computer (`http://127.0.0.1:<port>/<one-time id>`) and opens the profile at
   `…/app/profile#agent-setup=<setup code>&return=<that address>`. The setup prompt names the
   profile's address (`Quest: …`). The profile reads the fragment, removes it from the address
-  bar, checks the setup as it checks a pasted one, and opens the agent card.
+  bar, checks the setup as it checks a pasted one, and opens the agent card (the agent delegation
+  account card, where the limits are signed, once the setup is known).
 - **Profile to agent.** Once limits are in force, the profile sends the link code to the return
   address (`POST`, plain text). The skill checks and stores it as `import-link` does, answers,
   and stops listening. The card says "Your agent has its limits".

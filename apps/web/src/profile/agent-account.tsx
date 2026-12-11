@@ -423,10 +423,10 @@ export function Confirmed({
 }
 
 /**
- * The agent card's settings (spec/plan/agent-account.md): the setup
- * in a terminal while there is no agent; then what the agent may do, the
- * limits the wallet signs from here, the code to hand the agent, and the two
- * ways to end it.
+ * The agent card's settings (spec/plan/agent-account.md): the setup in a
+ * terminal while there is no agent; then the agent key, what it holds for its
+ * gas, what it sent, and the two ways to end it. Its limits are in the agent
+ * delegation account's card.
  */
 export function AgentSettings({
   agent,
@@ -449,9 +449,7 @@ export function AgentSettings({
         problem={handoff?.problem}
       />
     );
-  const delivery = handoff?.delivery ?? "none";
   const { setup } = read;
-  const live = read.links.filter((link) => isInForce(link, read.now));
   return (
     <>
       {!read.isUpgraded && (
@@ -472,23 +470,110 @@ export function AgentSettings({
           <Detail label="Agent key" mono>
             <span title={setup.agent}>{shortAddress(setup.agent)}</span>
           </Detail>
-          <Detail label="Limits given by" mono>
-            <span title={setup.account}>{shortAddress(setup.account)}</span>
-          </Detail>
-          {read.ceilings.map((ceiling) => {
-            const link = live.find((l) => l.scope === ceiling.scope);
-            return (
-              <Detail key={ceiling.scope} label={SCOPE_LABEL[ceiling.scope]}>
-                {ceiling.isDisabled
-                  ? "Removed"
-                  : link
-                    ? `${sentence(fmtCap(link.cap ?? ceiling.cap, link.cap === null ? ceiling.spent : link.spent))} · ${fmtExpiry(link.expiresAt, read.now)}${ceiling.scope === "positions" && !link.canWithdraw ? " · deposits only" : ""}`
-                    : "No limits set: the agent cannot use it"}
+          {read.key && (
+            <>
+              <Detail label="Balance">
+                {fmtTrust(read.key.balance)}, for its gas
               </Detail>
-            );
-          })}
+              <Detail label="Transactions sent">{read.key.transactions}</Detail>
+            </>
+          )}
+          <Detail label="Limits">Set in your agent delegation account</Detail>
         </DetailList>
       </ModalSection>
+      <DangerZone
+        explanation={
+          <>
+            Stopping keeps the setup: you can set limits again without a
+            terminal. Removing ends it: a new agent takes the setup again.
+          </>
+        }
+      >
+        {read.links.some((link) => !link.isDisabled) && (
+          <Confirmed
+            label="Stop the agent"
+            confirmLabel="Yes, stop the agent"
+            explanation="Disables the limits in force. Your wallet signs, then sends one transaction."
+            action={agent.stop}
+          />
+        )}
+        <Confirmed
+          label="Remove the agent"
+          confirmLabel="Yes, remove the agent"
+          explanation="Disables what you signed in the terminal, one transaction per permission, and forgets the agent in this browser."
+          action={agent.remove}
+        />
+      </DangerZone>
+    </>
+  );
+}
+
+/**
+ * The agent delegation account card's settings (ADR 0101): the account
+ * between the wallet and the agent, who owns it, the limits the wallet signs
+ * from here with the code that hands them to the agent, and the ceilings the
+ * wallet signed to it in a terminal.
+ */
+export function AgentDelegationAccountSettings({
+  agent,
+  read,
+  handoff,
+}: {
+  agent: AgentAccountHook;
+  read: AgentRead;
+  /** The hand-over with the agent, when it opened this page (ADR 0104). */
+  handoff?: AgentHandoff;
+}) {
+  const { account, state, setup } = read;
+  const delivery = handoff?.delivery ?? "none";
+  const live = read.links.filter((link) => isInForce(link, read.now));
+  return (
+    <>
+      {state.deployed && !state.isWalletOnly && (
+        <p role="alert" className="text-sm leading-relaxed text-warning">
+          Someone else than your wallet can sign for this account. Remove the
+          agent from its card, then set it up again.
+        </p>
+      )}
+      <ModalSection title="Details">
+        <DetailList>
+          <Detail label="Address" mono>
+            <a
+              href={`${BLOCK_EXPLORER_URL}/address/${account.address}`}
+              target="_blank"
+              rel="noreferrer"
+              className="underline decoration-line underline-offset-2 hover:text-contrast focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-hidden"
+            >
+              {account.address} <span aria-hidden>↗</span>
+            </a>
+          </Detail>
+          <Detail label="Owner">Your wallet, alone</Detail>
+          <Detail label="On chain">
+            {state.deployed
+              ? "Created"
+              : "Not created yet: your first limits create it"}
+          </Detail>
+          <Detail label="Holds">No funds</Detail>
+        </DetailList>
+      </ModalSection>
+      {setup && (
+        <ModalSection title="Limits in force">
+          <DetailList>
+            {read.ceilings.map((ceiling) => {
+              const link = live.find((l) => l.scope === ceiling.scope);
+              return (
+                <Detail key={ceiling.scope} label={SCOPE_LABEL[ceiling.scope]}>
+                  {ceiling.isDisabled
+                    ? "Removed"
+                    : link
+                      ? `${sentence(fmtCap(link.cap ?? ceiling.cap, link.cap === null ? ceiling.spent : link.spent))} · ${fmtExpiry(link.expiresAt, read.now)}${ceiling.scope === "positions" && !link.canWithdraw ? " · deposits only" : ""}`
+                      : "No limits set: the agent cannot use it"}
+                </Detail>
+              );
+            })}
+          </DetailList>
+        </ModalSection>
+      )}
       {delivery === "waiting" && !read.linkCode && (
         <p role="status" className="text-sm leading-relaxed text-contrast">
           Your agent is waiting: sign its limits below and it receives them.
@@ -546,76 +631,15 @@ export function AgentSettings({
         </ModalSection>
       )}
       {/* a new read starts the form again from the limits now in force */}
-      <Limits key={read.linkCode ?? "none"} agent={agent} read={read} />
-      <DangerZone
-        explanation={
-          <>
-            Stopping keeps the setup: you can set limits again without a
-            terminal. Removing ends it: a new agent takes the setup again.
-          </>
-        }
-      >
-        {read.links.some((link) => !link.isDisabled) && (
-          <Confirmed
-            label="Stop the agent"
-            confirmLabel="Yes, stop the agent"
-            explanation="Disables the limits in force. Your wallet signs, then sends one transaction."
-            action={agent.stop}
-          />
-        )}
-        <Confirmed
-          label="Remove the agent"
-          confirmLabel="Yes, remove the agent"
-          explanation="Disables what you signed in the terminal, one transaction per permission, and forgets the agent in this browser."
-          action={agent.remove}
-        />
-      </DangerZone>
-    </>
-  );
-}
-
-/**
- * The agent delegation account card's settings (ADR 0101): the account
- * between the wallet and the agent, who owns it, and the ceilings the wallet
- * signed to it in a terminal.
- */
-export function AgentDelegationAccountSettings({ read }: { read: AgentRead }) {
-  const { account, state, setup } = read;
-  return (
-    <>
-      {state.deployed && !state.isWalletOnly && (
-        <p role="alert" className="text-sm leading-relaxed text-warning">
-          Someone else than your wallet can sign for this account. Remove the
-          agent from its card, then set it up again.
-        </p>
+      {setup && (
+        <Limits key={read.linkCode ?? "none"} agent={agent} read={read} />
       )}
-      <ModalSection title="Details">
-        <DetailList>
-          <Detail label="Address" mono>
-            <a
-              href={`${BLOCK_EXPLORER_URL}/address/${account.address}`}
-              target="_blank"
-              rel="noreferrer"
-              className="underline decoration-line underline-offset-2 hover:text-contrast focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-hidden"
-            >
-              {account.address} <span aria-hidden>↗</span>
-            </a>
-          </Detail>
-          <Detail label="Owner">Your wallet, alone</Detail>
-          <Detail label="On chain">
-            {state.deployed
-              ? "Created"
-              : "Not created yet: your first limits create it"}
-          </Detail>
-          <Detail label="Holds">No funds</Detail>
-        </DetailList>
-      </ModalSection>
       {setup && (
         <ModalSection title="Ceilings">
           <p className="max-w-prose text-sm leading-relaxed text-muted">
             The most your agent could ever do. Your wallet signed them in your
             terminal; only your agent’s key can use them, and only inside the
-            limits you sign from the agent’s card.
+            limits you sign above.
           </p>
           <DetailList>
             {read.ceilings.map((ceiling) => (
