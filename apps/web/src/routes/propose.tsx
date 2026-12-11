@@ -55,7 +55,7 @@ export default function ProposeQuest() {
       });
       // open the quest once the graph has it (the button stays busy meanwhile)
       await refreshAfterTx(queryClient, [lastHash()]);
-      void navigate(`/app/quest/${id}/details`);
+      void navigate(`/quests/${id}/details`);
     });
   };
 
@@ -159,7 +159,7 @@ export default function ProposeQuest() {
             Publish the proposal
           </SubmitButton>
           <Link
-            to="/app/proposals"
+            to="/proposals"
             className="text-sm text-muted hover:text-contrast"
           >
             See the proposals

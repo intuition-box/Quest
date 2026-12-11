@@ -1,5 +1,4 @@
 import { RedirectOptions } from "./navigation";
-import { PATHS } from "./paths";
 
 const DEFAULT_REDIRECT_TO = "/";
 
@@ -15,7 +14,7 @@ const THIS_SITE = "http://this-site.invalid";
  */
 export function safeRedirectPath(
   target: string | null | undefined,
-  fallback: string = PATHS.APP,
+  fallback: string = DEFAULT_REDIRECT_TO,
 ): string {
   if (!target?.startsWith("/")) return fallback;
   let url: URL;

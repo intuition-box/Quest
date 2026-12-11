@@ -92,7 +92,7 @@ const render_ = ({
   approved = true,
 } = {}) =>
   render(
-    <MemoryRouter initialEntries={["/app/profile"]}>
+    <MemoryRouter initialEntries={["/profile"]}>
       <ControlDashboard
         wallet={WALLET}
         walletName="zet.box"
@@ -327,7 +327,7 @@ describe("ControlDashboard: every modal reads the same way (ADR 0087)", () => {
       name: "My delegates",
     });
     expect(delegates.getAttribute("href")).toBe(
-      "/app/profile?tab=delegates#my-delegates-title",
+      "/profile?tab=delegates#my-delegates-title",
     );
     fireEvent.click(delegates);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -336,7 +336,7 @@ describe("ControlDashboard: every modal reads the same way (ADR 0087)", () => {
       name: "Voices I carry",
     });
     expect(voices.getAttribute("href")).toBe(
-      "/app/profile?tab=voices#voices-title",
+      "/profile?tab=voices#voices-title",
     );
     fireEvent.click(voices);
     expect(screen.queryByRole("dialog")).toBeNull();

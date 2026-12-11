@@ -70,14 +70,14 @@ vi.mock("@/members/use-people", () => ({
 const renderMembers = () => {
   const Stub = createRoutesStub([
     {
-      path: "/app/members",
+      path: "/members",
       Component: Members,
       loader: () => ({ userAddress: undefined }),
       // the stub runs the loader before the first render, as a page load would
       HydrateFallback: () => null,
     },
   ]);
-  return render(<Stub initialEntries={["/app/members"]} />);
+  return render(<Stub initialEntries={["/members"]} />);
 };
 
 describe("Members: each approved member is the onboarding’s delegate card (ADR 0084)", () => {

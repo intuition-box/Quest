@@ -68,7 +68,7 @@ export default function Onboarding() {
             wallet={address}
             onBack={() => go("how")}
             onContinue={() =>
-              navigate("/app/profile?tab=delegates#my-delegates-title")
+              navigate("/profile?tab=delegates#my-delegates-title")
             }
           />
         )}

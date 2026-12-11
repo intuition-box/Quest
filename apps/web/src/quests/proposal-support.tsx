@@ -41,7 +41,7 @@ export function ProposalSupport({
           </p>
         </div>
         <Link
-          to="/app/proposals"
+          to="/proposals"
           className="text-sm text-primary hover:text-primary/80"
         >
           Compare all proposals →

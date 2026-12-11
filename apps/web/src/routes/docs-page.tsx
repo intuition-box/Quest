@@ -87,7 +87,7 @@ export default function DocsRoute({ loaderData }: Route.ComponentProps) {
             title: <span className="font-semibold">Quest docs</span>,
             url: "/docs",
           }}
-          links={[{ text: "Back to Quest", url: "/app" }]}
+          links={[{ text: "Back to Quest", url: "/" }]}
           githubUrl="https://github.com/intuition-box/Quest"
           themeSwitch={{ enabled: false }}
         >

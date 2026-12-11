@@ -242,7 +242,7 @@ export default function Overview() {
               )}
               <div className="mt-6 flex justify-center">
                 <Link
-                  to={`/app/quest/${id}/vote`}
+                  to={`/quests/${id}/vote`}
                   className={buttonVariants({ variant: "secondary" })}
                 >
                   See all entries
