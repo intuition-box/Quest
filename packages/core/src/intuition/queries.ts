@@ -264,7 +264,7 @@ export type GetTriplesWithPositionsVars = {
   limit?: number;
   offset?: number;
   orderBy?: Array<Record<string, unknown>>;
-  /** checksummed address — use `positionsAddress(addr)`; Hasura rejects null here */
+  /** checksummed address, from `positionsAddress(addr)`; Hasura rejects null here */
   address: string;
   curveId: string;
 };
@@ -424,8 +424,8 @@ const ACCOUNT_LITE = /* GraphQL */ `
 /**
  * Votes and withdrawals: one `signals` row per deposit / redemption.
  * `term.type` is "Triple" (FOR) or "CounterTriple" (AGAINST) and `term.triple`
- * resolves to the claim for both sides. `delta` is unsigned — deposit vs
- * withdrawal comes from `deposit_id` / `redemption_id`.
+ * resolves to the claim for both sides. `delta` is unsigned. Whether it is a
+ * deposit or a withdrawal comes from `deposit_id` / `redemption_id`.
  * Pass the filter on the claim as `where: { term: { triple: … } }`.
  */
 export const SUB_ACTIVITY_SIGNALS = /* GraphQL */ `

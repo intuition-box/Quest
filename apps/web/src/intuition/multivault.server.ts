@@ -310,7 +310,7 @@ export async function getMultiVaultConfig(contract: string) {
   } as MultivaultConfig;
 }
 
-/** [entryFee, exitFee, protocolFee] — global in V2. */
+/** [entryFee, exitFee, protocolFee], global in V2. */
 export async function getFees() {
   const { entryFee, exitFee, protocolFee } =
     await getMultivaultContract.read.getVaultFees();

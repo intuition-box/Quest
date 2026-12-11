@@ -29,7 +29,7 @@ type QuestContext = {
 };
 
 export default function Overview() {
-  // `id` is the quest atom term_id (bytes32 hex) — never Number() it
+  // `id` is the quest atom term_id (bytes32 hex), never Number() it
   const { id } = useParams();
   const { userAddress } = useOutletContext<QuestContext>();
   const [isExpanded, setIsExpanded] = useState(false);

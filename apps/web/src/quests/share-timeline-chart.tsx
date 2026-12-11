@@ -36,7 +36,7 @@ const M = { top: 22, right: 14, bottom: 26, left: 40 };
 const pct = (share: number) =>
   `${(Math.round(share * 1000) / 10).toLocaleString(undefined, { maximumFractionDigits: 1 })}%`;
 
-/** The next round percentage above `n` (a share, 0–1), as a share. */
+/** The next round percentage above `n` (a share, 0 to 1), as a share. */
 const niceTop = (n: number) =>
   [0.1, 0.2, 0.25, 0.4, 0.5, 0.6, 0.8, 1].find((t) => t >= n - 1e-9) ?? 1;
 

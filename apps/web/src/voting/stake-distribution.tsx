@@ -477,7 +477,7 @@ export const StakeDistribution = ({
           label,
           line: {
             kind: "flip",
-            text: `withdraw all ${currentSide.toUpperCase()} (${fmt(current)}) — flip`,
+            text: `withdraw all ${currentSide.toUpperCase()} (${fmt(current)}) to flip`,
           },
         });
         flips++;
@@ -493,7 +493,7 @@ export const StakeDistribution = ({
             label,
             line: {
               kind: "flip",
-              text: `stake ${fmt(target)} ${targetSide.toUpperCase()} — flip`,
+              text: `stake ${fmt(target)} ${targetSide.toUpperCase()} to flip`,
             },
           });
         else

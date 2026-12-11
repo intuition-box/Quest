@@ -8,7 +8,7 @@ export const ClaimPosition = {
 
 /**
  * Display currency. Intuition V2 stakes are denominated in TRUST (tTRUST on
- * testnet) — see `CURRENCY_SYMBOL`. There is no USD conversion: the old
+ * testnet), see `CURRENCY_SYMBOL`. There is no USD conversion: the old
  * ETH/$ toggle used the ETH price, which says nothing about TRUST.
  */
 export type SupportedCurrency = string;

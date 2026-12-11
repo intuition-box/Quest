@@ -22,7 +22,7 @@ import {
  * Rules (intuition skill):
  *  - creation is batch-only; each assets[i] ≥ atom/triple cost; msg.value = Σ assets
  *  - deposit/redeem need curveId (read from getBondingCurveConfig) and a receiver (the user)
- *  - slippage bounds come from previewDeposit / previewRedeem — never zero
+ *  - slippage bounds come from previewDeposit / previewRedeem, never zero
  *  - costs, curve and min deposit are read on-chain, never hard-coded
  */
 
@@ -90,7 +90,7 @@ export function useMultivault() {
    * Make sure the wallet still authorizes this site for `address`. Wallets
    * answer 4100 ("method and/or account has not been authorized") when the
    * site lost its permission, the wallet locked, or its active account changed
-   * while the app still shows the old one — re-request access in that case.
+   * while the app still shows the old one. Re-request access in that case.
    */
   const ensureAuthorized = useCallback(async () => {
     if (!connector || !address) return;
@@ -125,7 +125,7 @@ export function useMultivault() {
    * Ask the wallet itself to use the Intuition chain, adding it if unknown.
    * Goes straight to the provider (not wagmi's cached chainId): MetaMask grants
    * networks per site, and a site may sit on 13579 without being *permitted*
-   * on it — then every tx fails with 4100. wallet_switchEthereumChain is a
+   * on it, and then every tx fails with 4100. wallet_switchEthereumChain is a
    * no-op when already permitted, and prompts to allow the network otherwise.
    */
   const ensureChainPermitted = useCallback(async () => {

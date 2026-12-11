@@ -50,7 +50,7 @@ const pct = (x: number) => Math.trunc(x * 10000) / 100;
 
 export default function VotePage({ loaderData }: Route.ComponentProps) {
   const { userAddress } = loaderData;
-  // `id` is the quest atom term_id (bytes32 hex) — never Number() it
+  // `id` is the quest atom term_id (bytes32 hex), never Number() it
   const { id } = useParams();
   const { triplesData, loading, error } = useQuestTriples({
     questId: id,

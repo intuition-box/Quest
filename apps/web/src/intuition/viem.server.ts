@@ -13,7 +13,7 @@ export const publicClient: PublicClient = createPublicClient({
 }) as PublicClient;
 
 /**
- * Ethereum mainnet client — only for ENS lookups and the Chainlink ETH price
+ * Ethereum mainnet client, only for ENS lookups and the Chainlink ETH price
  * feed. Falls back to viem's default public RPC when no Alchemy URL is set.
  */
 export const mainnetClient = createPublicClient({

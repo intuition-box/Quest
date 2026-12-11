@@ -5,6 +5,7 @@ import {
   MEMBER_ORGS,
   MEMBER_PREDICATES,
 } from "@intuition-box/core/quests/constants";
+import { Triple } from "@intuition-box/ui/triple";
 import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@waveso/ui/input";
 import { formatEther, getAddress, isAddress, parseEther } from "viem";
@@ -67,9 +68,12 @@ export default function Members({ loaderData }: Route.ComponentProps) {
           Until we agree on clear membership rules, a small group of long-term
           contributors chooses the Intuition.box members. A member is approved
           when one of them stakes FOR on the claim{" "}
-          <Code>
-            account — {MEMBER_PREDICATES[0]} — {MEMBER_ORGS[0]}
-          </Code>
+          <Triple
+            subject="account"
+            predicate={MEMBER_PREDICATES[0]}
+            object={MEMBER_ORGS[0]}
+            subjectIsKind
+          />
           . Everyone else’s FOR and AGAINST stakes don’t approve anyone on their
           own, but they show the group who the community wants.
         </p>
@@ -238,9 +242,12 @@ function Nominate({
         </h2>
         <p className="mt-1 text-base leading-relaxed text-muted">
           Publishes{" "}
-          <Code>
-            account — {MEMBER_PREDICATES[0]} — {MEMBER_ORGS[0]}
-          </Code>{" "}
+          <Triple
+            subject="account"
+            predicate={MEMBER_PREDICATES[0]}
+            object={MEMBER_ORGS[0]}
+            subjectIsKind
+          />{" "}
           and stakes FOR on it, in one transaction. It doesn’t make them a
           member: an approver still has to back it. If they’re already
           nominated, your stake is added to the claim.
@@ -316,14 +323,6 @@ function Nominate({
         Nominate and stake
       </SubmitButton>
     </form>
-  );
-}
-
-function Code({ children }: { children: React.ReactNode }) {
-  return (
-    <code className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[0.85em] whitespace-nowrap text-contrast">
-      {children}
-    </code>
   );
 }
 
