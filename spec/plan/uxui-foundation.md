@@ -228,9 +228,10 @@ Also in this step:
 - [x] The auth helpers (`requireUser` and the rest) build `redirectTo` from `request.url`, which
   ends in `.data` on a client navigation. Before any page loader calls them, switch them to the
   loader's `url`. Today only the get-vault-details endpoint does.
-- [ ] wagmi's keys are now `wagmi.*` cookies (its state, the last connector, the disconnect flags),
-  and the loaders still read `bp-wallet`. They can share one source once the reconnect grace
-  period of `WalletCookieSync` is checked again.
+- [x] wagmi's keys are now `wagmi.*` cookies (its state, the last connector, the disconnect flags),
+  and the loaders still read `bp-wallet`. Checked again with a WalletConnect wallet on
+  2026-12-11, and they stay two, since wagmi clears its cookie at once when a reconnect fails
+  (ADR 0101, proposed).
 - [x] `env.server.ts` checks the environment with zod in `init()`, but nothing calls it. Call it
   when the server starts.
 
@@ -274,9 +275,10 @@ How it went:
 - **Also in this step.** `requireUserWallet` takes the loader's `request` and `url`, and the
   helpers nothing called are gone. The environment is checked when the server loads
   `env.server.ts`, which a built server does as it starts. The old `init()` would have failed every
-  start, and the variables nothing read are gone. The wallet cookies stay two for now: whether
-  the loaders can read `wagmi.store` needs a full reload, connected with the slow wallet that
-  showed the transient disconnect, watching whether that cookie loses the connection meanwhile.
+  start, and the variables nothing read are gone. The wallet cookies stay two (ADR 0101).
+  `wagmi.store` keeps the connection through a WalletConnect reconnect, but wagmi clears it at
+  once when a reconnect fails, and a wallet that answers late fails before it connects back. The
+  five seconds of grace on `bp-wallet` absorb that.
 - **Spelling.** Comments, docs and one variable moved to American spelling (color, behavior). The
   comment in `contracts/` waits for a `forge test` run.
 - **Checks.** No type errors, 862 tests pass in `packages/core` and 213 in `apps/web`, the format
@@ -309,6 +311,8 @@ Step 6 needs the first item. The others land in step 7 or after the merge.
   to 1. A first draft is in (2026-12-10). Still open:
   - Graphite's surfaces are mid gray, and the brand's dark is near black (#09090B).
   - Mint text on Graphite reads at 2.4 to 3.2 to 1, and Wave UI has no token for it.
+  - Wave UI's `subtle` text reads at 4.37 to 1 on Paper's cards and 3.12 to 1 on Graphite's,
+    under the 4.5 to 1 `CLAUDE.md` asks. The app uses it in 99 places (measured 2026-12-11).
   - AGAINST in Wave UI's orange 500 (#BF5801) or the brand's #FC7840.
   - Whether success stays mint.
 - [ ] Google Sans Flex served from the app's own files instead of Google Fonts
