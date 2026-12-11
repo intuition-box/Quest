@@ -58,7 +58,7 @@ export default function Proposals({ loaderData }: Route.ComponentProps) {
           </p>
         </div>
         <Link
-          to="/app/propose"
+          to="/propose"
           className={buttonVariants({ className: "shrink-0" })}
         >
           Propose a quest

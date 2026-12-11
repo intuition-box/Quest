@@ -28,7 +28,7 @@ describe("LowBalanceBadge", () => {
   it("links to the voting account while the budget is low", () => {
     show();
     const link = screen.getByRole("link", { name: "Low delegation budget" });
-    expect(link.getAttribute("href")).toBe("/app/profile#voting-account");
+    expect(link.getAttribute("href")).toBe("/profile#voting-account");
   });
 
   it("shows nothing while the budget covers the casts", () => {

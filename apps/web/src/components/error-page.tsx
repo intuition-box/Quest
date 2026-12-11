@@ -6,7 +6,6 @@ import { Button, buttonVariants } from "@waveso/ui/button";
 import { DISCORD_URL } from "@/lib/constants";
 import logger from "@/lib/logger";
 import { cn } from "@/lib/misc";
-import { PATHS } from "@/lib/paths";
 
 function ErrorPageTitle({
   statusCode,
@@ -75,7 +74,7 @@ export function ErrorPage({
         <div className="mt-5 flex gap-6 max-sm:w-full max-sm:flex-col">
           {isAtRoot ? (
             // a link that looks like a button: Wave UI's Button would make it role="button"
-            <Link to={PATHS.ROOT} className={buttonVariants({ size: "lg" })}>
+            <Link to="/" className={buttonVariants({ size: "lg" })}>
               Back to home
             </Link>
           ) : (

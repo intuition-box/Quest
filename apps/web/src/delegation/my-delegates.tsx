@@ -991,7 +991,7 @@ export function MyDelegates({
           chose while getting started, in equal parts. Set your total per quest,
           adjust the shares if you want, then save.{" "}
           <Link
-            to="/app/onboarding?step=delegates"
+            to="/onboarding?step=delegates"
             className="text-primary underline-offset-4 hover:underline"
           >
             Change the list
@@ -1299,7 +1299,7 @@ export function MyDelegates({
           <p role="status" className="text-sm text-warning">
             Set up and fund your voting account on the{" "}
             <Link
-              to="/app/profile"
+              to="/profile"
               className="underline underline-offset-4 hover:text-contrast"
             >
               Accounts tab

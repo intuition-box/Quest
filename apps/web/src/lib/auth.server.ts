@@ -46,7 +46,7 @@ export function requireUserWallet(
   options: RedirectOptions = {},
 ): string {
   const wallet = getWalletFromCookie(request);
-  // Must be the login page: '/' would bounce straight back to `redirectTo`.
+  // The login page, which sends the visitor back to `redirectTo` once connected
   if (!wallet) throw redirect(getRedirectToUrl(url, "/login", options));
   return wallet;
 }

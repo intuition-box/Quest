@@ -42,7 +42,7 @@ export function AuthButton() {
               {account.ensName ?? account.displayName}
             </MenuTrigger>
             <MenuContent align="end" className="w-48">
-              <MenuItem onClick={() => void navigate("/app/profile")}>
+              <MenuItem onClick={() => void navigate("/profile")}>
                 <CircleUserRound aria-hidden />
                 Profile
               </MenuItem>

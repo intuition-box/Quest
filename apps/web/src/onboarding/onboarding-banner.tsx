@@ -41,7 +41,7 @@ export function OnboardingBanner() {
         </p>
       </div>
       <Link
-        to={started > 0 ? "/app/onboarding?step=delegates" : "/app/onboarding"}
+        to={started > 0 ? "/onboarding?step=delegates" : "/onboarding"}
         className="shrink-0 self-start rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-white motion-color hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-hidden sm:self-center"
       >
         {started > 0 ? "Continue" : "Get started"}

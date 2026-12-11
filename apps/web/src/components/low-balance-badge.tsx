@@ -20,7 +20,7 @@ export function LowBalanceBadge() {
       variant="outline"
       render={
         <Link
-          to={`/app/profile#${VOTING_ACCOUNT_ID}`}
+          to={`/profile#${VOTING_ACCOUNT_ID}`}
           title={`Your voting account covers fewer than ${LOW_BALANCE_CASTS.toString()} casts for your delegates`}
         />
       }

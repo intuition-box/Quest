@@ -150,7 +150,7 @@ export default function Profile() {
                   voting account. Your own vote always has the last word: you
                   can change or withdraw what they cast.{" "}
                   <Link
-                    to="/app/onboarding"
+                    to="/onboarding"
                     className="text-primary underline-offset-4 hover:underline"
                   >
                     How delegation works

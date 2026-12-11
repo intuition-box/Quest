@@ -32,7 +32,7 @@ export const QuestNavbar = () => {
         return (
           <Link
             key={tab.path}
-            to={`/app/quest/${id}/${tab.path}`}
+            to={`/quests/${id}/${tab.path}`}
             aria-current={active ? "page" : undefined}
             className={`rounded-full px-4 py-1.5 motion-color ${
               active

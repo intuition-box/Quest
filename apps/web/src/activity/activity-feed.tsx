@@ -170,7 +170,7 @@ function CastRow({
                 `${cast.quests.length} quests`
               ) : (
                 <Link
-                  to={`/app/quest/${cast.quests[0].id}/overview`}
+                  to={`/quests/${cast.quests[0].id}/overview`}
                   className="text-contrast underline decoration-line underline-offset-2 hover:decoration-muted"
                 >
                   {cast.quests[0].label}
@@ -375,7 +375,7 @@ function ActivityRow({
               {" "}
               in{" "}
               <Link
-                to={`/app/quest/${event.quest.id}/overview`}
+                to={`/quests/${event.quest.id}/overview`}
                 className="text-contrast underline decoration-line underline-offset-2 hover:decoration-muted"
               >
                 {event.quest.label}

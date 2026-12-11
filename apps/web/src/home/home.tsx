@@ -124,7 +124,7 @@ export function Home() {
             <Empty
               title="No quest scheduled yet"
               body="Proposals are open: vote for the one you want to see next."
-              action={{ to: "/app/proposals", label: "See the proposals" }}
+              action={{ to: "/proposals", label: "See the proposals" }}
             />
           ) : visible.length === 0 ? (
             <Empty
@@ -136,7 +136,7 @@ export function Home() {
               {visible.map((quest) => (
                 <Link
                   key={quest.id}
-                  to={`/app/quest/${quest.id}/overview`}
+                  to={`/quests/${quest.id}/overview`}
                   className="block rounded-lg focus-visible:ring-3 focus-visible:ring-focus/50 focus-visible:outline-hidden"
                 >
                   <QuestCard quest={quest} />
@@ -155,7 +155,7 @@ export function Home() {
 function ProposeCard() {
   return (
     <Link
-      to="/app/propose"
+      to="/propose"
       className="group relative isolate flex min-h-80 flex-col justify-between overflow-hidden rounded-lg border border-dashed border-primary/40 bg-primary/5 p-6 motion-color hover:border-primary/70 hover:bg-primary/10 focus-visible:ring-3 focus-visible:ring-focus/50 focus-visible:outline-hidden md:p-7"
     >
       <div
@@ -209,7 +209,7 @@ function Hero() {
             See the quests
           </a>
           <Link
-            to="/app/propose"
+            to="/propose"
             className={buttonVariants({ size: "lg", variant: "outline" })}
           >
             Propose a quest

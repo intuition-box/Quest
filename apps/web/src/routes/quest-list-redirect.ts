@@ -1,8 +1,6 @@
 import { redirect } from "react-router";
 
-import { PATHS } from "@/lib/paths";
-
-export async function loader() {
-  // `/app/quest` names no quest: the quests are listed at `/app`.
-  return redirect(PATHS.APP);
+export function loader() {
+  // `/quests` names no quest: the quests are listed on the home page.
+  return redirect("/");
 }

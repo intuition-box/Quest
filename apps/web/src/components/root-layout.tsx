@@ -53,22 +53,22 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   {
-    to: "/app",
+    to: "/",
     label: "Quests",
     icon: LayoutGrid,
-    current: (path) => path === "/app" || path.startsWith("/app/quest/"),
+    current: (path) => path === "/" || path.startsWith("/quests/"),
   },
-  { to: "/app/proposals", label: "Proposals", icon: Megaphone },
-  { to: "/app/activity", label: "Activity", icon: Zap },
-  { to: "/app/members", label: "Members", icon: Users },
-  { to: "/app/delegations", label: "Delegations", icon: Link2 },
-  { to: "/app/onboarding", label: "Get started", icon: Rocket },
+  { to: "/proposals", label: "Proposals", icon: Megaphone },
+  { to: "/activity", label: "Activity", icon: Zap },
+  { to: "/members", label: "Members", icon: Users },
+  { to: "/delegations", label: "Delegations", icon: Link2 },
+  { to: "/onboarding", label: "Get started", icon: Rocket },
   { to: "/docs", label: "Docs", icon: BookOpen }, // laid out by Fumadocs, outside this shell
-  { to: "/app/profile", label: "Profile", icon: CircleUserRound },
-  { to: "/app/vote-list", label: "All claims", icon: ListChecks },
-  { to: "/app/propose", label: "Propose a quest", icon: CirclePlus },
+  { to: "/profile", label: "Profile", icon: CircleUserRound },
+  { to: "/vote-list", label: "All claims", icon: ListChecks },
+  { to: "/propose", label: "Propose a quest", icon: CirclePlus },
   {
-    to: "/app/schedule",
+    to: "/schedule",
     label: "Schedule a quest",
     icon: Calendar,
     adminOnly: true,
@@ -127,7 +127,7 @@ function AppSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
-              render={<Link to="/app" aria-label="Intuition.box Quest, home" />}
+              render={<Link to="/" aria-label="Intuition.box Quest, home" />}
               onClick={() => setOpenMobile(false)}
               className="gap-2.5"
             >
