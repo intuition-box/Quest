@@ -32,6 +32,7 @@ they explain why the code looks the way it does.
 | [brainstorm/discord-notifications.md](brainstorm/discord-notifications.md) | brainstorm: a Discord bot tells owners when a delegate cast for them and when the last day opens |
 | [brainstorm/delegate-picker-signals.md](brainstorm/delegate-picker-signals.md) | brainstorm: voices carried and Atlas attestations (trust, Governance), read from the graph, in the delegate picker |
 | [research/liquid-democracy-state-2026.md](research/liquid-democracy-state-2026.md) | research, compiled 2026-06-27: the state of liquid democracy in 2025-2026, deployments, academic work, failures and trends |
+| [research/liquidfeedback-and-the-liquid-democracy-journal.md](research/liquidfeedback-and-the-liquid-democracy-journal.md) | research (Jeremie, PR 22): LiquidFeedback and its designers' journal, compared with Quest delegation; its sourced notes in [research/liquidfeedback-and-the-liquid-democracy-journal/](research/liquidfeedback-and-the-liquid-democracy-journal/) |
 | [quest-ontology.png](quest-ontology.png) | schema of the ontology and of delegation domains, used by the delegation plan |
 | [adr/0001-delegations-spend-trust-with-a-cap-per-quest.md](adr/0001-delegations-spend-trust-with-a-cap-per-quest.md) | accepted, amended by 0003, 0004, 0006 and 0013 |
 | [adr/0002-quest-dates-are-timestamp-atoms.md](adr/0002-quest-dates-are-timestamp-atoms.md) | accepted |
