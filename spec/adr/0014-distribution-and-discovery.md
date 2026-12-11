@@ -11,7 +11,7 @@ so they need its address on each chain and the four atom ids it pins (ADR 0008).
 rules ask for one JSON manifest per chain, the single source for tests, app and script. ADR 0004
 publishes a signed delegation on IPFS as `(delegation, <delegates to>, delegate)`, where the
 delegate finds it by GraphQL and verifies it before use; the predicate's name is open point 1 of
-the plan, for Jérémy. A wallet may hold several delegations at once.
+the plan, for Jeremie. A wallet may hold several delegations at once.
 
 ## Decision
 
@@ -76,6 +76,6 @@ the plan, for Jérémy. A wallet may hold several delegations at once.
   `not-deployed`; owners still vote directly.
 - A redeployment is a one-file change, reviewed like code.
 - Publishing costs up to two transactions (atoms, triple) after the signature.
-- Until Jérémy names the predicate, a testnet atom `delegates to` must exist for publication to
+- Until Jeremie names the predicate, a testnet atom `delegates to` must exist for publication to
   work; the app does not create it.
 - A delegation published by a third party is visible but never used.

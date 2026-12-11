@@ -11,7 +11,7 @@ ADR 0004 let a vote pass when its quest equals the delegation's domain, or when 
 `(quest, best of, domain)` exists, to leave room for topic domains. Anyone can create that triple.
 A delegate holding a voice scoped to quest Q could create `(Y, best of, Q)` and vote with it on any
 quest Y of the collection, inside Y's window and under the cap: the scope to one quest did not hold.
-Jérémy pointed at the line in his popup-free delegation brainstorm (PR #27, 2026-12-08), and
+Jeremie pointed at the line in his popup-free delegation brainstorm (PR #27, 2026-12-08), and
 `test_RevertWhen_DelegateLinksAnotherQuestUnderTheDomain` reproduced it against the code then
 deployed on 13579 (`0xc57Aa2D55c7633BbE3A7AA8596754AF122fda16D`).
 

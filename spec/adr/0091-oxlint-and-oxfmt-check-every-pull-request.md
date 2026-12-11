@@ -52,7 +52,7 @@ type check was already red on `dev`. On Node 25 and later, 13 tests failed becau
 ## Update, 2026-12-10
 
 CI passes before the plan's steps 6 to 8, so that it can gate every merge into `dev` from the
-first one (Jérémie). What changed from the consequences above:
+first one (Jeremie). What changed from the consequences above:
 
 - The repo was formatted now, in one commit listed in `.git-blame-ignore-revs`. A branch started
   before it merges `dev` around that commit. It merges `08e6c953` first, runs `bun run format`

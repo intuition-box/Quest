@@ -17,7 +17,7 @@ Verified on testnet and on anvil forks of 13579 and 1155.
 
 ## Decision
 
-- **Two transactions.** The delegate votes its own voice directly from its wallet, Jérémy's
+- **Two transactions.** The delegate votes its own voice directly from its wallet, Jeremie's
   path, unchanged. Then one `redeemDelegations` casts **every** delegation it carries that is
   still usable on the quest, with the delegate's own split: it cannot leave one out. A chain
   rooted at the delegate's own wallet is reported `own-voice`.

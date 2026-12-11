@@ -40,7 +40,7 @@ not change. Refines ADR 0082.
 ## Alternatives considered
 
 - **Keep each modal's own arrangement**: the user found it unpolished.
-- **Edit the kit's `Dialog` spacing**: it is shared with Jérémy's screens; our classes override
+- **Edit the kit's `Dialog` spacing**: it is shared with Jeremie's screens; our classes override
   it where we use it.
 
 ## Consequences

@@ -8,7 +8,7 @@ balance, the enforcer's flag, the revert reason) and, where it applies, what the
 report (`signalCast`, resolution attribution, `activeManager`).
 
 The fork suites run on an anvil fork of 13579 with throwaway wallets. The core loop is replayed on
-13579 on Jérémy's quests when a delegation window is open (user, 2026-12-08). The column 13579 records the live run of `apps/quest/scripts/scenarios-testnet.ts` (tx hashes and gas in `contracts/SECURITY_REVIEW.md`, "Scenarios on 13579").
+13579 on Jeremie's quests when a delegation window is open (user, 2026-12-08). The column 13579 records the live run of `apps/quest/scripts/scenarios-testnet.ts` (tx hashes and gas in `contracts/SECURITY_REVIEW.md`, "Scenarios on 13579").
 
 ## A. The loop
 

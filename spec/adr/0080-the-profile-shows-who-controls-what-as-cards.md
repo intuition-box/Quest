@@ -9,8 +9,8 @@
 Since ADR 0070 the profile's "Voting account" card held the budget, the key's gas, top-ups, the
 withdrawal and a "Security" section (keys, recovery, revoke everything). The accounts behind a
 wallet (voting account, delegation account, browser keys) and who controls which were nowhere
-visible, and the recovery, which Jérémy and the user want to test on two devices, had no map to
-follow. At the 2026-12-09 meeting Jérémy drew the accounts as boxes: the wallet, the browser account
+visible, and the recovery, which Jeremie and the user want to test on two devices, had no map to
+follow. At the 2026-12-09 meeting Jeremie drew the accounts as boxes: the wallet, the browser account
 and a future agent account above a "control" band; the voting account delegating to the delegation
 account below.
 

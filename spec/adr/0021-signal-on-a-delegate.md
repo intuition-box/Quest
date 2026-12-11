@@ -46,7 +46,7 @@ user reviewed the first reading of this ADR and decided the points below (2026-1
   claims are one indexer query shared by the 5 quests. An ended quest's snapshot never changes:
   it is kept for the session. The delegates' own shares are one batch of two multicalls per quest,
   read again only when the list of delegates shown changes.
-- **Seam in Jérémy's code.** The pure scoring of `standings.ts` moves unchanged to
+- **Seam in Jeremie's code.** The pure scoring of `standings.ts` moves unchanged to
   `lib/quest/score-standings.ts` (already done); `standings.ts` imports it and re-exports
   `Standing`.
 

@@ -22,7 +22,7 @@ global Activity feed showed them under the voting account's address.
   any account, and the row says "cast by <delegate>". The same in the global feed, a quest's feed
   and the profile History. Withdrawals are unchanged.
 - **The query** selects `deposit { sender_id receiver_id receiver { id label image } }` on the
-  signals subscription, the only change to Jérémy's query. History with `account` filters
+  signals subscription, the only change to Jeremie's query. History with `account` filters
   `_or: [account_id = wallet, deposit.receiver_id = wallet]`.
 - **The delegate** is `getTransaction(hash).from` of the delegated transaction, read once per
   distinct hash through the batched delegation client (ADR 0019), so a load is one JSON-RPC batch.

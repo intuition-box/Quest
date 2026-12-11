@@ -47,7 +47,7 @@ checked on both indexers 2026-12-08):
 
 - **The whole app blocked** until setup (the `feat/onboarding` gate): a newcomer sees nothing of
   the service before signing.
-- **Trust counts and the Governance skill** (Jérémy's brainstorm): not useful to the user.
+- **Trust counts and the Governance skill** (Jeremie's brainstorm): not useful to the user.
 - **Ordering suggestions by voices carried**: participation already ranks activity.
 - **ENS and TNS search**: later.
 

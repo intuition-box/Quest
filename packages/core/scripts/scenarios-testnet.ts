@@ -16,7 +16,7 @@
  *
  * Real chain time, no time travel: delegated votes land on the test quests
  * E2E, Y and Z (delegates' window open until 2026-12-10 23:59:59 UTC), own
- * votes on Jérémy's "Implement a feedback" (IMPL) and "Give actionable
+ * votes on Jeremie's "Implement a feedback" (IMPL) and "Give actionable
  * feedback" (GIVE). Each delegation is fresh (a new salt), so the per-quest
  * flags of earlier runs block nothing. Refusals are simulations of the
  * redeemer's call (`redeemThroughManager` sends nothing when its simulation
@@ -260,7 +260,7 @@ const GAS_PER_CHAIN = 1_000_000n;
  * on 2026-12-08. E2E, Y and Z are our test quests (delegates' window
  * 2026-12-05 00:00:00 .. 2026-12-10 23:59:59 UTC); IMPL ("Implement a
  * feedback", window opens 2026-12-12) and GIVE ("Give actionable feedback",
- * window closed 2026-12-07) are Jérémy's.
+ * window closed 2026-12-07) are Jeremie's.
  */
 const QUESTS = {
   E2E: [

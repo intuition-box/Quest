@@ -5,7 +5,7 @@
 
 ## Context
 
-Jérémy's review of PR #21 (`dev` → `main`, 2026-12-08) lists ten findings. Finding 1 (a
+Jeremie's review of PR #21 (`dev` → `main`, 2026-12-08) lists ten findings. Finding 1 (a
 one-quest delegation usable on any quest) is fixed by PR #31, merged into `dev`, and its enforcer
 is redeployed on 13579 at `0xEF4bf8cD70729BD1121011D25b58830fD52328C6`, which reaches `dev` with
 PR #35. Findings 2-10 sit in files PR #35 (`feat/delegation-account`) rewrites for the delegation

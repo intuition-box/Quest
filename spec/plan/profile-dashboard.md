@@ -8,7 +8,7 @@ controls whom. Each card holds the settings of the object it stands for. The pag
 wallet is not set up. It replaces the "Voting account" card and its "Security" section
 (ADR 0070); every action they held moves to the card of the object it acts on.
 
-Source: the 2026-12-09 meeting with Jérémy and his diagram (EOA, browser account and agent account
+Source: the 2026-12-09 meeting with Jeremie and his diagram (EOA, browser account and agent account
 above a "control" band; voting account, "delegate", delegation account below).
 
 ## Layout

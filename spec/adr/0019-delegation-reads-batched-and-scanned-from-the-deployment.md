@@ -20,7 +20,7 @@ the ERC-1271 answer and the revocation flag read one after another.
   `useDelegationEnv` instead of wagmi's: `http(url, { batch, retryCount: 2 })` and
   `batch: { multicall }`, both with a 16 ms window. Multicall3 is its canonical address
   `0xcA11bde05977b3631167028862bE2a173976CA11`, verified on the 13579 explorer and read with
-  `cast code` on 1155. Jérémy's `lib/utils/wagmi.ts` is unchanged; wallet writes still go through
+  `cast code` on 1155. Jeremie's `lib/utils/wagmi.ts` is unchanged; wallet writes still go through
   wagmi.
 - **Log scans start at the enforcer's deployment block**, the manifest's `deployBlock` (now a
   required manifest field, 9 564 199 on 13579). A voting account is approved and redeemed through
@@ -40,7 +40,7 @@ and 16 batched ones.
 
 ## Alternatives considered
 
-- **Batching in wagmi's config**: changes every read of Jérémy's app, outside our layer.
+- **Batching in wagmi's config**: changes every read of Jeremie's app, outside our layer.
 - **Reading approvals from a getter**: the MultiVault keeps approvals in a mapping with no getter.
 - **A paid RPC**: a secret and a cost for a load our code caused.
 

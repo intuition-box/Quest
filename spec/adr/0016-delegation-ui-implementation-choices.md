@@ -37,7 +37,7 @@ the slider editor maps to signed delegations, what "the current total per quest"
   transaction hash.
 - **Phase indicator**: a short note after the status line of an ongoing quest's overview, only for
   quests dated by timestamp atoms: "Your vote. Delegates vote from …", "Delegates vote until …",
-  "Last day: owners only." Not on the quest card, which stays Jérémy's open point
+  "Last day: owners only." Not on the quest card, which stays Jeremie's open point
   (`spec/brainstorm/onboarding.md`).
 - **No prefilled amounts**: the funding, top-up, withdrawal and total fields start empty; the
   amount is the user's (spec/plan/voting-account.md "Decided" 2).

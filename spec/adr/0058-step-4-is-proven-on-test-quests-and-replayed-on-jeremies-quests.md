@@ -1,4 +1,4 @@
-# 0058 — Step 4 is proven on test quests and replayed on Jérémy's quests
+# 0058 — Step 4 is proven on test quests and replayed on Jeremie's quests
 
 **Status:** Accepted (user, 2026-12-08)
 **Date:** 2026-12-08
@@ -6,7 +6,7 @@
 
 ## Context
 
-The user wants testnet runs on Jérémy's published quests, so that the tests add activity to the
+The user wants testnet runs on Jeremie's published quests, so that the tests add activity to the
 app. On 2026-12-08 the only quests with entries are "Give actionable feedback" (delegation window
 closed on 2026-12-07) and "Implement a feedback" (window from 2026-12-12 00:00 UTC to 2026-12-14
 23:59:59 UTC). Own votes need no window; delegated and relayed votes do, and the delivery is due
@@ -23,9 +23,9 @@ before 2026-12-10.
 ## Alternatives considered
 
 - **Wait for 2026-12-12**: the delegated votes would be shown on chain only after the deadline.
-- **Ask Jérémy to schedule a quest earlier**: depends on his time before the deadline.
+- **Ask Jeremie to schedule a quest earlier**: depends on his time before the deadline.
 
 ## Consequences
 
-- The step 4 run on 13579 passed on 2026-12-08 (own votes on Jérémy's quest, delegated votes on
+- The step 4 run on 13579 passed on 2026-12-08 (own votes on Jeremie's quest, delegated votes on
   test quests); the replay on "Implement a feedback" is a task for 2026-12-12.
