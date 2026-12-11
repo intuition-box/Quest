@@ -20,7 +20,7 @@ Every write is a transaction on the Intuition MultiVault.
 
 ## The MultiVault hook
 
-`useMultivault()` in `app/lib/intuition/multivault.ts` is the one place wallet writes go through. It returns reads and writes bound to the active network.
+`useMultivault()` in `apps/web/src/intuition/multivault.ts` is the one place wallet writes go through. It returns reads and writes bound to the active network.
 
 | Function                                                                | What it does                                                                                                                                                                            |
 | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -65,7 +65,7 @@ Quests and entries are atoms whose data is an `ipfs://` URI of a pinned schema.o
 
 ### The browser calls `hashDataToIPFS(thing)`
 
-From `app/lib/utils/ipfs-utils.ts`.
+From `apps/web/src/intuition/ipfs-utils.ts`.
 
 </Step>
 <Step>
@@ -77,7 +77,7 @@ From `app/lib/utils/ipfs-utils.ts`.
 
 ### The route checks and validates
 
-A wallet must be connected, and the fields are validated (links must be `https://`). It then calls `pinThing` in `app/.server/pin.ts`.
+A wallet must be connected, and the fields are validated (links must be `https://`). It then calls `pinThing` in `apps/web/src/intuition/pin.server.ts`.
 
 </Step>
 <Step>
@@ -101,7 +101,7 @@ It sends the Thing to the Intuition pin API with `INTUITION_PIN_API_KEY` and ret
 
 ## The quest writes
 
-`useQuestWrites()` in `app/lib/quest/ontology.ts` builds the claims of the ontology on top of the hook.
+`useQuestWrites()` in `apps/web/src/quests/ontology.ts` builds the claims of the ontology on top of the hook.
 
 | Function                           | Who    | Claim                                                                                         |
 | ---------------------------------- | ------ | --------------------------------------------------------------------------------------------- |
@@ -109,8 +109,8 @@ It sends the Thing to the Intuition pin API with `INTUITION_PIN_API_KEY` and ret
 | `submitEntry(questId, entry)`      | Anyone | Pins the entry and creates `(entry, best of, quest)`.                                         |
 | `scheduleQuest(questId, schedule)` | Admins | Creates the schedule and reward claims. See [Operating a quest week](/docs/developers/admin). |
 
-- **Members.** `useNominate()` in `app/lib/quest/members.ts` creates `(account, is member of, intuition.box)` with a FOR stake, or adds a stake when the claim exists.
-- **Labels.** Predicates and the collection are found by label (`BEST_OF`, `QUEST_COLLECTION` and `META` in `app/consts/general.ts`). If a label has no atom yet, the write pins it and creates it in the same `createAtoms` transaction as the rest.
+- **Members.** `useNominate()` in `apps/web/src/members/members.ts` creates `(account, is member of, intuition.box)` with a FOR stake, or adds a stake when the claim exists.
+- **Labels.** Predicates and the collection are found by label (`BEST_OF`, `QUEST_COLLECTION` and `META` in `packages/core/src/quests/constants.ts`). If a label has no atom yet, the write pins it and creates it in the same `createAtoms` transaction as the rest.
 - **After a write.** Call `refreshAfterTx` with the last transaction hash so the page waits for the indexer before it refetches. `useQuestWrites` exposes that hash as `lastHash()`.
 
 ## The Quest publisher
@@ -132,7 +132,7 @@ A delegation is signed off chain. For a delegate to find it, it must be publishe
 </Side>
 </Compare>
 
-The code is in `app/.server/publisher.ts`, and the browser side is `askPublisher` in `app/lib/delegation/publisher-client.ts`. The concept is in [Delegation](/docs/delegation) and ADR 0027.
+The code is in `apps/web/src/delegation/publisher.server.ts`, and the browser side is `askPublisher` in `packages/core/src/delegation/publisher-client.ts`. The concept is in [Delegation](/docs/delegation) and ADR 0027.
 
 ### Resource routes
 
@@ -171,11 +171,11 @@ The code is in `app/.server/publisher.ts`, and the browser side is `askPublisher
 
 | About           | Rule                                                                                                                                                                                                                                                                                            |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Address         | The `publisher` field of the deployment manifest, `apps/quest/deployments/<chainId>.json`. A manifest without the field means no publisher on that chain.                                                                                                                                       |
+| Address         | The `publisher` field of the deployment manifest, `packages/core/deployments/<chainId>.json`. A manifest without the field means no publisher on that chain.                                                                                                                                       |
 | Key             | It stays in an Open Wallet Standard vault. The server holds an OWS API key scoped to that one wallet and to the Intuition chain, never the key itself. See `QUEST_PUBLISHER_WALLET`, `QUEST_PUBLISHER_OWS_TOKEN` and `OWS_VAULT_PATH` in [Environment variables](/docs/developers/environment). |
 | Before it signs | The server checks that the OWS wallet is the manifest's publisher.                                                                                                                                                                                                                              |
 | Nonces          | Its transactions are sent one at a time, so nonces stay in order across requests.                                                                                                                                                                                                               |
 
 The publisher stands behind a claim by holding a small position on it: the vault's minimum deposit. Readers count a publisher's claim only while that position is held, which is how a revoked delegation stops counting.
 
-Sources: `apps/quest/app/lib/intuition/multivault.ts`, `apps/quest/app/lib/quest/ontology.ts`, `members.ts`, `schedule.ts`, `apps/quest/app/lib/utils/ipfs-utils.ts`, `apps/quest/app/.server/pin.ts`, `publisher.ts`, `auth.ts`, `apps/quest/app/routes/resources+/pin-thing.ts`, `publish-delegation.ts`, `unpublish-delegations.ts`, `apps/quest/app/lib/delegation/publisher-client.ts`, `spec/adr/0014`, `spec/adr/0027`, `README.md`.
+Sources: `apps/web/src/intuition/multivault.ts`, `apps/web/src/quests/ontology.ts`, `members.ts`, `schedule.ts`, `apps/web/src/intuition/ipfs-utils.ts`, `apps/web/src/intuition/pin.server.ts`, `publisher.ts`, `auth.ts`, `apps/web/src/routes/resources/pin-thing.ts`, `publish-delegation.ts`, `unpublish-delegations.ts`, `packages/core/src/delegation/publisher-client.ts`, `spec/adr/0014`, `spec/adr/0027`, `README.md`.

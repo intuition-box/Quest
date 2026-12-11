@@ -8,19 +8,19 @@ description: The Vitest setup, where tests live, how to run one file, the fork t
 <Tabs items={['Everything', 'One file', 'Fork tests', 'Contracts']}>
 <Tab value="Everything">
 
-Once, from the app folder. There is no `test` script at the repository root.
+From the repository root: each workspace's tests, `packages/core`'s then the app's.
 
 ```bash
-cd apps/quest && bun run test
+bun run test
 ```
 
 </Tab>
 <Tab value="One file">
 
-Pass a part of the file's name.
+From the workspace that holds the file, pass a part of its name.
 
 ```bash
-cd apps/quest && bunx vitest run schedule.test
+cd packages/core && bunx vitest run schedule.test
 ```
 
 </Tab>
@@ -38,14 +38,15 @@ The Solidity tests run with Foundry, separately. See [Contracts](/docs/developer
 
 ## Setup
 
-The app's tests run with Vitest 2. The configuration is `apps/quest/vitest.config.ts`.
+The tests run with Vitest 5. The app's configuration is `apps/web/vitest.config.ts`; `packages/core` runs on Vitest's defaults, under Node.
 
-| Setting                           | Effect                                                                                                   |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `globals: true`                   | `describe`, `it` and `expect` exist without an import. Most test files import them from `vitest` anyway. |
-| `environment: 'jsdom'`            | Component and hook tests have a DOM.                                                                     |
-| `setupFiles: './vitest.setup.ts'` | Unmounts rendered components after each test.                                                            |
-| The `vite-tsconfig-paths` plugin  | The `@lib/...` and `@consts/...` aliases work as in the app.                                             |
+| Setting (the app)                 | Effect                                                                                                                       |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `globals: true`                   | `describe`, `it` and `expect` exist without an import. Most test files import them from `vitest` anyway.                     |
+| `environment: "jsdom"`            | Component and hook tests have a DOM.                                                                                         |
+| `setupFiles: "./vitest.setup.ts"` | Registers jest-dom's matchers, gives jsdom the `PointerEvent` Base UI creates, and unmounts rendered components after each test. |
+| `resolve.tsconfigPaths`           | The `@/` alias works as in the app.                                                                                          |
+| `execArgv`                        | On Node 25 and later, turns off Node's own `localStorage`, which would hide jsdom's.                                         |
 
 <Callout type="info">
   A test that must run under Node starts with the comment `//
@@ -56,9 +57,9 @@ The app's tests run with Vitest 2. The configuration is `apps/quest/vitest.confi
 
 | Where                  | What                                                                                                                                                                                                                                                      |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Next to the code**   | `schedule.ts` is tested by `schedule.test.ts` in the same folder. Most tests are in `app/lib/delegation`, `app/lib/quest`, `app/lib/hooks` and `app/components`.                                                                                          |
-| **`apps/quest/tests`** | What spans several modules. `profile-rpc-load.test.tsx` counts the RPC requests one profile page load sends. `delegation-harness.tsx` and `manager-world.ts` are the shared fakes: a fake chain, a fake indexer, mocks for wagmi and the MultiVault hook. |
-| **Server code**        | Tested the same way: `app/.server/publisher.test.ts`, `app/routes/resources+/publish-delegation.test.ts`.                                                                                                                                                 |
+| **Next to the code**   | `schedule.ts` is tested by `schedule.test.ts` in the same folder. Most tests are in `packages/core/src/delegation`, `packages/core/src/quests`, and the modules of `apps/web/src`. `apps/web/src/profile/profile-rpc-load.test.tsx` counts the RPC requests one profile page load sends.                                                     |
+| **The shared fakes**   | `packages/core/src/test` holds a fake chain and a fake indexer (`fake-network.ts`, `manager-world.ts`). `apps/web/src/test/delegation-harness.tsx` holds the mocks the hook tests share: wagmi, the MultiVault hooks, the GraphQL client.                                                                                                        |
+| **Server code**        | Tested the same way: `apps/web/src/delegation/publisher.server.test.ts`, `apps/web/src/routes/resources/publish-delegation.test.ts`.                                                                                                                                                 |
 
 ## Conventions
 
@@ -67,7 +68,7 @@ The app's tests run with Vitest 2. The configuration is `apps/quest/vitest.confi
 | Assert on `textContent` and attributes | Render and query with Testing Library, then assert on plain DOM properties. For attributes, use `getAttribute`.                                                |
 | Mock the edges, not the logic          | Hook tests mock the modules at the edge of the app. The services in between run for real.                                                                      |
 | Pure functions take their dependencies | Services such as `planDateSchedule` or `readAtlasRows` take the client or the GraphQL request as an argument. Their tests pass a fake and need no module mock. |
-| Fix the time zone when dates are shown | A test whose output depends on the time zone sets `process.env.TZ` itself and restores it afterwards, as `QuestCard.test.tsx` does.                            |
+| Fix the time zone when dates are shown | A test whose output depends on the time zone sets `process.env.TZ` itself and restores it afterwards, as `quest-card.test.tsx` does.                            |
 
 ```tsx
 expect(screen.getByRole("alert").textContent).toBe(
@@ -84,16 +85,16 @@ expect(screen.getByRole("alert").textContent).toBe(
 <Accordions>
 <Accordion title="The modules to mock at the edge">
 
-`wagmi`, `wagmi/actions`, `@lib/intuition/multivault`, `@lib/intuition/graphql`, `@lib/intuition/indexer` and `@lib/utils/ipfs-utils`.
+`wagmi`, `wagmi/actions`, `@/intuition/multivault`, `@/intuition/indexer`, `@/intuition/ipfs-utils`, `@intuition-box/core/intuition/graphql`, `@intuition-box/core/delegation/rpc-client` and `@intuition-box/core/delegation/manager-key-store`.
 
-The harness in `tests/delegation-harness.tsx` exports ready-made mocks for each.
+The harness in `apps/web/src/test/delegation-harness.tsx` exports ready-made mocks for each.
 
 </Accordion>
 </Accordions>
 
 ## Fork tests
 
-Files named `*.fork.test.ts` run against a local anvil fork of the Intuition testnet.
+Files named `*.fork.test.ts`, all in `packages/core`, run against a local anvil fork of the Intuition testnet.
 
 - They are skipped unless `FORK_RPC_URL` is set, so a plain `bun run test` never needs a chain.
 - They write only to the fork.
@@ -113,7 +114,7 @@ anvil --fork-url https://testnet.rpc.intuition.systems/http --port 8547
 ### Run one fork suite in another
 
 ```bash
-cd apps/quest && FORK_RPC_URL=http://127.0.0.1:8547 bunx vitest run schedule.fork
+cd packages/core && FORK_RPC_URL=http://127.0.0.1:8547 bunx vitest run schedule.fork
 ```
 
 </Step>
@@ -130,25 +131,14 @@ Each fork file's header gives its exact commands. They differ:
 
 ## Before you push
 
-<Steps>
-<Step>
-
-### Typecheck
+From the repository root, the five checks CI runs on every pull request:
 
 ```bash
+bun run lint
+bun run format:check
 bun run typecheck
+bun run test
+bun run build
 ```
 
-</Step>
-<Step>
-
-### Run the tests
-
-```bash
-cd apps/quest && bun run test
-```
-
-</Step>
-</Steps>
-
-Sources: `apps/quest/vitest.config.ts`, `apps/quest/vitest.setup.ts`, `apps/quest/package.json`, `apps/quest/tsconfig.json`, the test files under `apps/quest/app` and `apps/quest/tests`, the headers of the `*.fork.test.ts` files.
+Sources: `apps/web/vitest.config.ts`, `apps/web/vitest.setup.ts`, `apps/web/package.json`, `packages/core/package.json`, `apps/web/src/test/delegation-harness.tsx`, `packages/core/src/test`, the test files beside the code, the headers of the `*.fork.test.ts` files.

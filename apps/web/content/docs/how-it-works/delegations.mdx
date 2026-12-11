@@ -405,4 +405,4 @@ Revocation is the framework's own: the delegator calls `disableDelegation`, and 
 
 Changing a delegation means revoking it and signing a new one; a signed delegation cannot be edited. A disabled hash stays disabled, which is why each new delegation gets a fresh salt.
 
-Sources: `contracts/src/QuestVoteEnforcer.sol`; `contracts/SECURITY_REVIEW.md`; `spec/plan/quest-delegation.md`; `spec/plan/delegation-account.md` ("Chains", "QuestVoteEnforcer checks"); ADRs 0001, 0004, 0005, 0008, 0012, 0013, 0031, 0033, 0039, 0047, 0052, 0073; `apps/quest/app/lib/delegation/delegations.ts`, `manager-link.ts`, `signing.ts`, `chain-verification.ts`, `counter-stake.ts`, `revocation.ts`, `quest-vote-enforcer.ts`.
+Sources: `contracts/src/QuestVoteEnforcer.sol`; `contracts/SECURITY_REVIEW.md`; `spec/plan/quest-delegation.md`; `spec/plan/delegation-account.md` ("Chains", "QuestVoteEnforcer checks"); ADRs 0001, 0004, 0005, 0008, 0012, 0013, 0031, 0033, 0039, 0047, 0052, 0073; `packages/core/src/delegation/delegations.ts`, `manager-link.ts`, `signing.ts`, `chain-verification.ts`, `counter-stake.ts`, `revocation.ts`, `quest-vote-enforcer.ts`.

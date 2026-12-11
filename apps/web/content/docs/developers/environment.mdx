@@ -5,10 +5,10 @@ description: Every environment variable the app, the scripts, the tests and the 
 
 The list is in `.env.example` at the repository root. This page gives names and purposes only: values never belong in the repository.
 
-| Where      | How to set the variables                  |
-| ---------- | ----------------------------------------- |
-| Local work | Copy `.env.example` to `apps/quest/.env`. |
-| Production | Set them in the hosting platform.         |
+| Where      | How to set the variables                                                        |
+| ---------- | ------------------------------------------------------------------------------- |
+| Local work | Copy `.env.example` to `apps/web/.env`.                                         |
+| Production | Set them in the hosting platform. The `VITE_` ones are build variables there. |
 
 ## Public or secret
 
@@ -24,7 +24,7 @@ The list is in `.env.example` at the repository root. This page gives names and 
 
 - Read at run time.
 - Some are secrets.
-- A few are sent to the browser on purpose, through `getEnv()` in `app/.server/env.ts`, which fills `window.ENV`: treat those as public too.
+- One is sent to the browser on purpose, through `getEnv()` in `apps/web/src/lib/env.server.ts`, which the root loader returns: treat it as public too.
 
 </Side>
 </Compare>
@@ -34,36 +34,31 @@ The list is in `.env.example` at the repository root. This page gives names and 
   secret to `getEnv()`.
 </Callout>
 
-The server validates its variables at startup with the zod schema in `app/.server/env.ts`. A missing required variable stops the server with "Invalid environment variables".
+The server checks its variables with the zod schema in `apps/web/src/lib/env.server.ts` when it loads that file, which a built server does as it starts. A malformed value, such as an RPC URL that is not a URL, stops it there with "Invalid environment variables". An empty value counts as unset, as the code that reads it treats it.
 
 ## Build-time variables (browser)
 
-| Name                | Visibility | What it is for                                                                                                                   | Read in                                                 |
-| ------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `VITE_DEPLOY_ENV`   | Public     | Picks the Intuition network: `production` means mainnet (1155), anything else means testnet (13579). It must match `DEPLOY_ENV`. | `app/lib/intuition/network.ts`, `app/consts/general.ts` |
-| `VITE_QUEST_ADMINS` | Public     | Comma-separated wallet addresses of the quest admins. Without it, no quest can be scheduled and every quest shows as a proposal. | `app/consts/general.ts`, `scripts/resolve-quest.ts`     |
-| `VITE_IPFS_GATEWAY` | Public     | Optional. Host name of the IPFS gateway used to show `ipfs://` images. The code has a default.                                   | `app/lib/hooks/useQuests.ts`                            |
+| Name                | Visibility | What it is for                                                                                                                   | Read in                                                                       |
+| ------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `VITE_DEPLOY_ENV`   | Public     | Picks the Intuition network: `production` means mainnet (1155), anything else means testnet (13579).                             | `packages/core/src/intuition/network.ts`, `apps/web/src/lib/constants.ts`     |
+| `VITE_QUEST_ADMINS` | Public     | Comma-separated wallet addresses of the quest admins. Without it, no quest can be scheduled and every quest shows as a proposal. | `apps/web/src/lib/constants.ts`, and the testnet and resolution scripts       |
+| `VITE_IPFS_GATEWAY` | Public     | Optional. Host name of the IPFS gateway used to show `ipfs://` images. The code has a default.                                   | `apps/web/src/quests/use-quests.ts`                                           |
 
 ## Run-time variables (server)
 
-| Name                                                                                  | Visibility                                | What it is for                                                                                                                     | Read in                                                           |
-| ------------------------------------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `NODE_ENV`                                                                            | Not secret, sent to the browser as `MODE` | Required. `development` locally, `production` when deployed.                                                                       | `app/.server/env.ts`, `app/lib/utils/logger.ts`, `vite.config.ts` |
-| `DEPLOY_ENV`                                                                          | Not secret, sent to the browser           | Required. `production`, `staging` or `development`. Keep it in step with `VITE_DEPLOY_ENV`.                                        | `app/.server/env.ts`                                              |
-| `ORIGIN_URL`                                                                          | Not secret, sent to the browser           | Required. The public URL of the app.                                                                                               | `app/.server/env.ts`                                              |
-| `WALLETCONNECT_PROJECT_ID`                                                            | Sent to the browser                       | Optional. Enables WalletConnect wallets (mobile, QR code). Without it, only browser wallets are offered.                           | `app/.server/env.ts`, `app/lib/utils/wagmi.ts`                    |
-| `INTUITION_PIN_API_KEY`                                                               | **Secret**                                | The key of the Intuition pin API. Without it nothing can be published: proposals, entries and schedules all pin their atoms first. | `app/.server/pin.ts`, and the testnet scripts                     |
-| `QUEST_PUBLISHER_WALLET`                                                              | Server only                               | Optional. The name of the Quest publisher's wallet in the Open Wallet Standard (OWS) vault.                                        | `app/.server/publisher.ts`                                        |
-| `QUEST_PUBLISHER_OWS_TOKEN`                                                           | **Secret**                                | Optional. The OWS API key the server signs with. It must be scoped to that one wallet and to the Intuition chain.                  | `app/.server/publisher.ts`                                        |
-| `OWS_VAULT_PATH`                                                                      | Server only                               | Optional. The folder of the OWS vault. Defaults to `~/.ows`.                                                                       | `app/.server/publisher.ts`                                        |
-| `ALCHEMY_MAINNET_RPC_URL`                                                             | **Secret** (the URL carries a key)        | Optional. An Ethereum mainnet RPC for ENS names and the ETH price feed. Without it, viem's default public RPC is used.             | `app/.server/viem.ts`                                             |
-| `GTM_TRACKING_ID`                                                                     | Sent to the browser                       | Optional. Analytics tag id.                                                                                                        | `app/.server/env.ts`                                              |
-| `API_URL`                                                                             | Sent to the browser                       | Legacy, not used. Kept optional for old deploy configurations.                                                                     | `app/.server/env.ts`                                              |
-| `FF_GENERIC_BANNER_ENABLED`, `FF_INCIDENT_BANNER_ENABLED`, `FF_FULL_LOCKDOWN_ENABLED` | Sent to the browser                       | Optional feature flags kept from the fork.                                                                                         | `app/.server/env.ts`                                              |
-| `PORT`, `HOST`                                                                        | Not secret                                | Where `remix-serve` listens. The Dockerfile sets them.                                                                             | `Dockerfile`, `apps/quest/package.json`                           |
+| Name                        | Visibility                         | What it is for                                                                                                                     | Read in                                                         |
+| --------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `NODE_ENV`                  | Not secret                         | `development` locally, `production` once built. The Dockerfile sets it.                                                            | `apps/web/src/lib/env.server.ts`, `apps/web/src/lib/logger.ts`  |
+| `WALLETCONNECT_PROJECT_ID`  | Sent to the browser                | Optional. Enables WalletConnect wallets (mobile, QR code). Without it, only browser wallets are offered.                           | `apps/web/src/lib/env.server.ts`, then `apps/web/src/root.tsx`  |
+| `INTUITION_PIN_API_KEY`     | **Secret**                         | The key of the Intuition pin API. Without it nothing can be published: proposals, entries and schedules all pin their atoms first. | `apps/web/src/intuition/pin.server.ts`, and the testnet scripts |
+| `QUEST_PUBLISHER_WALLET`    | Server only                        | Optional. The name of the Quest publisher's wallet in the Open Wallet Standard (OWS) vault.                                        | `apps/web/src/delegation/publisher.server.ts`                   |
+| `QUEST_PUBLISHER_OWS_TOKEN` | **Secret**                         | Optional. The OWS API key the server signs with. It must be scoped to that one wallet and to the Intuition chain.                  | `apps/web/src/delegation/publisher.server.ts`                   |
+| `OWS_VAULT_PATH`            | Server only                        | Optional. The folder of the OWS vault. Defaults to `~/.ows`.                                                                       | `apps/web/src/delegation/publisher.server.ts`                   |
+| `ALCHEMY_MAINNET_RPC_URL`   | **Secret** (the URL carries a key) | Optional. An Ethereum mainnet RPC for ENS names and the ETH price feed. Without it, viem's default public RPC is used.             | `apps/web/src/intuition/viem.server.ts`                         |
+| `PORT`, `HOST`              | Not secret                         | Where `react-router-serve` listens. The Dockerfile sets them.                                                                      | `Dockerfile`                                                    |
 
 <Callout type="info">
-  The three `QUEST_PUBLISHER_*` and `OWS_VAULT_PATH` variables go together.
+  The two `QUEST_PUBLISHER_*` variables and `OWS_VAULT_PATH` go together.
   Without them the Quest publisher is off and each wallet publishes its own
   delegations. See [Writing to the
   graph](/docs/developers/writing-to-the-graph).
@@ -71,12 +66,12 @@ The server validates its variables at startup with the zod schema in `app/.serve
 
 ## Variables for scripts and tests
 
-| Name                           | Visibility | What it is for                                                                      | Read in                                      |
-| ------------------------------ | ---------- | ----------------------------------------------------------------------------------- | -------------------------------------------- |
-| `OWS_PREFIX`                   | Not secret | The name prefix of the local OWS test wallets. Defaults to `trust-testing-account`. | the testnet scripts in `apps/quest/scripts`  |
-| `FORK_RPC_URL`                 | Not secret | The URL of a local anvil fork. The fork tests are skipped without it.               | `*.fork.test.ts`                             |
-| `FORK_GAS_REPORT`              | Not secret | Optional. A file path where some fork tests write the gas they measured, as JSON.   | `*.fork.test.ts`                             |
-| `QUEST_VOTE_ENFORCER_ARTIFACT` | Not secret | Optional. The path to another build of the enforcer for `delegation.fork.test.ts`.  | `app/lib/delegation/delegation.fork.test.ts` |
+| Name                           | Visibility | What it is for                                                                      | Read in                                                         |
+| ------------------------------ | ---------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `OWS_PREFIX`                   | Not secret | The name prefix of the local OWS test wallets. Defaults to `trust-testing-account`. | the testnet scripts in `packages/core/scripts`                  |
+| `FORK_RPC_URL`                 | Not secret | The URL of a local anvil fork. The fork tests are skipped without it.               | `*.fork.test.ts` in `packages/core/src/delegation`              |
+| `FORK_GAS_REPORT`              | Not secret | Optional. A file path where some fork tests write the gas they measured, as JSON.   | `*.fork.test.ts` in `packages/core/src/delegation`              |
+| `QUEST_VOTE_ENFORCER_ARTIFACT` | Not secret | Optional. The path to another build of the enforcer for `delegation.fork.test.ts`.  | `packages/core/src/delegation/delegation.fork.test.ts`          |
 
 ## Variables for the contracts
 
@@ -93,6 +88,4 @@ Listed in `contracts/.env.example` and read by Foundry, not by the app. Copy the
 | `ENFORCER_OWNER_ADDRESS`                                                        | Not secret | The account that keeps the admin list.                                  |
 | `QUEST_ADMIN_ADDRESSES`                                                         | Not secret | Comma-separated admin wallets listed at deployment, at most 16.         |
 
-`packages/graphql/.env.example` also names `HASURA_PROJECT_ENDPOINT` and `HASURA_GRAPHQL_ADMIN_SECRET`, for that package's code generation. The app does not read them.
-
-Sources: `.env.example`, `apps/quest/app/.server/env.ts`, `apps/quest/app/.server/pin.ts`, `apps/quest/app/.server/publisher.ts`, `apps/quest/app/.server/viem.ts`, `apps/quest/app/consts/general.ts`, `apps/quest/app/lib/intuition/network.ts`, `apps/quest/app/lib/hooks/useQuests.ts`, `contracts/.env.example`, `Dockerfile`, `README.md`.
+Sources: `.env.example`, `apps/web/src/lib/env.server.ts`, `apps/web/src/intuition/pin.server.ts`, `apps/web/src/delegation/publisher.server.ts`, `apps/web/src/intuition/viem.server.ts`, `apps/web/src/lib/constants.ts`, `packages/core/src/intuition/network.ts`, `apps/web/src/quests/use-quests.ts`, `contracts/.env.example`, `Dockerfile`, `README.md`.

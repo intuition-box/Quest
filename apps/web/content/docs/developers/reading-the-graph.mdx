@@ -23,7 +23,7 @@ What the claims mean is in [How it works](/docs/how-it-works). This page is abou
 
 ## The network configuration
 
-`app/lib/intuition/network.ts` describes both Intuition networks in `INTUITION_NETWORKS`.
+`packages/core/src/intuition/network.ts` describes both Intuition networks in `INTUITION_NETWORKS`.
 
 | Key       | Chain id | Currency | Indexer                                   |
 | --------- | -------- | -------- | ----------------------------------------- |
@@ -40,7 +40,7 @@ Each entry also carries the viem chain (with its RPC and explorer), the websocke
 
 ## `gqlRequest`
 
-`app/lib/intuition/graphql.ts` holds the client. The indexer is a Hasura endpoint and needs no key.
+`packages/core/src/intuition/graphql.ts` holds the client. The indexer is a Hasura endpoint and needs no key.
 
 ```ts
 gqlRequest<TData, TVars>(query, variables?, url = INTUITION.graphqlUrl): Promise<TData>
@@ -54,12 +54,12 @@ gqlRequest<TData, TVars>(query, variables?, url = INTUITION.graphqlUrl): Promise
 
 | Queries                                                                                                                              | Where                                                          |
 | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| Shared documents and their types (`GET_ATOM`, `GET_ATOMS_BY_LABEL`, `GET_TRIPLES_DETAILED`, `GET_TRIPLES_WITH_POSITIONS` and others) | `app/lib/intuition/queries.ts`                                 |
-| Queries used by one feature only                                                                                                     | Next to that feature, for example `app/lib/quest/standings.ts` |
+| Shared documents and their types (`GET_ATOM`, `GET_ATOMS_BY_LABEL`, `GET_TRIPLES_DETAILED`, `GET_TRIPLES_WITH_POSITIONS` and others) | `packages/core/src/intuition/queries.ts`                                 |
+| Queries used by one feature only                                                                                                     | Next to that feature, for example `apps/web/src/quests/standings.ts` |
 
 ### Finding an atom by its label
 
-Term ids are never hard-coded. `findCanonicalAtomByLabel(label)` in `app/lib/intuition/atoms.ts` asks for the atoms with that exact label and returns the first one that is not a plain `TextObject`. It returns `null` when none exists yet, and the caller then pins and creates it.
+Term ids are never hard-coded. `findCanonicalAtomByLabel(label)` in `packages/core/src/intuition/atoms.ts` asks for the atoms with that exact label and returns the first one that is not a plain `TextObject`. It returns `null` when none exists yet, and the caller then pins and creates it.
 
 ## React-query hooks
 
@@ -67,17 +67,17 @@ Term ids are never hard-coded. `findCanonicalAtomByLabel(label)` in `app/lib/int
 
 | You want                 | Use                                                                     | How it works                                                                                                                                                                                                                          |
 | ------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Fresh data after a write | `refreshAfterTx(queryClient, hashes)` in `app/lib/intuition/indexer.ts` | Waits until the indexer has the last transaction, then invalidates every query under `'intuition'`. `waitForIndexer` polls every 1.5 seconds and gives up after 60 seconds.                                                           |
+| Fresh data after a write | `refreshAfterTx(queryClient, hashes)` in `apps/web/src/intuition/indexer.ts` | Waits until the indexer has the last transaction, then invalidates every query under `'intuition'`. `waitForIndexer` polls every 1.5 seconds and gives up after 60 seconds.                                                           |
 | Data that stays current  | `live: true`                                                            | After the first load, the hook opens one GraphQL subscription per top-level field of the query (Hasura accepts one root field per subscription) and patches the cached data as updates arrive. Subscriptions run in the browser only. |
 
 Feature hooks build on it:
 
 | Hook                                                         | File                         |
 | ------------------------------------------------------------ | ---------------------------- |
-| `useQuests`, `useQuestAtom`                                  | `app/lib/hooks/useQuests.ts` |
-| `useQuestTriples` (the entries of a quest, or the proposals) | `useQuestTriples.ts`         |
-| `useQuestMembers`, `useQuestStandings`                       | `app/lib/quest/standings.ts` |
-| `useMembershipClaims`                                        | `app/lib/quest/members.ts`   |
+| `useQuests`, `useQuestAtom`                                  | `apps/web/src/quests/use-quests.ts` |
+| `useQuestTriples` (the entries of a quest, or the proposals) | `use-quest-triples.ts`         |
+| `useQuestMembers`, `useQuestStandings`                       | `apps/web/src/quests/standings.ts` |
+| `useMembershipClaims`                                        | `apps/web/src/members/members.ts`   |
 
 ## Paging: 250 rows per request
 
@@ -90,9 +90,9 @@ A reader that must see every row has to page.
 
 | Reader                                      | File                                          | How it pages                                                                                                                                                                         |
 | ------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Published delegations                       | `app/lib/delegation/published-delegations.ts` | Every matching row: 250 per page with `limit` and `offset`, ordered by `created_at desc, term_id asc`, until a page comes back short. A row seen twice is kept once, by its term id. |
-| Atlas attestations                          | `app/lib/delegation/atlas-signals.ts`         | The same way, 250 per kind, for at most 16 pages.                                                                                                                                    |
-| The entry list and the standings of a quest | `useQuestTriples.ts`, `standings.ts`          | A single page of 250 (`MAX_TRIPLES`, `limit: 250`).                                                                                                                                  |
+| Published delegations                       | `packages/core/src/delegation/published-delegations.ts` | Every matching row: 250 per page with `limit` and `offset`, ordered by `created_at desc, term_id asc`, until a page comes back short. A row seen twice is kept once, by its term id. |
+| Atlas attestations                          | `packages/core/src/delegation/atlas-signals.ts`         | The same way, 250 per kind, for at most 16 pages.                                                                                                                                    |
+| The entry list and the standings of a quest | `use-quest-triples.ts`, `standings.ts`          | A single page of 250 (`MAX_TRIPLES`, `limit: 250`).                                                                                                                                  |
 
 <Callout type="warn">
   When you add a reader, decide which case you are in. If missing a row would
@@ -113,9 +113,9 @@ The Intuition RPC limits requests per client. It answers 429 and "Bandwidth limi
 
 | Client                | Where                                                      | Used for                                                                            |
 | --------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| wagmi's public client | `usePublicClient` in `app/lib/intuition/multivault.ts`     | The MultiVault reads around a wallet write: costs, ids, previews, shares.           |
-| The delegation client | `delegationClient()` in `app/lib/delegation/rpc-client.ts` | Every delegation read.                                                              |
-| The server client     | `publicClient` in `app/.server/viem.ts`                    | Reads made by resource routes and by the Quest publisher. Multicall batching is on. |
+| wagmi's public client | `usePublicClient` in `apps/web/src/intuition/multivault.ts`     | The MultiVault reads around a wallet write: costs, ids, previews, shares.           |
+| The delegation client | `delegationClient()` in `packages/core/src/delegation/rpc-client.ts` | Every delegation read.                                                              |
+| The server client     | `publicClient` in `apps/web/src/intuition/viem.server.ts`                    | Reads made by resource routes and by the Quest publisher. Multicall batching is on. |
 
 <Accordions>
 <Accordion title="How the delegation client batches">
@@ -129,7 +129,7 @@ The Intuition RPC limits requests per client. It answers 429 and "Bandwidth limi
 </Accordion>
 <Accordion title="The freshness rule of delegation queries">
 
-`DELEGATION_QUERY` in `app/lib/hooks/useDelegationEnv.ts`: retry once, stay fresh for 30 seconds, and do not refetch when the window regains focus.
+`DELEGATION_QUERY` in `apps/web/src/delegation/use-delegation-env.ts`: retry once, stay fresh for 30 seconds, and do not refetch when the window regains focus.
 
 They all sit under the key `DELEGATION_KEY`, so one call to `refresh()` refetches them after a write.
 
@@ -138,7 +138,7 @@ They all sit under the key `DELEGATION_KEY`, so one call to `refresh()` refetche
 
 | Rule                                 | Detail                                                                                                                                                                    |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Log scans never start at block 0     | They start at the enforcer's deployment block, the `deployBlock` field of the manifest in `apps/quest/deployments` (ADR 0019).                                            |
+| Log scans never start at block 0     | They start at the enforcer's deployment block, the `deployBlock` field of the manifest in `packages/core/deployments` (ADR 0019).                                            |
 | Protocol values are never hard-coded | `readProtocolConfig` reads the atom cost, the triple cost, the default curve and the minimum deposit from the MultiVault. `useProtocolConfig` caches them for 10 minutes. |
 
 ## Atlas attestations, on both networks
@@ -159,4 +159,4 @@ The predicate ids are in the `ATLAS` constant of `atlas-signals.ts`. They are th
   members.
 </Callout>
 
-Sources: `apps/quest/app/lib/intuition/network.ts`, `graphql.ts`, `indexer.ts`, `atoms.ts`, `queries.ts`, `multivault.ts`, `apps/quest/app/lib/delegation/rpc-client.ts`, `published-delegations.ts`, `atlas-signals.ts`, `apps/quest/app/lib/hooks/useDelegationEnv.ts`, `useDelegateReputation.ts`, `useDelegateCandidates.ts`, `useQuestTriples.ts`, `apps/quest/app/lib/quest/standings.ts`, `apps/quest/app/.server/viem.ts`, `spec/adr/0019`, `spec/adr/0067`.
+Sources: `packages/core/src/intuition/network.ts`, `graphql.ts`, `indexer.ts`, `atoms.ts`, `queries.ts`, `multivault.ts`, `packages/core/src/delegation/rpc-client.ts`, `published-delegations.ts`, `atlas-signals.ts`, `apps/web/src/delegation/use-delegation-env.ts`, `use-delegate-reputation.ts`, `use-delegate-candidates.ts`, `use-quest-triples.ts`, `apps/web/src/quests/standings.ts`, `apps/web/src/intuition/viem.server.ts`, `spec/adr/0019`, `spec/adr/0067`.

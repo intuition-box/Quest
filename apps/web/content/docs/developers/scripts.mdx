@@ -1,9 +1,9 @@
 ---
 title: Scripts
-description: Every script in apps/quest/scripts, what it does, whether it sends transactions, and what it needs.
+description: Every script in packages/core/scripts, what it does, whether it sends transactions, and what it needs.
 ---
 
-The scripts are TypeScript files run with bun from `apps/quest`. They import the app's own services, so they follow the same rules as the app.
+The scripts are TypeScript files in `packages/core/scripts`, run with bun from `packages/core`. They import the rules of `packages/core`, so they run the same code as the app's server and tests. The ones that pin or send transactions read the app's environment file, `apps/web/.env`.
 
 <Compare>
 <Side title="Read only" tone="good">
@@ -69,7 +69,7 @@ The chain, the enforcer's deployment, the indexer and pin API, the OWS wallets, 
 The one script used to run a quest week. It has its own npm script.
 
 ```bash
-cd apps/quest && bun run resolve <questTermId>
+cd packages/core && bun run resolve <questTermId>
 ```
 
 Its options, its output and how to read it are in [Operating a quest week](/docs/developers/admin).
@@ -82,7 +82,7 @@ Its options, its output and how to read it are in [Operating a quest week](/docs
 ### Preview
 
 ```bash
-cd apps/quest && bun --env-file=.env scripts/seed-testnet.ts --dry-run
+cd packages/core && bun --env-file=../../apps/web/.env scripts/seed-testnet.ts --dry-run
 ```
 
 </Step>
@@ -91,7 +91,7 @@ cd apps/quest && bun --env-file=.env scripts/seed-testnet.ts --dry-run
 ### Run it for real
 
 ```bash
-cd apps/quest && bun --env-file=.env scripts/seed-testnet.ts
+cd packages/core && bun --env-file=../../apps/web/.env scripts/seed-testnet.ts
 ```
 
 The seed schedules quest 1 so that it is inside its delegation window on the day the seed runs, and quest 2 right after it.
@@ -102,7 +102,7 @@ The seed schedules quest 1 so that it is inside its delegation window on the day
 ### Add data to quest 2 with the second seed
 
 ```bash
-cd apps/quest && bun --env-file=.env scripts/seed-quest2.ts --dry-run
+cd packages/core && bun --env-file=../../apps/web/.env scripts/seed-quest2.ts --dry-run
 ```
 
 </Step>
@@ -144,7 +144,7 @@ Their meaning, and the rule for which quests a run may vote on, are in each scri
 Both scripts expect to be started with the app's environment file.
 
 ```bash
-cd apps/quest && bun --env-file=.env scripts/scenarios-testnet.ts --state=<file outside the repo> --dry-run
+cd packages/core && bun --env-file=../../apps/web/.env scripts/scenarios-testnet.ts --state=<file outside the repo> --dry-run
 ```
 
-Sources: the header and code of each file in `apps/quest/scripts`, `apps/quest/package.json`, `README.md`, `spec/adr/0011`, `spec/adr/0022`.
+Sources: the header and code of each file in `packages/core/scripts`, `apps/web/package.json`, `README.md`, `spec/adr/0011`, `spec/adr/0022`.
