@@ -120,16 +120,24 @@ Two earlier versions of the contract were deployed on testnet and replaced. A de
 
 The MetaMask Delegation Framework v1.3.0 is deployed at the same addresses on every chain. Each address used was checked to hold code on both Intuition networks.
 
-| Contract                         | Role in Quest                                                                        | Address                                      |
-| -------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------- |
-| DelegationManager                | Redeems chains, records revocations                                                  | `0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3` |
-| SimpleFactory                    | Deploys voting accounts and delegation accounts at addresses derived from the wallet | `0x69Aa2f9fe1572F1B640E1bbc512f5c3a734fc77c` |
-| HybridDeleGator implementation   | The code behind every voting account                                                 | `0x48dBe696A4D990079e039489bA2053B36E8FFEC4` |
-| MultiSigDeleGator implementation | The code behind every delegation account                                             | `0x56a9EdB16a0105eb5a4C54f4C062e2868844f3A7` |
-| EntryPoint v0.7                  | Carries the accounts' operations                                                     | `0x0000000071727De22E5E9d8BAf0edAc6f37da032` |
-| TimestampEnforcer                | The optional expiry of a delegation                                                  | `0x1046bb45C8d673d4ea75321280DB34899413c069` |
+| Contract                                 | Role in Quest                                                                                                   | Address                                      |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| DelegationManager                        | Redeems chains, records revocations                                                                             | `0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3` |
+| SimpleFactory                            | Deploys voting accounts, delegation accounts and agent delegation accounts at addresses derived from the wallet | `0x69Aa2f9fe1572F1B640E1bbc512f5c3a734fc77c` |
+| HybridDeleGator implementation           | The code behind every voting account and every agent delegation account                                         | `0x48dBe696A4D990079e039489bA2053B36E8FFEC4` |
+| MultiSigDeleGator implementation         | The code behind every delegation account                                                                        | `0x56a9EdB16a0105eb5a4C54f4C062e2868844f3A7` |
+| EntryPoint v0.7                          | Carries the accounts' operations                                                                                | `0x0000000071727De22E5E9d8BAf0edAc6f37da032` |
+| TimestampEnforcer                        | The optional expiry of a delegation, and the end date of a ceiling or an agent link                             | `0x1046bb45C8d673d4ea75321280DB34899413c069` |
+| EIP7702StatelessDeleGator implementation | The code a wallet points to once upgraded with EIP-7702, for its agent                                          | `0x63c0c19a282a1B52b07dD5a65b58948A07DAE32B` |
+| AllowedTargetsEnforcer                   | An agent's ceiling: the MultiVault only                                                                         | `0x7F20f61b1f09b08D970938F6fa563634d65c4EeB` |
+| AllowedMethodsEnforcer                   | An agent's ceiling and agent link: the methods allowed                                                          | `0x2c21fD0Cb9DC8445CB3fb0DC5E7Bb0Aca01842B5` |
+| AllowedCalldataEnforcer                  | An agent's ceiling: the wallet as receiver                                                                      | `0xc2b0d624c1c4319760C96503BA27C347F3260f55` |
+| NativeTokenTransferAmountEnforcer        | An agent's caps, and what was spent under each                                                                  | `0xF71af580b9c3078fbc2BBF16FbB8EEd82b330320` |
+| RedeemerEnforcer                         | An agent's ceiling: the agent key as its only redeemer                                                          | `0xE144b0b2618071B4E56f746313528a669c7E65c5` |
 
 The app takes these addresses from the framework's own published environment for version 1.3.0, not from a list of its own.
+
+The last six serve a member's [agent](/docs/how-it-works/agent), on testnet only for now.
 
 ## Sources, documentation and audits
 
@@ -181,4 +189,4 @@ A wallet's voting account and delegation account have no fixed address to list: 
 
 For how to deploy the contract and write a manifest, see [Developers](/docs/developers).
 
-Sources: `packages/core/deployments/13579.json`; `packages/core/src/intuition/network.ts`; `packages/core/src/delegation/framework.ts`, `deployments.ts`, `delegation-account.ts`, `voting-account.ts`; `contracts/src/QuestVoteEnforcer.sol`; `contracts/SECURITY_REVIEW.md` (deployment sections); `spec/plan/quest-delegation.md` ("Facts this rests on", open point 1); `spec/plan/delegation-account.md`; ADRs 0008, 0014, 0031, 0035, 0039.
+Sources: `packages/core/deployments/13579.json`; `packages/core/src/intuition/network.ts`; `packages/core/src/delegation/framework.ts`, `deployments.ts`, `delegation-account.ts`, `voting-account.ts`; `contracts/src/QuestVoteEnforcer.sol`; `contracts/SECURITY_REVIEW.md` (deployment sections); `spec/plan/quest-delegation.md` ("Facts this rests on", open point 1); `spec/plan/delegation-account.md`; ADRs 0008, 0014, 0031, 0035, 0039, 0101, 0102.

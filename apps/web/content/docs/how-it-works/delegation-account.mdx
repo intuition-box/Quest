@@ -30,7 +30,7 @@ Both accounts run MetaMask's code, unmodified. See [the contracts, their documen
 | Property                      | Value                                                                                                                                   |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Type                          | `MultiSigDeleGator` (Delegation Framework v1.3.0), threshold 1                                                                          |
-| Signers                       | The wallet, and one browser key per browser                                                                                             |
+| Signers                       | The wallet, one browser key per browser, and the member's agent key when the wallet added it                                            |
 | Address                       | Derived from the wallet: deployed by the framework's `SimpleFactory` with the wallet as the only initial signer, under a versioned salt |
 | Holds                         | Nothing                                                                                                                                 |
 | Power over the voting account | None                                                                                                                                    |
@@ -239,10 +239,10 @@ A browser may still hold a key that the delegation account no longer counts as a
 
 A browser whose key still signs can remove a key without adding one. Both actions are on the profile's browser account card, and each takes one wallet signature.
 
-| Action | What happens |
-| --- | --- |
-| "Declare lost", on another device's key | The wallet signs one operation that removes the picked keys (`removeSigner`, batched when several). This browser's key sends it and pays its gas. The wallet and this browser's key are never removed by it. |
-| "Remove this browser's key" | The wallet signs the operation that removes it. The key sends it and pays its gas, then sends what it has left back to the wallet, and the browser forgets the key. That browser then shows "Add this browser". If the gas cannot go back, the key stays stored, and adding the browser again sends that gas back first. |
+| Action                                  | What happens                                                                                                                                                                                                                                                                                                             |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| "Declare lost", on another device's key | The wallet signs one operation that removes the picked keys (`removeSigner`, batched when several). This browser's key sends it and pays its gas. The wallet and this browser's key are never removed by it.                                                                                                             |
+| "Remove this browser's key"             | The wallet signs the operation that removes it. The key sends it and pays its gas, then sends what it has left back to the wallet, and the browser forgets the key. That browser then shows "Add this browser". If the gas cannot go back, the key stays stored, and adding the browser again sends that gas back first. |
 
 Either way, what the removed key signed is void at once. A browser whose key still signs lists those delegations and relays, and signs the ticked ones again.
 
@@ -253,6 +253,18 @@ A key copied while still present in the owner's browser looks healthy, so the ap
 - the wallet has the voting account disable the manager link;
 - every chain through that link stops, including the owner's own votes through the key and every voice delegated to this owner;
 - the owner sets up again, and the people who delegated to this owner follow to the new link (see [Following a delegate](/docs/how-it-works/delegation-account#following-a-delegate)).
+
+## The agent as a signer
+
+A member who set up [an agent](/docs/agent) can add its key to the signers (ADR 0105). No contract changes: the agent key is one more signer of the multisig.
+
+- **Adding.** The wallet signs the account's `addSigner(agent key)` and this browser's key submits it (`addAgentSigner`). The agent key must be a plain key: the multisig refuses a signer that has code.
+- **What it gives.** The agent key signs delegations, relays and votes as a browser key does, with the same hold on the account, signers included.
+- **Removing.** The removal of a lost key: what the agent signed stops counting and is signed again by a remaining key.
+- **How the profile tells it apart.** By the agent key of the setup the browser keeps. A browser without that setup lists it as another device's key.
+- **Status.** Built and unit-tested, not yet run on testnet with a real wallet.
+
+See [your agent as a signer](/docs/agent/signer) for the member's side.
 
 ## A key that takes the account over
 
@@ -318,4 +330,4 @@ Only after that succeeds: the same delegation (same domain, cap, authority and e
 | It does not act on        | An expired or already disabled delegation, a delegate with no live link, a delegate whose active delegation account is ambiguous |
 | The owner can turn it off | The app then shows a warning with the actions to revoke and delegate again                                                       |
 
-Sources: `spec/plan/delegation-account.md`; ADRs 0032, 0033, 0036, 0037, 0038, 0039, 0042, 0044, 0045, 0048, 0049, 0051, 0054, 0055, 0056, 0057, 0060, 0065, 0071, 0072, 0073, 0074, 0081, 0083, 0085, 0088, 0089, 0094, 0095 (0028 for the design it replaced); `contracts/SECURITY_REVIEW.md` ("Manager link and own votes", "Setup savers on 13579"); `packages/core/src/delegation/delegation-account.ts`, `manager-key.ts`, `manager-key-store.ts`, `manager-link.ts`, `active-manager.ts`, `account-setup.ts`, `user-operation.ts`, `manager-recovery.ts`, `follow.ts`; `apps/web/src/delegation/use-manager-security.ts`, `manager-security.tsx`; `apps/web/src/docs/delegation-flow-doc.tsx`.
+Sources: `spec/plan/delegation-account.md`; ADRs 0032, 0033, 0036, 0037, 0038, 0039, 0042, 0044, 0045, 0048, 0049, 0051, 0054, 0055, 0056, 0057, 0060, 0065, 0071, 0072, 0073, 0074, 0081, 0083, 0085, 0088, 0089, 0094, 0095 (0028 for the design it replaced); `contracts/SECURITY_REVIEW.md` ("Manager link and own votes", "Setup savers on 13579"); `packages/core/src/delegation/delegation-account.ts`, `manager-key.ts`, `manager-key-store.ts`, `manager-link.ts`, `active-manager.ts`, `account-setup.ts`, `user-operation.ts`, `manager-recovery.ts`, `follow.ts`; `apps/web/src/delegation/use-manager-security.ts`, `manager-security.tsx`; `apps/web/src/docs/delegation-flow-doc.tsx`; ADR 0105 for the agent signer.

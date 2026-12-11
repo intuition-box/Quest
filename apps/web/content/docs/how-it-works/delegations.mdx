@@ -90,9 +90,8 @@ Leaf to root, the way the contract receives them:
 The app's verifier accepts these two caveat sets and nothing else. There is no default expiry: a delegation lasts until it is revoked.
 
 <Callout type="info">
-  The delegation services support the expiry and the chain reader honors it.
-  The delegation plan records the expiry input in the app's screens as not
-  built.
+  The delegation services support the expiry and the chain reader honors it. The
+  delegation plan records the expiry input in the app's screens as not built.
 </Callout>
 
 There is one enforcer contract, not two: the manager link uses the same `QuestVoteEnforcer` with a longer form of the terms. A separate contract for the manager link was considered and rejected, to keep every rule in one reviewed place.

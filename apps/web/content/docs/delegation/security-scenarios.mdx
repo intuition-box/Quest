@@ -5,20 +5,22 @@ description: For each account, what happens when a key is lost, stolen or remove
 
 Each scenario says what your profile shows, what you press, what changes on chain, and how far it has been tested. The buttons are on the account cards of the "Accounts" tab of your profile: "Manage" opens a card's settings. What each account can do is on the [security model](/docs/how-it-works/security#what-each-key-can-do) page.
 
-| Account            | Scenario                                       | Answer                                             | Chain, on 13579                   | App, in a browser                                           |
-| ------------------ | ---------------------------------------------- | -------------------------------------------------- | --------------------------------- | ----------------------------------------------------------- |
-| Browser key        | This browser lost its key                      | "Add this browser"                                 | Tested (D5, R5)                   | To test                                                     |
-| Browser key        | A second browser or device                     | "Add this browser", nothing ticked                 | To test                           | To test                                                     |
-| Browser key        | Another device's key lost or stolen            | "Declare lost"                                     | Tested (key removal, stress test) | To test                                                     |
-| Browser key        | Leaving this browser, or its key may be copied | "Remove this browser's key"                        | To test                           | To test                                                     |
-| Delegation account | A key removed                                  | What the key signed stops; re-sign the ticked ones | Tested (D6, R5)                   | To test                                                     |
-| Delegation account | Every key lost                                 | "Add this browser", every old key ticked           | Tested (D6)                       | To test                                                     |
-| Delegation account | Manager link revoked                           | "Revoke everything", then set up again             | Tested (D2, D3)                   | To test                                                     |
-| Delegation account | Taken over: the wallet no longer signs for it  | "Revoke everything"                                | Tested (D7)                       | To test; the move to a new delegation account has no screen |
-| Delegation account | Two live manager links                         | "Revoke everything", then set up again             | Tested (D8)                       | To test                                                     |
-| Wallet             | Lost                                           | Nothing in the app                                 | Not tested                        | Not tested                                                  |
-| Wallet             | Stolen                                         | Nothing in the app                                 | Not tested                        | Not tested                                                  |
-| Voting account     | A key spends the budget                        | "Withdraw", then answer the key                    | Tested (stress test, C7, C9, E2)  | To test                                                     |
+| Account            | Scenario                                                       | Answer                                                                    | Chain, on 13579                   | App, in a browser                                           |
+| ------------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------- |
+| Browser key        | This browser lost its key                                      | "Add this browser"                                                        | Tested (D5, R5)                   | To test                                                     |
+| Browser key        | A second browser or device                                     | "Add this browser", nothing ticked                                        | To test                           | To test                                                     |
+| Browser key        | Another device's key lost or stolen                            | "Declare lost"                                                            | Tested (key removal, stress test) | To test                                                     |
+| Browser key        | Leaving this browser, or its key may be copied                 | "Remove this browser's key"                                               | To test                           | To test                                                     |
+| Delegation account | A key removed                                                  | What the key signed stops; re-sign the ticked ones                        | Tested (D6, R5)                   | To test                                                     |
+| Delegation account | Every key lost                                                 | "Add this browser", every old key ticked                                  | Tested (D6)                       | To test                                                     |
+| Delegation account | Manager link revoked                                           | "Revoke everything", then set up again                                    | Tested (D2, D3)                   | To test                                                     |
+| Delegation account | Taken over: the wallet no longer signs for it                  | "Revoke everything"                                                       | Tested (D7)                       | To test; the move to a new delegation account has no screen |
+| Delegation account | Two live manager links                                         | "Revoke everything", then set up again                                    | Tested (D8)                       | To test                                                     |
+| Wallet             | Lost                                                           | Nothing in the app                                                        | Not tested                        | Not tested                                                  |
+| Wallet             | Stolen                                                         | Nothing in the app                                                        | Not tested                        | Not tested                                                  |
+| Voting account     | A key spends the budget                                        | "Withdraw", then answer the key                                           | Tested (stress test, C7, C9, E2)  | To test                                                     |
+| Agent key          | Lost, or it may be copied: it only has limits                  | "Stop the agent" or "Remove the agent"                                    | Not tested                        | Not tested                                                  |
+| Agent key          | Lost, or it may be copied: it signs for the delegation account | "Remove my agent as a signer"; "Revoke everything" if the signers changed | Not tested                        | Not tested                                                  |
 
 <Callout type="info">
   "Tested" in the chain column means the on-chain effect ran on Intuition
@@ -204,6 +206,38 @@ The voting account has one owner, your wallet, and is approved on the MultiVault
   See [limits and risks](/docs/delegation/limits-and-risks).
 </Callout>
 
+## Agent key
+
+Only if you set up [an agent](/docs/agent). The agent key is kept in your agent's own wallet, on your computer. It is not a browser key.
+
+### The agent key is lost or may be copied
+
+What the key can do depends on what you gave it.
+
+<Tabs items={['It only has limits', 'It signs for the delegation account']}>
+<Tab value="It only has limits">
+
+- **What it can do.** Act as your wallet on the MultiVault, inside the limits in force: deposit up to the cap, create atoms and claims, and withdraw your positions if you ticked the box. Everything is credited to your wallet. It cannot send TRUST to itself or to anyone else.
+- **You do.** In the "Agent" settings: "Stop the agent" ends the limits (a signature, then one transaction). "Remove the agent" ends the ceilings too (one transaction per permission).
+- **What stops.** Limits you ended are refused on chain, whatever the key still holds.
+- **Still counts.** Every position the key placed is yours: withdraw or move it from your wallet.
+- **A lost key** can do nothing more: set up an agent again, which creates a new key and new ceilings.
+
+</Tab>
+<Tab value="It signs for the delegation account">
+
+Only if you pressed "Add my agent as a signer". The key then has the hold of a browser key on your delegation account, and no cap or end date applies to it.
+
+- **What it can do.** Everything the delegation account can: sign delegations and relays in your name, vote with your budget and with the voices you carry, add and remove signers. It cannot withdraw, and it has no hold on your voting account.
+- **You do.** In the "Delegation account" settings, "Your agent": "Remove my agent as a signer". Your wallet signs, this browser sends. What the agent signed stops counting.
+- **If the signers changed**, or you no longer know who controls the account: "Revoke everything", from your wallet alone.
+- **Then** answer the limits as in the other tab.
+
+</Tab>
+</Tabs>
+
+**Status:** not tested. The agent ran once on 13579 with a real wallet (setup, limits, a vote). "Stop the agent", "Remove the agent", "Add my agent as a signer" and its removal are built and unit-tested, not yet run with a real wallet: see [risks and known limits](/docs/agent/risks-and-known-limits#not-proven-yet).
+
 ## A test run on two browsers
 
 One wallet, two browsers A and B. The steps run in this order; each one names the scenario it checks.
@@ -273,4 +307,4 @@ Last, since it ends every delegation. On A, in the "Delegation account" settings
 </Step>
 </Steps>
 
-Sources: spec/plan/delegation-account.md; spec/plan/delegation-account-scenarios.md; spec/plan/profile-dashboard.md; ADRs 0036, 0037, 0038, 0039, 0048, 0051, 0054, 0055, 0057, 0060, 0074, 0080, 0081, 0082, 0083, 0085, 0087, 0088, 0089, 0094, 0095, 0096, 0100; `contracts/SECURITY_REVIEW.md` ("Testnet deployment and stress test", "Scenarios on 13579", "Remaining checks on 13579"); `packages/core/src/delegation/manager-recovery.ts`, `account-setup.ts`, `active-manager.ts`, `revocation.ts`; `apps/web/src/delegation/use-manager-security.ts`, `apps/web/src/delegation/manager-security.tsx`, `apps/web/src/delegation/account-setup.tsx`, `apps/web/src/profile/control-dashboard.tsx`, `apps/web/src/profile/multivault-permission.tsx`.
+Sources: spec/plan/delegation-account.md; spec/plan/delegation-account-scenarios.md; spec/plan/profile-dashboard.md; `spec/plan/agent-account.md`; ADRs 0036, 0037, 0038, 0039, 0048, 0051, 0054, 0055, 0057, 0060, 0074, 0080, 0081, 0082, 0083, 0085, 0087, 0088, 0089, 0094, 0095, 0096, 0100, 0101, 0102, 0105; `contracts/SECURITY_REVIEW.md` ("Testnet deployment and stress test", "Scenarios on 13579", "Remaining checks on 13579"); `packages/core/src/delegation/manager-recovery.ts`, `account-setup.ts`, `active-manager.ts`, `revocation.ts`; `apps/web/src/delegation/use-manager-security.ts`, `apps/web/src/delegation/manager-security.tsx`, `apps/web/src/delegation/account-setup.tsx`, `apps/web/src/profile/control-dashboard.tsx`, `apps/web/src/profile/multivault-permission.tsx`.

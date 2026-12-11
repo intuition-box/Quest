@@ -68,7 +68,7 @@ The tests run with Vitest 5. The app's configuration is `apps/web/vitest.config.
 | Assert on `textContent` and attributes | Render and query with Testing Library, then assert on plain DOM properties. For attributes, use `getAttribute`.                                                |
 | Mock the edges, not the logic          | Hook tests mock the modules at the edge of the app. The services in between run for real.                                                                      |
 | Pure functions take their dependencies | Services such as `planDateSchedule` or `readAtlasRows` take the client or the GraphQL request as an argument. Their tests pass a fake and need no module mock. |
-| Fix the time zone when dates are shown | A test whose output depends on the time zone sets `process.env.TZ` itself and restores it afterward, as `quest-card.test.tsx` does.                           |
+| Fix the time zone when dates are shown | A test whose output depends on the time zone sets `process.env.TZ` itself and restores it afterward, as `quest-card.test.tsx` does.                            |
 
 ```tsx
 expect(screen.getByRole("alert").textContent).toBe(
@@ -122,12 +122,12 @@ cd packages/core && FORK_RPC_URL=http://127.0.0.1:8547 bunx vitest run schedule.
 
 Each fork file's header gives its exact commands. They differ:
 
-| Difference       | Detail                                                                                                                               |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| More anvil flags | `delegation.fork` and `browser-key.fork` start anvil with `--odyssey` (for the chain's P-256 precompile) and `--gas-limit 30000000`. |
-| A build first    | `delegation.fork` deploys `QuestVoteEnforcer` from the Foundry build output, so run `forge build` in `contracts` first.              |
-| A fresh fork     | Some suites move the fork's clock forward. Give each suite a fresh fork, on the port its header names.                               |
-| Long runs        | Their timeouts range from 10 to 30 minutes.                                                                                          |
+| Difference       | Detail                                                                                                                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| More anvil flags | `delegation.fork` and `browser-key.fork` start anvil with `--odyssey` (for the chain's P-256 precompile) and `--gas-limit 30000000`. `agent-account.fork` starts it with `--hardfork prague` (for EIP-7702). |
+| A build first    | `delegation.fork` deploys `QuestVoteEnforcer` from the Foundry build output, so run `forge build` in `contracts` first.                                                                                      |
+| A fresh fork     | Some suites move the fork's clock forward. Give each suite a fresh fork, on the port its header names.                                                                                                       |
+| Long runs        | Their timeouts range from 10 to 30 minutes.                                                                                                                                                                  |
 
 ## Before you push
 
