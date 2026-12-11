@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Bone } from "./account-card";
+import { Skeleton } from "@waveso/ui/skeleton";
 
 /**
  * The profile's lists while they are read: each drawn near the size its
@@ -32,26 +32,26 @@ export function DelegatesSkeleton() {
   return (
     <Loading
       label="Loading your delegates…"
-      className="rounded-2xl border border-white/10 bg-ib-card p-5 md:p-6"
+      className="rounded-lg border border-edge bg-surface p-5 md:p-6"
     >
       <div className="space-y-2">
-        <Bone className="h-4 w-56" />
-        <Bone className="h-3 w-80 max-w-full" />
+        <Skeleton className="h-4 w-56" />
+        <Skeleton className="h-3 w-80 max-w-full" />
       </div>
       <div className="mt-5 space-y-3">
         {[0, 1, 2].map((row) => (
           <div
             key={row}
             aria-hidden
-            className="flex items-center gap-3 rounded-xl border border-white/10 px-4 py-3"
+            className="flex items-center gap-3 rounded-lg border border-edge px-4 py-3"
           >
-            <Bone className="h-8 w-8 shrink-0 rounded-full" />
+            <Skeleton className="size-8 shrink-0 rounded-full" />
             <div className="min-w-0 flex-1 space-y-2">
-              <Bone className="h-3.5 w-40" />
-              <Bone className="h-3 w-24" />
+              <Skeleton className="h-3.5 w-40" />
+              <Skeleton className="h-3 w-24" />
             </div>
-            <Bone className="h-2 w-1/3 rounded-full" />
-            <Bone className="h-6 w-12" />
+            <Skeleton className="h-2 w-1/3 rounded-full" />
+            <Skeleton className="h-6 w-12" />
           </div>
         ))}
       </div>
@@ -64,12 +64,12 @@ export function VoicesSkeleton() {
   return (
     <Loading
       label="Loading the voices you carry…"
-      className="flex items-center gap-3 rounded-xl border border-white/10 px-5 py-6"
+      className="flex items-center gap-3 rounded-lg border border-edge px-5 py-6"
     >
-      <Bone className="h-8 w-8 shrink-0 rounded-full" />
+      <Skeleton className="size-8 shrink-0 rounded-full" />
       <div className="min-w-0 flex-1 space-y-2">
-        <Bone className="h-3.5 w-48" />
-        <Bone className="h-3 w-72 max-w-full" />
+        <Skeleton className="h-3.5 w-48" />
+        <Skeleton className="h-3 w-72 max-w-full" />
       </div>
     </Loading>
   );

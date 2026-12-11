@@ -1,5 +1,6 @@
 import { getAddress, type Address } from "viem";
 import { describe, expect, it } from "vitest";
+import { ZodError } from "zod";
 
 import {
   ATLAS,
@@ -284,7 +285,7 @@ describe("readAtlasRows", () => {
   it("rejects an answer that is not the two lists", async () => {
     await expect(
       readAtlasRows(async () => ({ relations: [{}] }), [SAULO]),
-    ).rejects.toThrow();
+    ).rejects.toThrow(ZodError);
   });
 });
 

@@ -34,4 +34,4 @@ The v2 payload is `{ chainId, kind, from, to, delegation }`:
 - Each published row costs one `isValidSignature` read when the graph is drawn, up to the graph
   limit of 1000 rows.
 - The triple for a manager link reads `(manager link, delegates to, owner's wallet)`; a dedicated
-  predicate is an open ontology question for Jérémy.
+  predicate is an open ontology question for Jeremie.

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { getAddress, type Address } from "viem";
 import { describe, expect, it } from "vitest";
+import { ZodError } from "zod";
 
 import type { GraphqlRequest } from "../quests/schedule";
 import {
@@ -108,7 +109,7 @@ describe("participationSuggestions", () => {
         async () => ({ positions: [{ account_id: "x" }] }),
         IDS,
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow(ZodError);
   });
 });
 

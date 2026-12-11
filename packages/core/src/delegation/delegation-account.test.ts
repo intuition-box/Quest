@@ -202,8 +202,10 @@ describe("readManagerState", () => {
 
   function mockClient(code: Hex | undefined, signers: readonly Address[]) {
     return {
-      getCode: vi.fn(async () => code),
-      readContract: vi.fn(async ({ args }: { args: readonly [Address] }) =>
+      getCode: vi.fn<() => Promise<Hex | undefined>>(async () => code),
+      readContract: vi.fn<
+        (call: { args: readonly [Address] }) => Promise<boolean>
+      >(async ({ args }) =>
         signers.some((s) => s.toLowerCase() === args[0].toLowerCase()),
       ),
     };

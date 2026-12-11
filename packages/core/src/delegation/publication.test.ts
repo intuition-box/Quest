@@ -13,6 +13,7 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { beforeAll, describe, expect, it } from "vitest";
+import { ZodError } from "zod";
 
 import { multivaultV2Abi } from "../intuition/abi";
 import { MANAGER_VERSIONS } from "../quests/resolution";
@@ -159,7 +160,7 @@ describe("encodePublication / decodePublication", () => {
         chainId: CHAIN,
         delegation: { ...aToB, signature: "0x" },
       }),
-    ).toThrow();
+    ).toThrow("Only a signed delegation is published");
   });
 
   it("reads anything else as unreadable (null)", () => {
@@ -246,7 +247,7 @@ describe("resolveDelegatesTo", () => {
   it("rejects a response that is not the atoms list", async () => {
     await expect(
       resolveDelegatesTo(async () => ({ atoms: [{ term_id: "nope" }] })),
-    ).rejects.toThrow();
+    ).rejects.toThrow(ZodError);
   });
 });
 
@@ -484,13 +485,13 @@ describe("payload version 2: chains through the delegation account (ADRs 0041, 0
         encodeManagerPublication(
           world.publication("delegation", a, b, { ...aToB, signature: "0x" }),
         ),
-      ).toThrow();
+      ).toThrow("Only a signed delegation is published");
       expect(() =>
         encodeManagerPublication(world.publication("manager-link", a, a, aToB)),
-      ).toThrow();
+      ).toThrow("A manager link does not have this authority");
       expect(() =>
         encodeManagerPublication(world.publication("relay", a, a, a.link)),
-      ).toThrow();
+      ).toThrow("A relay does not have this authority");
     });
   });
 

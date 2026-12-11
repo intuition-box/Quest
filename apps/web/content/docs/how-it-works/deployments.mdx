@@ -48,7 +48,7 @@ A build of the app talks to one network, chosen by its `VITE_DEPLOY_ENV` setting
 
 ## The deployment manifest
 
-- One file per network: `apps/quest/deployments/<chainId>.json`.
+- One file per network: `packages/core/deployments/<chainId>.json`.
 - The single source for the app, the tests and the resolution script; it ships with the app.
 - A redeployment is a change to this one file.
 - The app validates the file and refuses to use it if it names another chain or another MultiVault than the app's own for that network.
@@ -181,4 +181,4 @@ A wallet's voting account and delegation account have no fixed address to list: 
 
 For how to deploy the contract and write a manifest, see [Developers](/docs/developers).
 
-Sources: `apps/quest/deployments/13579.json`; `apps/quest/app/lib/intuition/network.ts`; `apps/quest/app/lib/delegation/framework.ts`, `deployments.ts`, `delegation-account.ts`, `voting-account.ts`; `contracts/src/QuestVoteEnforcer.sol`; `contracts/SECURITY_REVIEW.md` (deployment sections); `spec/plan/quest-delegation.md` ("Facts this rests on", open point 1); `spec/plan/delegation-account.md`; ADRs 0008, 0014, 0031, 0035, 0039.
+Sources: `packages/core/deployments/13579.json`; `packages/core/src/intuition/network.ts`; `packages/core/src/delegation/framework.ts`, `deployments.ts`, `delegation-account.ts`, `voting-account.ts`; `contracts/src/QuestVoteEnforcer.sol`; `contracts/SECURITY_REVIEW.md` (deployment sections); `spec/plan/quest-delegation.md` ("Facts this rests on", open point 1); `spec/plan/delegation-account.md`; ADRs 0008, 0014, 0031, 0035, 0039.

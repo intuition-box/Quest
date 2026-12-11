@@ -11,7 +11,7 @@ import {
   type Hex,
   type PublicClient,
 } from "viem";
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { INTUITION_NETWORKS } from "../intuition/network";
 import { ENFORCER_MANIFESTS } from "./deployments";
@@ -161,11 +161,10 @@ describe("questVoteEnforcerDeployment: the per-chain manifest (ADR 0014)", () =>
     const result = load({
       13579: { ...manifest, owner: WALLET, admins: [ADMIN] },
     });
-    expect(result.kind).toBe("deployed");
-    if (result.kind === "deployed")
-      expect(Object.keys(result.config).sort()).toEqual(
-        Object.keys(config).sort(),
-      );
+    assert(result.kind === "deployed", `loaded as ${result.kind}`);
+    expect(Object.keys(result.config).sort()).toEqual(
+      Object.keys(config).sort(),
+    );
   });
 
   it.each([
@@ -190,9 +189,10 @@ describe("questVoteEnforcerDeployment: the per-chain manifest (ADR 0014)", () =>
     ["not an object", "QuestVoteEnforcer"],
   ])("refuses a manifest with %s, saying why", (_label, bad) => {
     const result = load({ 13579: bad });
-    expect(result.kind).toBe("invalid");
-    if (result.kind === "invalid")
-      expect(result.reason.length).toBeGreaterThan(0);
+    expect(result).toMatchObject({
+      kind: "invalid",
+      reason: expect.stringMatching(/\S/),
+    });
   });
 });
 
@@ -303,7 +303,7 @@ describe("QuestVoteEnforcer terms of every layout (ADRs 0033, 0039)", () => {
   it("a manager link names a delegation account: the enforcer reverts ZeroAddress on a zero one", () => {
     expect(() =>
       encodeManagerLinkTerms({ ...base, manager: zeroAddress }),
-    ).toThrow();
+    ).toThrow("A manager link names the owner’s delegation account");
   });
 
   it("linked terms are abi.encode(wallet, domainId, capPerQuest, manager, delegateLink), 160 bytes, and decode back", () => {
@@ -463,9 +463,9 @@ describe("QuestVoteEnforcer args (ADR 0008)", () => {
     expect(() =>
       encodeQuestVoteArgs({ questId: QUEST, entryIds: Array(33).fill(E1) }),
     ).toThrow(/32/);
-    expect(() =>
-      encodeQuestVoteArgs({ questId: QUEST, entryIds: [] }),
-    ).toThrow();
+    expect(() => encodeQuestVoteArgs({ questId: QUEST, entryIds: [] })).toThrow(
+      "One execution names 1 to 32 term ids",
+    );
   });
 
   it("refuse a witness that is not a timestamp the enforcer parses", () => {
@@ -498,14 +498,14 @@ describe("questVoteCaveat", () => {
         domainId: QUEST,
         capPerQuest: 1n,
       }),
-    ).toThrow();
+    ).toThrow("A Quest delegation names its owner’s wallet");
     expect(() =>
       questVoteCaveat(config, {
         wallet: WALLET,
         domainId: `0x${"00".repeat(32)}`,
         capPerQuest: 1n,
       }),
-    ).toThrow();
+    ).toThrow("A Quest delegation names a domain atom");
   });
 });
 

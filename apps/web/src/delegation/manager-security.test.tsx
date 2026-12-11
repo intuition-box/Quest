@@ -11,25 +11,6 @@ import { describe, expect, it, vi } from "vitest";
 import { BrowserKeys, RevokeEverything } from "./manager-security";
 import type { OwnKeyOutcome, ResignCandidate } from "./use-manager-security";
 
-// the UI package's barrel pulls Remix-only components from outside the app; a native checkbox stands in for the kit's
-vi.mock("@0xintuition/buildproof_ui", () => ({
-  Checkbox: ({
-    id,
-    checked,
-    onCheckedChange,
-  }: {
-    id: string;
-    checked: boolean;
-    onCheckedChange: (v: boolean) => void;
-  }) => (
-    <input
-      type="checkbox"
-      id={id}
-      checked={checked}
-      onChange={() => onCheckedChange(!checked)}
-    />
-  ),
-}));
 vi.mock("@/lib/use-auth", () => ({
   useAuth: () => ({ authenticated: true, login: () => {} }),
 }));
@@ -65,7 +46,7 @@ const OLD: Hex = `0x${"01".repeat(32)}`;
 const NEW: Hex = `0x${"02".repeat(32)}`;
 
 const securityHook = (
-  recover = vi.fn(async (_input: unknown) => {}),
+  recover = vi.fn<(input: unknown) => Promise<void>>(async () => {}),
   candidates = [candidate(OLD, B, false), candidate(NEW, C, true)],
 ) =>
   ({
@@ -86,12 +67,12 @@ const securityHook = (
     },
     isLoading: false,
     error: null,
-    revokeEverything: vi.fn(),
+    revokeEverything: vi.fn<() => void>(),
     resignCandidates: async () => candidates,
     recover,
-    declareLost: vi.fn(async () => {}),
-    resign: vi.fn(async () => {}),
-    removeOwnKey: vi.fn(async (): Promise<OwnKeyOutcome> => ({
+    declareLost: vi.fn<() => Promise<void>>(async () => {}),
+    resign: vi.fn<() => Promise<void>>(async () => {}),
+    removeOwnKey: vi.fn<() => Promise<OwnKeyOutcome>>(async () => ({
       kind: "removed",
       returned: { amount: parseEther("0.9"), hash: "0xbac0" },
     })),
@@ -139,20 +120,19 @@ describe("BrowserKeys: each key’s gas", () => {
 
 describe("ManagerSecurity: the recovery’s tick list (ADR 0057)", () => {
   it("ticks the older delegations, leaves the recent ones unticked with a warning, and re-signs only the ticked", async () => {
-    const recover = vi.fn(async (_input: unknown) => {});
+    const recover = vi.fn<(input: unknown) => Promise<void>>(async () => {});
     render(<BrowserKeys security={securityHook(recover)} />);
     await screen.findByText("Created recently: check it");
     // the key to remove, unticked, then the two delegations
+    // Base UI's checkboxes: role="checkbox", their state in aria-checked
     expect(
       screen
         .getAllByRole("checkbox")
-        .map((b) => (b as HTMLInputElement).checked),
-    ).toEqual([false, true, false]); // checkbox inputs
+        .map((b) => b.getAttribute("aria-checked")),
+    ).toEqual(["false", "true", "false"]);
 
-    const key = screen.getByRole("checkbox", {
-      name: /^0xa0a0/,
-    }) as HTMLInputElement; // a checkbox input
-    expect(key.checked).toBe(false);
+    const key = screen.getByRole("checkbox", { name: /^0xa0a0/ });
+    expect(key.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(key);
     fireEvent.click(screen.getByRole("button", { name: "Add this browser" }));
     await waitFor(() => expect(recover).toHaveBeenCalled());
@@ -584,10 +564,12 @@ describe("ManagerSecurity: adding this browser reads short (ADR 0088)", () => {
       await screen.findByRole("group", { name: "Also remove a key" }),
     );
     expect(keys.getByText(/what it signed stops counting/)).toBeTruthy();
+    // Base UI's checkbox: its state in aria-checked
     expect(
-      (keys.getByRole("checkbox", { name: /^0xa0a0/ }) as HTMLInputElement)
-        .checked,
-    ).toBe(false); // a checkbox input
+      keys
+        .getByRole("checkbox", { name: /^0xa0a0/ })
+        .getAttribute("aria-checked"),
+    ).toBe("false");
     expect(
       screen.queryByRole("button", { name: "Also remove a key" }),
     ).toBeNull();

@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent } from "react";
+
+import { useNow } from "@/lib/use-now";
 
 const UNITS = [
   { label: "days", ms: 86_400_000 },
@@ -8,8 +10,8 @@ const UNITS = [
 ] as const;
 
 /**
- * Live countdown to `target`. Rendered on the client only (the server's clock
- * and time zone differ from the visitor's). Calls `onDone` once it reaches 0.
+ * Live countdown to `target`, on the shared clock: the server renders it at
+ * the time it rendered the page. Calls `onDone` once it reaches 0.
  */
 export function Countdown({
   target,
@@ -18,25 +20,18 @@ export function Countdown({
   target: Date;
   onDone?: () => void;
 }) {
-  const [now, setNow] = useState<number | null>(null);
-
+  const left = Math.max(0, target.getTime() - useNow());
+  const done = useEffectEvent(() => onDone?.());
+  const over = left === 0;
   useEffect(() => {
-    setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
+    if (over) done();
+  }, [over]);
 
-  const left = now === null ? null : Math.max(0, target.getTime() - now);
-  useEffect(() => {
-    if (left === 0) onDone?.();
-  }, [left === 0]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  let rest = left ?? 0;
-  const parts = UNITS.map((u) => {
-    const v = Math.floor(rest / u.ms);
-    rest -= v * u.ms;
-    return { label: u.label, value: v };
-  });
+  // each unit counts what the larger one above it leaves
+  const parts = UNITS.map((u, i) => ({
+    label: u.label,
+    value: Math.floor((i === 0 ? left : left % UNITS[i - 1].ms) / u.ms),
+  }));
 
   return (
     <div
@@ -47,12 +42,12 @@ export function Countdown({
       {parts.map((p) => (
         <div
           key={p.label}
-          className="rounded-xl border border-white/10 bg-black/30 px-2 py-3 text-center sm:px-4 sm:py-4"
+          className="rounded-lg border border-edge bg-foundation px-2 py-3 text-center sm:px-4 sm:py-4"
         >
-          <div className="font-mono text-3xl font-semibold text-white tabular-nums sm:text-5xl">
-            {left === null ? "--" : String(p.value).padStart(2, "0")}
+          <div className="font-mono text-3xl font-semibold text-contrast tabular-nums sm:text-5xl">
+            {String(p.value).padStart(2, "0")}
           </div>
-          <div className="mt-1 text-[11px] tracking-wider text-white/45 uppercase sm:text-xs">
+          <div className="mt-1 text-xs tracking-wider text-subtle uppercase sm:text-xs">
             {p.label}
           </div>
         </div>

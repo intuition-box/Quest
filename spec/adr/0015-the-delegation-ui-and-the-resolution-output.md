@@ -8,9 +8,9 @@
 
 The delegation services are built (ADRs 0012-0014); the app has no screen for them yet. The
 user wants the delegation logic and the framework implemented, with as much as possible reused
-from the existing app: Jérémy's vote page and forms, step 1's voting account stepper (in git
+from the existing app: Jeremie's vote page and forms, step 1's voting account stepper (in git
 history since ADR 0012 removed it from the vote page), the activity feed. The onboarding and the
-"delegate to members by default" offer are Jérémy's to design (`spec/brainstorm/onboarding.md`);
+"delegate to members by default" offer are Jeremie's to design (`spec/brainstorm/onboarding.md`);
 the MetaMask auto-refill is later (`spec/brainstorm/auto-refill.md`).
 
 ## Decision
@@ -63,5 +63,5 @@ canonical DelegationManager's events, ADR 0008). The app's results page is uncha
 
 - New UI is limited to the profile page's delegates, voices and history sections, and the
   carried-voices list with its button; the rest is reused.
-- `ActivityFeed` gains an `account` filter, an additive change to Jérémy's component.
+- `ActivityFeed` gains an `account` filter, an additive change to Jeremie's component.
 - The resolution script needs an archive RPC for quests that ended long ago.

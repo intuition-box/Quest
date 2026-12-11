@@ -25,11 +25,9 @@ function vault(shares: Record<string, bigint>) {
     }) => {
       expect(address).toBe(VAULT);
       calls.push(functionName);
-      if (functionName === "getShares") {
-        expect(args[0]).toBe(WALLET);
-        expect(args[2]).toBe(1n);
+      // getShares(wallet, term, curve): only the wallet's, on the default curve
+      if (functionName === "getShares" && args[0] === WALLET && args[2] === 1n)
         return shares[args[1] as string] ?? 0n; // args[1] is the term id
-      }
       if (functionName === "convertToAssets") return (args[2] as bigint) * 2n; // args[2] is the share count
       throw new Error(`unexpected read ${functionName}`);
     },

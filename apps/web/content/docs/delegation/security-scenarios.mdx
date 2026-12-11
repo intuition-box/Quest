@@ -23,7 +23,7 @@ Each scenario says what your profile shows, what you press, what changes on chai
 <Callout type="info">
   "Tested" in the chain column means the on-chain effect ran on Intuition
   testnet 13579 through the app's services, driven by
-  `apps/quest/scripts/scenarios-testnet.ts` or the stress test, with test
+  `packages/core/scripts/scenarios-testnet.ts` or the stress test, with test
   wallets. The letters are the scenario ids of
   `spec/plan/delegation-account-scenarios.md`; the transactions are in
   `contracts/SECURITY_REVIEW.md`. No scenario has a record of a run through the
@@ -147,7 +147,7 @@ A copied browser key removed your wallet from the delegation account's signers. 
   stops again on the same message.
 </Callout>
 
-**Status:** tested on 13579 by script: the takeover, the disabled link, the next version deployed with a new key, and a delegator's follow (D7). **Test:** the app cannot remove a wallet from its delegation account, so the takeover itself is produced by D7 of `apps/quest/scripts/scenarios-testnet.ts` on test wallets. See [scripts](/docs/developers/scripts).
+**Status:** tested on 13579 by script: the takeover, the disabled link, the next version deployed with a new key, and a delegator's follow (D7). **Test:** the app cannot remove a wallet from its delegation account, so the takeover itself is produced by D7 of `packages/core/scripts/scenarios-testnet.ts` on test wallets. See [scripts](/docs/developers/scripts).
 
 ### Two live manager links
 

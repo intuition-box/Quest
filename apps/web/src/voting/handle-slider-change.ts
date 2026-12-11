@@ -1,34 +1,43 @@
-import { Dispatch, SetStateAction } from "react";
+import type { Dispatch, SetStateAction } from "react";
 
-import { toast } from "@0xintuition/buildproof_ui";
+import { toast } from "@waveso/ui/toast";
 
+/** The notice that every vote is placed, while it is on screen. */
+let placedNotice: string | undefined;
+
+/**
+ * Sets one slider, keeping the sliders' absolute values within 100% in all.
+ * A move past 100% is clamped, with a notice that every vote is placed; a
+ * move back under 100% takes the notice away.
+ */
 export const handleSliderChange = (
   id: string,
   value: number,
   sliderValues: { [key: string]: number },
   setSliderValues: Dispatch<SetStateAction<{ [key: string]: number }>>,
 ) => {
-  // Calculer la somme des valeurs absolues des autres sliders
+  // the absolute values of the other sliders
   const otherValuesSum = Object.entries(sliderValues)
     .filter(
       ([currentId, currentValue]) => currentValue !== 0 && currentId !== id,
     )
     .reduce((sum, [, currentValue]) => sum + Math.abs(currentValue), 0);
 
-  // Vérifier si la nouvelle valeur ferait dépasser 100% au total
   if (Math.abs(value) + otherValuesSum > 100) {
-    // Si on dépasse, on limite la valeur tout en gardant le signe
+    // past 100% in all: clamp, keeping the side
     const maxAllowedValue = 100 - otherValuesSum;
     const clampedValue = value > 0 ? maxAllowedValue : -maxAllowedValue;
     setSliderValues((prev) => ({
       ...prev,
       [id]: clampedValue,
     }));
-    console.log(toast.getToasts().length);
-    if (!toast.getToasts().length)
-      toast.success("All your votes have been placed !", { dismissible: true });
+    placedNotice ??= toast.success("All your votes are placed", {
+      onRemove: () => {
+        placedNotice = undefined;
+      },
+    });
   } else {
-    toast.dismiss();
+    if (placedNotice) toast.dismiss(placedNotice);
     setSliderValues((prev) => ({
       ...prev,
       [id]: value,
@@ -36,7 +45,7 @@ export const handleSliderChange = (
   }
 };
 
-// Fonction pour réinitialiser un seul slider
+/** Clears one slider. */
 export const resetSingleSlider = (
   id: string,
   setSliderValues: Dispatch<SetStateAction<{ [key: string]: number }>>,
@@ -48,7 +57,7 @@ export const resetSingleSlider = (
   });
 };
 
-// Fonction pour réinitialiser tous les sliders
+/** Clears every slider. */
 export const resetAllSliders = (
   setSliderValues: Dispatch<SetStateAction<{ [key: string]: number }>>,
 ) => {

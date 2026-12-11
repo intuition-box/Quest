@@ -1,8 +1,8 @@
 # 0062 — PR #32's UI is ported onto the delegation account services
 
-**Status:** Accepted (user, 2026-12-08; to be confirmed with Jérémy)
+**Status:** Accepted (user, 2026-12-08; to be confirmed with Jeremie)
 **Date:** 2026-12-08
-**Details:** PR #32 (Jérémy, delegation account on PR #27), PR #35 (this branch); ADRs 0032-0061
+**Details:** PR #32 (Jeremie, delegation account on PR #27), PR #35 (this branch); ADRs 0032-0061
 
 ## Context
 
@@ -38,5 +38,5 @@ PRs #33 (delegate picker) and #34 (Discord notices) adapt to the v2 publication 
 
 ## Consequences
 
-- Jérémy reviews this proposal before PR #32 is closed or rebased; his UI work is kept.
+- Jeremie reviews this proposal before PR #32 is closed or rebased; his UI work is kept.
 - Step 5 grows by the port of PR #32's components and hooks.

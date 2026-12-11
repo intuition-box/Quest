@@ -3,12 +3,12 @@
 **Status:** Accepted (user, 2026-12-08)
 **Date:** 2026-12-08
 **Details:** `spec/plan/delegation-account.md` ("Steps", row 5); ADRs 0034, 0040, 0042, 0047, 0051-0061, 0065
-**Supersedes:** ADR 0064 on one point: step 5 no longer waits on Jérémy's answer about PR #32
+**Supersedes:** ADR 0064 on one point: step 5 no longer waits on Jeremie's answer about PR #32
 
 ## Context
 
 Step 4 delivered the delegation account's services. Step 5 connects them to the screens. ADR 0064
-had step 5's scope wait on Jérémy's answer about PR #32, whose UI was to be ported or not. The
+had step 5's scope wait on Jeremie's answer about PR #32, whose UI was to be ported or not. The
 deadline is 2026-12-10 and the screens of PR #27 already sit in the branch: the voting account
 card, "My delegates", "Voices I carry", the vote's operations panel and the carried voices.
 
@@ -17,13 +17,13 @@ card, "My delegates", "Voices I carry", the vote's operations panel and the carr
 1. **Step 5 is built now on the #27 screens in this branch** (`VotingAccountSetup.tsx`,
    `MyDelegates.tsx`, `VoicesICarry.tsx`, `PendingOperationsPanel.tsx`, `CarriedVoices.tsx`,
    `VotingPageView.tsx`), and the hooks switch to the step 4 services. It does not wait for
-   Jérémy's answer on PR #32 and copies none of PR #32's code.
+   Jeremie's answer on PR #32 and copies none of PR #32's code.
 2. **The delegate picker (ADR 0034) is not built here**: PR #33 covers it.
 3. **Security on the voting account card**: a "Security" section lists this browser's key and the
    keys of other devices (`listManagerKeys`); a "Revoke everything" button says what it does
    (every delegation you gave and the voices entrusted to you stop; one wallet popup); a banner
    shows when `detectRecovery` finds a lost key or a taken-over manager and opens the list of
-   ADR 0057, each delegation with its delegate and date, where the user ticks what it recognises
+   ADR 0057, each delegation with its delegate and date, where the user ticks what it recognizes
    and only the ticked ones are re-signed.
 4. **Own vote**: when the key can vote (`planOwnVote` returns `manager`), the existing Vote
    button sends it with no popup and `PendingOperationsPanel` tracks the operation to
@@ -49,11 +49,11 @@ a save that fails halfway re-reads the chain and shows what was done, what is le
 
 ## Alternatives considered
 
-- **Wait for Jérémy's answer on PR #32 (ADR 0064)**: step 5 would miss the 2026-12-10 deadline.
+- **Wait for Jeremie's answer on PR #32 (ADR 0064)**: step 5 would miss the 2026-12-10 deadline.
 - **Fall back to the wallet when the float is low**: the vote would cost a popup every time the
   key runs dry, while a top-up costs one popup and keeps the next votes popup-free.
 
 ## Consequences
 
-- The report to Jérémy (ADR 0064) still lays the two designs side by side; step 5's UI is ours.
+- The report to Jeremie (ADR 0064) still lays the two designs side by side; step 5's UI is ours.
 - `useVotingAccount` and `useBrowserKey` (ADR 0028) give way to hooks on the delegation account.

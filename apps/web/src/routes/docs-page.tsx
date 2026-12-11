@@ -1,4 +1,4 @@
-import { Suspense, use, useEffect } from "react";
+import { Suspense, use } from "react";
 
 import { useFumadocsLoader } from "fumadocs-core/source/client";
 import { DocsLayout } from "fumadocs-ui/layouts/docs";
@@ -77,18 +77,10 @@ function Content({
 export default function DocsRoute({ loaderData }: Route.ComponentProps) {
   const { pageTree, ...page } = useFumadocsLoader(loaderData);
 
-  // Fumadocs reads its dark colours from a class on <html>, which also covers the search dialog
-  useEffect(() => {
-    document.documentElement.classList.add("dark");
-    return () => document.documentElement.classList.remove("dark");
-  }, []);
-
   return (
-    <RootProvider
-      theme={{ enabled: false }}
-      search={{ options: { api: "/api/docs-search" } }}
-    >
-      <div className="dark bg-fd-background text-fd-foreground">
+    // Fumadocs' theme follows the system, as the app's does: no switch
+    <RootProvider search={{ options: { api: "/api/docs-search" } }}>
+      <div className="bg-fd-background text-fd-foreground">
         <DocsLayout
           tree={pageTree}
           nav={{

@@ -24,8 +24,8 @@ WORKDIR /app
 # ---- dependencies (dev included: needed to build) -------------------------
 FROM base AS deps
 COPY package.json bun.lock ./
+COPY patches patches
 COPY apps/web/package.json apps/web/
-COPY packages/buildproof_ui/package.json packages/buildproof_ui/
 COPY packages/core/package.json packages/core/
 COPY packages/ui/package.json packages/ui/
 RUN bun install --frozen-lockfile
@@ -56,8 +56,8 @@ ENV NODE_ENV=production \
     PORT=8080 \
     HOST=0.0.0.0
 COPY package.json bun.lock ./
+COPY patches patches
 COPY apps/web/package.json apps/web/
-COPY packages/buildproof_ui/package.json packages/buildproof_ui/
 COPY packages/core/package.json packages/core/
 COPY packages/ui/package.json packages/ui/
 RUN bun install --production --frozen-lockfile

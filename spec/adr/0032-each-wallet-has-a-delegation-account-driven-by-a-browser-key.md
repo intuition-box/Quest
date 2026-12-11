@@ -8,7 +8,7 @@
 
 ## Context
 
-The user and Jérémy's brief of 2026-12-08 asks for delegation with as few wallet popups as
+The user and Jeremie's brief of 2026-12-08 asks for delegation with as few wallet popups as
 possible, for chains such as five voices handed to a delegate who passes them on. PR #27 removed
 the popups on the owner's side by registering a browser P-256 key on the voting account (ADR
 0028). The review of #27 found that key to be a full signer of the voting account: it can change

@@ -11,10 +11,10 @@ A delegate spends the owner's TRUST in the owner's name (ADRs 0001, 0004), so th
 be an account that holds TRUST and deposits with `receiver = wallet`. ADR 0003 also routed every
 owner's own vote through that account, by a self-delegation: every voter then needed a deployed,
 funded account and a signature before voting, even those who never delegate. The user and
-Jérémy decided (v0.1) that only delegation needs it.
+Jeremie decided (v0.1) that only delegation needs it.
 
 `QuestVoteEnforcer` (ADR 0005) checks the call shape, the MultiVault target, the vote methods,
-the receiver, deposit-only and the cap itself. No bundler runs on 13579. Jérémy's review of
+the receiver, deposit-only and the cap itself. No bundler runs on 13579. Jeremie's review of
 LiquidFeedback (PR #22) asked for a per-quest opt-out, an override rule between overlapping
 delegations, a default expiry, and a rule for relays racing their intermediary. A delegate
 spends from the account's budget, which the owner has to keep funded.
@@ -31,7 +31,7 @@ spends from the account's budget, which the owner has to keep funded.
   reverts `MultiVault_RedeemerNotApproved` (`0x25d56e62`); the wallet still redeems its own
   shares. Nothing needs more: a delegate only deposits (ADR 0004). An account approved for BOTH
   by step 1 approves again, for DEPOSIT.
-- **Owners vote directly** from the wallet, as in Jérémy's app before PR #12. No
+- **Owners vote directly** from the wallet, as in Jeremie's app before PR #12. No
   self-delegation is built or stored; chain verification refuses a chain rooted in a delegation
   from the account to its own wallet. The vote page shows no voting-account card.
 - **Setup is part of the delegation flow** (services now, UI in step 5): deploy, approve for
@@ -135,7 +135,7 @@ The account's `execute` and `disableDelegation` are `onlyEntryPoint` or `onlyEnt
 ## Consequences
 
 - Voters who never delegate never meet the voting account. PR #12's vote path is reverted:
-  `StakeDistribution.tsx`, `PendingOperationsPanel.tsx` and the vote route are Jérémy's again.
+  `StakeDistribution.tsx`, `PendingOperationsPanel.tsx` and the vote route are Jeremie's again.
 - Revoking an owner's delegation, or withdrawing the budget, costs two popups: the user
   operation's signature, then `handleOps`.
 - A voice may stay with an inactive delegate until the owner revokes it.

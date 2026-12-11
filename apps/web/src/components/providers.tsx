@@ -1,7 +1,11 @@
 import "@rainbow-me/rainbowkit/styles.css";
 import { useState, type ReactNode } from "react";
 
-import { darkTheme, RainbowKitProvider } from "@rainbow-me/rainbowkit";
+import {
+  darkTheme,
+  lightTheme,
+  RainbowKitProvider,
+} from "@rainbow-me/rainbowkit";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { WagmiProvider, type Config, type State } from "wagmi";
 
@@ -40,6 +44,16 @@ export interface ProvidersProps {
   walletState: SavedWalletState | undefined;
 }
 
+/** The wallet modal follows the system's light or dark, as the app does, in the brand's color. */
+const WALLET_ACCENT = {
+  accentColor: "var(--primary)",
+  accentColorForeground: "var(--color-white)",
+};
+const WALLET_THEME = {
+  lightMode: lightTheme(WALLET_ACCENT),
+  darkMode: darkTheme(WALLET_ACCENT),
+};
+
 export function Providers({
   children,
   walletConnectProjectId,
@@ -56,7 +70,7 @@ export function Providers({
   return (
     <WagmiProvider config={config} initialState={initialState}>
       <QueryClientProvider client={queryClient}>
-        <RainbowKitProvider theme={darkTheme()} modalSize="compact">
+        <RainbowKitProvider theme={WALLET_THEME} modalSize="compact">
           <WalletCookieSync />
           {children}
         </RainbowKitProvider>

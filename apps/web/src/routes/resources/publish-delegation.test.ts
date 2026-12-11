@@ -13,8 +13,8 @@ import { WALLET_COOKIE } from "@/lib/wallet-cookie";
  */
 
 const publisher = vi.hoisted(() => ({
-  publishThroughManager: vi.fn(),
-  publishDelegation: vi.fn(),
+  publishThroughManager: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  publishDelegation: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
 vi.mock("@/delegation/publisher.server", () => ({
   ...publisher,

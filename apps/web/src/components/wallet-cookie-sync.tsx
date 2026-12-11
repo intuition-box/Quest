@@ -6,11 +6,12 @@ import { useAccount, useAccountEffect, useConfig } from "wagmi";
 import { readWalletCookie, writeWalletCookie } from "@/lib/wallet-cookie";
 
 /**
- * Grace period before a non-explicit disconnect clears the cookie.
- * On every full page load wagmi emits a transient disconnect (~1s in,
- * observed with a wallet that takes ~1.5s to answer) before it restores the
- * wallet; clearing on that made the loaders redirect to /login and bounced
- * the user back to /app. A reconnect inside this window cancels the clear.
+ * Grace period before a non-explicit disconnect clears the cookie (ADR 0101).
+ * With a wallet that takes ~1.5s to answer, wagmi's reconnect fails on a full
+ * page load and reports a disconnect ~1s in, then the wallet connects back.
+ * Clearing on that made the loaders redirect to /login and bounced the user
+ * back to /app. A reconnect inside this window cancels the clear. wagmi's own
+ * cookie has no such window, which is why the loaders don't read it.
  */
 const DISCONNECT_GRACE_MS = 5000;
 
@@ -28,7 +29,10 @@ export function WalletCookieSync() {
   const { revalidate } = useRevalidator();
   const pendingClear = useRef<ReturnType<typeof setTimeout> | null>(null);
   const statusRef = useRef(status);
-  statusRef.current = status;
+  // read by the pending clear's timer: the status when it fires
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
 
   const cancelPendingClear = () => {
     if (pendingClear.current) clearTimeout(pendingClear.current);

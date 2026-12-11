@@ -1,6 +1,6 @@
 # Delegated voting for Quest
 
-Status: plan, being built. Merges the brainstorm of 2026-12-05 (Jérémy) with the liquid-voting
+Status: plan, being built. Merges the brainstorm of 2026-12-05 (Jeremie) with the liquid-voting
 work (Maxime), after the 2026-12-05 call. Decisions: `spec/adr/0001` to `0008`. Glossary:
 [`spec/CONTEXT.md`](../CONTEXT.md). Deadline: a testable version on 2026-12-09, everything
 delivered before 2026-12-10.
@@ -175,7 +175,7 @@ Members then meet off-app and the funds are sent.
 | 5 | UI: profile page ([voting-account.md](voting-account.md), [profile.md](profile.md)), delegate's vote ([delegate-phase.md](delegate-phase.md)), window indicator (ADRs 0015, 0016) | built; relays of carried voices built (ADRs 0017, 0018); checked on 13579 on 2026-12-06 by `scripts/e2e-testnet.ts` (steps 0-14d: relays, revocation, edit, one-quest and collection domains, one cast per delegation and quest, owner redeems and votes after a cast, delegate and voting account cannot redeem); a carried voice with a line under the vault's minimum deposit, read live, is skipped with its reason and the others cast (ADR 0026); delegate signal built (ADR 0021: whole FOR/AGAINST split on the last 5 ended quests at each quest's snapshot); expiry input not built |
 | 6 | Auto-refill of the voting account's budget for MetaMask wallets: EIP-7702 upgrade, ERC-7715 native-token stream to the voting account, refill triggered by delegates (ADR 0012); first test that MetaMask exposes ERC-7715 on 13579 and 1155 | designed, not built |
 | 7 | Resolution script ([resolution.md](resolution.md), ADRs 0015, 0022) | built (`scripts/resolve-quest.ts`, `bun run resolve`); run on testnet quest 1 as a provisional snapshot (it ends 2026-12-08); no delegated cast on it yet |
-| 8 | Onboarding and guide ([`brainstorm/onboarding.md`](../brainstorm/onboarding.md), Jérémy) | brainstorm |
+| 8 | Onboarding and guide ([`brainstorm/onboarding.md`](../brainstorm/onboarding.md), Jeremie) | brainstorm |
 | 9 | Delegation account: popup-free delegation, relays and own votes ([delegation-account.md](delegation-account.md), ADRs 0032-0034) | decided 2026-12-08, not built; replaces PR #27's browser key on the voting account |
 
 PRs #12-#17 cite the ADR numbers of the earlier liquid-voting series; steps 2 and 4 replace those
@@ -192,7 +192,7 @@ OWS); account 1 deploys and is a listed admin.
    published delegations (16 triples on 2026-12-06). The app resolves it by label (ADR 0014);
    create it on 1155 with the mainnet deployment.
 2. Members may vote before delegations open; the chain cannot stop it. Should the app hide
-   members' vote button until then? Jérémy.
+   members' vote button until then? Jeremie.
 3. ~~Snapshots at a past block need an archive RPC on 13579 and 1155.~~ Closed 2026-12-06: both
    public RPCs serve historical state (13579 read at block 9,000,000; 1155
    `https://rpc.intuition.systems/http` read at blocks 1,000, 100,000 and head − 100,000). We do

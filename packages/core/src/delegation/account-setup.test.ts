@@ -108,32 +108,29 @@ type Chain = {
 function clientOf(chain: Chain) {
   const has = (list: Address[] | undefined, addr: Address) =>
     (list ?? []).some((a) => isAddressEqual(a, addr));
-  const readContract = vi.fn(
-    async ({
-      functionName,
-      args,
-    }: {
+  const readContract = vi.fn<
+    (call: {
       functionName: string;
       args?: readonly unknown[];
-    }) => {
-      // the arguments are the ones each read encodes: an address, then a hash
-      if (functionName === "isSigner")
-        return has(chain.signers, args?.[0] as Address); // isSigner(address): its arg is an address
-      if (functionName === "disabledDelegations")
-        return (chain.disabled ?? []).includes(args?.[0] as Hex); // disabledDelegations(bytes32): its arg is a delegation hash
-      if (functionName === "getNonce") return 0n;
-      throw new Error(`unexpected read ${functionName}`);
-    },
-  );
+    }) => Promise<unknown>
+  >(async ({ functionName, args }) => {
+    // the arguments are the ones each read encodes: an address, then a hash
+    if (functionName === "isSigner")
+      return has(chain.signers, args?.[0] as Address); // isSigner(address): its arg is an address
+    if (functionName === "disabledDelegations")
+      return (chain.disabled ?? []).includes(args?.[0] as Hex); // disabledDelegations(bytes32): its arg is a delegation hash
+    if (functionName === "getNonce") return 0n;
+    throw new Error(`unexpected read ${functionName}`);
+  });
   const client = {
-    getCode: vi.fn(async ({ address }: { address: Address }) =>
-      has(chain.code, address) ? "0x6080" : undefined,
+    getCode: vi.fn<(call: { address: Address }) => Promise<Hex | undefined>>(
+      async ({ address }) => (has(chain.code, address) ? "0x6080" : undefined),
     ),
-    getBalance: vi.fn(
-      async ({ address }: { address: Address }) =>
+    getBalance: vi.fn<(call: { address: Address }) => Promise<bigint>>(
+      async ({ address }) =>
         chain.balances?.find(([a]) => isAddressEqual(a, address))?.[1] ?? 0n,
     ),
-    getLogs: vi.fn(async () =>
+    getLogs: vi.fn<() => Promise<unknown[]>>(async () =>
       chain.approval === undefined
         ? []
         : [
@@ -145,14 +142,14 @@ function clientOf(chain: Chain) {
           ],
     ),
     readContract,
-    verifyTypedData: vi.fn(verifyTypedData),
+    verifyTypedData: vi.fn<typeof verifyTypedData>(verifyTypedData),
   };
   // the setup reads only these: code, balances, approval logs, contract views and the link's signature
   return { client: client as unknown as PublicClient, readContract };
 }
 
 const readerOf = (links: SignedDelegation[]): ManagerLinkReader => ({
-  managerLinksOf: vi.fn(async () => links),
+  managerLinksOf: vi.fn<ManagerLinkReader["managerLinksOf"]>(async () => links),
 });
 
 async function addresses() {
@@ -586,13 +583,13 @@ describe("planSetup with the key deploying and one transfer (ADR 0065)", () => {
     const state = await stateOf(chain, { key: true });
     const failed = await sendKeySetupCall(
       {
-        estimateGas: vi.fn(async () => 30_000n),
+        estimateGas: vi.fn<() => Promise<bigint>>(async () => 30_000n),
       },
       {
         call: await buildKeySetupCall(CONFIG, state, "forward-budget", AMOUNTS),
         submitter: {
           address: KEY.address,
-          send: vi.fn(async () => ({
+          send: vi.fn<Submitter["send"]>(async () => ({
             hash: "0xdead" as Hex,
             receipt: {
               status: "reverted",
@@ -698,8 +695,8 @@ describe("the key’s setup calls (ADR 0065)", () => {
       "deploy-voting-account",
       AMOUNTS,
     );
-    const estimateGas = vi.fn(async () => 250_000n);
-    const send = vi.fn(async () => ({
+    const estimateGas = vi.fn<() => Promise<bigint>>(async () => 250_000n);
+    const send = vi.fn<Submitter["send"]>(async () => ({
       hash: "0xabc" as Hex,
       receipt: { status: "success", logs: [] } as unknown as TransactionReceipt,
     })); // only the status is read
@@ -730,10 +727,10 @@ describe("the key’s setup calls (ADR 0065)", () => {
       "forward-budget",
       AMOUNTS,
     );
-    const send = vi.fn();
+    const send = vi.fn<Submitter["send"]>();
     const result = await sendKeySetupCall(
       {
-        estimateGas: vi.fn(async () =>
+        estimateGas: vi.fn<() => Promise<bigint>>(async () =>
           Promise.reject(new Error("insufficient funds for gas")),
         ),
       },
@@ -903,7 +900,7 @@ describe("the addSigner user operation", () => {
       withInitCode: false,
     });
     const signed = await signAddSignerUserOp(walletClient, op, CHAIN);
-    const send = vi.fn(async () => ({
+    const send = vi.fn<Submitter["send"]>(async () => ({
       hash: "0xabc" as Hex,
       // a reverted handleOps: the outcome needs no log
       receipt: {

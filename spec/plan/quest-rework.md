@@ -17,9 +17,9 @@ re-branded with the intuition.box identity, and the monorepo trimmed to what the
    `bun.lock` and `Dockerfile` at the root. Toaster no longer imports Storybook at runtime.
 2. **Branding** (source: `intuition.box` repo)
    - Logomark component (`app/components/brand.tsx`), favicon / icons in `apps/quest/public`.
-   - Colours: 1ui CSS variables overridden for `[data-theme="dark"]` in `globals.css`
+   - Colors: 1ui CSS variables overridden for `[data-theme="dark"]` in `globals.css`
      (bg `rgb(9 9 11)`, card `rgb(18 18 18)`, brand mint `rgb(141 241 201)`; FOR = mint,
-     AGAINST = orange); `ib-*` Tailwind colours in `apps/quest/brand.tailwind.ts`.
+     AGAINST = orange); `ib-*` Tailwind colors in `apps/quest/brand.tailwind.ts`.
    - Font: Google Sans Flex. Hero glow (`bg-hero-glow-mint`) and title gradient.
    - Meta: title, description, Open Graph / Twitter, `public/og.png`.
    - Error page without the derp faces; support links go to the Intuition Discord.

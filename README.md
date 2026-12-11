@@ -51,14 +51,13 @@ A small bun workspace:
 
 | Path | What |
 |---|---|
-| `apps/web` | The app: React Router 8 on Vite 8, React 19, wagmi / RainbowKit, Tailwind CSS 4, rendered on the server |
+| `apps/web` | The app: React Router 8 on Vite 8, React 19, Wave UI on Tailwind CSS 4, wagmi / RainbowKit, rendered on the server |
 | `packages/core` | The rules with no React (quests, delegation, Intuition), the deployments and the testnet scripts |
-| `packages/ui` | intuition.box components, the brand marks for now |
-| `packages/buildproof_ui` | The old UI kit, with the Tailwind theme plugin the app loads, until Wave UI replaces it |
+| `packages/ui` | intuition.box components on Wave UI, the brand marks, and `theme.css`, the brand on Wave UI's tokens |
 
-The intuition.box brand (colors, Google Sans Flex, logomark) is applied in
-`apps/web/src/globals.css` and `packages/ui/src/brand.tsx`. Logos and icons are in
-`apps/web/public`.
+The intuition.box brand (colors, Google Sans Flex, logomark) is in `packages/ui/src/theme.css`,
+on Wave UI's tokens, and `packages/ui/src/brand.tsx`. `apps/web/src/globals.css` keeps the app's
+own ib-* colors until step 7 of the foundation plan. Logos and icons are in `apps/web/public`.
 
 ## Run locally
 
@@ -68,7 +67,7 @@ app's tools (React Router, Vitest, TypeScript) run on Node, and the testnet scri
 
 ```sh
 bun install
-cp .env.example apps/web/.env     # then fill it in (NODE_ENV=development, DEPLOY_ENV=development for testnet)
+cp .env.example apps/web/.env     # then fill it in (NODE_ENV=development, VITE_DEPLOY_ENV=development for testnet)
 bun dev                           # http://localhost:8080
 ```
 

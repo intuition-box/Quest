@@ -1,6 +1,6 @@
 # 0053 — The manager link is published as the object of `has delegation manager`
 
-**Status:** Accepted (user, 2026-12-08), to be confirmed by Jérémy (ontology)
+**Status:** Accepted (user, 2026-12-08), to be confirmed by Jeremie (ontology)
 **Date:** 2026-12-08
 **Details:** `spec/plan/delegation-account.md` ("Ontology"); ADRs 0036, 0050
 **Amends:** 0050 (the triple of a manager link)
@@ -32,4 +32,4 @@ not written.
   triples, then check each as ADR 0036 says (signed by the wallet, live, naming one of its DAs).
 - Publishing a manager link needs the predicate's term id in the chain's manifest; until it is
   created on a chain, manager links are not published there.
-- Jérémy confirms the predicate's label and shape before it is created on 1155.
+- Jeremie confirms the predicate's label and shape before it is created on 1155.

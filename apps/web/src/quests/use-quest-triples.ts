@@ -30,7 +30,7 @@ const MAX_TRIPLES = 250; // the V2 indexer returns at most 250 rows
 
 /**
  * The quest's submissions: every `(entry, "best of", quest)`
- * triple — same predicate, object = the quest atom — with FOR / AGAINST
+ * triple (same predicate, object = the quest atom) with FOR / AGAINST
  * vault state and the user's positions on both sides.
  * The quest atom itself is also returned (`quest`, label = its name).
  * With the "Intuition.box Quest" atom as `questId`, the triples are the quest

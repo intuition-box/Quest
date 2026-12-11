@@ -411,7 +411,7 @@ After the fixes: `forge test --force` 102 passed, 2 fork suites skipped, 0 warni
 - **High, fixed: a quest-scoped delegation could vote on any quest.** `_validateDomain` accepted a
   domain when `(quest, best of, domain)` existed. Anyone can create that triple: a delegate holding
   a voice scoped to quest Q created `(Y, best of, Q)` and voted with it on quest Y, inside Y's
-  window and under the cap. Pointed out by Jérémy (PR #27, `spec/brainstorm/popup-free-delegation.md`),
+  window and under the cap. Pointed out by Jeremie (PR #27, `spec/brainstorm/popup-free-delegation.md`),
   reproduced red by `test_RevertWhen_DelegateLinksAnotherQuestUnderTheDomain`. Fix: the domain must
   be the collection (depth 0) or equal the quest (depth 1); every other domain reverts
   `QuestNotInDomain`, whatever triples exist (`test_RevertWhen_DomainIsATopicHoldingTheQuest`
@@ -803,7 +803,7 @@ first: `has voting account` `0x91f9…595e` (tx `0x4054fd0c…7497dc`), `has del
 
 **Quests.** By the user's rule the run deposits only on a real quest, named by term id. The
 collection's quests on 13579 (indexer, by the manifest's `best of` and collection ids): three
-test quests of ours (E2E, Y, Z), two by Jérémy's `0x868f…Daf0`, "Give actionable feedback"
+test quests of ours (E2E, Y, Z), two by Jeremie's `0x868f…Daf0`, "Give actionable feedback"
 `0x1c60…18f8` (delegation window closed 2026-12-07 23:59:59 UTC) and "Implement a feedback"
 `0xc69e…4538` (window 2026-12-12 00:00:00 .. 2026-12-14 23:59:59 UTC), and four unscheduled
 proposals with no entry. No real quest has an open window. In the first run below every vote was an
@@ -827,7 +827,7 @@ delegation window.
 ### Second run (2026-12-08, user-approved deposits)
 
 The user approved own votes by wallets 3 to 8 on "Implement a feedback" (`0xc69e…4538`, a real
-quest of Jérémy's; own votes need no window, ADR 0033), and the delegated scenario on our test
+quest of Jeremie's; own votes need no window, ADR 0033), and the delegated scenario on our test
 quests, whose windows are open until 2026-12-10 23:59:59 UTC: B's and F's votes on Y
 (`0xa825…66d3`, entry A `0xb7f1…95e9`), C's relayed vote on Z (`0x4824…38c8`, entry A
 `0x04d8…f165`; one delegation votes once per quest, so C's vote through B's relay of A's

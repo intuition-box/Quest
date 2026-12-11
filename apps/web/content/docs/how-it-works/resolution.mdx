@@ -140,7 +140,7 @@ Events are scanned from the enforcer's deployment block to the snapshot block.
 ## Running the script
 
 ```bash
-cd apps/quest
+cd packages/core
 bun run resolve <questTermId> [--chain 13579|1155] [--out <file>] [--rpc <url>] [--snapshot-now]
 ```
 
@@ -265,4 +265,4 @@ One file per quest, validated against a schema before it is written. Amounts in 
 
 The script is built and was run on testnet as a provisional snapshot. In the testnet checks of delegated votes, the resolution credited the right delegate for each delegated cast and kept own votes out of the delegated part.
 
-Sources: `spec/plan/resolution.md`; ADRs 0007, 0008, 0015, 0022, 0044, 0068, 0076; `apps/quest/scripts/resolve-quest.ts`; `apps/quest/app/lib/quest/resolution.ts`, `resolution-reads.ts`, `score-standings.ts`; `apps/quest/app/lib/delegation/manager-attribution.ts`; `contracts/SECURITY_REVIEW.md` ("Remaining checks on 13579").
+Sources: `spec/plan/resolution.md`; ADRs 0007, 0008, 0015, 0022, 0044, 0068, 0076; `packages/core/scripts/resolve-quest.ts`; `packages/core/src/quests/resolution.ts`, `resolution-reads.ts`, `score-standings.ts`; `packages/core/src/delegation/manager-attribution.ts`; `contracts/SECURITY_REVIEW.md` ("Remaining checks on 13579").

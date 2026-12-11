@@ -46,7 +46,7 @@ import type { WalletCall } from "./voting-account";
  * a wallet to its voting account (spec/plan/delegation-account.md "Ontology").
  */
 
-/** The predicate's label, a placeholder until Jérémy names it (plan, open point 1). */
+/** The predicate's label, a placeholder until Jeremie names it (plan, open point 1). */
 export const DELEGATES_TO_LABEL = "delegates to";
 
 /** The fields the app's pin route takes, all present (intuition skill). */

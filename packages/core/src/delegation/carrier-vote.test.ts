@@ -24,6 +24,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { describe, expect, it, vi } from "vitest";
 
 import { multivaultV2Abi } from "../intuition/abi";
+import type { ManagerLinkReader } from "./active-manager";
 import {
   castCarrierVote,
   planCarrierVote,
@@ -235,71 +236,74 @@ async function world(w: World = {}) {
       storage,
     );
 
-  const readContract = vi.fn(
-    async ({
-      functionName,
-      args,
-    }: {
+  const readContract = vi.fn<
+    (call: {
       functionName: string;
       args?: readonly unknown[];
-    }) => {
-      const a = args ?? [];
-      switch (functionName) {
-        case "getBondingCurveConfig":
-          return {
-            registry: FRAMEWORK.delegationManager,
-            defaultCurveId: CURVE,
-          };
-        case "getGeneralConfig":
-          return { minDeposit: MIN_DEPOSIT, feeDenominator: 10_000n };
-        case "getVaultFees":
-          return FEES;
-        case "calculateTripleId":
-          return TRIPLE[a[0] as Hex]; // (entry, best of, quest): the entry is the first argument
-        case "getCounterIdFromTripleId":
-          return COUNTER[a[0] as Hex]; // the triple is the only argument
-        case "getShares":
-          return (w.held ?? []).includes(
-            `${getAddress(a[0] as Address)}:${a[1] as string}`,
-          )
-            ? 5n
-            : 0n; // (owner, term, curve)
-        case "previewDeposit":
-          return [curve(a[2] as bigint), a[2] as bigint]; // (term, curve, assets)
-        case "disabledDelegations":
-        case "isUsed":
-          return false;
-        case "isSigner":
-          return [CARRIER, BROWSER].includes(a[0] as Address); // the address is the only argument
-        case "getNonce":
-          return 3n;
-        case "getPackedUserOperationTypedDataHash":
-          return DIGEST;
-        default:
-          throw new Error(`unexpected read ${functionName}`);
-      }
+    }) => Promise<unknown>
+  >(async ({ functionName, args }) => {
+    const a = args ?? [];
+    switch (functionName) {
+      case "getBondingCurveConfig":
+        return {
+          registry: FRAMEWORK.delegationManager,
+          defaultCurveId: CURVE,
+        };
+      case "getGeneralConfig":
+        return { minDeposit: MIN_DEPOSIT, feeDenominator: 10_000n };
+      case "getVaultFees":
+        return FEES;
+      case "calculateTripleId":
+        return TRIPLE[a[0] as Hex]; // (entry, best of, quest): the entry is the first argument
+      case "getCounterIdFromTripleId":
+        return COUNTER[a[0] as Hex]; // the triple is the only argument
+      case "getShares":
+        return (w.held ?? []).includes(
+          `${getAddress(a[0] as Address)}:${a[1] as string}`,
+        )
+          ? 5n
+          : 0n; // (owner, term, curve)
+      case "previewDeposit":
+        return [curve(a[2] as bigint), a[2] as bigint]; // (term, curve, assets)
+      case "disabledDelegations":
+      case "isUsed":
+        return false;
+      case "isSigner":
+        return [CARRIER, BROWSER].includes(a[0] as Address); // the address is the only argument
+      case "getNonce":
+        return 3n;
+      case "getPackedUserOperationTypedDataHash":
+        return DIGEST;
+      default:
+        throw new Error(`unexpected read ${functionName}`);
+    }
+  });
+  const getBalance = vi.fn<(call: { address: Address }) => Promise<bigint>>(
+    async ({ address }) => {
+      if (address === carrierVa.address) return w.budget ?? parseEther("1");
+      if (address === BROWSER) return w.float ?? parseEther("1");
+      const owner = ownerVas.find(([va]) => va === address)?.[1];
+      if (owner) return (w.empty ?? []).includes(owner) ? 0n : parseEther("10");
+      throw new Error(`unexpected balance ${address}`);
     },
   );
-  const getBalance = vi.fn(async ({ address }: { address: Address }) => {
-    if (address === carrierVa.address) return w.budget ?? parseEther("1");
-    if (address === BROWSER) return w.float ?? parseEther("1");
-    const owner = ownerVas.find(([va]) => va === address)?.[1];
-    if (owner) return (w.empty ?? []).includes(owner) ? 0n : parseEther("10");
-    throw new Error(`unexpected balance ${address}`);
-  });
-  const getCode = vi.fn(async () => "0x6080" as Hex);
-  const estimateFeesPerGas = vi.fn(async () => ({
+  const getCode = vi.fn<() => Promise<Hex | undefined>>(
+    async () => "0x6080" as Hex,
+  );
+  const estimateFeesPerGas = vi.fn<
+    () => Promise<{ maxFeePerGas: bigint; maxPriorityFeePerGas: bigint }>
+  >(async () => ({
     maxFeePerGas: 10n,
     maxPriorityFeePerGas: 1n,
   }));
-  const call = vi.fn(
-    async (_call: {
+  const call = vi.fn<
+    (call: {
       account: Address;
       to: Address;
       data: Hex;
       value: bigint;
-    }) => ({ data: "0x" as Hex }),
-  );
+    }) => Promise<{ data: Hex }>
+  >(async (_call) => ({ data: "0x" as Hex }));
   // the planner and the cast reach the chain through these reads only
   const client = {
     readContract,
@@ -313,7 +317,11 @@ async function world(w: World = {}) {
   const ctx: OwnVoteContext = {
     config: CONFIG,
     client,
-    links: { managerLinksOf: vi.fn(async () => [carrierLink]) },
+    links: {
+      managerLinksOf: vi.fn<ManagerLinkReader["managerLinksOf"]>(async () => [
+        carrierLink,
+      ]),
+    },
     storage,
   };
   return { ctx, client, carrierDm, carrierLink, carried, call };
@@ -584,7 +592,7 @@ describe("castCarrierVote", () => {
     const { ctx, client, call, carrierDm, carried } = await world();
     const p = managerPlan(await plan(ctx, carried));
     if (!p.call) throw new Error("no call");
-    const send = vi.fn(async ({ data }: Parameters<Submitter["send"]>[0]) => {
+    const send = vi.fn<Submitter["send"]>(async ({ data }) => {
       // a receipt carries more fields; the outcome reads status and logs
       const receipt = {
         status: "success",

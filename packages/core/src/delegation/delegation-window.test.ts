@@ -49,7 +49,8 @@ function chain({ held, created }: { held: Set<string>; created: Set<string> }) {
         case "getBondingCurveConfig":
           return { registry: ADMIN, defaultCurveId: 1n };
         case "isAdmin":
-          expect(address).toBe(CONFIG.enforcer);
+          if (address !== CONFIG.enforcer)
+            throw new Error(`unexpected isAdmin read on ${address}`);
           return args[0] === ADMIN;
         case "calculateAtomId":
           return `atom:${args[0] as string}`;
@@ -58,7 +59,9 @@ function chain({ held, created }: { held: Set<string>; created: Set<string> }) {
         case "isTermCreated":
           return created.has(args[0] as string);
         case "getShares":
-          expect(args[2]).toBe(1n);
+          // getShares(account, term, curve): only the default curve
+          if (args[2] !== 1n)
+            throw new Error(`unexpected curve ${String(args[2])}`);
           return held.has(`${args[0] as string}@${args[1] as string}`)
             ? 7n
             : 0n;

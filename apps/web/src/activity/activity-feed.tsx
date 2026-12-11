@@ -1,7 +1,6 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { Link } from "react-router";
 
-import { Skeleton } from "@0xintuition/buildproof_ui";
 import { delegatedTxHashes } from "@intuition-box/core/delegation/delegated-votes";
 import {
   filterHistory,
@@ -9,6 +8,10 @@ import {
   type HistoryCast,
   type HistoryFilter,
 } from "@intuition-box/core/delegation/history-casts";
+import { Button } from "@waveso/ui/button";
+import { Skeleton } from "@waveso/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@waveso/ui/toggle-group";
+import { ChevronDown } from "lucide-react";
 import { formatUnits } from "viem";
 
 import { BLOCK_EXPLORER_URL, CURRENCY_SYMBOL } from "@/lib/constants";
@@ -57,24 +60,24 @@ function ago(at: Date, now: number) {
 }
 
 const KIND_STYLE: Record<string, { dot: string; icon: string }> = {
-  submitted: { dot: "bg-white/10 text-white", icon: "＋" },
-  "voted-for": { dot: "bg-ib-brand/15 text-ib-brand", icon: "↑" },
-  "voted-against": { dot: "bg-ib-orange/15 text-ib-orange", icon: "↓" },
-  withdrew: { dot: "bg-white/5 text-white/60", icon: "−" },
-  "flipped-for": { dot: "bg-ib-brand/15 text-ib-brand", icon: "⇅" },
-  "flipped-against": { dot: "bg-ib-orange/15 text-ib-orange", icon: "⇅" },
+  submitted: { dot: "bg-secondary text-contrast", icon: "＋" },
+  "voted-for": { dot: "bg-primary/15 text-primary", icon: "↑" },
+  "voted-against": { dot: "bg-warning/15 text-warning", icon: "↓" },
+  withdrew: { dot: "bg-secondary/50 text-muted", icon: "−" },
+  "flipped-for": { dot: "bg-primary/15 text-primary", icon: "⇅" },
+  "flipped-against": { dot: "bg-warning/15 text-warning", icon: "⇅" },
 };
 
 function StatusBadge({ status }: { status: FeedStatus }) {
   const map: Record<FeedStatus, [string, string]> = {
-    connecting: ["Connecting…", "bg-white/40"],
-    live: ["Live", "bg-ib-brand motion-safe:animate-pulse"],
-    polling: ["Updating every 10s", "bg-ib-teal"],
-    error: ["Offline", "bg-red-400"],
+    connecting: ["Connecting…", "bg-subtle"],
+    live: ["Live", "bg-primary motion-safe:animate-pulse"],
+    polling: ["Updating every 10s", "bg-info"],
+    error: ["Offline", "bg-danger"],
   };
   const [label, dot] = map[status];
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-white/60">
+    <span className="inline-flex items-center gap-1.5 text-xs text-muted">
       <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden />
       {label}
     </span>
@@ -85,8 +88,8 @@ const sideLabel = (side?: "for" | "against") => (
   <span
     className={
       side === "against"
-        ? "font-medium text-ib-orange"
-        : "font-medium text-ib-brand"
+        ? "font-medium text-warning"
+        : "font-medium text-primary"
     }
   >
     {side === "against" ? "AGAINST" : "FOR"}
@@ -94,9 +97,9 @@ const sideLabel = (side?: "for" | "against") => (
 );
 
 const EMPTY =
-  "rounded-lg border border-dashed border-white/10 px-4 py-8 text-center text-sm text-white/55";
+  "rounded-lg border border-dashed border-edge px-4 py-8 text-center text-sm text-muted";
 
-const ACCOUNT_LINK = "font-mono text-white/90 hover:text-white";
+const ACCOUNT_LINK = "font-mono text-contrast hover:text-contrast";
 
 function AccountLink({ account }: { account: ActivityEvent["account"] }) {
   return (
@@ -134,18 +137,18 @@ function CastRow({
 
   return (
     <li
-      className={`flex items-start gap-3 rounded-lg px-3 py-3 transition-colors duration-1000 ${
-        fresh ? "bg-ib-brand/10" : ""
+      className={`flex items-start gap-3 rounded-lg px-3 py-3 duration-(--duration-lg) motion-color ${
+        fresh ? "bg-primary/10" : ""
       }`}
     >
       <span
         aria-hidden
-        className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ib-brand/15 text-sm text-ib-brand"
+        className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm text-primary"
       >
         ↕
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm leading-snug text-white/75">
+        <p className="text-sm leading-snug text-muted">
           {cast.delegate ? (
             <a
               href={`${BLOCK_EXPLORER_URL}/address/${cast.delegate}`}
@@ -168,7 +171,7 @@ function CastRow({
               ) : (
                 <Link
                   to={`/app/quest/${cast.quests[0].id}/overview`}
-                  className="text-white/90 underline decoration-white/20 underline-offset-2 hover:decoration-white/60"
+                  className="text-contrast underline decoration-line underline-offset-2 hover:decoration-muted"
                 >
                   {cast.quests[0].label}
                 </Link>
@@ -176,7 +179,7 @@ function CastRow({
             </>
           )}
         </p>
-        <p className="mt-0.5 text-xs text-white/45">
+        <p className="mt-0.5 text-xs text-subtle">
           for{" "}
           {cast.owners.map((owner, i) => (
             <span key={owner.id}>
@@ -185,7 +188,7 @@ function CastRow({
                 href={`${BLOCK_EXPLORER_URL}/address/${owner.id}`}
                 target="_blank"
                 rel="noreferrer"
-                className="font-mono text-white/70 hover:text-white"
+                className="font-mono text-muted hover:text-contrast"
               >
                 {accountName(owner)}
               </a>
@@ -200,40 +203,39 @@ function CastRow({
             href={`${BLOCK_EXPLORER_URL}/tx/${cast.txHash}`}
             target="_blank"
             rel="noreferrer"
-            className="hover:text-white/70"
+            className="hover:text-muted"
             title={cast.at.toLocaleString()}
           >
             {ago(cast.at, now)} ↗
           </a>
         </p>
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="xs"
           aria-expanded={open}
           aria-controls={detailId}
           onClick={() => setOpen((o) => !o)}
-          className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium whitespace-nowrap text-white/80 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
+          className="mt-2"
         >
           {cast.votes.length} {cast.votes.length === 1 ? "vote" : "votes"}
-          <span
+          <ChevronDown
             aria-hidden
-            className={`transition-transform ${open ? "rotate-180" : ""}`}
-          >
-            ▾
-          </span>
-        </button>
+            className={`motion-safe:transition-transform motion-safe:duration-(--duration-sm) motion-safe:ease-(--ease) ${open ? "rotate-180" : ""}`}
+          />
+        </Button>
         <ul
           id={detailId}
           hidden={!open}
-          className="mt-2 space-y-1 border-l border-white/10 pl-3 text-xs text-white/65"
+          className="mt-2 space-y-1 border-l border-edge pl-3 text-xs text-muted"
         >
           {cast.votes.map((v) => (
             <li key={v.id}>
               <AccountLink account={v.account} /> {sideLabel(v.side)}{" "}
-              <span className="font-medium text-white">
+              <span className="font-medium text-contrast">
                 {v.submission.label}
               </span>
               {severalQuests && <> in {v.quest.label}</>}{" "}
-              <span className="font-mono text-white/55 tabular-nums">
+              <span className="font-mono text-muted tabular-nums">
                 {formatAmount(v.amount)}
               </span>
             </li>
@@ -285,27 +287,23 @@ function HistoryChips({
   onChange: (f: HistoryFilter) => void;
 }) {
   return (
-    <div
-      role="group"
+    <ToggleGroup
       aria-label="Filter the History"
-      className="mb-3 flex w-fit max-w-full overflow-x-auto rounded-full border border-white/10 bg-ib-card p-1"
+      size="sm"
+      // the filters wrap on a narrow screen instead of running off it
+      className="mb-3 max-w-full flex-wrap"
+      value={[value]}
+      onValueChange={([next]) => {
+        const picked = HISTORY_FILTERS.find((f) => f.value === next);
+        if (picked) onChange(picked.value);
+      }}
     >
       {HISTORY_FILTERS.map((f) => (
-        <button
-          key={f.value}
-          type="button"
-          aria-pressed={value === f.value}
-          onClick={() => onChange(f.value)}
-          className={`rounded-full px-3 py-1.5 text-xs whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden sm:px-3.5 sm:text-sm ${
-            value === f.value
-              ? "bg-white/10 text-white"
-              : "text-white/55 hover:text-white"
-          }`}
-        >
+        <ToggleGroupItem key={f.value} value={f.value}>
           {f.label}
-        </button>
+        </ToggleGroupItem>
       ))}
-    </div>
+    </ToggleGroup>
   );
 }
 
@@ -327,13 +325,13 @@ function ActivityRow({
   const st = KIND_STYLE[styleKey];
   const sideText = sideLabel(event.side);
   const submission = (
-    <span className="font-medium text-white">{event.submission.label}</span>
+    <span className="font-medium text-contrast">{event.submission.label}</span>
   );
 
   return (
     <li
-      className={`flex items-start gap-3 rounded-lg px-3 py-3 transition-colors duration-1000 ${
-        fresh ? "bg-ib-brand/10" : ""
+      className={`flex items-start gap-3 rounded-lg px-3 py-3 duration-(--duration-lg) motion-color ${
+        fresh ? "bg-primary/10" : ""
       }`}
     >
       <span
@@ -343,12 +341,12 @@ function ActivityRow({
         {st.icon}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm leading-snug text-white/75">
+        <p className="text-sm leading-snug text-muted">
           <a
             href={`${BLOCK_EXPLORER_URL}/address/${event.account.id}`}
             target="_blank"
             rel="noreferrer"
-            className="font-mono text-white/90 hover:text-white"
+            className="font-mono text-contrast hover:text-contrast"
           >
             {accountName(event.account)}
           </a>{" "}
@@ -361,7 +359,7 @@ function ActivityRow({
           {event.kind === "flipped" && (
             <>
               flipped their vote on {submission}: {sideLabel(event.fromSide)}{" "}
-              <span aria-hidden className="text-white/40">
+              <span aria-hidden className="text-subtle">
                 →
               </span>
               <span className="sr-only">to</span> {sideText}
@@ -378,14 +376,14 @@ function ActivityRow({
               in{" "}
               <Link
                 to={`/app/quest/${event.quest.id}/overview`}
-                className="text-white/90 underline decoration-white/20 underline-offset-2 hover:decoration-white/60"
+                className="text-contrast underline decoration-line underline-offset-2 hover:decoration-muted"
               >
                 {event.quest.label}
               </Link>
             </>
           )}
         </p>
-        <p className="mt-0.5 text-xs text-white/45">
+        <p className="mt-0.5 text-xs text-subtle">
           {event.amount > 0n && (
             <span className="font-mono tabular-nums">
               {event.kind === "submitted" ? "initial stake " : ""}
@@ -396,7 +394,7 @@ function ActivityRow({
             href={`${BLOCK_EXPLORER_URL}/tx/${event.txHash}`}
             target="_blank"
             rel="noreferrer"
-            className="hover:text-white/70"
+            className="hover:text-muted"
             title={event.at.toLocaleString()}
           >
             {ago(event.at, now)} ↗
@@ -449,7 +447,7 @@ export function ActivityFeed({
   );
 
   return (
-    <section aria-label={title} className="text-white">
+    <section aria-label={title} className="text-contrast">
       <div className="mb-3 flex items-center justify-between gap-3">
         {compact ? (
           <h2 className="text-xl font-bold">{title}</h2>
@@ -489,7 +487,7 @@ export function ActivityFeed({
           ) : (
             <ol
               aria-label={`${title} events`}
-              className="-mx-3 divide-y divide-white/5"
+              className="-mx-3 divide-y divide-line"
               aria-live="polite"
             >
               {shown.map((item) =>

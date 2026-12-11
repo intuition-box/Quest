@@ -23,7 +23,8 @@ vi.mock("@/components/account-picker", () => ({
       onChange={(e: ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
     />
   ),
-  addressGradient: () => "",
+}));
+vi.mock("@/components/account", () => ({
   shortAddress: (a: string) => a,
 }));
 // the editor links back to the onboarding; no router in these tests
@@ -73,11 +74,20 @@ const hook = {
   },
   isLoading: false,
   error: null,
-  save: vi.fn(),
-  revoke: vi.fn(),
+  save: vi.fn<() => void>(),
+  revoke: vi.fn<() => void>(),
   passOnPlan: () => null,
-  passOn: vi.fn(),
+  passOn: vi.fn<() => void>(),
 } as unknown as Parameters<typeof MyDelegates>[0]["hook"]; // the fields the editor reads
+
+/** Picks a Select's option as a pointer does: Base UI selects on the whole press, not on a bare click. */
+const pick = (option: HTMLElement) => {
+  fireEvent.pointerDown(option, { pointerType: "mouse" });
+  fireEvent.mouseDown(option);
+  fireEvent.pointerUp(option, { pointerType: "mouse" });
+  fireEvent.mouseUp(option);
+  fireEvent.click(option);
+};
 
 // picking an account adds it: there is no button to confirm
 const add = (address: string) =>
@@ -95,7 +105,7 @@ afterEach(() => {
 });
 
 describe("MyDelegates: the editor’s rows (PR #21 review, finding 10)", () => {
-  it("gives every added row its own key, after a row was removed", () => {
+  it("gives every added row its own key, after a row was removed", async () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     render(
       <MyDelegates
@@ -110,9 +120,8 @@ describe("MyDelegates: the editor’s rows (PR #21 review, finding 10)", () => {
     add(B);
     add(C);
     // C limited to one quest, B removed: C is again the second row added to a list of one
-    fireEvent.change(screen.getAllByLabelText("Quests")[1], {
-      target: { value: QUEST },
-    });
+    fireEvent.click(screen.getAllByLabelText("Quests")[1]);
+    pick(await screen.findByRole("option", { name: "Quest 1" }));
     fireEvent.click(screen.getByRole("button", { name: `Remove ${B}` }));
     add(C);
     expect(screen.getAllByLabelText("Quests")).toHaveLength(2);
@@ -169,7 +178,7 @@ describe("MyDelegates: the editor’s rows (PR #21 review, finding 10)", () => {
   });
 
   it("after a save stopped midway, keeps the edit, says what landed and what is left, and offers the retry (finding 5)", async () => {
-    const save = vi.fn(async () => ({
+    const save = vi.fn<() => Promise<unknown>>(async () => ({
       kind: "interrupted" as const,
       message: "network down",
       done: 1,
@@ -201,6 +210,8 @@ describe("MyDelegates: the editor’s rows (PR #21 review, finding 10)", () => {
     expect(screen.getAllByText("Stopped: network down").length).toBeGreaterThan(
       0,
     );
+    // the progress dialog stays open on a failure: the retry is behind it
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(
       screen.getByRole("button", { name: "Retry the remaining steps" }),
     ).toBeTruthy();
@@ -208,7 +219,7 @@ describe("MyDelegates: the editor’s rows (PR #21 review, finding 10)", () => {
   });
 
   it("starts over when the connected wallet changes: no row, no stopped save of the previous wallet", async () => {
-    const save = vi.fn(async () => ({
+    const save = vi.fn<() => Promise<unknown>>(async () => ({
       kind: "interrupted" as const,
       message: "network down",
       done: 0,

@@ -6,7 +6,7 @@ its browser key), 0033 (the manager link in `QuestVoteEnforcer`, own votes throu
 active DA), 0037 (a taken-over DA keeps its delegators' voices until revoked), 0038 (the automatic
 follow), 0039 (a delegation names its delegate's manager link and stops with it), 0040 (hooks with step 5), 0041
 (published delegations name the delegate's wallet), 0042 (setup in one sequence), 0043 (the rules
-file). Source: the user and Jérémy's brief of 2026-12-08 and the
+file). Source: the user and Jeremie's brief of 2026-12-08 and the
 design session that followed. Builds on [quest-delegation.md](quest-delegation.md); where the two
 differ, this plan and its ADRs win.
 
@@ -132,7 +132,7 @@ a reader checks that the signed delegate is one of that wallet's DAs (ADR 0041).
 Two new predicate atoms, created by us, their term ids recorded in each chain's manifest:
 `has voting account` and `has delegation manager`. The publisher writes
 `(wallet, has voting account, VA)` at setup, and `(wallet, has delegation manager, L)` where `L`
-is the atom of the signed manager link (ADR 0053, to confirm with Jérémy). Neither atom existed on 13579 or 1155 on 2026-12-08 (indexer query by
+is the atom of the signed manager link (ADR 0053, to confirm with Jeremie). Neither atom existed on 13579 or 1155 on 2026-12-08 (indexer query by
 label). Creating them on 1155 needs the user's confirmation in the session.
 
 ## Steps

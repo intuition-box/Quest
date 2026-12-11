@@ -1,17 +1,23 @@
 import {
-  useEffect,
-  useRef,
-  useState,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
 } from "react";
 
 import {
   DELEGATE_CLOSES,
   DELEGATE_OPENS,
 } from "@intuition-box/core/delegation/quest-vote-enforcer";
+import { Button } from "@waveso/ui/button";
 
-import { VOTE_FLOW_STEPS, VoteFlowScene } from "./vote-flow-scene";
+import { useHydrated } from "@/lib/use-hydrated";
+import { useMediaQuery } from "@/lib/use-media-query";
+
+import { VoteFlowScene } from "./vote-flow-scene";
+import { VOTE_FLOW_STEPS } from "./vote-flow-steps";
 
 const DAY = 86_400n;
 /** A quest runs a week (home page: "One quest a week"); the two offsets come from the enforcer. */
@@ -33,7 +39,7 @@ function SplitDiagram() {
       viewBox="0 0 520 200"
       role="img"
       aria-label="Your voice goes to three delegates in shares of 50, 30 and 20 percent. One of them passes its share on to someone else."
-      className="block h-auto w-full max-w-[520px] text-white"
+      className="block h-auto w-full max-w-130 text-contrast"
     >
       <g fontSize="13" fill="currentColor" style={{ fontFamily: "inherit" }}>
         {delegates.map((d) => (
@@ -41,7 +47,7 @@ function SplitDiagram() {
             <path
               d={`M70 100 C 150 100, 150 ${d.y}, 236 ${d.y}`}
               fill="none"
-              className="stroke-ib-brand"
+              className="stroke-primary"
               strokeOpacity={0.75}
               strokeWidth={d.width}
               strokeLinecap="round"
@@ -63,7 +69,7 @@ function SplitDiagram() {
         <path
           d="M340 166 L 424 166"
           fill="none"
-          className="stroke-ib-brand"
+          className="stroke-primary"
           strokeOpacity={0.75}
           strokeWidth={2.2}
           strokeDasharray="5 5"
@@ -88,13 +94,13 @@ function SplitDiagram() {
         >
           passed on
         </text>
-        <circle cx={48} cy={100} r={24} className="fill-ib-brand" />
+        <circle cx={48} cy={100} r={24} className="fill-primary" />
         <text
           x={48}
           y={105}
           textAnchor="middle"
           fontWeight={600}
-          className="fill-ib-brand-dark"
+          className="fill-white"
         >
           You
         </text>
@@ -110,19 +116,19 @@ function WeekTimeline() {
       span: OPENS_DAY,
       title: "You vote",
       sub: `Days 1 to ${OPENS_DAY}`,
-      cls: "bg-white/10 text-white",
+      cls: "bg-secondary text-contrast",
     },
     {
       span: QUEST_DAYS - OPENS_DAY - CLOSES_DAYS,
       title: "Your delegates vote for you",
       sub: `Days ${OPENS_DAY + 1} to ${QUEST_DAYS - CLOSES_DAYS}`,
-      cls: "bg-ib-brand/20 text-ib-brand",
+      cls: "bg-primary/20 text-primary",
     },
     {
       span: CLOSES_DAYS,
       title: "You only",
       sub: CLOSES_DAYS === 1 ? "Last day" : `Last ${days(CLOSES_DAYS)}`,
-      cls: "bg-white/10 text-white",
+      cls: "bg-secondary text-contrast",
     },
   ];
   return (
@@ -137,7 +143,7 @@ function WeekTimeline() {
             <span className="block text-sm leading-snug font-medium">
               {p.title}
             </span>
-            <span className="mt-0.5 block font-mono text-[11px] opacity-70">
+            <span className="mt-0.5 block font-mono text-xs opacity-70">
               {p.sub}
             </span>
           </li>
@@ -145,7 +151,7 @@ function WeekTimeline() {
       </ol>
       <div aria-hidden className="mt-1.5 flex gap-1.5">
         {Array.from({ length: QUEST_DAYS }, (_, i) => (
-          <span key={i} className="h-1 flex-1 rounded-full bg-white/10" />
+          <span key={i} className="h-1 flex-1 rounded-full bg-secondary" />
         ))}
       </div>
     </div>
@@ -155,14 +161,14 @@ function WeekTimeline() {
 function Limits() {
   const list = (title: string, items: string[], mark: string, cls: string) => (
     <div>
-      <h4 className="text-xs font-medium tracking-[0.14em] text-white/45 uppercase">
+      <h4 className="text-xs font-medium tracking-widest text-subtle uppercase">
         {title}
       </h4>
       <ul className="mt-2 space-y-2">
         {items.map((item) => (
           <li
             key={item}
-            className="flex gap-2.5 text-sm leading-snug text-white/85"
+            className="flex gap-2.5 text-sm leading-snug text-contrast"
           >
             <span aria-hidden className={`mt-px font-mono ${cls}`}>
               {mark}
@@ -174,7 +180,7 @@ function Limits() {
     </div>
   );
   return (
-    <div className="grid gap-6 sm:grid-cols-2">
+    <div className="grid gap-6 @xl:grid-cols-2">
       {list(
         "A delegate can",
         [
@@ -183,7 +189,7 @@ function Limits() {
           "Pass your voice on to their own delegates",
         ],
         "+",
-        "text-ib-brand",
+        "text-primary",
       )}
       {list(
         "A delegate cannot",
@@ -193,7 +199,7 @@ function Limits() {
           "Vote on the last day, or stop you from changing their vote",
         ],
         "−",
-        "text-ib-orange",
+        "text-warning",
       )}
     </div>
   );
@@ -208,14 +214,14 @@ function QuestFacts() {
     ["Shared between", "the top three entries"],
   ];
   return (
-    <dl className="divide-y divide-white/[0.07]">
+    <dl className="divide-y divide-line">
       {rows.map(([k, v]) => (
         <div
           key={k}
           className="flex items-baseline justify-between gap-4 py-2.5"
         >
-          <dt className="text-sm text-white/50">{k}</dt>
-          <dd className="text-right font-medium text-white">{v}</dd>
+          <dt className="text-sm text-muted">{k}</dt>
+          <dd className="text-right font-medium text-contrast">{v}</dd>
         </div>
       ))}
     </dl>
@@ -231,24 +237,24 @@ function RewardSplit() {
   ];
   return (
     <div>
-      <p className="text-xs text-white/45">
+      <p className="text-xs text-subtle">
         Example: how members’ votes split the reward
       </p>
       <ul className="mt-3 space-y-3">
         {entries.map((e) => (
           <li key={e.name}>
             <div className="flex items-baseline justify-between text-sm">
-              <span className="text-white/85">{e.name}</span>
-              <span className="font-mono text-white tabular-nums">
+              <span className="text-contrast">{e.name}</span>
+              <span className="font-mono text-contrast tabular-nums">
                 {e.share} %{" "}
-                <span className="text-white/45">
+                <span className="text-subtle">
                   · ${((250 * e.share) / 100).toFixed(2)}
                 </span>
               </span>
             </div>
-            <div aria-hidden className="mt-1.5 h-2 rounded-full bg-white/10">
+            <div aria-hidden className="mt-1.5 h-2 rounded-full bg-secondary">
               <div
-                className="h-2 rounded-full bg-ib-brand"
+                className="h-2 rounded-full bg-primary"
                 style={{ width: `${e.share}%` }}
               />
             </div>
@@ -267,7 +273,7 @@ function ClassicWays() {
       <svg
         viewBox="0 0 160 100"
         aria-hidden
-        className="block h-auto w-full max-w-[200px] text-white"
+        className="block h-auto w-full max-w-50 text-contrast"
       >
         <g
           fill="none"
@@ -285,7 +291,7 @@ function ClassicWays() {
             y1={50}
             x2={142}
             y2={50}
-            className="stroke-ib-brand"
+            className="stroke-primary"
             strokeWidth={4}
           />
         )}
@@ -299,7 +305,7 @@ function ClassicWays() {
             fillOpacity={0.85}
           />
         ))}
-        {rep && <circle cx={80} cy={50} r={7} className="fill-ib-brand" />}
+        {rep && <circle cx={80} cy={50} r={7} className="fill-primary" />}
         <rect
           x={136}
           y={40}
@@ -311,13 +317,13 @@ function ClassicWays() {
           strokeWidth={1.5}
         />
       </svg>
-      <h4 className="mt-3 font-medium text-white">{name}</h4>
-      <p className="mt-1 text-sm leading-snug text-white/75">{line}</p>
-      <p className="mt-1.5 text-sm leading-snug text-ib-orange">{cost}</p>
+      <h4 className="mt-3 font-medium text-contrast">{name}</h4>
+      <p className="mt-1 text-sm leading-snug text-muted">{line}</p>
+      <p className="mt-1.5 text-sm leading-snug text-warning">{cost}</p>
     </div>
   );
   return (
-    <div className="grid gap-6 sm:grid-cols-2">
+    <div className="grid gap-6 @xl:grid-cols-2">
       {way(
         "Direct",
         "Everyone votes on everything.",
@@ -361,22 +367,24 @@ function TodayVsQuest() {
   ];
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[26rem] border-collapse text-left text-sm">
+      <table className="w-full min-w-104 border-collapse text-left text-sm">
         <thead>
-          <tr className="text-xs tracking-[0.12em] text-white/45 uppercase">
-            <th className="pr-3 pb-2 font-medium" />
+          <tr className="text-xs tracking-widest text-subtle uppercase">
+            <th className="pr-3 pb-2 font-medium">
+              <span className="sr-only">Question</span>
+            </th>
             <th className="pr-3 pb-2 font-medium">Most DAOs today</th>
-            <th className="pb-2 font-medium text-ib-brand">Quest</th>
+            <th className="pb-2 font-medium text-primary">Quest</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-white/[0.07]">
+        <tbody className="divide-y divide-line">
           {rows.map(([q, today, quest]) => (
             <tr key={q} className="align-top">
-              <th scope="row" className="py-2.5 pr-3 font-normal text-white/50">
+              <th scope="row" className="py-2.5 pr-3 font-normal text-muted">
                 {q}
               </th>
-              <td className="py-2.5 pr-3 text-white/70">{today}</td>
-              <td className="py-2.5 text-white">{quest}</td>
+              <td className="py-2.5 pr-3 text-muted">{today}</td>
+              <td className="py-2.5 text-contrast">{quest}</td>
             </tr>
           ))}
         </tbody>
@@ -394,13 +402,13 @@ function VoteRecord() {
     ["Visible in", "Activity and your History", "“Cast for me”"],
   ];
   return (
-    <dl className="divide-y divide-white/[0.07]">
+    <dl className="divide-y divide-line">
       {rows.map(([k, v, note]) => (
         <div key={k} className="grid grid-cols-[6.5rem_1fr] gap-x-4 py-2.5">
-          <dt className="text-sm text-white/50">{k}</dt>
+          <dt className="text-sm text-muted">{k}</dt>
           <dd>
-            <span className="font-medium text-white">{v}</span>
-            <span className="block text-xs text-white/45">{note}</span>
+            <span className="font-medium text-contrast">{v}</span>
+            <span className="block text-xs text-subtle">{note}</span>
           </dd>
         </div>
       ))}
@@ -417,8 +425,8 @@ function WithOrWithoutYou() {
   ) => (
     <div>
       <div className="flex items-baseline justify-between gap-3">
-        <h4 className="text-sm font-medium text-white">{title}</h4>
-        <span className="text-xs text-white/45">{note}</span>
+        <h4 className="text-sm font-medium text-contrast">{title}</h4>
+        <span className="text-xs text-subtle">{note}</span>
       </div>
       <div
         className="mt-2 flex h-9 gap-1"
@@ -440,14 +448,18 @@ function WithOrWithoutYou() {
   return (
     <div className="space-y-6">
       {bar("You voted", "they add a little, never against you", [
-        { label: "Your own stakes", grow: 82, cls: "bg-white/15 text-white" },
-        { label: "Delegates", grow: 18, cls: "bg-ib-brand/25 text-ib-brand" },
+        {
+          label: "Your own stakes",
+          grow: 82,
+          cls: "bg-secondary text-contrast",
+        },
+        { label: "Delegates", grow: 18, cls: "bg-primary/25 text-primary" },
       ])}
       {bar("You didn’t vote", "together they are 100 % of your vote", [
         {
           label: "Your delegates, small amounts",
           grow: 100,
-          cls: "bg-ib-brand/25 text-ib-brand",
+          cls: "bg-primary/25 text-primary",
         },
       ])}
     </div>
@@ -649,27 +661,27 @@ function Timeline({
   onEnd: () => void;
 }) {
   const [into, setInto] = useState(from);
-  const intoRef = useRef(from);
   const [dragging, setDragging] = useState(false);
   const tracks = useRef<Array<HTMLDivElement | null>>([]);
-  const ended = useRef(onEnd);
-  ended.current = onEnd;
+  const ended = useEffectEvent(onEnd);
 
-  useEffect(() => {
-    intoRef.current = from;
+  // a seek sends the cursor where it was asked to go
+  const [sent, setSent] = useState({ at, from, seek });
+  if (sent.at !== at || sent.from !== from || sent.seek !== seek) {
+    setSent({ at, from, seek });
     setInto(from);
-  }, [at, from, seek]);
+  }
+  const startsFrom = useEffectEvent(() => into);
 
   // the cursor advances with time, frame by frame; a drag holds it
   useEffect(() => {
     if (!playing || dragging) return;
-    const started = performance.now() - intoRef.current * duration;
+    const started = performance.now() - startsFrom() * duration;
     let frame = 0;
     const tick = (now: number) => {
       const p = Math.min(1, (now - started) / duration);
-      intoRef.current = p;
       setInto(p);
-      if (p >= 1) return ended.current();
+      if (p >= 1) return ended();
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -713,11 +725,11 @@ function Timeline({
 
   return (
     <div className="flex items-start gap-3">
-      <button
-        type="button"
+      <Button
+        variant="outline"
+        size="icon"
         onClick={onToggle}
         aria-label={playing ? "Pause" : "Play"}
-        className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-white/20 text-white transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
       >
         {playing ? (
           <svg
@@ -739,11 +751,8 @@ function Timeline({
             <path d="M4 2.6v10.8a.6.6 0 0 0 .9.5l9-5.4a.6.6 0 0 0 0-1l-9-5.4a.6.6 0 0 0-.9.5Z" />
           </svg>
         )}
-      </button>
-      <ol
-        className="flex min-w-0 flex-1 gap-1.5 pt-[13px]"
-        aria-label="Chapters"
-      >
+      </Button>
+      <ol className="flex min-w-0 flex-1 gap-1.5 pt-3" aria-label="Chapters">
         {chapters.map(({ chapter, beats, first, end }, index) => {
           const on = at >= first && at <= end;
           const played =
@@ -769,9 +778,9 @@ function Timeline({
                 onPointerCancel={() => setDragging(false)}
                 className={`relative -my-3 touch-none py-3 select-none ${dragging ? "cursor-grabbing" : "cursor-pointer"}`}
               >
-                <div className="relative h-2 rounded-full bg-white/10">
+                <div className="relative h-2 rounded-full bg-neutral">
                   <div
-                    className="absolute inset-y-0 left-0 rounded-full bg-ib-brand"
+                    className="absolute inset-y-0 left-0 rounded-full bg-primary"
                     style={{ width: `${played * 100}%` }}
                   />
                   <div className="absolute inset-0 flex">
@@ -788,10 +797,10 @@ function Timeline({
                         className="group relative flex-1 focus-visible:outline-hidden"
                       >
                         <span
-                          className={`absolute top-1/2 left-0 h-1 w-1 translate-x-1 -translate-y-1/2 rounded-full group-focus-visible:h-2 group-focus-visible:w-2 group-focus-visible:ring-2 group-focus-visible:ring-white/60 ${
+                          className={`absolute top-1/2 left-0 h-1 w-1 translate-x-1 -translate-y-1/2 rounded-full group-focus-visible:h-2 group-focus-visible:w-2 group-focus-visible:ring-2 group-focus-visible:ring-focus/50 ${
                             b.i < at || (b.i === at && into > 0.08)
-                              ? "bg-ib-brand-dark/60"
-                              : "bg-white/35"
+                              ? "bg-muted"
+                              : "bg-subtle"
                           }`}
                         />
                       </button>
@@ -800,7 +809,7 @@ function Timeline({
                   {on && (
                     <span
                       aria-hidden
-                      className={`pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow transition-transform ${dragging ? "scale-125 cursor-grabbing" : ""}`}
+                      className={`pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border border-contour bg-white shadow-sm motion-safe:transition-transform motion-safe:duration-(--duration-sm) motion-safe:ease-(--ease) ${dragging ? "scale-125 cursor-grabbing" : ""}`}
                       style={{ left: `${played * 100}%` }}
                     />
                   )}
@@ -809,7 +818,7 @@ function Timeline({
               <button
                 type="button"
                 onClick={() => onSeek({ beat: first, into: 0 })}
-                className={`mt-2.5 block max-w-full truncate text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden ${on ? "font-medium text-white" : "text-white/50 hover:text-white"}`}
+                className={`mt-2.5 block max-w-full truncate text-left text-sm motion-color focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-hidden ${on ? "font-medium text-contrast" : "text-muted hover:text-contrast"}`}
               >
                 {chapter}
               </button>
@@ -834,16 +843,14 @@ export function HowItWorks({ onDone }: { onDone: () => void }) {
     into: 0,
     seek: 0,
   });
-  const [playing, setPlaying] = useState(false);
+  // it plays by itself from the first screen, unless motion is not wanted, until the visitor plays or pauses
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const hydrated = useHydrated();
+  const [played, setPlaying] = useState<boolean | null>(null);
+  const playing = played ?? (hydrated && !reduced);
   const beat = BEATS[at];
   const screen = SCREENS[beat.screen];
   const last = at === BEATS.length - 1;
-
-  // it plays by itself from the first screen, unless motion is not wanted
-  useEffect(() => {
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-      setPlaying(true);
-  }, []);
 
   /** The first beat of the screen before or after this one. */
   const screenStart = (index: number) =>
@@ -863,7 +870,7 @@ export function HowItWorks({ onDone }: { onDone: () => void }) {
   return (
     <section
       aria-labelledby="how-title"
-      className="rounded-2xl border border-white/10 bg-ib-card p-5 sm:p-8"
+      className="rounded-lg border border-edge bg-surface p-5 sm:p-8"
     >
       <div className="mb-7">
         <Timeline
@@ -882,49 +889,44 @@ export function HowItWorks({ onDone }: { onDone: () => void }) {
         className={
           screen.wide
             ? "grid gap-6"
-            : "grid items-center gap-8 lg:min-h-[19rem] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
+            : "grid items-center gap-8 @4xl:min-h-76 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
         }
       >
         <div>
           <h2
             id="how-title"
-            className="text-2xl leading-tight font-semibold tracking-tight text-white sm:text-3xl"
+            className="text-2xl leading-tight font-semibold tracking-tight text-contrast sm:text-3xl"
           >
             {screen.title}
           </h2>
           <p
-            className={`mt-3 text-[15px] leading-relaxed text-ib-text ${screen.wide ? "max-w-[80ch]" : "max-w-[58ch]"}`}
+            className={`mt-3 text-base leading-relaxed text-muted ${screen.wide ? "max-w-2xl" : "max-w-prose"}`}
           >
             {screen.body}
           </p>
         </div>
-        <div className="rounded-xl border border-white/[0.07] bg-black/20 p-5">
+        <div className="rounded-lg border border-edge bg-foundation p-5">
           {screen.visual(beat.step)}
         </div>
       </div>
 
       <div className="mt-8 flex flex-wrap items-center gap-3">
         {beat.screen > 0 && (
-          <button
-            type="button"
+          <Button
+            variant="outline"
             onClick={() => go(screenStart(beat.screen - 1))}
-            className="rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
           >
             Back
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
-          onClick={() => (lastScreen ? onDone() : next())}
-          className="rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85 focus-visible:ring-2 focus-visible:ring-ib-brand/50 focus-visible:outline-hidden"
-        >
+        <Button onClick={() => (lastScreen ? onDone() : next())}>
           {lastScreen ? "Choose your delegates" : "Next"}
-        </button>
+        </Button>
         {!lastScreen && (
           <button
             type="button"
             onClick={onDone}
-            className="ml-auto text-sm text-white/50 underline-offset-4 hover:text-white hover:underline focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
+            className="ml-auto text-sm text-muted underline-offset-4 hover:text-contrast hover:underline focus-visible:ring-2 focus-visible:ring-focus/50 focus-visible:outline-hidden"
           >
             Skip to choosing delegates
           </button>

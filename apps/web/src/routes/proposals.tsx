@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 
 import { QUEST_COLLECTION } from "@intuition-box/core/quests/constants";
+import { buttonVariants } from "@waveso/ui/button";
 
 import { getUser } from "@/lib/auth.server";
 import { useAtomIdByLabel } from "@/quests/ontology";
@@ -45,12 +46,12 @@ export default function Proposals({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="w-full py-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div className="flex flex-col gap-4 @2xl:flex-row @2xl:items-end @2xl:justify-between">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-white">
+          <h1 className="text-3xl font-semibold tracking-tight text-contrast">
             Quest proposals
           </h1>
-          <p className="mt-2 max-w-[62ch] text-[15px] leading-relaxed text-ib-text">
+          <p className="mt-2 max-w-prose text-base leading-relaxed text-muted">
             From the third quest on, the community picks what comes next.
             Support the proposals you want to see with FOR, push back with
             AGAINST. The most supported ones get scheduled.
@@ -58,7 +59,7 @@ export default function Proposals({ loaderData }: Route.ComponentProps) {
         </div>
         <Link
           to="/app/propose"
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-ib-brand px-5 py-2.5 text-sm font-medium text-ib-brand-dark transition-colors hover:bg-ib-brand/85"
+          className={buttonVariants({ className: "shrink-0" })}
         >
           Propose a quest
         </Link>
@@ -66,16 +67,18 @@ export default function Proposals({ loaderData }: Route.ComponentProps) {
 
       <div className="mt-8">
         {isLoading ? (
-          <p className="text-white/60">Loading proposals…</p>
+          <p className="text-muted">Loading proposals…</p>
         ) : collection.error || error ? (
-          <p className="text-ib-red">
+          <p className="text-danger">
             Proposals couldn’t be loaded. Check your connection and refresh the
             page.
           </p>
         ) : empty ? (
-          <div className="rounded-2xl border border-dashed border-white/10 px-6 py-14 text-center">
-            <p className="text-lg font-semibold text-white">No proposals yet</p>
-            <p className="mt-1 text-sm text-ib-text">
+          <div className="rounded-lg border border-dashed border-edge px-6 py-14 text-center">
+            <p className="text-lg font-semibold text-contrast">
+              No proposals yet
+            </p>
+            <p className="mt-1 text-sm text-muted">
               Be the first: propose a quest and link its brief.
             </p>
           </div>

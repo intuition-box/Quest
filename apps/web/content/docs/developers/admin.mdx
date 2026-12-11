@@ -28,7 +28,7 @@ Two lists must agree.
 
 - Kept on chain. It decides whether a schedule counts for **delegates**.
 - Its owner changes it with `setAdmin`.
-- The admins listed at deployment are recorded in the `admins` field of `apps/quest/deployments/<chainId>.json`.
+- The admins listed at deployment are recorded in the `admins` field of `packages/core/deployments/<chainId>.json`.
 
 </Side>
 </Compare>
@@ -144,7 +144,7 @@ If two schedules of a quest were both held, both would be valid for delegates. S
   do reschedule.
 </Callout>
 
-Code: `useQuestWrites().scheduleQuest` in `app/lib/quest/ontology.ts`, `planDateSchedule` in `app/lib/quest/schedule.ts`, the page in `app/routes/app+/schedule.tsx`.
+Code: `useQuestWrites().scheduleQuest` in `apps/web/src/quests/ontology.ts`, `planDateSchedule` in `packages/core/src/quests/schedule.ts`, the page in `apps/web/src/routes/schedule.tsx`.
 
 ## Set the reward
 
@@ -218,7 +218,7 @@ The 32-byte hex id in the quest's URL, `/app/quest/<id>`.
 ### Run the script
 
 ```bash
-cd apps/quest && bun run resolve <questTermId>
+cd packages/core && bun run resolve <questTermId>
 ```
 
 </Step>
@@ -250,7 +250,7 @@ written    <path>
 | Option           | Meaning                                                                                                                 |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `--chain <id>`   | 13579 (the default) or 1155. A chain without a deployment manifest is refused.                                          |
-| `--out <file>`   | Where to write the result. The default is `apps/quest/resolutions/<chainId>/<questTermId>.json`.                        |
+| `--out <file>`   | Where to write the result. The default is `packages/core/resolutions/<chainId>/<questTermId>.json`.                     |
 | `--rpc <url>`    | Another RPC, for example an archive node.                                                                               |
 | `--snapshot-now` | Read the latest block of a quest that has not ended, and mark the file provisional. It has no effect on an ended quest. |
 
@@ -298,4 +298,4 @@ Amounts in wei and block numbers are decimal strings.
   points. No code and no environment variable exist for it.
 </Callout>
 
-Sources: `spec/CONTEXT.md`, `spec/plan/resolution.md`, `spec/adr/0011`, `spec/adr/0022`, `spec/adr/0068`, `spec/adr/0076`, `spec/brainstorm/discord-notifications.md`, `apps/quest/app/routes/app+/schedule.tsx`, `members.tsx`, `apps/quest/app/lib/quest/ontology.ts`, `schedule.ts`, `members.ts`, `standings.ts`, `resolution.ts`, `apps/quest/app/components/auth/admin-route.tsx`, `apps/quest/scripts/resolve-quest.ts`, `contracts/src/QuestVoteEnforcer.sol`.
+Sources: `spec/CONTEXT.md`, `spec/plan/resolution.md`, `spec/adr/0011`, `spec/adr/0022`, `spec/adr/0068`, `spec/adr/0076`, `spec/brainstorm/discord-notifications.md`, `apps/web/src/routes/schedule.tsx`, `members.tsx`, `apps/web/src/quests/ontology.ts`, `schedule.ts`, `members.ts`, `standings.ts`, `resolution.ts`, `apps/web/src/quests/admin-route.tsx`, `packages/core/scripts/resolve-quest.ts`, `contracts/src/QuestVoteEnforcer.sol`.

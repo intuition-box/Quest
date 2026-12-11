@@ -83,6 +83,68 @@ export type OwnVotePrep =
   /** A line the vault would refuse: nothing is sent (ADR 0052). */
   | { kind: "blocked"; blocked: BlockedEntry[]; carriedWait: boolean };
 
+/** What a planned vote needs to cast itself: the chain's client and the key that signs. */
+interface Caster {
+  client: Parameters<typeof castOwnVote>[0];
+  submitter: () => Promise<Parameters<typeof castOwnVote>[1]["submitter"]>;
+}
+
+function fromOwnPlan(plan: OwnVotePlan, caster: Caster): OwnVotePrep {
+  if (plan.kind === "blocked")
+    return { kind: "blocked", blocked: plan.blocked, carriedWait: false };
+  if (plan.kind === "wallet") {
+    if (plan.reason === "float-low")
+      return { kind: "top-up", need: plan.need, have: plan.have };
+    return { kind: "wallet", reason: WALLET_REASON[plan.reason] };
+  }
+  return {
+    kind: "key",
+    carried: 0,
+    walletReason: null,
+    cast: async () =>
+      castOwnVote(caster.client, {
+        chainId: DELEGATION_CHAIN_ID,
+        plan,
+        submitter: await caster.submitter(),
+      }),
+  };
+}
+
+function fromCarrierPlan(plan: CarrierVotePlan, caster: Caster): OwnVotePrep {
+  if (plan.kind === "wallet") {
+    if (plan.reason === "float-low")
+      return { kind: "top-up", need: plan.need, have: plan.have };
+    if (plan.own.kind === "blocked")
+      return {
+        kind: "blocked",
+        blocked: plan.own.blocked,
+        carriedWait: true,
+      };
+    return { kind: "wallet", reason: WALLET_REASON[plan.reason] };
+  }
+  // a blocked own part holds back the carried voices until the carrier chooses (ADR 0059)
+  if (plan.own.kind === "blocked")
+    return { kind: "blocked", blocked: plan.own.blocked, carriedWait: true };
+  const call = plan.call;
+  if (!call) return { kind: "wallet", reason: WALLET_REASON["budget-low"] };
+  const ready: CarrierVotePlan & { kind: "manager"; call: RedeemCall } = {
+    ...plan,
+    call,
+  };
+  return {
+    kind: "key",
+    carried: plan.carried.casts.length,
+    walletReason:
+      plan.own.kind === "wallet" ? WALLET_REASON["budget-low"] : null,
+    cast: async () =>
+      castCarrierVote(caster.client, {
+        chainId: DELEGATION_CHAIN_ID,
+        plan: ready,
+        submitter: await caster.submitter(),
+      }),
+  };
+}
+
 export function useOwnVote({
   questId,
   meta,
@@ -100,6 +162,14 @@ export function useOwnVote({
     keySubmitter,
     send,
   } = useDelegationEnv();
+
+  /** The key that signs and sends: this browser's, as the plan read it. */
+  const submitter = useCallback(async () => {
+    if (!wallet) throw new Error("Connect a wallet first");
+    const key = await loadManagerKey(DELEGATION_CHAIN_ID, wallet, keys);
+    if (!key) throw new Error("This browser keeps no key for your wallet");
+    return keySubmitter(key);
+  }, [wallet, keys, keySubmitter]);
 
   /** Plans the deposits `entries` and says how they go: through the key, a top-up first, the wallet, or not at all. */
   const prepare = useCallback(
@@ -128,13 +198,17 @@ export function useOwnVote({
 
       const carrier = await carrierInput();
       if (!carrier)
-        return fromOwnPlan(await planOwnVote(ctx, { ...base, entries }));
+        return fromOwnPlan(await planOwnVote(ctx, { ...base, entries }), {
+          client,
+          submitter,
+        });
       return fromCarrierPlan(
         await planCarrierVote(ctx, {
           ...base,
           ownEntries: entries,
           ...carrier,
         }),
+        { client, submitter },
       );
 
       /** The carried chains and the open window, or null when the wallet carries nothing it can cast here now. */
@@ -164,77 +238,18 @@ export function useOwnVote({
         return { window, now: block.timestamp, carried };
       }
     },
-    [wallet, client, questId, deployment, keys, managerLinks, published, meta],
+    [
+      wallet,
+      client,
+      questId,
+      deployment,
+      keys,
+      managerLinks,
+      published,
+      meta,
+      submitter,
+    ],
   );
-
-  /** The key that signs and sends: this browser's, as the plan read it. */
-  const submitter = useCallback(async () => {
-    if (!wallet) throw new Error("Connect a wallet first");
-    const key = await loadManagerKey(DELEGATION_CHAIN_ID, wallet, keys);
-    if (!key) throw new Error("This browser keeps no key for your wallet");
-    return keySubmitter(key);
-  }, [wallet, keys, keySubmitter]);
-
-  function fromOwnPlan(plan: OwnVotePlan): OwnVotePrep {
-    if (plan.kind === "blocked")
-      return { kind: "blocked", blocked: plan.blocked, carriedWait: false };
-    if (plan.kind === "wallet") {
-      if (plan.reason === "float-low")
-        return { kind: "top-up", need: plan.need, have: plan.have };
-      return { kind: "wallet", reason: WALLET_REASON[plan.reason] };
-    }
-    return {
-      kind: "key",
-      carried: 0,
-      walletReason: null,
-      cast: async () =>
-        castOwnVote(clientOrThrow(), {
-          chainId: DELEGATION_CHAIN_ID,
-          plan,
-          submitter: await submitter(),
-        }),
-    };
-  }
-
-  function fromCarrierPlan(plan: CarrierVotePlan): OwnVotePrep {
-    if (plan.kind === "wallet") {
-      if (plan.reason === "float-low")
-        return { kind: "top-up", need: plan.need, have: plan.have };
-      if (plan.own.kind === "blocked")
-        return {
-          kind: "blocked",
-          blocked: plan.own.blocked,
-          carriedWait: true,
-        };
-      return { kind: "wallet", reason: WALLET_REASON[plan.reason] };
-    }
-    // a blocked own part holds back the carried voices until the carrier chooses (ADR 0059)
-    if (plan.own.kind === "blocked")
-      return { kind: "blocked", blocked: plan.own.blocked, carriedWait: true };
-    const call = plan.call;
-    if (!call) return { kind: "wallet", reason: WALLET_REASON["budget-low"] };
-    const ready: CarrierVotePlan & { kind: "manager"; call: RedeemCall } = {
-      ...plan,
-      call,
-    };
-    return {
-      kind: "key",
-      carried: plan.carried.casts.length,
-      walletReason:
-        plan.own.kind === "wallet" ? WALLET_REASON["budget-low"] : null,
-      cast: async () =>
-        castCarrierVote(clientOrThrow(), {
-          chainId: DELEGATION_CHAIN_ID,
-          plan: ready,
-          submitter: await submitter(),
-        }),
-    };
-  }
-
-  function clientOrThrow() {
-    if (!client) throw new Error("Connect a wallet first");
-    return client;
-  }
 
   /** Sends `amount` from the wallet to this browser's key for its gas: one popup (ADR 0072). */
   const topUpKey = useCallback(

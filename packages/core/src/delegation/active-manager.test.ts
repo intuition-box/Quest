@@ -88,11 +88,11 @@ async function link(
 
 /** A DelegationManager whose `disabledDelegations` is true for `disabled` hashes. */
 function chainWith(disabled: Hex[] = []) {
-  const readContract = vi.fn(async ({ args }: { args: readonly [Hex] }) =>
-    disabled.includes(args[0]),
-  );
+  const readContract = vi.fn<
+    (call: { args: readonly [Hex] }) => Promise<boolean>
+  >(async ({ args }) => disabled.includes(args[0]));
   // the test wallets are EOAs: the client's check is the ECDSA recovery viem runs locally
-  const verify = vi.fn(verifyTypedData);
+  const verify = vi.fn<typeof verifyTypedData>(verifyTypedData);
   // only `readContract` (`disabledDelegations`) and `verifyTypedData` are reached
   const client = { readContract, verifyTypedData: verify } as unknown as Pick<
     PublicClient,
@@ -103,7 +103,9 @@ function chainWith(disabled: Hex[] = []) {
 
 const ctxOf = (links: SignedDelegation[], disabled: Hex[] = []) => {
   const { client, readContract, verify } = chainWith(disabled);
-  const managerLinksOf = vi.fn(async () => links);
+  const managerLinksOf = vi.fn<ManagerLinkReader["managerLinksOf"]>(
+    async () => links,
+  );
   const links_: ManagerLinkReader = { managerLinksOf };
   return {
     ctx: { config: CONFIG, client, links: links_ },

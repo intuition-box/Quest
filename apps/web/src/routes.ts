@@ -11,7 +11,7 @@ export default [
   route("docs/*", "routes/docs-page.tsx"), // the documentation, laid out by Fumadocs
   route("api/docs-search", "routes/resources/docs-search.ts"), // the documentation's search
 
-  route("app", "routes/app-layout.tsx", [
+  ...prefix("app", [
     index("routes/home.tsx"), // this week's quest and the past ones
     route("activity", "routes/activity.tsx"), // every quest's activity, live
     route("delegations", "routes/delegations.tsx"), // who lends their voice to whom
@@ -38,7 +38,6 @@ export default [
 
   ...prefix("actions", [
     route("logout", "routes/actions/logout.ts"), // forget the connected wallet
-    route("set-theme", "routes/actions/set-theme.ts"), // remember a theme choice
   ]),
 
   ...prefix("resources", [

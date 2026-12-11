@@ -38,7 +38,7 @@ user reviewed the first reading of this ADR and decided the points below (2026-1
   only what is factual: "Voted on N of the last 5 quests".
 - **Display.** One line under each delegate and under the picker's chosen address, opening to one
   block per quest. A position is a FOR (brand mint) or AGAINST (brand orange) pill of the same
-  size, the entry, its percentage, and the "Top 3" mark, as the vote page colours the two sides.
+  size, the entry, its percentage, and the "Top 3" mark, as the vote page colors the two sides.
 - **Source and budget.** The batched client of ADR 0019, nothing polls. Per ended quest: the block
   search (binary search over block timestamps from the enforcer's deployment block, as the script
   does, a few small batched reads), one round of two concurrent multicalls for the admin backing,
@@ -46,7 +46,7 @@ user reviewed the first reading of this ADR and decided the points below (2026-1
   claims are one indexer query shared by the 5 quests. An ended quest's snapshot never changes:
   it is kept for the session. The delegates' own shares are one batch of two multicalls per quest,
   read again only when the list of delegates shown changes.
-- **Seam in Jérémy's code.** The pure scoring of `standings.ts` moves unchanged to
+- **Seam in Jeremie's code.** The pure scoring of `standings.ts` moves unchanged to
   `lib/quest/score-standings.ts` (already done); `standings.ts` imports it and re-exports
   `Standing`.
 

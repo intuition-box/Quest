@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { namedFirst } from "./delegate-reputation";
+import { namedFirst } from "./named-first";
 
 describe("namedFirst", () => {
   it("lists the accounts that have a name before the bare addresses, each group in its order", () => {

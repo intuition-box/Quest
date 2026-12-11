@@ -65,34 +65,34 @@ const disabledDelegation = encodeErrorResult({
  * voting accounts' balances.
  */
 function chain(revert?: Hex | "empty", balances: Record<Address, bigint> = {}) {
-  const call = vi.fn(
-    async (_call: {
+  const call = vi.fn<
+    (call: {
       account: Address;
       to: Address;
       data: Hex;
       value: bigint;
-    }) => {
-      if (revert === "empty")
-        throw new BaseError("call reverted", {
-          cause: new ExecutionRevertedError({}),
-        });
-      if (revert)
-        throw new BaseError("call reverted", {
-          cause: Object.assign(new Error("raw"), { data: revert }),
-        });
-      return { data: "0x" as Hex };
-    },
+    }) => Promise<{ data: Hex }>
+  >(async (_call) => {
+    if (revert === "empty")
+      throw new BaseError("call reverted", {
+        cause: new ExecutionRevertedError({}),
+      });
+    if (revert)
+      throw new BaseError("call reverted", {
+        cause: Object.assign(new Error("raw"), { data: revert }),
+      });
+    return { data: "0x" as Hex };
+  });
+  const getBalance = vi.fn<(call: { address: Address }) => Promise<bigint>>(
+    async ({ address }) => balances[address] ?? 0n,
   );
-  const getBalance = vi.fn(
-    async ({ address }: { address: Address }) => balances[address] ?? 0n,
-  );
-  const readContract = vi.fn(
-    async ({ functionName }: { functionName: string }) => {
-      if (functionName === "getNonce") return 3n;
-      if (functionName === "getPackedUserOperationTypedDataHash") return DIGEST;
-      throw new Error(`unexpected read ${functionName}`);
-    },
-  );
+  const readContract = vi.fn<
+    (call: { functionName: string }) => Promise<unknown>
+  >(async ({ functionName }) => {
+    if (functionName === "getNonce") return 3n;
+    if (functionName === "getPackedUserOperationTypedDataHash") return DIGEST;
+    throw new Error(`unexpected read ${functionName}`);
+  });
   // the module reaches the chain through these reads only
   return {
     client: { call, readContract, getBalance } as unknown as Pick<
@@ -107,7 +107,7 @@ function chain(revert?: Hex | "empty", balances: Record<Address, bigint> = {}) {
 
 /** A submitter whose transaction lands with the EntryPoint's events for the operation. */
 function submitter(logs: (op: PackedUserOp) => Log[] = () => []) {
-  const send = vi.fn(async ({ data }: { to: Address; data: Hex }) => {
+  const send = vi.fn<Submitter["send"]>(async ({ data }) => {
     const { args } = decodeFunctionData({ abi: entryPoint07Abi, data });
     if (args === undefined || !Array.isArray(args[0]))
       throw new Error("not handleOps");

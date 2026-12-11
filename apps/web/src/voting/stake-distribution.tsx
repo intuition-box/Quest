@@ -1,28 +1,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
-  ClaimPosition,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  toast,
-} from "@0xintuition/buildproof_ui";
-import {
   sharesOf,
   vaultOf,
   type GetTriplesWithPositionsData,
   type TripleWithPositions,
 } from "@intuition-box/core/intuition/queries";
 import { useQueryClient } from "@tanstack/react-query";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@waveso/ui/dialog";
+import { toast } from "@waveso/ui/toast";
 import { Subject } from "rxjs";
 import { distinctUntilChanged } from "rxjs/operators";
 import { formatUnits, parseEther, type Hex } from "viem";
 
-import { AmountForm, DEFAULT_FLOAT, fmtTrust } from "@/components/amount-form";
+import { DEFAULT_FLOAT, fmtTrust } from "@/components/amount";
+import { AmountForm } from "@/components/amount-form";
 import { AccountSetup } from "@/delegation/account-setup";
-import { BrowserKeys, needsRecovery } from "@/delegation/manager-security";
+import { BrowserKeys } from "@/delegation/manager-security";
 import { useAccountSetup } from "@/delegation/use-account-setup";
+import { needsRecovery } from "@/delegation/use-manager-security";
 import { useManagerSecurity } from "@/delegation/use-manager-security";
 import { refreshAfterTx } from "@/intuition/indexer";
 import { useMultivault, useProtocolConfig } from "@/intuition/multivault";
@@ -43,7 +44,7 @@ import {
   type OpStep,
 } from "./pending-operations-panel";
 import { sortItems } from "./sort-items";
-import type { VoteItem } from "./types";
+import { ClaimPosition, type VoteItem } from "./types";
 import { castOutcome, useOwnVote } from "./use-own-vote";
 import { VotingPageView } from "./voting-page-view";
 
@@ -84,6 +85,8 @@ interface VotingPageProps {
   renderBeside?: (tripleId: string) => React.ReactNode;
   /** The quest's atom: votes go through this browser's key when the account is set up (ADR 0070). */
   questId?: string;
+  /** One claim inside another page: no full-page height, sticky footer or paging. */
+  embedded?: boolean;
 }
 
 /** User's position on a triple, valued in assets (wei) via the share price. */
@@ -109,6 +112,7 @@ const totalUserStake = (triples: TripleWithPositions[]) =>
   }, 0);
 
 export const StakeDistribution = ({
+  embedded = false,
   triplesData,
   userAddress,
   ranking,
@@ -174,20 +178,21 @@ export const StakeDistribution = ({
   const [debouncedSliderValues, setDebouncedSliderValues] =
     useState(initialSliderValues);
 
-  const [sortedItemIds, setSortedItemIds] = useState<string[]>([]);
-
   // Switching perspective pre-fills the sliders with that perspective's votes
   // (or the user's own positions); the user then adjusts and submits.
   const presetKey = ranking?.key;
   const preset = ranking?.preset;
   const presetReady = !ranking || ranking.key === "mine" || !!preset;
-  useEffect(() => {
-    if (!presetReady) return;
+  const presetToken = presetReady
+    ? `${presetKey ?? ""}:${preset ? 1 : 0}`
+    : null;
+  const [appliedPreset, setAppliedPreset] = useState<string | null>(null);
+  if (presetToken !== null && presetToken !== appliedPreset) {
+    setAppliedPreset(presetToken);
     const values = preset ?? initialSliderValues;
     setSliderValues(values);
     setDebouncedSliderValues(values);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presetKey, presetReady, !!preset]);
+  }
 
   const sliderSubject = useRef(new Subject<{ id: string; value: number }>());
 
@@ -271,30 +276,33 @@ export const StakeDistribution = ({
 
   // Order set by drag and drop; cleared when the perspective changes.
   const [manualOrder, setManualOrder] = useState<string[] | null>(null);
-  useEffect(() => setManualOrder(null), [presetKey]);
+  const [orderFor, setOrderFor] = useState(presetKey);
+  if (orderFor !== presetKey) {
+    setOrderFor(presetKey);
+    setManualOrder(null);
+  }
 
-  const rankingKey = ranking?.order.join(",");
-  useEffect(() => {
+  // the claims in the order shown: dragged, else the perspective's ranking, else by the votes being set
+  const rankingOrder = ranking?.order;
+  const sortedItemIds = useMemo(() => {
     if (manualOrder) {
       const known = new Set(manualOrder);
-      setSortedItemIds([
+      return [
         ...manualOrder.filter((id) => itemsById.has(id)),
         ...data.filter((d) => !known.has(d.id)).map((d) => d.id),
-      ]);
-      return;
+      ];
     }
-    if (ranking?.order.length) {
-      const index = new Map(ranking.order.map((id, i) => [id, i]));
-      const sorted = [...data].sort(
-        (a, b) => (index.get(a.id) ?? Infinity) - (index.get(b.id) ?? Infinity),
-      );
-      setSortedItemIds(sorted.map((item) => item.id));
-      return;
+    if (rankingOrder?.length) {
+      const index = new Map(rankingOrder.map((id, i) => [id, i]));
+      return [...data]
+        .sort(
+          (a, b) =>
+            (index.get(a.id) ?? Infinity) - (index.get(b.id) ?? Infinity),
+        )
+        .map((item) => item.id);
     }
-    const sorted = sortItems(data, debouncedSliderValues);
-    setSortedItemIds(sorted.map((item) => item.id));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSliderValues, data, rankingKey, manualOrder]);
+    return sortItems(data, debouncedSliderValues).map((item) => item.id);
+  }, [manualOrder, itemsById, data, rankingOrder, debouncedSliderValues]);
 
   const sortedItems = useMemo(() => {
     return sortedItemIds
@@ -333,7 +341,6 @@ export const StakeDistribution = ({
         .filter(([, v]) => v !== 0),
     );
     setManualOrder(next);
-    setSortedItemIds(next);
     setSliderValues(values);
     setDebouncedSliderValues(values);
   };
@@ -470,7 +477,7 @@ export const StakeDistribution = ({
           label,
           line: {
             kind: "flip",
-            text: `withdraw all ${currentSide.toUpperCase()} (${fmt(current)}) — flip`,
+            text: `withdraw all ${currentSide.toUpperCase()} (${fmt(current)}) to flip`,
           },
         });
         flips++;
@@ -486,7 +493,7 @@ export const StakeDistribution = ({
             label,
             line: {
               kind: "flip",
-              text: `stake ${fmt(target)} ${targetSide.toUpperCase()} — flip`,
+              text: `stake ${fmt(target)} ${targetSide.toUpperCase()} to flip`,
             },
           });
         else
@@ -545,8 +552,6 @@ export const StakeDistribution = ({
   // After a successful update the indexer needs a few seconds to show the new
   // positions; until then the plan would show the same changes as still pending.
   const [syncing, setSyncing] = useState(false);
-  const hasChangesRef = useRef(hasChanges);
-  hasChangesRef.current = hasChanges;
   // Not connected: the button opens the wallet modal instead of submitting.
   const needsWallet = !authenticated || !userAddress;
   const canSubmit = needsWallet
@@ -764,6 +769,7 @@ export const StakeDistribution = ({
 
   return (
     <VotingPageView
+      embedded={embedded}
       selectedTab={selectedTab}
       setSelectedTab={setSelectedTab}
       tabs={tabs}
@@ -838,8 +844,8 @@ function KeyTopUp({
   onDone: () => void;
 }) {
   return (
-    <div className="mx-auto mb-4 max-w-xl rounded-xl border border-amber-400/30 bg-ib-card p-4 text-sm text-white">
-      <p className="text-white/80">
+    <div className="mx-auto mb-4 max-w-xl rounded-lg border border-warning/30 bg-surface p-4 text-sm text-contrast">
+      <p className="text-contrast">
         Browser key low on gas: it holds{" "}
         <span className="font-mono tabular-nums">{fmtTrust(have)}</span>, this
         vote needs{" "}

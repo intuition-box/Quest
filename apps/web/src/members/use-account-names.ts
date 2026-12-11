@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 
 import { getAddress, isAddress } from "viem";
 
-import { accountName, shortAddress } from "@/components/account-picker";
+import { accountName, shortAddress } from "@/components/account";
 import { useIntuitionQuery } from "@/intuition/use-intuition-query";
 
 // The indexer keys accounts by checksummed address.
@@ -23,18 +23,14 @@ const NAMES = /* GraphQL */ `
 export function useAccountNames(
   addresses: ReadonlyArray<string | null | undefined>,
 ) {
+  // the list is rebuilt each render: its content is the key
+  const key = addresses
+    .filter((a): a is string => !!a && isAddress(a))
+    .join(",");
   const ids = useMemo(
     () =>
-      [
-        ...new Set(
-          addresses
-            .filter((a): a is string => !!a && isAddress(a))
-            .map((a) => getAddress(a)),
-        ),
-      ].sort(),
-    // the list is rebuilt each render; its content is the key
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [addresses.join(",")],
+      key ? [...new Set(key.split(",").map((a) => getAddress(a)))].sort() : [],
+    [key],
   );
   const query = useIntuitionQuery<{
     accounts: Array<{ id: string; label: string | null }>;

@@ -76,7 +76,7 @@ const VotePage = ({ loaderData }: Route.ComponentProps) => {
   // Error state
   if (error) {
     return (
-      <div className="p-4 text-ib-red">
+      <div className="p-4 text-danger">
         Entries couldn’t be loaded: {(error as Error).message}
       </div>
     );
@@ -90,13 +90,13 @@ const VotePage = ({ loaderData }: Route.ComponentProps) => {
       </div>
       {triplesData?.triples.length ? (
         <StakeDistribution
-          // remount when the result set changes so sliders re-initialise
+          // remount when the result set changes so sliders re-initialize
           key={JSON.stringify(searchConditions)}
           triplesData={triplesData}
           userAddress={userAddress}
         />
       ) : (
-        <div className="p-4 text-white/50">No claims found.</div>
+        <div className="p-4 text-muted">No claims found.</div>
       )}
     </div>
   );

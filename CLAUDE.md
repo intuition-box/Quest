@@ -153,6 +153,9 @@ spec/                      glossary, plans, ADRs, research
 - **Motion.** Wave UI's durations and springs, behind `motion-safe:`, so nothing moves under
   `prefers-reduced-motion`.
 - **Mobile first.** Every screen works 375 px wide before it is laid out for larger screens.
+- **Layout by the column.** A page lays out by the width of its column, with container queries
+  (`@xl:`, `@3xl:` and the rest), never the screen's, since the sidebar takes part of the screen.
+  A layout inside a dialog, which renders outside the column, keeps the screen's breakpoints.
 - **Inline styles** only for values computed at runtime.
 
 ## Branches and pull requests
@@ -169,6 +172,8 @@ rule of saving `plan-<description>.md` in the current directory.
 
 - `spec/brainstorm/<topic>.md`: ideas being explored, open points not settled.
 - `spec/plan/<topic>.md`: decided, ready to build, being built or done.
+- `spec/research/<topic>.md`: background reading the decisions draw on, its sourced notes in
+  `spec/research/<topic>/`.
 - `spec/adr/NNNN-<decision>.md`: one decision per file (context, decision, alternatives,
   consequences). Number them in order.
 

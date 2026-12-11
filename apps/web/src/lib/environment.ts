@@ -7,7 +7,7 @@ import type { Address } from "viem";
 import logger from "./logger";
 
 /**
- * Chain config per deploy environment — Intuition V2 (Intuition L3).
+ * Chain config per deploy environment, on Intuition V2 (Intuition L3).
  * development / staging → testnet, production → mainnet.
  */
 export type ChainConfig = {

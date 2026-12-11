@@ -45,12 +45,13 @@ export function Wordmark({ className }: { className?: string }) {
   );
 }
 
-/** Product badge next to the wordmark. */
-export function ProductBadge({ className }: { className?: string }) {
+/**
+ * Product badge next to the wordmark: white on the brand's fill, which reads
+ * at 4.55 to 1 in both themes, where mint words on a tint would not.
+ */
+export function ProductBadge() {
   return (
-    <span
-      className={`rounded-md border border-ib-brand/30 bg-ib-brand/10 px-1.5 py-0.5 text-xs font-medium text-ib-brand ${className ?? ""}`}
-    >
+    <span className="rounded-md bg-primary px-1.5 py-0.5 text-xs font-medium text-white">
       Quest
     </span>
   );

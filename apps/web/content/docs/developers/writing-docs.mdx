@@ -1,14 +1,14 @@
 ---
 title: Writing docs
-description: How to add or edit a page of this documentation, the components you can use, the MDX pitfalls, and why the docs run on Fumadocs 15.
+description: How to add or edit a page of this documentation, the components you can use, the MDX pitfalls, and how the docs run on Fumadocs 16.
 ---
 
-This documentation is part of the app. The pages are MDX files in `apps/quest/content/docs`, compiled by Fumadocs when the app builds, and served at `/docs`. There is no separate site to deploy: a page ships with the next deployment of the app.
+This documentation is part of the app. The pages are MDX files in `apps/web/content/docs`, compiled by Fumadocs when the app builds, and served at `/docs`. There is no separate site to deploy: a page ships with the next deployment of the app.
 
 ## Where files go
 
 <Files>
-  <Folder name="apps/quest/content/docs" defaultOpen>
+  <Folder name="apps/web/content/docs" defaultOpen>
     <File name="index.mdx" />
     <File name="meta.json" />
     <Folder name="developers" defaultOpen>
@@ -100,7 +100,7 @@ To add a section, create the folder with its own `meta.json` and add the folder 
 
 ## Components
 
-These work in every page with no import. They are registered in `apps/quest/app/routes/docs.$.tsx`.
+These work in every page with no import. They are registered in `apps/web/src/docs/mdx-components.tsx`.
 
 | Component                 | Use it for                                                                                                                             | Attributes                                      |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
@@ -127,9 +127,9 @@ These work in every page with no import. They are registered in `apps/quest/app/
 
 <Callout type="info">
   `Facts`, `Compare` and the four animated visuals are defined in
-  `apps/quest/app/components/docs/Visuals.tsx`. Each animated one plays by
-  itself, pauses under the pointer, can be stepped by hand, and stands still
-  when motion is not wanted.
+  `apps/web/src/docs/visuals.tsx`. Each animated one plays by itself, pauses
+  under the pointer, can be stepped by hand, and stands still when motion is not
+  wanted.
 </Callout>
 
 <Tabs items={['Facts', 'Compare', 'Callout', 'Cards']}>
@@ -220,62 +220,28 @@ You do not need this to write a page, only to change how the docs work.
 <Accordions>
 <Accordion title="The pieces and their files">
 
-| Piece                | File                                                                                                                                                                    |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Where the content is | `apps/quest/source.config.ts` declares the `content/docs` folder.                                                                                                       |
-| Compilation          | The `fumadocs-mdx` Vite plugin, wrapped by `docsMdx()` in `apps/quest/vite.config.ts`.                                                                                  |
-| The list of files    | `app/lib/docs/collections.ts`, a hand-written glob over `content/docs`. New files are picked up without editing it.                                                     |
-| The page tree        | `app/lib/docs/source.server.ts`, with `/docs` as the base URL.                                                                                                          |
-| The route            | `app/routes/docs.$.tsx` renders every page in the Fumadocs layout, with the sidebar and the table of contents.                                                          |
-| Search               | `app/routes/api.docs-search.ts` serves `/api/docs-search`, an index of every page built once on the server.                                                             |
-| Styles               | `app/routes/docs-styles[.css].ts` serves the Fumadocs stylesheet at `/docs-styles.css`. `app/styles/docs.css` gives it Quest's colours. Only the docs routes load them. |
-| Remix adapter        | `app/lib/docs/framework.tsx` tells Fumadocs how the app routes.                                                                                                         |
+| Piece                | File                                                                                                                                                                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Where the content is | `apps/web/src/docs/source.ts` declares the `content/docs` folder with `defineDocs`, and builds the page tree with `/docs` as the base URL.                                                                                               |
+| Compilation          | The `fumadocsMdx()` Vite plugin in `apps/web/vite.config.ts` compiles the MDX when the app builds.                                                                                                                                       |
+| The route            | `apps/web/src/routes/docs-page.tsx` renders every page in Fumadocs' layout, with the sidebar and the table of contents, on the server like the rest of the app.                                                                          |
+| Search               | `apps/web/src/routes/resources/docs-search.ts` serves `/api/docs-search`.                                                                                                                                                                |
+| Components           | `apps/web/src/docs/mdx-components.tsx` registers Fumadocs' components and the app's diagrams, which live in `visuals.tsx` and `delegation-flow-doc.tsx` beside it.                                                                       |
+| Styles               | `apps/web/src/docs/docs.css` is a second Tailwind build that scans only Fumadocs' classes, linked on `/docs` only. It puts Fumadocs' colors on Wave UI's tokens, so the docs follow Paper and Graphite with the system, as the app does. |
 
-The old page at `/app/docs` redirects to `/docs`.
+The docs sit outside the app's shell, and the old page at `/app/docs` redirects to `/docs`.
 
 </Accordion>
 </Accordions>
 
-## Why Fumadocs 15
+## Why Fumadocs 16
 
-<Facts>
-  <Fact value="15.8.5" label="fumadocs-core and fumadocs-ui, pinned" />
-  <Fact value="13.0.8" label="fumadocs-mdx, pinned" />
-  <Fact
-    value="React 18"
-    label="with Vite 5 and Tailwind 3: what the app runs on"
-  />
-</Facts>
-
-Fumadocs 15 is the last line that supports React 18. A newer Fumadocs would force the whole app onto a newer React.
-
-Running a current docs framework on this stack needs three workarounds. Each is commented where it lives, and each goes away when the app upgrades.
-
-<Accordions>
-<Accordion title="Vite 5">
-
-The Fumadocs MDX plugin reads a property that only exists from Vite 6. `docsMdx()` in `vite.config.ts` supplies it.
-
-The generated file index also needs Vite 6, which is why `collections.ts` is written by hand.
-
-</Accordion>
-<Accordion title="Tailwind 3">
-
-The Fumadocs stylesheet is compiled with Tailwind 4 and wraps every rule in a cascade layer. The app's own CSS is not layered, and an unlayered rule always beats a layered one, so the app's reset would undo the docs' styles.
-
-`unlayer()` in `app/lib/docs/unlayer.ts` takes the rules out of their layers, and the stylesheet is served raw, around the app's CSS pipeline.
-
-</Accordion>
-<Accordion title="Remix 2">
-
-Fumadocs ships adapters for other frameworks but none for Remix 2, so `framework.tsx` provides the four routing hooks from Remix's own.
-
-</Accordion>
-</Accordions>
+Fumadocs 16 runs on the app's own stack (React 19, React Router 8, Vite 8, Tailwind 4), so it is wired as Fumadocs' React Router example, with no workaround (ADR 0099). The pages are rendered on the server: their text is in the HTML.
 
 <Callout type="warn">
-  Do not bump the Fumadocs packages on their own. Upgrade them together with
-  React, Vite and Tailwind.
+  Upgrade `fumadocs-core`, `fumadocs-ui` and `fumadocs-mdx` together, and check
+  `/docs` in both themes after an upgrade: `docs.css` maps Fumadocs' color
+  variables by name.
 </Callout>
 
-Sources: `apps/quest/source.config.ts`, `apps/quest/vite.config.ts`, `apps/quest/package.json`, `apps/quest/app/routes/docs.$.tsx`, `api.docs-search.ts`, `docs-styles[.css].ts`, `apps/quest/app/components/docs/Visuals.tsx`, `apps/quest/app/lib/docs/collections.ts`, `source.server.ts`, `framework.tsx`, `unlayer.ts`, `apps/quest/app/styles/docs.css`, `apps/quest/content/docs/meta.json`, `spec/CONTEXT.md`.
+Sources: `apps/web/src/docs/source.ts`, `apps/web/vite.config.ts`, `apps/web/package.json`, `apps/web/src/routes/docs-page.tsx`, `apps/web/src/routes/resources/docs-search.ts`, `apps/web/src/docs/mdx-components.tsx`, `apps/web/src/docs/visuals.tsx`, `apps/web/src/docs/docs.css`, `apps/web/content/docs/meta.json`, `spec/adr/0099`, `spec/CONTEXT.md`.

@@ -1,15 +1,19 @@
 import { useId, type ReactNode } from "react";
 
+import { AccountAvatar } from "@intuition-box/ui/account-avatar";
+import { Badge } from "@waveso/ui/badge";
+import { Button } from "@waveso/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@0xintuition/buildproof_ui";
+} from "@waveso/ui/dialog";
+import { Skeleton } from "@waveso/ui/skeleton";
 import type { Address } from "viem";
 
-import { addressGradient, shortAddress } from "@/components/account-picker";
+import { shortAddress } from "@/components/account";
 
 import { usePoint } from "./use-point";
 
@@ -17,44 +21,32 @@ import { usePoint } from "./use-point";
 export type CardState = "live" | "not-set-up" | "attention" | "coming-soon";
 
 const FRAME: Record<CardState, string> = {
-  live: "border-white/10 bg-ib-card",
-  "not-set-up": "border-dashed border-white/15 bg-transparent",
-  attention: "border-amber-400/40 bg-ib-card",
-  "coming-soon": "border-dashed border-white/10 bg-transparent",
+  live: "border-edge bg-surface",
+  "not-set-up": "border-dashed border-line bg-transparent",
+  attention: "border-warning/40 bg-surface",
+  "coming-soon": "border-dashed border-edge bg-transparent",
 };
 
-/** One figure of a card closed: the value in mono, its label under it. */
-export function Figure({
-  value,
-  label,
-  tone,
-}: {
+export interface FigureProps {
   value: ReactNode;
   label: string;
   tone?: "warn";
-}) {
+}
+
+/** One figure of a card closed: the value in mono, its label under it. */
+export function Figure({ value, label, tone }: FigureProps) {
   return (
-    <div className="min-w-0 rounded-xl border border-white/[0.07] bg-black/20 px-3 py-2">
+    <div className="min-w-0 rounded-lg border border-edge bg-foundation px-3 py-2">
       <dt className="sr-only">{label}</dt>
       <dd
-        className={`truncate font-mono text-lg leading-none tabular-nums ${tone === "warn" ? "text-amber-400" : "text-white"}`}
+        className={`truncate font-mono text-lg leading-none tabular-nums ${tone === "warn" ? "text-warning" : "text-contrast"}`}
       >
         {value}
       </dd>
-      <dd aria-hidden className="mt-1 truncate text-xs text-white/55">
+      <dd aria-hidden className="mt-1 truncate text-xs text-muted">
         {label}
       </dd>
     </div>
-  );
-}
-
-/** One grey shape standing in for a value still being read. */
-export function Bone({ className }: { className: string }) {
-  return (
-    <span
-      aria-hidden
-      className={`block rounded-md bg-white/[0.07] motion-safe:animate-pulse ${className}`}
-    />
   );
 }
 
@@ -62,36 +54,12 @@ export function Bone({ className }: { className: string }) {
 export type CardEmphasis = "focus" | "related" | "dim";
 
 const EMPHASIS: Record<CardEmphasis, string> = {
-  focus: "ring-1 ring-white/30",
-  related: "ring-2 ring-ib-brand/70 shadow-[0_0_24px_-6px] shadow-ib-brand/40",
+  focus: "ring-1 ring-contour",
+  related: "shadow-md ring-2 shadow-primary/30 ring-primary/70",
   dim: "opacity-45",
 };
 
-/**
- * One account of the profile's dashboard (ADRs 0080, 0082), in the
- * onboarding's card style: its name and address and its figures; "Manage"
- * opens its settings in a modal. A card without settings has no "Manage".
- */
-export function AccountCard({
-  id,
-  title,
-  account,
-  subtitle,
-  subtitleId,
-  state,
-  note,
-  noteInModal = true,
-  figures,
-  summary,
-  open,
-  onToggle,
-  children,
-  action,
-  loading = false,
-  emphasis,
-  onPoint,
-  badge,
-}: {
+export interface AccountCardProps {
   id?: string;
   title: string;
   account?: Address;
@@ -127,7 +95,33 @@ export function AccountCard({
   onPoint?: (on: boolean) => void;
   /** A short tag after the title: the delegation account's signing policy. */
   badge?: ReactNode;
-}) {
+}
+
+/**
+ * One account of the profile's dashboard (ADRs 0080, 0082), in the
+ * onboarding's card style: its name and address and its figures; "Manage"
+ * opens its settings in a modal. A card without settings has no "Manage".
+ */
+export function AccountCard({
+  id,
+  title,
+  account,
+  subtitle,
+  subtitleId,
+  state,
+  note,
+  noteInModal = true,
+  figures,
+  summary,
+  open,
+  onToggle,
+  children,
+  action,
+  loading = false,
+  emphasis,
+  onPoint,
+  badge,
+}: AccountCardProps) {
   const titleId = useId();
   const frame = usePoint<HTMLElement>(onPoint);
   return (
@@ -138,43 +132,35 @@ export function AccountCard({
       aria-busy={loading || undefined}
       data-emphasis={emphasis}
       ref={frame}
-      className={`flex min-w-0 flex-col rounded-2xl border transition-[color,background-color,border-color,box-shadow,opacity] focus-visible:outline-hidden ${FRAME[loading ? "live" : state]} ${emphasis ? EMPHASIS[emphasis] : ""}`}
+      className={`flex min-w-0 flex-col rounded-lg border motion-color focus-visible:outline-hidden ${FRAME[loading ? "live" : state]} ${emphasis ? EMPHASIS[emphasis] : ""}`}
     >
       <div className="flex items-center gap-3 px-4 pt-4">
         {loading ? (
-          <Bone className="h-10 w-10 shrink-0 rounded-full" />
+          <Skeleton aria-hidden className="size-10 shrink-0 rounded-full" />
         ) : account ? (
-          <span
-            aria-hidden
-            className="h-10 w-10 shrink-0 rounded-full"
-            style={{ background: addressGradient(account) }}
-          />
+          <AccountAvatar address={account} size="lg" />
         ) : (
           <span
             aria-hidden
-            className="h-10 w-10 shrink-0 rounded-full border border-dashed border-white/20"
+            className="h-10 w-10 shrink-0 rounded-full border border-dashed border-line"
           />
         )}
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
-            <h3 id={titleId} className="truncate font-medium text-white">
+            <h3 id={titleId} className="truncate font-medium text-contrast">
               {title}
             </h3>
-            {badge && !loading && (
-              <span className="shrink-0 rounded-full border border-white/15 px-2 py-px font-mono text-[10px] tracking-wide text-white/70">
-                {badge}
-              </span>
-            )}
+            {badge && !loading && <Badge variant="outline">{badge}</Badge>}
           </div>
           {loading ? (
-            <p id={subtitleId} className="py-0.5">
+            <div id={subtitleId} className="py-0.5">
               <span className="sr-only">Loading…</span>
-              <Bone className="h-3 w-24" />
-            </p>
+              <Skeleton aria-hidden className="h-3 w-24" />
+            </div>
           ) : (
             <p
               id={subtitleId}
-              className={`truncate text-xs text-white/55 ${subtitle ? "" : "font-mono"}`}
+              className={`truncate text-xs text-muted ${!subtitle && account ? "font-mono" : ""}`}
               title={account}
             >
               {subtitle ?? (account ? shortAddress(account) : "Not set up")}
@@ -184,58 +170,55 @@ export function AccountCard({
       </div>
       <div className="space-y-3 px-4 pt-3 pb-3">
         <p
-          className={`text-xs leading-relaxed ${state === "attention" && !loading ? "text-amber-400" : "text-white/55"}`}
+          className={`text-xs leading-relaxed ${state === "attention" && !loading ? "text-warning" : "text-muted"}`}
         >
           {note}
         </p>
         {loading ? (
           <div aria-hidden className="grid grid-cols-2 gap-2">
-            <Bone className="h-[54px] rounded-xl" />
-            <Bone className="h-[54px] rounded-xl" />
+            <Skeleton className="h-13.5 rounded-lg" />
+            <Skeleton className="h-13.5 rounded-lg" />
           </div>
         ) : (
           <>
             {figures && <dl className="grid grid-cols-2 gap-2">{figures}</dl>}
-            {summary && <p className="text-xs text-white/70">{summary}</p>}
+            {summary && <p className="text-xs text-muted">{summary}</p>}
           </>
         )}
       </div>
-      <div className="mt-auto flex h-11 items-center justify-end gap-3 px-4 text-xs text-white/45">
+      <div className="mt-auto flex h-11 items-center justify-end gap-3 px-4 text-xs text-subtle">
         {loading ? (
-          <Bone className="h-6 w-16 rounded-full" />
+          <Skeleton aria-hidden className="h-6 w-16 rounded-full" />
         ) : (
           (action ??
           (children && (
-            <button
-              type="button"
+            <Button
               aria-haspopup="dialog"
               aria-label={`Manage ${title}`}
               onClick={onToggle}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 font-medium text-white/80 transition-colors hover:border-white/30 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden"
+              variant="outline"
+              size="xs"
+              className="shrink-0"
             >
               Manage
-            </button>
+            </Button>
           )))
         )}
       </div>
       {children && !loading && (
         <Dialog open={!!open} onOpenChange={(next) => !next && onToggle?.()}>
-          {/* without the note, the settings' own alert describes the dialog: no aria-describedby */}
-          {/* the kit pads the header and the content by pb-10 each: the title sits right above the note (ADR 0087) */}
-          <DialogContent
-            className="max-h-[90vh] max-w-xl gap-3 overflow-y-auto pb-6"
-            {...(noteInModal ? {} : { "aria-describedby": undefined })}
-          >
-            <DialogHeader className="pb-0">
+          {/* the title, then the note right under it (ADR 0087); without the note, the settings' own alert describes the dialog */}
+          <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
+            <DialogHeader>
               <DialogTitle>{title}</DialogTitle>
+              {noteInModal && (
+                <DialogDescription
+                  className={`text-sm leading-relaxed ${state === "attention" ? "text-warning" : "text-muted"}`}
+                >
+                  {note}
+                </DialogDescription>
+              )}
             </DialogHeader>
-            {noteInModal && (
-              <DialogDescription
-                className={`text-sm leading-relaxed ${state === "attention" ? "text-amber-400" : "text-white/60"}`}
-              >
-                {note}
-              </DialogDescription>
-            )}
             <div className="mt-2 space-y-6">{children}</div>
           </DialogContent>
         </Dialog>

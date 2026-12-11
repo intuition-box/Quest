@@ -15,7 +15,7 @@ delegations back to life.
 ## Decision
 
 - Recovery lists the delegations and relays to re-sign, each with its delegate's name, domain, cap
-  per quest and the date it was published, and the user ticks the ones it recognises.
+  per quest and the date it was published, and the user ticks the ones it recognizes.
 - Nothing is re-signed without a tick. Delegations published in the days just before the recovery
   start unticked, with "Created recently: check it".
 - Unticked delegations stay void; the owner can revoke them for good.

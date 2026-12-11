@@ -6,9 +6,10 @@ import {
   type GraphLink,
   type GraphNode,
 } from "@intuition-box/core/delegation/delegation-graph";
+import { NoValue } from "@intuition-box/ui/no-value";
 import { formatEther } from "viem";
 
-import { accountName, shortAddress } from "@/components/account-picker";
+import { accountName, shortAddress } from "@/components/account";
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 /**
@@ -17,16 +18,16 @@ import { CURRENCY_SYMBOL } from "@/lib/constants";
  * columns, the ballot on the right. A wallet grows with the voices it can
  * cast. Hover, focus or click a wallet to follow its links and read them.
  *
- * Two kinds of link, told apart by colour and by dash: a delegation (the
+ * Two kinds of link, told apart by color and by dash: a delegation (the
  * owner hands on its own voice) and a relay (a delegate hands on a voice it
- * carries). Both colours are validated on the card surface.
+ * carries). Both colors are validated on the card surface.
  */
-const DELEGATION = "#4DB38D";
-const RELAY = "#8787F0";
-const SURFACE = "#121212";
+const DELEGATION = "var(--mint-500)";
+const RELAY = "var(--wave-indigo-500)";
+const SURFACE = "var(--surface)";
 
 const eyebrow =
-  "font-sans text-[11px] font-medium uppercase tracking-[0.14em] text-white/45";
+  "font-sans text-xs font-medium uppercase tracking-widest text-subtle";
 const radius = (voices: number) => 9 + Math.sqrt(voices) * 5;
 
 /** Cubic from one wallet to another: an S-curve, as lent votes are drawn in the explainer. */
@@ -93,10 +94,17 @@ export function DelegationGraph({
       : l.domainId.toLowerCase() === collectionId
         ? "Every quest"
         : domainLabels[l.domainId.toLowerCase()] || "One quest";
+  // the cap is unknown when the delegation's terms couldn't be read
   const capOf = (l: GraphLink) =>
+    l.capPerQuest === null ? (
+      <NoValue label="Unknown" />
+    ) : (
+      `${formatEther(l.capPerQuest)} ${CURRENCY_SYMBOL}`
+    );
+  const capPhraseOf = (l: GraphLink) =>
     l.capPerQuest === null
-      ? "—"
-      : `${formatEther(l.capPerQuest)} ${CURRENCY_SYMBOL}`;
+      ? "cap unknown"
+      : `up to ${formatEther(l.capPerQuest)} ${CURRENCY_SYMBOL} per quest`;
   const expiryOf = (l: GraphLink) =>
     l.expiresAt === null
       ? "No expiry"
@@ -169,7 +177,7 @@ export function DelegationGraph({
         .dg-fade { transition: opacity 0.2s ease; }
       `}</style>
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 @xl:grid-cols-4">
         {(
           [
             ["Wallets delegating", delegating],
@@ -180,17 +188,17 @@ export function DelegationGraph({
         ).map(([k, v]) => (
           <div
             key={k}
-            className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3"
+            className="rounded-lg border border-edge bg-surface px-4 py-3"
           >
             <dt className={eyebrow}>{k}</dt>
-            <dd className="mt-1 font-mono text-2xl font-semibold text-white tabular-nums">
+            <dd className="mt-1 font-mono text-2xl font-semibold text-contrast tabular-nums">
               {v}
             </dd>
           </div>
         ))}
       </dl>
 
-      <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-white/75">
+      <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-muted">
         <li className="flex items-center gap-2">
           <svg width="28" height="8" aria-hidden>
             <line
@@ -233,12 +241,12 @@ export function DelegationGraph({
           A member’s own vote
         </li>
         <li className="flex items-center gap-2">
-          <span className="h-3 w-3 rounded-full bg-white/90" aria-hidden />{" "}
+          <span className="size-3 rounded-full bg-contrast" aria-hidden />{" "}
           Member
         </li>
         <li className="flex items-center gap-2">
           <span
-            className="h-3 w-3 rounded-full border border-dashed border-white/70"
+            className="h-3 w-3 rounded-full border border-dashed border-line"
             aria-hidden
           />{" "}
           Not a member
@@ -248,10 +256,9 @@ export function DelegationGraph({
       <div className="mt-3 overflow-x-auto">
         <svg
           viewBox={`0 0 ${graph.width} ${graph.height}`}
-          className="block w-full min-w-[640px]"
+          className="block w-full min-w-160"
           role="group"
           aria-label="Delegation graph. Each wallet is a button: focus one to read its links. The same links are in the table after the graph."
-          onClick={() => setPinned(null)}
         >
           <g aria-hidden>
             {graph.columns.map((c) => (
@@ -260,7 +267,7 @@ export function DelegationGraph({
                 x={c.x}
                 y={graph.height - 8}
                 textAnchor="middle"
-                className="fill-white/35 font-mono text-[11px] tracking-widest uppercase"
+                className="fill-subtle font-mono text-xs tracking-widest uppercase"
               >
                 {columnLabel(c.layer)}
               </text>
@@ -371,7 +378,7 @@ export function DelegationGraph({
                     dy="0.35em"
                     textAnchor="middle"
                     fill="#fff"
-                    className="font-mono text-[11px] tabular-nums"
+                    className="font-mono text-xs tabular-nums"
                   >
                     {label}
                   </text>
@@ -414,8 +421,16 @@ export function DelegationGraph({
                   cx={n.x}
                   cy={n.y}
                   r={r}
-                  fill={n.member ? (carried ? DELEGATION : "#e9ece6") : SURFACE}
-                  stroke={n.id === active || !n.member ? "#fff" : SURFACE}
+                  fill={
+                    n.member
+                      ? carried
+                        ? DELEGATION
+                        : "var(--contrast)"
+                      : SURFACE
+                  }
+                  stroke={
+                    n.id === active || !n.member ? "var(--contrast)" : SURFACE
+                  }
                   strokeOpacity={n.member || n.id === active ? 1 : 0.7}
                   strokeWidth={2}
                   strokeDasharray={n.member ? undefined : "3 3"}
@@ -426,7 +441,7 @@ export function DelegationGraph({
                     y={n.y}
                     dy="0.35em"
                     textAnchor="middle"
-                    className={`font-mono text-[12px] font-semibold ${n.member ? "fill-black" : "fill-white"}`}
+                    className={`font-mono text-xs font-semibold ${n.member ? "fill-white" : "fill-contrast"}`}
                   >
                     {carried + (n.member ? 1 : 0)}
                   </text>
@@ -436,7 +451,7 @@ export function DelegationGraph({
                   y={first ? n.y : n.y - r - 8}
                   dy={first ? "0.35em" : 0}
                   textAnchor={first ? "end" : "middle"}
-                  className="fill-white/80 text-[12px]"
+                  className="fill-contrast text-xs"
                 >
                   {clip(nameOf(n.id), first ? 14 : 20)}
                 </text>
@@ -461,7 +476,7 @@ export function DelegationGraph({
               y={graph.ballot.y}
               dy="0.35em"
               textAnchor="middle"
-              className="fill-white font-mono text-[22px] font-semibold"
+              className="fill-contrast font-mono text-2xl font-semibold"
             >
               {memberCount}
             </text>
@@ -469,7 +484,7 @@ export function DelegationGraph({
               x={graph.ballot.x}
               y={graph.ballot.y + 54}
               textAnchor="middle"
-              className="fill-white/50 text-[11px]"
+              className="fill-muted text-xs"
             >
               members’ voices
             </text>
@@ -478,54 +493,51 @@ export function DelegationGraph({
       </div>
 
       <div
-        className="mt-4 min-h-[7rem] rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm"
+        className="mt-4 min-h-28 rounded-lg border border-edge bg-surface p-4 text-sm"
         aria-live="polite"
       >
         {!selected ? (
-          <p className="text-white/55">
+          <p className="text-muted">
             Hover or focus a wallet to follow its links; click it to keep it
-            selected. The number in a delegate is how many voices it can cast,
-            its own included when it is a member.
+            selected, and again to let it go. The number in a delegate is how
+            many voices it can cast, its own included when it is a member.
           </p>
         ) : (
           <>
             <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="text-base font-semibold text-white">
+              <span className="text-base font-semibold text-contrast">
                 {nameOf(selected.id)}
               </span>
-              <span className="font-mono text-xs text-white/45">
+              <span className="font-mono text-xs text-subtle">
                 {selected.id}
               </span>
               <span
-                className={`rounded-full px-2 py-0.5 text-[11px] ${selected.member ? "bg-ib-brand/15 text-ib-brand" : "bg-white/10 text-white/60"}`}
+                className={`rounded-full px-2 py-0.5 text-xs ${selected.member ? "bg-primary/15 text-primary" : "bg-secondary text-muted"}`}
               >
                 {selected.member ? "Member" : "Not a member"}
               </span>
             </p>
-            <div className="mt-3 grid gap-4 md:grid-cols-2">
+            <div className="mt-3 grid gap-4 @2xl:grid-cols-2">
               <div>
                 <p className={eyebrow}>Hands a voice to ({outgoing.length})</p>
                 {outgoing.length === 0 ? (
-                  <p className="mt-1.5 text-white/50">
-                    Nobody: it votes itself.
-                  </p>
+                  <p className="mt-1.5 text-muted">Nobody: it votes itself.</p>
                 ) : (
                   <ul className="mt-1.5 space-y-1.5">
                     {outgoing.map((l, i) => (
-                      <li key={i} className="text-white/80">
-                        <span className="text-white">{nameOf(l.to)}</span>
+                      <li key={i} className="text-contrast">
+                        <span className="text-contrast">{nameOf(l.to)}</span>
                         {l.kind === "relay" && l.owner && (
-                          <span className="text-white/55">
+                          <span className="text-muted">
                             {" "}
                             (relays the voice of {nameOf(l.owner)})
                           </span>
                         )}
-                        <span className="block text-xs text-white/50">
+                        <span className="block text-xs text-muted">
                           {l.kind === "delegation" &&
                             shareOf(l) !== null &&
                             `${pct(shareOf(l)!)} of what it delegates · `}
-                          {domainOf(l)} · up to {capOf(l)} per quest ·{" "}
-                          {expiryOf(l)}
+                          {domainOf(l)} · {capPhraseOf(l)} · {expiryOf(l)}
                         </span>
                       </li>
                     ))}
@@ -537,25 +549,22 @@ export function DelegationGraph({
                   Can cast the voice of ({selected.owners.length})
                 </p>
                 {incoming.length === 0 ? (
-                  <p className="mt-1.5 text-white/50">
-                    Nobody delegates to it.
-                  </p>
+                  <p className="mt-1.5 text-muted">Nobody delegates to it.</p>
                 ) : (
                   <ul className="mt-1.5 space-y-1.5">
                     {incoming.map((l, i) => (
-                      <li key={i} className="text-white/80">
-                        <span className="text-white">
+                      <li key={i} className="text-contrast">
+                        <span className="text-contrast">
                           {nameOf(l.owner ?? l.from)}
                         </span>
                         {l.kind === "relay" && (
-                          <span className="text-white/55">
+                          <span className="text-muted">
                             {" "}
                             (relayed by {nameOf(l.from)})
                           </span>
                         )}
-                        <span className="block text-xs text-white/50">
-                          {domainOf(l)} · up to {capOf(l)} per quest ·{" "}
-                          {expiryOf(l)}
+                        <span className="block text-xs text-muted">
+                          {domainOf(l)} · {capPhraseOf(l)} · {expiryOf(l)}
                         </span>
                       </li>
                     ))}
@@ -568,10 +577,10 @@ export function DelegationGraph({
       </div>
 
       <h2 className={`mt-8 ${eyebrow}`}>Every link ({links.length})</h2>
-      <div className="mt-2 overflow-x-auto rounded-xl border border-white/10">
-        <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="text-xs text-white/45">
-            <tr className="border-b border-white/10">
+      <div className="mt-2 overflow-x-auto rounded-lg border border-edge">
+        <table className="w-full min-w-180 text-left text-sm">
+          <thead className="text-xs text-subtle">
+            <tr className="border-b border-edge">
               {[
                 "From",
                 "To",
@@ -592,10 +601,10 @@ export function DelegationGraph({
             {links.map((l, i) => (
               <tr
                 key={i}
-                className="border-b border-white/5 text-white/80 last:border-0"
+                className="border-b border-edge text-contrast last:border-0"
               >
-                <td className="px-3 py-2 text-white">{nameOf(l.from)}</td>
-                <td className="px-3 py-2 text-white">{nameOf(l.to)}</td>
+                <td className="px-3 py-2 text-contrast">{nameOf(l.from)}</td>
+                <td className="px-3 py-2 text-contrast">{nameOf(l.to)}</td>
                 <td className="px-3 py-2">
                   <span className="inline-flex items-center gap-1.5">
                     <span
@@ -608,13 +617,13 @@ export function DelegationGraph({
                     {l.kind === "relay" ? "Relay" : "Delegation"}
                   </span>
                 </td>
-                <td className="px-3 py-2">{l.owner ? nameOf(l.owner) : "—"}</td>
+                <td className="px-3 py-2">
+                  {l.owner ? nameOf(l.owner) : <NoValue label="Unknown" />}
+                </td>
                 <td className="px-3 py-2">{domainOf(l)}</td>
                 <td className="px-3 py-2 font-mono tabular-nums">{capOf(l)}</td>
                 <td className="px-3 py-2">{expiryOf(l)}</td>
-                <td className="px-3 py-2 text-white/55">
-                  {day(l.publishedAt)}
-                </td>
+                <td className="px-3 py-2 text-muted">{day(l.publishedAt)}</td>
               </tr>
             ))}
           </tbody>

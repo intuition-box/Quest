@@ -235,12 +235,36 @@ export function useActivityFeed({
   // the History waits for the transactions the wallet redeemed, so their votes come with the first load
   const redeemed = useRedeemedTxs(who);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    // cleared first: another wallet's rows never show while this one's hashes load
+  // another quest, wallet or page size starts the feed again: the rows clear at once,
+  // so another wallet's rows never show while this one's hashes load
+  const [feedFor, setFeedFor] = useState({
+    claim,
+    who,
+    limit,
+    settled: redeemed.settled,
+    hashes: redeemed.hashes,
+  });
+  if (
+    feedFor.claim !== claim ||
+    feedFor.who !== who ||
+    feedFor.limit !== limit ||
+    feedFor.settled !== redeemed.settled ||
+    feedFor.hashes !== redeemed.hashes
+  ) {
+    setFeedFor({
+      claim,
+      who,
+      limit,
+      settled: redeemed.settled,
+      hashes: redeemed.hashes,
+    });
     setSignals(null);
     setTriples(null);
     setStatus("connecting");
+  }
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
     if (!redeemed.settled) return;
     // Over-fetch each source a little: the merge folds and re-slices.
     const sigVars: ActivityVars = {

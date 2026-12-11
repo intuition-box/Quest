@@ -25,60 +25,30 @@ export function getWalletFromCookie(request: Request): string | null {
   return value && isAddress(value) ? value.toLowerCase() : null;
 }
 
-export async function getUserId(request: Request): Promise<string | null> {
-  return getWalletFromCookie(request);
-}
-
 export async function getUser(request: Request): Promise<SessionUser | null> {
   const address = getWalletFromCookie(request);
   return address ? { id: address, wallet: { address } } : null;
 }
 
-export async function getUserWallet(request: Request): Promise<string | null> {
-  return getWalletFromCookie(request);
+/**
+ * What a loader knows of the page it serves: the request, with its cookies,
+ * and the page's URL, which the loader gets without the `.data` suffix
+ * `request.url` keeps on a client navigation.
+ */
+export interface PageRequest {
+  request: Request;
+  url: URL;
 }
 
-export async function requireUserId(
-  request: Request,
+/** The connected wallet, or a redirect to the login page that comes back to this page. */
+export function requireUserWallet(
+  { request, url }: PageRequest,
   options: RedirectOptions = {},
-): Promise<string> {
-  const userId = await getUserId(request);
-  if (!userId) {
-    throw await redirectToLogin({ request, options });
-  }
-  return userId;
-}
-
-export async function requireUser(
-  request: Request,
-  options: RedirectOptions = {},
-): Promise<SessionUser> {
-  const user = await getUser(request);
-  if (!user) {
-    throw await redirectToLogin({ request, options });
-  }
-  return user;
-}
-
-export async function requireUserWallet(
-  request: Request,
-  options: RedirectOptions = {},
-): Promise<string> {
-  const wallet = await getUserWallet(request);
-  if (!wallet) {
-    throw await redirectToLogin({ request, options });
-  }
+): string {
+  const wallet = getWalletFromCookie(request);
+  // Must be the login page: '/' would bounce straight back to `redirectTo`.
+  if (!wallet) throw redirect(getRedirectToUrl(url, "/login", options));
   return wallet;
-}
-
-export async function requireAnonymous(
-  request: Request,
-  options: RedirectOptions = {},
-): Promise<void> {
-  const userId = await getUserId(request);
-  if (userId) {
-    throw await redirectToLogin({ request, options });
-  }
 }
 
 export async function logout(
@@ -96,18 +66,4 @@ export async function logout(
       responseInit?.headers,
     ),
   });
-}
-
-export async function redirectToLogin({
-  request,
-  // Must be the login page: '/' would bounce straight back to `redirectTo`.
-  path = "/login",
-  options = {},
-}: {
-  request: Request;
-  path?: string;
-  options?: RedirectOptions;
-}) {
-  const redirectUrl = await getRedirectToUrl(request, path, options);
-  return redirect(redirectUrl);
 }

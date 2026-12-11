@@ -53,7 +53,7 @@ export type SessionAxis = {
   origin: number;
   /** the reader zoomed into a timeframe: `t0` and `t1` are its bounds, nothing is squeezed */
   zoomed: boolean;
-  /** position of an instant on the axis, 0 (left) to 1 (right); outside 0–1 for an instant outside a zoomed axis */
+  /** position of an instant on the axis, 0 (left) to 1 (right); outside 0 to 1 for an instant outside a zoomed axis */
   frac: (t: number) => number;
   /** the instant at a position on the axis, 0 (left) to 1 (right) */
   invert: (f: number) => number;
